@@ -127,6 +127,7 @@ class TestDefaultsMatchTheKubernetesProvider:
             ProviderOperationType.HEALTH_CHECK,
             ProviderOperationType.START_INSTANCES,
             ProviderOperationType.STOP_INSTANCES,
+            ProviderOperationType.TAG_INSTANCES,
         ]
         assert capabilities.features == {
             "selective_termination": False,
