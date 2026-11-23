@@ -32,6 +32,11 @@ def preserve_launch_controls_overrides(
         # Keep invalid authored values too, so normal template validation rejects
         # them rather than silently replacing them with a valid lower default.
         merged = {**merged, "capacity_type": capacity_type}
+    defined_tags = authored_launch_option(row, "defined_tags", "definedTags")
+    if defined_tags is None or defined_tags == {}:
+        defined_tags = authored_launch_option(defaults, "defined_tags", "definedTags")
+    if defined_tags is not None:
+        merged = {**merged, "defined_tags": defined_tags}
     raw_options = authored_launch_option(row, "instance_options", "instanceOptions")
     if raw_options is not None:
         options = OCIInstanceOptions.model_validate(raw_options)

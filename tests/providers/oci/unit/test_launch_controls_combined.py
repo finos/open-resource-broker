@@ -43,7 +43,9 @@ def template_store(tmp_path, monkeypatch):
     registry = ProviderRegistry()
     plugin.register_provider(registry, logger)
 
-    def open_store(*, imds_default=True, public_ip=False, capacity_type="preemptible"):
+    def open_store(
+        *, imds_default=True, public_ip=False, capacity_type="preemptible", default_tags=None
+    ):
         config = ConfigurationManager(
             config_dict={
                 "provider": {
@@ -58,6 +60,11 @@ def template_store(tmp_path, monkeypatch):
                             },
                             "template_defaults": {
                                 "instance_options": {IMDS: imds_default},
+                                **(
+                                    {"defined_tags": default_tags}
+                                    if default_tags is not None
+                                    else {}
+                                ),
                                 "public_ip_assignment": not public_ip,
                                 "boot_volume_vpus_per_gb": 20,
                                 "capacity_type": (
@@ -104,10 +111,10 @@ def repository(template_store):
     factory, open_store = template_store
 
     async def save_reload(
-        options, *, imds_default=True, public_ip=False, capacity_type="preemptible"
+        options, *, imds_default=True, public_ip=False, capacity_type="preemptible", default_tags=None
     ):
         manager, saved_path = open_store(
-            imds_default=imds_default, public_ip=public_ip, capacity_type=capacity_type
+            imds_default=imds_default, public_ip=public_ip, capacity_type=capacity_type, default_tags=default_tags
         )
         authored = {
             "template_id": "combined-controls",
@@ -476,3 +483,58 @@ def test_launch_row_hook_preserves_boot_helper_and_does_not_mutate_inputs():
     assert result["boot_volume_vpus_per_gb"] == 120
     assert message is None
     assert (row, defaults, merged) == original
+
+
+@pytest.mark.parametrize("source", ["top", "configuration", "metadata", "provider_config"])
+@pytest.mark.parametrize("name", ["defined_tags", "definedTags"])
+@pytest.mark.asyncio
+async def test_defined_tags_override_after_save_reload_and_launch(repository, source, name):
+    tags = {"Finance.Group": {"CostCenter": "Lab", "orb_launch_id": "foreign-marker"}}
+    options = {name: tags} if source == "top" else {source: {name: tags}}
+    saved, loaded = await repository(options, default_tags={"Lower": {"Key": "default"}})
+    assert saved["provider_config"]["defined_tags"] == tags
+    assert loaded["provider_config"]["defined_tags"] == tags
+    runner = LaunchCLI()
+    result = await launch(loaded, runner)
+    assert result.success, result.error_message
+    for token, body in zip(runner.tokens, runner.bodies, strict=True):
+        assert body["definedTags"] == tags
+        assert body["sourceDetails"]["bootVolumeVpusPerGB"] == 120
+        assert body["freeformTags"]["orb_launch_id"] == token
+
+
+@pytest.mark.parametrize("unset", [None, {}])
+@pytest.mark.parametrize("default", [None, {"Finance": {"Team": "Lab"}}])
+@pytest.mark.asyncio
+async def test_unset_defined_tags_inherit_or_are_omitted(repository, unset, default):
+    _, loaded = await repository({"defined_tags": unset}, default_tags=default)
+    runner = LaunchCLI()
+    result = await launch(loaded, runner, count=1)
+    assert result.success, result.error_message
+    assert runner.bodies[0].get("definedTags") == default
+    assert ("definedTags" in runner.bodies[0]) == bool(default)
+
+
+@pytest.mark.parametrize(
+    "status,code",
+    [(400, "InvalidParameter"), (403, "NotAuthorized"), (404, "NotAuthorizedOrNotFound")],
+)
+@pytest.mark.asyncio
+async def test_rejected_defined_tags_fail_without_an_untagged_retry(repository, status, code):
+    tags = {"ExistingNamespace": {"RestrictedKey": "Example"}}
+    _, loaded = await repository({"defined_tags": tags})
+    runner = LaunchCLI()
+
+    def reject_tags(cmd, **kwargs):
+        response = runner(cmd, **kwargs)
+        if cmd[1] == "raw-request":
+            error = {"status": f"{status} Error", "data": {"code": code}}
+            return subprocess.CompletedProcess(cmd, 0, json.dumps(error))
+        return response
+
+    result = await launch(loaded, reject_tags, count=1)
+    assert not result.success
+    assert result.error_code == "OCI_LAUNCH_FAILED"
+    assert code in result.error_message
+    assert len(runner.bodies) == 1
+    assert runner.bodies[0]["definedTags"] == tags
