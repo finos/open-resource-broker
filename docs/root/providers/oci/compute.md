@@ -212,6 +212,22 @@ with OCI pricing for your deployment. Live acceptance must independently read
 the boot volume's `vpus-per-gb` and verify boot-volume cleanup after worker
 return; instance status alone does not establish either result.
 
+### Fault domain and reserved capacity
+
+Direct-instance templates accept these optional fields in OCI provider configuration.
+
+| Field | Behavior |
+| --- | --- |
+| `fault_domain` | Request one OCI fault-domain name in the resolved availability domain. Omit it to let OCI choose placement. |
+| `capacity_reservation_id` | Supply an existing capacity reservation for on-demand instances. Omit the field to allow OCI's default reservation behavior. An explicit empty string opts out of default reservations. |
+
+The camel-case spellings `faultDomain` and `capacityReservationId` are also accepted.
+With `launch_preflight` enabled, the broker reads the requested fault domain
+and reservation before launching a batch. A reservation must be active in the selected
+availability domain and match the shape, Flex sizing and any requested fault domain.
+The launch itself determines available capacity. The broker uses the supplied
+reservation and leaves its lifecycle under the reservation owner's control.
+
 ### Preemptible capacity
 
 Use `capacity_type: "preemptible"`; the AWS `price_type: "spot"` field does not

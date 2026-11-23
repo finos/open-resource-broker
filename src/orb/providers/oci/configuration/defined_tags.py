@@ -14,6 +14,7 @@ _tag_map = TypeAdapter(_TagMap, config=ConfigDict(strict=True, allow_inf_nan=Fal
 
 
 def validate_defined_tags(value: object) -> _TagMap:
+    """Validate tag namespaces and values before encoding the OCI request."""
     return _tag_map.validate_python(value)
 
 

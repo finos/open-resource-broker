@@ -5,7 +5,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from orb.providers.oci.configuration.boot_volume import preserve_boot_volume_performance_override
-from orb.providers.oci.configuration.launch_options import authored_launch_option
+from orb.providers.oci.configuration.launch_options import authored_launch_option, placement_options
 
 
 class OCIInstanceOptions(BaseModel):
@@ -46,4 +46,4 @@ def preserve_launch_controls_overrides(
                 "instance_options": options.model_dump(by_alias=True, exclude_none=True),
             }
         # DTOs serialize both {} and a null option as an unset value.
-    return merged, None
+    return {**merged, **placement_options(row)}, None

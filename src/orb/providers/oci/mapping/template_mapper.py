@@ -11,6 +11,7 @@ from orb.providers.oci.configuration.boot_volume import (
 )
 from orb.providers.oci.configuration.defined_tags import validate_defined_tags
 from orb.providers.oci.configuration.instance_options import OCIInstanceOptions
+from orb.providers.oci.configuration.launch_options import placement_options
 from orb.providers.oci.services import OCIPricingService
 
 
@@ -163,6 +164,7 @@ class OCITemplateMapper:
         )
 
         return {
+            **placement_options(template),
             "template_id": _get("template_id", "templateId"),
             "image_id": _get("machine_image", "image_id", "imageId"),
             "shape": shape,
@@ -241,6 +243,12 @@ class OCITemplateMapper:
             if expected_memory is None or normalized.get("memory_gbs") != expected_memory:
                 missing.append("dense_flex_requires_supported_ocpu_memory_pair")
 
+        if (
+            normalized.get("capacity_reservation_id")
+            and normalized["capacity_type"] == "preemptible"
+        ):
+            missing.append("capacity_reservation_requires_ondemand_capacity")
+
         if normalized.get("compute_cluster_id"):
             if not is_bm:
                 missing.append("compute_cluster_requires_bare_metal_shape")
@@ -283,6 +291,9 @@ class OCITemplateMapper:
         }
         if normalized["defined_tags"]:
             payload["defined_tags"] = normalized["defined_tags"]
+        for field in ("fault_domain", "capacity_reservation_id"):
+            if field in normalized:
+                payload[field] = normalized[field]
         if normalized["public_ip_assignment"] is not None:
             payload["create_vnic_details"]["assign_public_ip"] = normalized["public_ip_assignment"]
         if normalized.get("boot_volume_vpus_per_gb") is not None:
@@ -326,6 +337,11 @@ class OCITemplateMapper:
         return payload
 
     @staticmethod
+    def placement_resource_ids(template: dict[str, Any]) -> tuple[str | None, str | None]:
+        """Return regional placement resources to check before launching a worker."""
+        return template.get("compute_cluster_id"), template.get("capacity_reservation_id")
+
+    @staticmethod
     def apply_launch_options(
         body: dict[str, Any], launch_payload: dict[str, Any], shape_config: object
     ) -> None:
@@ -352,6 +368,10 @@ class OCITemplateMapper:
             "instance_options": "instanceOptions",
             "freeform_tags": "freeformTags",
             "defined_tags": "definedTags",
+            "fault_domain": "faultDomain",
         }.items():
             if launch_payload.get(field):
                 body[target] = launch_payload[field]
+        # An empty string explicitly opts out of the default reservation.
+        if "capacity_reservation_id" in launch_payload:
+            body["capacityReservationId"] = launch_payload["capacity_reservation_id"]

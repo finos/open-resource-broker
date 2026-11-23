@@ -44,7 +44,7 @@ def template_store(tmp_path, monkeypatch):
     plugin.register_provider(registry, logger)
 
     def open_store(
-        *, imds_default=True, public_ip=False, capacity_type="preemptible", default_tags=None
+        *, imds_default=True, public_ip=False, capacity_type="preemptible", extra_defaults=None
     ):
         config = ConfigurationManager(
             config_dict={
@@ -59,12 +59,8 @@ def template_store(tmp_path, monkeypatch):
                                 "launch_preflight": True,
                             },
                             "template_defaults": {
+                                **(extra_defaults or {}),
                                 "instance_options": {IMDS: imds_default},
-                                **(
-                                    {"defined_tags": default_tags}
-                                    if default_tags is not None
-                                    else {}
-                                ),
                                 "public_ip_assignment": not public_ip,
                                 "boot_volume_vpus_per_gb": 20,
                                 "capacity_type": (
@@ -111,10 +107,18 @@ def repository(template_store):
     factory, open_store = template_store
 
     async def save_reload(
-        options, *, imds_default=True, public_ip=False, capacity_type="preemptible", default_tags=None
+        options,
+        *,
+        imds_default=True,
+        public_ip=False,
+        capacity_type="preemptible",
+        extra_defaults=None,
     ):
         manager, saved_path = open_store(
-            imds_default=imds_default, public_ip=public_ip, capacity_type=capacity_type, default_tags=default_tags
+            imds_default=imds_default,
+            public_ip=public_ip,
+            capacity_type=capacity_type,
+            extra_defaults=extra_defaults,
         )
         authored = {
             "template_id": "combined-controls",
@@ -491,7 +495,9 @@ def test_launch_row_hook_preserves_boot_helper_and_does_not_mutate_inputs():
 async def test_defined_tags_override_after_save_reload_and_launch(repository, source, name):
     tags = {"Finance.Group": {"CostCenter": "Lab", "orb_launch_id": "foreign-marker"}}
     options = {name: tags} if source == "top" else {source: {name: tags}}
-    saved, loaded = await repository(options, default_tags={"Lower": {"Key": "default"}})
+    saved, loaded = await repository(
+        options, extra_defaults={"defined_tags": {"Lower": {"Key": "default"}}}
+    )
     assert saved["provider_config"]["defined_tags"] == tags
     assert loaded["provider_config"]["defined_tags"] == tags
     runner = LaunchCLI()
@@ -507,7 +513,7 @@ async def test_defined_tags_override_after_save_reload_and_launch(repository, so
 @pytest.mark.parametrize("default", [None, {"Finance": {"Team": "Lab"}}])
 @pytest.mark.asyncio
 async def test_unset_defined_tags_inherit_or_are_omitted(repository, unset, default):
-    _, loaded = await repository({"defined_tags": unset}, default_tags=default)
+    _, loaded = await repository({"defined_tags": unset}, extra_defaults={"defined_tags": default})
     runner = LaunchCLI()
     result = await launch(loaded, runner, count=1)
     assert result.success, result.error_message
@@ -538,3 +544,25 @@ async def test_rejected_defined_tags_fail_without_an_untagged_retry(repository, 
     assert code in result.error_message
     assert len(runner.bodies) == 1
     assert runner.bodies[0]["definedTags"] == tags
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reservation", ["reservation-a", ""])
+async def test_saved_placement_overrides_defaults(repository, reservation):
+    from orb.providers.oci.mapping import OCITemplateMapper
+
+    saved, resolved = await repository(
+        {
+            "provider_config": {
+                "faultDomain": "FAULT-DOMAIN-2",
+                "capacityReservationId": reservation,
+            }
+        },
+        capacity_type="ondemand",
+        extra_defaults={"fault_domain": "FAULT-DOMAIN-1", "capacity_reservation_id": "lower"},
+    )
+    assert saved["provider_config"]["capacity_reservation_id"] == reservation
+    payload = OCITemplateMapper.build_launch_payload(resolved, "worker")
+    assert payload["capacity_reservation_id"] == reservation
+    assert payload["fault_domain"] == "FAULT-DOMAIN-2"
+    assert payload["boot_volume_vpus_per_gb"] == 120

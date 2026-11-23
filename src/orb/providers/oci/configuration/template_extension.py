@@ -11,15 +11,16 @@ from orb.providers.oci.configuration.boot_volume import (
 )
 from orb.providers.oci.configuration.defined_tags import DefinedTags
 from orb.providers.oci.configuration.instance_options import OCIInstanceOptions
-from orb.providers.oci.configuration.launch_options import authored_launch_option
+from orb.providers.oci.configuration.launch_options import authored_launch_option, placement_options
 
 
 def normalize_template_options(data: dict[str, Any]) -> dict[str, Any]:
+    """Resolve authored tags and placement before flat defaults are applied."""
     result = normalize_boot_volume_performance_alias(data)
     tags = authored_launch_option(data, "defined_tags", "definedTags")
     if tags is not None:
         result["defined_tags"] = tags
-    return result
+    return {**result, **placement_options(data)}
 
 
 class OCITemplateExtensionConfig(ProviderTemplateExtensionBase):
@@ -30,6 +31,8 @@ class OCITemplateExtensionConfig(ProviderTemplateExtensionBase):
     defined_tags: DefinedTags | None = Field(
         default=None, validation_alias=AliasChoices("defined_tags", "definedTags")
     )
+    fault_domain: str | None = None
+    capacity_reservation_id: str | None = None
     agent_config: dict[str, Any] | None = None
     instance_options: OCIInstanceOptions | None = None
     shape: str | None = None
@@ -52,6 +55,7 @@ class OCITemplateExtensionConfig(ProviderTemplateExtensionBase):
     @model_validator(mode="before")
     @classmethod
     def normalize_options(cls, data: Any) -> Any:
+        """Accept OCI launch option aliases in provider configuration."""
         if isinstance(data, dict):
             return normalize_template_options(data)
         return data
