@@ -18,6 +18,8 @@ on:
       - 'src/orb/api/server.py'           # inline /health,/metrics,/info operations + router registration
       - 'src/orb/api/dependencies.py'     # response-model deps wired into routes
       - 'dev-tools/release/export_openapi_spec.sh'  # the exporter itself
+      - 'dev-tools/ci/check_csharp_lock*.sh'  # the C# lock guard
+      - 'makefiles/sdk.mk'
   # No paths filter on pull_request: SDK CI Passed is becoming a required
   # status check, so it must report (even if skipped) on every PR, including
   # docs-only ones. The `changes` job below detects whether the paths that
@@ -87,6 +89,8 @@ jobs:
               - 'src/orb/api/server.py'
               - 'src/orb/api/dependencies.py'
               - 'dev-tools/release/export_openapi_spec.sh'
+              - 'dev-tools/ci/check_csharp_lock*.sh'
+              - 'makefiles/sdk.mk'
 
   # ---------------------------------------------------------------------------
   # Static spec-conformance: asserts sdk/parity/scenario.json matches the
@@ -286,7 +290,7 @@ jobs:
       # -----------------------------------------------------------------------
       - name: Set up Java (Corretto 17) — SDK build + openapi-generator
         if: matrix.lang == 'java' || matrix.lang == 'kotlin'
-        uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78  # v6.2.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6.3.0
         with:
           java-version: '17'
           distribution: 'corretto'
@@ -294,7 +298,7 @@ jobs:
 
       - name: Set up Java (Corretto 17) — openapi-generator only
         if: matrix.lang != 'java' && matrix.lang != 'kotlin'
-        uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78  # v6.2.0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6.3.0
         with:
           java-version: '17'
           distribution: 'corretto'
@@ -310,7 +314,7 @@ jobs:
 
       - name: Set up Go
         if: matrix.lang == 'go'
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e  # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
         with:
           go-version-file: go.mod
 
@@ -378,6 +382,14 @@ jobs:
       # -----------------------------------------------------------------------
       - name: Generate + build SDK (make ${{ matrix.check-drift-target }})
         run: make ${{ matrix.check-drift-target }}
+
+      # The drift target above runs the lock guard on the real restore. This
+      # proves the guard itself: it must accept the committed lock, one without
+      # (or with) the generated project entry, and reject a changed contentHash,
+      # resolved version or missing package.
+      - name: Prove the C# lock guard rejects tampering
+        if: matrix.lang == 'dotnet'
+        run: dev-tools/ci/check_csharp_lock_selftest.sh
 
       # -----------------------------------------------------------------------
       # Unit tests
@@ -561,7 +573,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e  # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
         with:
           go-version-file: sdk/go/go.mod
 

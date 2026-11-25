@@ -21,11 +21,14 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <Optimize>false</Optimize>
-    <!-- Pin the resolved package graph in packages.lock.json. CI restores in
-         locked mode, so a change to the graph fails the build until the lock
-         file is regenerated (dotnet restore with the use-lock-file switch). -->
+    <!-- Pin the resolved package graph in packages.lock.json. Restore does not use
+         locked mode: the lock lists the generated project reference, which is not
+         in git, so a lock written without it (a clean checkout, as Dependabot
+         uses) must restore too. The external packages, versions and hashes are
+         checked instead by dev-tools/ci/check_csharp_lock.sh (make
+         sdk-csharp-check-lock). A local restore re-adds the generated project's
+         "Project" entry to the lock; that is expected. -->
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
-    <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
     <!-- The generated model assembly (OpenResourceBroker.Sdk) is not published to
          NuGet on its own — it is an implementation detail produced on build from
          the OpenAPI spec.  Embed its DLL directly into THIS package's lib/ folder
@@ -42,9 +45,9 @@
   <ItemGroup>
     <!-- AWS SigV4: canonical request built from HttpRequestMessage; signing delegated to
          Amazon.Runtime.Internal.Auth.AWS4Signer.ComputeSignature (AWSSDK.Core native) -->
-    <PackageReference Include="AWSSDK.Core" Version="4.0.102.16" />
+    <PackageReference Include="AWSSDK.Core" Version="4.1.1" />
     <!-- JSON serialization -->
-    <PackageReference Include="System.Text.Json" Version="10.0.14" />
+    <PackageReference Include="System.Text.Json" Version="10.0.15" />
   </ItemGroup>
 
   <ItemGroup>

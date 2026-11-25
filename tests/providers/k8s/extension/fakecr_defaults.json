@@ -1,0 +1,19 @@
+{
+  "provider": {
+    "provider_defaults": {
+      "fakecr": {
+        "handlers": {
+          "Widget": {
+            "handler_class": "FakeCrHandler",
+            "supports_spot": false,
+            "supports_ondemand": true
+          }
+        },
+        "template_defaults": {
+          "provider_api": "Widget",
+          "machine_image": "widget:1"
+        }
+      }
+    }
+  }
+}
