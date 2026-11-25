@@ -31,7 +31,7 @@ IMDS = "areLegacyImdsEndpointsDisabled"
 
 
 @pytest.fixture
-def repository(tmp_path, monkeypatch):
+def template_store(tmp_path, monkeypatch):
     monkeypatch.setenv("ORB_CONFIG_DIR", str(tmp_path))
     logger = MagicMock()
     extensions = TemplateExtensionRegistryAdapter()
@@ -43,9 +43,7 @@ def repository(tmp_path, monkeypatch):
     registry = ProviderRegistry()
     plugin.register_provider(registry, logger)
 
-    async def save_reload(
-        options, *, imds_default=True, public_ip=False, capacity_type="preemptible"
-    ):
+    def open_store(*, imds_default=True, public_ip=False, capacity_type="preemptible"):
         config = ConfigurationManager(
             config_dict={
                 "provider": {
@@ -86,6 +84,22 @@ def repository(tmp_path, monkeypatch):
             template_defaults_service=defaults,
             template_factory=factory,
         )
+        return manager, Path(scheduler.get_template_paths()[0])
+
+    yield factory, open_store
+    OCIPlugin.reset_for_testing()
+
+
+@pytest.fixture
+def repository(template_store):
+    factory, open_store = template_store
+
+    async def save_reload(
+        options, *, imds_default=True, public_ip=False, capacity_type="preemptible"
+    ):
+        manager, saved_path = open_store(
+            imds_default=imds_default, public_ip=public_ip, capacity_type=capacity_type
+        )
         authored = {
             "template_id": "combined-controls",
             "provider_type": "oci",
@@ -109,7 +123,6 @@ def repository(tmp_path, monkeypatch):
         model = factory.create_template(authored)
         dto = TemplateDTOFactory().from_domain(model)
         await manager.save_template(dto)
-        saved_path = Path(scheduler.get_template_paths()[0])
         saved = json.loads(saved_path.read_text(encoding="utf-8"))["templates"][0]
         assert "instance_options" not in saved
         assert saved["provider_config"]["boot_volume_vpus_per_gb"] == 120
@@ -118,20 +131,20 @@ def repository(tmp_path, monkeypatch):
         assert authored == original
         return saved, loaded[0].to_dict()
 
-    yield save_reload
-    OCIPlugin.reset_for_testing()
+    return save_reload
 
 
 class LaunchCLI:
     """Exercise CLI encoding and parse request files while they still exist."""
 
-    def __init__(self, *, capacity_failure=False, malformed=False):
+    def __init__(self, *, capacity_failure=False, malformed=False, prohibit_public_ip=False):
         self.calls = []
         self.bodies = []
         self.paths = []
         self.tokens = []
         self.capacity_failure = capacity_failure
         self.malformed = malformed
+        self.prohibit_public_ip = prohibit_public_ip
 
     def __call__(self, cmd, **kwargs):
         self.calls.append(cmd[1:])
@@ -159,6 +172,7 @@ class LaunchCLI:
             result = {
                 "data": {
                     "id": "subnet",
+                    "prohibit-public-ip-on-vnic": self.prohibit_public_ip,
                     "lifecycle-state": "AVAILABLE",
                     "availability-domain": None,
                 }
@@ -281,6 +295,21 @@ async def test_capacity_fallback_retains_all_saved_launch_controls(repository, i
 
 
 @pytest.mark.asyncio
+async def test_prohibited_public_ip_stops_batch_before_launch(repository):
+    _, loaded = await repository({}, public_ip=True)
+    runner = LaunchCLI(prohibit_public_ip=True)
+
+    result = await launch(loaded, runner)
+
+    assert result.error_code == "OCI_PREFLIGHT_REJECTED"
+    assert [call[:3] for call in runner.calls] == [
+        ["compute", "image", "get"],
+        ["network", "subnet", "get"],
+    ]
+    assert not runner.bodies
+
+
+@pytest.mark.asyncio
 async def test_malformed_preflight_with_saved_controls_never_posts_or_falls_back(repository):
     _, loaded = await repository({"instance_options": {IMDS: False}})
     runner = LaunchCLI(capacity_failure=True, malformed=True)
@@ -325,6 +354,31 @@ async def test_saved_capacity_overrides_opposite_default_with_unset_imds(
     assert result.success, result.error_message
     assert_launch_controls(runner.bodies[0], imds=True, public_ip=False)
     assert ("preemptibleInstanceConfig" in runner.bodies[0]) is (capacity_type == "preemptible")
+
+
+@pytest.mark.asyncio
+async def test_pre_upgrade_template_loads_saved_capacity_before_flat_default(template_store):
+    _, open_store = template_store
+    manager, saved_path = open_store()
+    # Seed the old on-disk provider_config directly, bypassing the current save path.
+    row = {
+        "template_id": "existing-worker",
+        "provider_type": "oci",
+        "provider_name": "oci-test",
+        "image_id": "image",
+        "machine_types": {SHAPE: 1},
+        "subnet_ids": ["subnet"],
+        "provider_config": {"compartment_id": "compartment", "capacity_type": "preemptible"},
+    }
+    saved_path.parent.mkdir(parents=True, exist_ok=True)
+    saved_path.write_text(json.dumps({"templates": [row]}), encoding="utf-8")
+
+    [loaded] = await manager.load_templates(force_refresh=True)
+    runner = LaunchCLI()
+    result = await launch(loaded.to_dict(), runner, count=1)
+
+    assert result.success, result.error_message
+    assert "preemptibleInstanceConfig" in runner.bodies[0]
 
 
 @pytest.mark.parametrize("field", ["capacity_type", "capacityType"])

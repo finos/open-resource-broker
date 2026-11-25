@@ -124,7 +124,7 @@ def test_extension_defaults_preserve_alias_and_omit_unset(field):
 @pytest.mark.parametrize("override_field", FIELDS)
 @pytest.mark.parametrize("saved", [False, True])
 def test_provider_defaults_and_template_override_reach_launch(
-    tmp_path, oci_plugin, template, field, override, override_field, saved
+    *, tmp_path, oci_plugin, template, field, override, override_field, saved
 ):
     config_file = tmp_path / "config.json"
     config_file.write_text(
@@ -309,7 +309,7 @@ def _assert_authored_precedence_round_trips(tmp_path, config_file, template, opt
     ],
 )
 def test_authored_source_order_survives_defaults_and_saved_reload(
-    tmp_path, flat_performance_defaults, oci_plugin, template, field, sources, expected
+    *, tmp_path, flat_performance_defaults, oci_plugin, template, field, sources, expected
 ):
     options = {}
     for source, value in sources.items():
@@ -359,7 +359,7 @@ def test_authored_source_order_survives_defaults_and_saved_reload(
     ],
 )
 def test_cross_alias_order_matches_existing_mapper_contract(
-    tmp_path, flat_performance_defaults, oci_plugin, template, options, expected
+    *, tmp_path, flat_performance_defaults, oci_plugin, template, options, expected
 ):
     _assert_authored_precedence_round_trips(
         tmp_path, flat_performance_defaults, template, options, expected

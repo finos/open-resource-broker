@@ -105,7 +105,7 @@ def test_non_boolean_public_ip_is_rejected_by_models_and_raw_mapper(template, va
     [(True, None, True), (False, None, False), (True, False, False), (False, True, True)],
 )
 def test_provider_defaults_and_top_level_overrides_survive_saving_and_reloading(
-    tmp_path, oci_plugin, template, default, override, expected
+    *, tmp_path, oci_plugin, template, default, override, expected
 ):
     config_file = tmp_path / "config.json"
     config_file.write_text(
