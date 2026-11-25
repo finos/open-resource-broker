@@ -154,6 +154,10 @@ access. See Oracle's [Deny policy documentation](https://docs.oracle.com/en-us/i
 
 ### Public-IP assignment
 
+Before upgrading, check existing templates and provider defaults for
+`public_ip_assignment`. Earlier releases ignored this setting. An existing
+`true` now requests a public IPv4 address for each new worker.
+
 Set `"public_ip_assignment": false` on a template to request a worker without a public
 IPv4 address, including in a public subnet. Set it to `true` only when the chosen
 subnet permits public addresses. The value must be a JSON boolean; strings such
@@ -163,8 +167,9 @@ during an on-demand capacity fallback and does not change the subnet or NSGs.
 If no value is supplied through the template or provider defaults, ORB omits
 `createVnicDetails.assignPublicIp`. OCI then assigns a public address in a public
 subnet and none in a private subnet. OCI rejects `true` when the subnet's
-`prohibitPublicIpOnVnic` setting is enabled. This handler relies on that launch
-validation; it does not read the subnet to validate this setting beforehand.
+`prohibitPublicIpOnVnic` setting is enabled. With launch preflight enabled, ORB checks this policy
+during its existing subnet read and rejects the request before launching any
+workers. If the policy cannot be read, preflight reports it as unavailable.
 See Oracle's [CreateVnicDetails reference](https://docs.oracle.com/en-us/iaas/tools/python/latest/api/core/models/oci.core.models.CreateVnicDetails.html#oci.core.models.CreateVnicDetails.assign_public_ip).
 
 This uses ORB's existing top-level `public_ip_assignment` field. It can also be

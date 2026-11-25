@@ -200,6 +200,14 @@ class OCILaunchPreflight:
         if subnet.get("id") != subnet_id:
             raise OCIPreflightError("OCI subnet identity is unverified", unavailable=True)
         self._ready(subnet, "subnet")
+        if payload["create_vnic_details"].get("assign_public_ip") is True:
+            prohibited = subnet.get("prohibit-public-ip-on-vnic")
+            if not isinstance(prohibited, bool):
+                raise OCIPreflightError(
+                    "OCI subnet public IP policy is unreadable", unavailable=True
+                )
+            if prohibited:
+                raise OCIPreflightError("OCI subnet does not permit public IP assignment")
         ad = self._availability_domain(payload, subnet)
         shapes = self._read(
             [

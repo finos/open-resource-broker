@@ -4,6 +4,8 @@ from typing import Annotated, Any
 
 from pydantic import AfterValidator, StrictInt, TypeAdapter
 
+from orb.providers.oci.configuration.launch_options import authored_launch_option
+
 
 def _supported_vpus(value: int) -> int:
     # InstanceSourceViaImageDetails documents 10, 20, and the range 30-120.
@@ -23,19 +25,7 @@ def validate_boot_volume_vpus_per_gb(value: Any) -> int | None:
 
 def select_boot_volume_performance(data: dict[str, Any]) -> Any:
     """Match the mapper's authored source/key precedence for only this option."""
-    provider_config = data.get("provider_config")
-    configuration = data.get("configuration")
-    metadata = data.get("metadata")
-    combined = {
-        **(provider_config if isinstance(provider_config, dict) else {}),
-        **(configuration if isinstance(configuration, dict) else {}),
-    }
-    sources = (data, combined, metadata if isinstance(metadata, dict) else {})
-    for source in sources:
-        for name in ("boot_volume_vpus_per_gb", "bootVolumeVpusPerGB"):
-            if source.get(name) is not None:
-                return source[name]
-    return None
+    return authored_launch_option(data, "boot_volume_vpus_per_gb", "bootVolumeVpusPerGB")
 
 
 def normalize_boot_volume_performance_alias(data: dict[str, Any]) -> dict[str, Any]:

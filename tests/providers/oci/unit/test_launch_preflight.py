@@ -102,6 +102,25 @@ def test_unverified_resource_identity_is_unavailable(payload, responses, command
     assert_preflight_error(payload, responses, "OCI_PREFLIGHT_UNAVAILABLE")
 
 
+@pytest.mark.parametrize("prohibited", [None, "false", True])
+def test_explicit_public_ip_requires_a_permitting_subnet(payload, responses, prohibited):
+    payload["create_vnic_details"]["assign_public_ip"] = True
+    if prohibited is not None:
+        responses[SUBNET_GET]["data"]["prohibit-public-ip-on-vnic"] = prohibited
+    code = "OCI_PREFLIGHT_REJECTED" if prohibited is True else "OCI_PREFLIGHT_UNAVAILABLE"
+    error, runner = assert_preflight_error(payload, responses, code)
+    assert "public IP" in str(error)
+    assert [tuple(args[:3]) for args in runner.calls] == [IMAGE_GET, SUBNET_GET]
+
+
+@pytest.mark.parametrize(("requested", "prohibited"), [(True, False), (False, True), (None, True)])
+def test_allowed_public_ip_combinations_pass(payload, responses, requested, prohibited):
+    if requested is not None:
+        payload["create_vnic_details"]["assign_public_ip"] = requested
+    responses[SUBNET_GET]["data"]["prohibit-public-ip-on-vnic"] = prohibited
+    assert OCILaunchPreflight(ReadOnlyOCI(responses)).validate(payload) == AD
+
+
 def test_missing_subnet_ad_metadata_is_unavailable(payload, responses):
     del responses[SUBNET_GET]["data"]["availability-domain"]
     assert_preflight_error(payload, responses, "OCI_PREFLIGHT_UNAVAILABLE")
