@@ -20,6 +20,7 @@ duplicated here.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from typing import Any, Optional
 
 from orb.domain.base.ports.configuration_port import ConfigurationPort
@@ -29,15 +30,7 @@ from orb.domain.template.template_aggregate import Template
 from orb.infrastructure.template.configuration_manager import TemplateConfigurationManager
 from orb.infrastructure.template.dtos import TemplateDTO
 from orb.providers.k8s.infrastructure.k8s_client import K8sClient
-
-# Kubernetes resource-API names recognised by the v1 provider.  Templates
-# carrying an unknown ``provider_api`` value are rejected during validation.
-_SUPPORTED_PROVIDER_APIS: list[str] = [
-    "Pod",
-    "Deployment",
-    "StatefulSet",
-    "Job",
-]
+from orb.providers.k8s.value_objects import K8S_PROVIDER_APIS
 
 # DNS-1123 label / subdomain pattern used for namespace / runtime-class
 # validation.  Matches the kube-API restrictions in core/v1.
@@ -103,10 +96,14 @@ class K8sTemplateAdapter(TemplateAdapterPort):
         template_config_manager: TemplateConfigurationManager,
         kubernetes_client: K8sClient,
         logger: LoggingPort,
+        *,
+        supported_apis: Iterable[str] = K8S_PROVIDER_APIS,
     ) -> None:
         self._template_config_manager = template_config_manager
         self._kubernetes_client = kubernetes_client
         self._logger = logger
+        # Templates carrying a provider_api outside this list are rejected.
+        self._supported_apis: tuple[str, ...] = tuple(supported_apis)
 
     # ------------------------------------------------------------------
     # Domain-level template operations
@@ -238,8 +235,8 @@ class K8sTemplateAdapter(TemplateAdapterPort):
         await self._template_config_manager.delete_template(template_id)
 
     def get_supported_provider_apis(self) -> list[str]:
-        """Return the static list of kubernetes resource APIs supported by v1."""
-        return list(_SUPPORTED_PROVIDER_APIS)
+        """Return the provider APIs this adapter accepts."""
+        return list(self._supported_apis)
 
     def get_adapter_info(self) -> dict[str, Any]:
         """Return metadata describing this adapter for diagnostic purposes."""
@@ -271,10 +268,10 @@ class K8sTemplateAdapter(TemplateAdapterPort):
         provider_api = template.provider_api
         if provider_api is None:
             return []
-        if provider_api not in _SUPPORTED_PROVIDER_APIS:
+        if provider_api not in self._supported_apis:
             return [
                 f"Unsupported kubernetes provider_api: {provider_api!r}. "
-                f"Must be one of {_SUPPORTED_PROVIDER_APIS}."
+                f"Must be one of {list(self._supported_apis)}."
             ]
         return []
 

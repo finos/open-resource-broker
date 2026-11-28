@@ -29,4 +29,11 @@ class KubernetesProviderApi(str, Enum):
     JOB = "Job"
 
 
-__all__: list[str] = ["KubernetesProviderApi"]
+#: The provider APIs the Kubernetes provider supports, in declaration order.
+#: The single source for every check of ``provider_api`` in this provider; a
+#: provider type built on it declares its own list (see
+#: :meth:`K8sProviderStrategy.get_supported_apis`).
+K8S_PROVIDER_APIS: tuple[str, ...] = tuple(api.value for api in KubernetesProviderApi)
+
+
+__all__: list[str] = ["K8S_PROVIDER_APIS", "KubernetesProviderApi"]

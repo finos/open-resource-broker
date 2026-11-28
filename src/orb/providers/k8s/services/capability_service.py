@@ -18,11 +18,12 @@ The strategy delegates all of these via ``self._capability_service`` so the
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any, Optional
 
 from orb.domain.base.ports import LoggingPort
 from orb.providers.base.strategy import ProviderCapabilities, ProviderOperationType
-from orb.providers.k8s.value_objects import KubernetesProviderApi
+from orb.providers.k8s.value_objects import K8S_PROVIDER_APIS
 
 if TYPE_CHECKING:  # pragma: no cover
     from orb.providers.k8s.configuration.config import K8sProviderConfig
@@ -30,8 +31,6 @@ if TYPE_CHECKING:  # pragma: no cover
 # Sentinel value used when the user selects the in-cluster ServiceAccount
 # credential source.
 _IN_CLUSTER_SENTINEL = "in_cluster"
-
-_SUPPORTED_APIS: tuple[str, ...] = tuple(api.value for api in KubernetesProviderApi)
 
 
 def _normalise_sentinel(value: str) -> str:
@@ -49,12 +48,15 @@ class K8sCapabilityService:
         *,
         provider_type: str = "k8s",
         orphan_gc_available: bool = True,
+        supported_apis: Iterable[str] = K8S_PROVIDER_APIS,
     ) -> None:
         self._logger = logger
         self._config = config
         self._provider_type = provider_type
         # False when the provider type does not run the orphan GC at all.
         self._orphan_gc_available = orphan_gc_available
+        # The provider APIs reported in the capability surface.
+        self._supported_apis: tuple[str, ...] = tuple(supported_apis)
 
     # ------------------------------------------------------------------
     # Capabilities
@@ -110,7 +112,7 @@ class K8sCapabilityService:
                 ProviderOperationType.START_INSTANCES,
                 ProviderOperationType.STOP_INSTANCES,
             ],
-            supported_apis=list(_SUPPORTED_APIS),
+            supported_apis=list(self._supported_apis),
             features={
                 "selective_termination": False,
                 "selective_termination_by_api": {
@@ -173,8 +175,12 @@ class K8sCapabilityService:
 
     @staticmethod
     def get_supported_apis() -> list[str]:
-        """Return the list of supported provider API values."""
-        return list(_SUPPORTED_APIS)
+        """Return the Kubernetes provider's own provider APIs.
+
+        A provider type built on the Kubernetes provider reports its APIs
+        through :meth:`K8sProviderStrategy.get_supported_apis` instead.
+        """
+        return list(K8S_PROVIDER_APIS)
 
     # ------------------------------------------------------------------
     # Region helpers (Kubernetes has no regions)
