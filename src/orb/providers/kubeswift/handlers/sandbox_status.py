@@ -43,15 +43,15 @@ def sandbox_machine_status(
     deleted when the machine is returned, not here).
     """
     status = obj.get("status") or {}
-    phase = status.get("phase") or "Pending"
+    sandbox_phase = status.get("phase") or "Pending"
     message = status.get("message") or None
 
     if (obj.get("metadata") or {}).get("deletionTimestamp"):
         return "shutting-down", message
     starting: Optional[tuple[str, Optional[str]]] = None
-    if phase in ("Pending", "Materializing"):
+    if sandbox_phase in ("Pending", "Materializing"):
         starting = ("pending", message)
-    elif phase == "Running":
+    elif sandbox_phase == "Running":
         condition = _condition(obj, GUEST_RUNNING)
         if condition and condition.get("status") == "True":
             return "running", None
@@ -61,16 +61,16 @@ def sandbox_machine_status(
         if start_timeout_seconds and age is not None and age > start_timeout_seconds:
             detail = f": {starting[1]}" if starting[1] else ""
             return "failed", (
-                f"SwiftSandbox not running after {start_timeout_seconds}s (phase {phase}){detail}"
+                f"SwiftSandbox not running after {start_timeout_seconds}s (phase {sandbox_phase}){detail}"
             )
         return starting
-    if phase == "Exporting":
+    if sandbox_phase == "Exporting":
         return "shutting-down", message
-    if phase == "Completed":
+    if sandbox_phase == "Completed":
         return "terminated", message
-    if phase == "Failed":
+    if sandbox_phase == "Failed":
         return "failed", message
-    return "unknown", f"unrecognised SwiftSandbox phase {phase!r}"
+    return "unknown", f"unrecognised SwiftSandbox phase {sandbox_phase!r}"
 
 
 def reportable_ip(obj: dict[str, Any]) -> Optional[str]:

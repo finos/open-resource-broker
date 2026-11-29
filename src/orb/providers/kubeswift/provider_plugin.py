@@ -19,6 +19,7 @@ class KubeSwiftPlugin(ProviderPlugin):
     provider_name = PROVIDER_TYPE
 
     def strategy_factory(self) -> Any:
+        """Build strategies with the KubeSwift strategy and config classes."""
         from orb.providers.k8s.registration import create_k8s_strategy
         from orb.providers.kubeswift.configuration.config import KubeSwiftProviderConfig
         from orb.providers.kubeswift.strategy.kubeswift_strategy import KubeSwiftStrategy
@@ -30,11 +31,13 @@ class KubeSwiftPlugin(ProviderPlugin):
         )
 
     def config_factory(self) -> Any:
+        """Return the config factory."""
         from orb.providers.kubeswift.registration import create_kubeswift_config
 
         return create_kubeswift_config
 
     def validator_factory(self) -> Optional[Any]:
+        """Return the template validator factory."""
         from orb.providers.kubeswift.validation.template_validator import (
             create_kubeswift_validator,
         )
@@ -42,6 +45,7 @@ class KubeSwiftPlugin(ProviderPlugin):
         return create_kubeswift_validator
 
     def strategy_class(self) -> Optional[type]:
+        """Return :class:`KubeSwiftStrategy`."""
         try:
             from orb.providers.kubeswift.strategy.kubeswift_strategy import KubeSwiftStrategy
 
@@ -50,12 +54,15 @@ class KubeSwiftPlugin(ProviderPlugin):
             return None
 
     def default_api(self) -> Optional[str]:
+        """Return the provider API used when a request names none."""
         return "KubeSwiftSandbox"
 
     def display_name(self) -> Optional[str]:
+        """Return the name shown in the CLI and UI."""
         return "KubeSwift"
 
     def provider_settings_class(self) -> Optional[type]:
+        """Return :class:`KubeSwiftProviderConfig`."""
         try:
             from orb.providers.kubeswift.configuration.config import KubeSwiftProviderConfig
 
@@ -64,6 +71,7 @@ class KubeSwiftPlugin(ProviderPlugin):
             return None
 
     def template_dto_config(self) -> Any:
+        """Return the ``TemplateDTO`` extension for KubeSwift fields."""
         try:
             from orb.providers.kubeswift.domain.template.kubeswift_template_dto_config import (
                 KubeSwiftTemplateDTOConfig,
@@ -74,6 +82,7 @@ class KubeSwiftPlugin(ProviderPlugin):
             return None
 
     def template_class(self) -> Optional[type]:
+        """Return :class:`KubeSwiftTemplate`."""
         try:
             from orb.providers.kubeswift.domain.template.kubeswift_template import (
                 KubeSwiftTemplate,
@@ -84,11 +93,13 @@ class KubeSwiftPlugin(ProviderPlugin):
             return None
 
     def cli_spec(self) -> Any:
+        """Return the CLI spec for ``orb providers add`` / ``update``."""
         from orb.providers.kubeswift.cli.kubeswift_cli_spec import KubeSwiftCLISpec
 
         return KubeSwiftCLISpec()
 
     def field_mapping(self) -> Any:
+        """Return the HostFactory field mapping."""
         try:
             # The HostFactory field mapping is the Kubernetes provider's: the
             # generic template fields map the same way.
@@ -99,11 +110,13 @@ class KubeSwiftPlugin(ProviderPlugin):
             return None
 
     def defaults_loader(self) -> Any:
+        """Return the bundled defaults loader."""
         from orb.providers.kubeswift.defaults_loader import KubeSwiftDefaultsLoader
 
         return KubeSwiftDefaultsLoader()
 
     def template_example_generator(self, container: Any) -> Any:
+        """Return the example-template generator (examples come from the handler)."""
         try:
             from orb.providers.k8s.adapters.template_example_generator_adapter import (
                 KubernetesTemplateExampleGeneratorAdapter,

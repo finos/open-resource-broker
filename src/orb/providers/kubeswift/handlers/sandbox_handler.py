@@ -7,7 +7,7 @@ an OCI image booted as a microVM, either cold or checked out of a pre-booted
 * acquire creates one ``SwiftSandbox`` per machine, labelled with the
   provider's label prefix (``managed``, ``request-id``, ``machine-id``,
   ``orb-instance``);
-* status lists them by request id and maps phase and the ``GuestRunning``
+* status lists them by request id and maps ``status.phase`` plus the ``GuestRunning``
   condition to ORB machine status; one still starting after
   ``pod_timeout_seconds`` is ``failed``;
 * return reads the sandboxes themselves (their launcher pods carry no ORB
@@ -233,6 +233,7 @@ class KubeSwiftSandboxHandler(K8sHandlerBase):
         )
 
     def check_hosts_status(self, request: Request) -> CheckHostsStatusResult:
+        """List the request's sandboxes and summarise them into a fulfilment verdict."""
         namespace = self._resolve_request_namespace(request)
         objects = self._list(namespace, self.build_label_selector(request))
         instances = [self.instance_dict(obj) for obj in objects]
@@ -331,6 +332,7 @@ class KubeSwiftSandboxHandler(K8sHandlerBase):
 
     @classmethod
     def get_example_templates(cls) -> list[Template]:
+        """Return a pooled and a cold-boot example template."""
         loop = ["/bin/sh", "-c", "while true; do sleep 30; done"]
         return [
             KubeSwiftTemplate(
