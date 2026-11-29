@@ -32,7 +32,7 @@ class KubeSwiftPlugin(ProviderPlugin):
 
     def config_factory(self) -> Any:
         """Return the config factory."""
-        from orb.providers.kubeswift.registration import create_kubeswift_config
+        from orb.providers.kubeswift.configuration.config import create_kubeswift_config
 
         return create_kubeswift_config
 

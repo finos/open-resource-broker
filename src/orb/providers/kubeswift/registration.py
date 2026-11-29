@@ -9,17 +9,10 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
+from orb.providers.kubeswift.configuration.config import create_kubeswift_config
 from orb.providers.kubeswift.provider_plugin import PROVIDER_TYPE, KubeSwiftPlugin
 
 _plugin = KubeSwiftPlugin()
-
-
-def create_kubeswift_config(data: Any) -> Any:
-    """Build a :class:`KubeSwiftProviderConfig` from a dict or ``ProviderInstanceConfig``."""
-    from orb.providers.base.config_input import provider_config_mapping
-    from orb.providers.kubeswift.configuration.config import KubeSwiftProviderConfig
-
-    return KubeSwiftProviderConfig(**provider_config_mapping(data))
 
 
 def register_kubeswift_provider(

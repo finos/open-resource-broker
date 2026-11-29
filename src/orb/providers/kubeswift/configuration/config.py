@@ -7,6 +7,8 @@ the Kubernetes provider's labels when both run against one cluster.
 
 from __future__ import annotations
 
+from typing import Any
+
 from pydantic import Field
 from pydantic_settings import SettingsConfigDict
 
@@ -38,4 +40,16 @@ class KubeSwiftProviderConfig(K8sProviderConfig):
     )
 
 
-__all__ = ["DEFAULT_LABEL_PREFIX", "PROVIDER_TYPE", "KubeSwiftProviderConfig"]
+def create_kubeswift_config(data: Any) -> KubeSwiftProviderConfig:
+    """Build a :class:`KubeSwiftProviderConfig` from a dict or ``ProviderInstanceConfig``."""
+    from orb.providers.base.config_input import provider_config_mapping
+
+    return KubeSwiftProviderConfig(**provider_config_mapping(data))
+
+
+__all__ = [
+    "DEFAULT_LABEL_PREFIX",
+    "PROVIDER_TYPE",
+    "KubeSwiftProviderConfig",
+    "create_kubeswift_config",
+]
