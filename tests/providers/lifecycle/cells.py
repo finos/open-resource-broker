@@ -90,5 +90,6 @@ EXEMPT: dict[tuple[str, str], str] = {
     ),
     ("azure", "*"): "provider not covered yet",
     ("gcp", "*"): "provider not covered yet",
+    ("kubeswift", "*"): "provider not covered yet; unit tests use a fake SwiftSandbox API",
     ("oci", "*"): "provider not covered yet; terminations are confirmed by an operator",
 }

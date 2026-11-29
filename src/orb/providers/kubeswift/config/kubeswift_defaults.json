@@ -1,0 +1,18 @@
+{
+  "provider": {
+    "provider_defaults": {
+      "kubeswift": {
+        "handlers": {
+          "KubeSwiftSandbox": {
+            "handler_class": "KubeSwiftSandboxHandler",
+            "supports_spot": false,
+            "supports_ondemand": true
+          }
+        },
+        "template_defaults": {
+          "provider_api": "KubeSwiftSandbox"
+        }
+      }
+    }
+  }
+}
