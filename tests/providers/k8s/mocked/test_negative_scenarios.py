@@ -217,6 +217,7 @@ async def test_orphan_gc_500_on_list_returns_empty_and_logs_warning() -> None:
     Graceful degradation: the GC skips the sweep and records the error in
     stats without propagating the exception to the caller.
     """
+    from orb.providers.k8s.reconciliation.custom_resources import PODS
     from orb.providers.k8s.reconciliation.orphan_gc import OrphanGarbageCollector
 
     core_v1 = MagicMock()
@@ -231,6 +232,7 @@ async def test_orphan_gc_500_on_list_returns_empty_and_logs_warning() -> None:
         config=_make_k8s_config(),
         logger=logger,
         known_request_ids=lambda: [],
+        kinds=(PODS,),
     )
 
     # run_once fans out per namespace via asyncio.gather; a 500 from the

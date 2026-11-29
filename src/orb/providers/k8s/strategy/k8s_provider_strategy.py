@@ -41,7 +41,7 @@ from orb.providers.k8s.configuration.config import K8sProviderConfig
 from orb.providers.k8s.domain.template.k8s_template_aggregate import K8sTemplate
 from orb.providers.k8s.infrastructure.handlers.base_handler import K8sHandlerBase
 from orb.providers.k8s.infrastructure.k8s_client import K8sClient
-from orb.providers.k8s.reconciliation.orphan_gc import OrphanGarbageCollector
+from orb.providers.k8s.reconciliation.orphan_gc import PODS, OrphanGarbageCollector, OrphanKind
 from orb.providers.k8s.reconciliation.startup_reconciler import (
     ReconciliationReport,
     StartupReconciler,
@@ -144,6 +144,8 @@ class K8sProviderStrategy(ProviderStrategy):
     _DAEMON_SERVICES: ClassVar[frozenset[str]] = frozenset(
         {"reconciler", "watch", "orphan_gc", "node_watcher", "events_watcher"}
     )
+    # Kinds the orphan GC sweeps: ``PODS`` and/or namespaced ``K8sCustomResource`` kinds.
+    _ORPHAN_GC_KINDS: ClassVar[tuple[OrphanKind, ...]] = (PODS,)
     # Kinds ``cancel_resource`` deletes by request-id label; ``None`` is the
     # four built-in workload kinds.
     _CANCEL_KINDS: ClassVar[Optional[Sequence[CancelKind]]] = None
@@ -280,6 +282,7 @@ class K8sProviderStrategy(ProviderStrategy):
             existing_request_ids=self._existing_request_ids_fn,
             startup_reconciler=startup_reconciler,
             orphan_gc=orphan_gc,
+            orphan_gc_kinds=self._ORPHAN_GC_KINDS,
         )
         # Node watcher + events watcher (+ their shared caches).  Tests
         # inject watchers/caches via constructor kwargs to avoid real

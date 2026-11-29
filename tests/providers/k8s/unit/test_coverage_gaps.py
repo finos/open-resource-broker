@@ -549,6 +549,7 @@ async def test_orphan_gc_404_on_delete_counts_as_deleted_not_failure() -> None:
     """
     from kubernetes.client.exceptions import ApiException
 
+    from orb.providers.k8s.reconciliation.custom_resources import PODS
     from orb.providers.k8s.reconciliation.orphan_gc import OrphanGarbageCollector
 
     def _pod_stub(*, name: str, request_id: str) -> SimpleNamespace:
@@ -584,6 +585,7 @@ async def test_orphan_gc_404_on_delete_counts_as_deleted_not_failure() -> None:
         logger=MagicMock(),
         known_request_ids=lambda: ["r-known"],
         interval_seconds=0.01,
+        kinds=(PODS,),
     )
 
     await gc.run_once()

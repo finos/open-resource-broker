@@ -199,7 +199,7 @@ async def test_orphan_gc_detects_orphan_pod(
     We verify the returned orphan list contains the expected pod name.
     """
     from orb.providers.k8s.configuration.config import K8sProviderConfig
-    from orb.providers.k8s.reconciliation.orphan_gc import OrphanGarbageCollector
+    from orb.providers.k8s.reconciliation.orphan_gc import PODS, OrphanGarbageCollector
 
     _register_pods_resource(kmock_k8s)
 
@@ -215,6 +215,7 @@ async def test_orphan_gc_detects_orphan_pod(
         logger=MagicMock(),
         known_request_ids=lambda: ["req-other"],
         interval_seconds=9999,
+        kinds=(PODS,),
     )
 
     orphans = await gc.run_once()
@@ -237,7 +238,7 @@ async def test_orphan_gc_deletes_orphan_via_kmock(
     from kmock import resource
 
     from orb.providers.k8s.configuration.config import K8sProviderConfig
-    from orb.providers.k8s.reconciliation.orphan_gc import OrphanGarbageCollector
+    from orb.providers.k8s.reconciliation.orphan_gc import PODS, OrphanGarbageCollector
 
     _register_pods_resource(kmock_k8s)
 
@@ -260,6 +261,7 @@ async def test_orphan_gc_deletes_orphan_via_kmock(
         logger=MagicMock(),
         known_request_ids=lambda: ["req-other"],
         interval_seconds=9999,
+        kinds=(PODS,),
     )
 
     orphans = await gc.run_once()
@@ -280,7 +282,7 @@ async def test_orphan_gc_skips_known_pod(
 ) -> None:
     """OrphanGC does not touch pods whose request-id is in the known set."""
     from orb.providers.k8s.configuration.config import K8sProviderConfig
-    from orb.providers.k8s.reconciliation.orphan_gc import OrphanGarbageCollector
+    from orb.providers.k8s.reconciliation.orphan_gc import PODS, OrphanGarbageCollector
 
     _register_pods_resource(kmock_k8s)
 
@@ -299,6 +301,7 @@ async def test_orphan_gc_skips_known_pod(
         logger=MagicMock(),
         known_request_ids=lambda: [known_id],
         interval_seconds=9999,
+        kinds=(PODS,),
     )
 
     orphans = await gc.run_once()

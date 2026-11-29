@@ -176,6 +176,7 @@ async def test_orphan_gc_deletes_orphan_after_grace_period(
     namespace as an orphan and deletes it, so it must not share a namespace
     with any concurrently-running live test.
     """
+    from orb.providers.k8s.reconciliation.custom_resources import PODS
     from orb.providers.k8s.reconciliation.orphan_gc import OrphanGarbageCollector
 
     namespace = k8s_isolated_namespace
@@ -198,6 +199,7 @@ async def test_orphan_gc_deletes_orphan_after_grace_period(
         logger=MagicMock(),
         known_request_ids=set,
         interval_seconds=_GC_FAST_INTERVAL,
+        kinds=(PODS,),
     )
 
     orphans = await gc.run_once()

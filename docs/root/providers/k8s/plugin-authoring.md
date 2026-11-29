@@ -440,6 +440,7 @@ defaults to the Kubernetes provider's own value.
 | `_HANDLER_CLASSES`, `_TEMPLATE_CLASS` | handler per `provider_api`, template class requests are upcast to |
 | `_CAPABILITY_SERVICE_CLASS` | override `_build_capabilities` to declare operations and APIs |
 | `_DAEMON_SERVICES` | which of `reconciler`, `watch`, `orphan_gc`, `node_watcher`, `events_watcher` run |
+| `_ORPHAN_GC_KINDS` | kinds the orphan GC sweeps: `PODS` and/or namespaced `K8sCustomResource` kinds |
 | `_CANCEL_KINDS` | `CancelKind(kind, list_names, delete)` entries `cancel_resource` covers |
 | `_RESOURCE_NAME_KEYS`, `_HEALTH_CHECK_NAME` | `provider_data` keys for controller names, health check name |
 
@@ -474,6 +475,36 @@ services (`reconciler`, `watch`, `node_watcher`, `events_watcher`) out of
 The type's template class sets `DEFAULT_PROVIDER_TYPE` (inherited from
 `K8sTemplate`, default `"k8s"`) to its own type name. A worked example lives in
 `tests/providers/k8s/extension/`.
+
+### Orphan cleanup for custom resources
+
+With `orphan_gc` in `_DAEMON_SERVICES` and `orphan_gc_enabled` on, the orphan
+garbage collector sweeps the kinds in `_ORPHAN_GC_KINDS` (default `(PODS,)`).
+A type that creates custom resources lists them, and leaves `PODS` out if it
+has no pod permissions:
+
+```python
+from orb.providers.k8s.reconciliation.custom_resources import K8sCustomResource
+
+
+class MyStrategy(K8sProviderStrategy):
+    _DAEMON_SERVICES = frozenset({"orphan_gc"})
+    _ORPHAN_GC_KINDS = (K8sCustomResource("example.io", "v1", "widgets"),)
+```
+
+Custom objects follow the pod rules: only objects labelled `managed=true`
+with this installation's `orb-instance` are listed; nothing is classified when
+`orb_instance_id` is unset or the request lookup is missing, fails or returns
+nothing; an orphan is deleted only with `auto_cleanup_orphans`, past
+`orphan_min_age_seconds`, after a storage re-check, and with a uid
+precondition so an object recreated under the same name is kept. Objects
+without a request-id label or already being deleted are never deleted.
+
+Only namespaced kinds are supported: an object without a namespace is never
+an orphan. Built-in API groups (core, `apps`, `batch`, `autoscaling`,
+`policy`, `extensions` and `*.k8s.io`) are refused. A kind whose CRD is not
+installed, or that the provider's role may not list, is skipped with one
+warning. The role needs `list` and `delete` on each kind.
 
 ## Failure semantics
 
