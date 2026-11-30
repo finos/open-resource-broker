@@ -6481,7 +6481,7 @@
 <li>Add a strategy class under <code>src/orb/infrastructure/scheduler/&lt;name&gt;/</code> that extends <code>BaseSchedulerStrategy</code>.</li>
 <li>Add a <code>create_&lt;name&gt;_strategy</code> factory, a <code>create_&lt;name&gt;_config</code> factory and a <code>register_&lt;name&gt;_scheduler</code> function to <code>registration.py</code>. Call the new function from <code>register_all_scheduler_types</code> and add it to the <code>registration_functions</code> map in <code>register_active_scheduler_only</code>.</li>
 <li>Add the name to the <code>Literal</code> of <code>SchedulerConfig.type</code> in <code>src/orb/config/schemas/scheduler_schema.py</code>. Without this, configuration validation rejects the name.</li>
-<li>Add the name to the <code>--scheduler</code> choices in <code>src/orb/cli/args.py</code>, to the <code>SCHEDULER_TYPE_*</code> constants in <code>src/orb/config/constants.py</code> and to <code>BUILT_IN_FORMATS</code> in <code>src/orb/api/documentation/openapi_config.py</code>.</li>
+<li>Add the name to the <code>--scheduler</code> choices in <code>src/orb/cli/parsers/parent_parsers.py</code> and <code>src/orb/cli/parsers/init.py</code>, to the <code>SCHEDULER_TYPE_*</code> constants in <code>src/orb/config/constants.py</code> and to <code>BUILT_IN_FORMATS</code> in <code>src/orb/api/documentation/openapi_config.py</code>.</li>
 <li>Add tests under <code>tests/unit/infrastructure/scheduler/</code> and update the user documentation.</li>
 </ol>
 <h2 id="selecting-a-scheduler">Selecting a scheduler<a class="headerlink" href="#selecting-a-scheduler" title="Permanent link">&para;</a></h2>

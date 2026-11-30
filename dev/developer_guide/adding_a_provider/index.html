@@ -6331,10 +6331,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#do-not-edit-cliargspy-for-provider-specific-flags" class="md-nav__link">
+  <a href="#do-not-edit-cliargspy-or-cliparsers-for-provider-specific-flags" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Do not edit cli/args.py for provider-specific flags
+        Do not edit cli/args.py or cli/parsers/ for provider-specific flags
       
     </span>
   </a>
@@ -6643,7 +6643,7 @@
 <hr />
 <h3 id="clispecregistry-providerclispecport">CLISpecRegistry + ProviderCLISpecPort<a class="headerlink" href="#clispecregistry-providerclispecport" title="Permanent link">&para;</a></h3>
 <p><strong>Location:</strong> <code>src/orb/infrastructure/registry/cli_spec_registry.py</code></p>
-<p><strong>What it does:</strong> Supplies provider-specific CLI argument definitions, input validation, extraction of provider configuration from parsed arguments, provider instance naming and display formatting. The contract is the <code>ProviderCLISpecPort</code> protocol in <code>src/orb/providers/base/provider_cli_spec_port.py</code>. The shared <code>cli/args.py</code> and <code>interface/init_command_handler.py</code> iterate over <code>CLISpecRegistry.all()</code> rather than hard-coding provider flags.</p>
+<p><strong>What it does:</strong> Supplies provider-specific CLI argument definitions, input validation, extraction of provider configuration from parsed arguments, provider instance naming and display formatting. The contract is the <code>ProviderCLISpecPort</code> protocol in <code>src/orb/providers/base/provider_cli_spec_port.py</code>. The shared <code>cli/parsers/</code> modules and <code>interface/init_command_handler.py</code> iterate over <code>CLISpecRegistry.all()</code> rather than hard-coding provider flags.</p>
 <p><strong>When to register:</strong> <code>ProviderPlugin.initialize_provider()</code> registers the instance returned by your <code>cli_spec()</code> accessor. This happens during the DI bootstrap phase, before any request is handled.</p>
 <p><strong>How to implement:</strong></p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">AzureCLISpec</span><span class="p">:</span>
@@ -6846,9 +6846,9 @@
 <hr />
 <h2 id="anti-patterns">Anti-patterns<a class="headerlink" href="#anti-patterns" title="Permanent link">&para;</a></h2>
 <p>The following patterns must not appear in new provider code. Each one creates a coupling that prevents new providers from being added without editing shared infrastructure.</p>
-<h3 id="do-not-edit-cliargspy-for-provider-specific-flags">Do not edit <code>cli/args.py</code> for provider-specific flags<a class="headerlink" href="#do-not-edit-cliargspy-for-provider-specific-flags" title="Permanent link">&para;</a></h3>
-<p><code>cli/args.py</code> iterates <code>CLISpecRegistry.all()</code>. Adding flags for a specific provider here leaks provider knowledge into shared code and means all users see flags that may not apply to their provider.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="c1"># Wrong — in src/orb/cli/args.py</span>
+<h3 id="do-not-edit-cliargspy-or-cliparsers-for-provider-specific-flags">Do not edit <code>cli/args.py</code> or <code>cli/parsers/</code> for provider-specific flags<a class="headerlink" href="#do-not-edit-cliargspy-or-cliparsers-for-provider-specific-flags" title="Permanent link">&para;</a></h3>
+<p>The shared parser modules iterate <code>CLISpecRegistry.all()</code>. Adding flags for a specific provider here leaks provider knowledge into shared code and means all users see flags that may not apply to their provider.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="c1"># Wrong — in src/orb/cli/args.py or src/orb/cli/parsers/</span>
 <a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">&quot;--azure-subscription-id&quot;</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span>
 <a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>
 <a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a>
