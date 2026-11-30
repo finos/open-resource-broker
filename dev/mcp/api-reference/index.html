@@ -7392,6 +7392,7 @@ stateless 2026-07-28 revision send per-request headers instead of an
 <p><strong>Returns</strong>: List of configured providers with <code>name</code>, <code>type</code>, <code>status</code>, <code>capabilities</code>, <code>weight</code>, <code>priority</code> and <code>enabled</code>. The per-provider <code>config</code> is not included.</p>
 <h4 id="get_provider_config">get_provider_config<a class="headerlink" href="#get_provider_config" title="Permanent link">&para;</a></h4>
 <p>Get provider configuration details.</p>
+<p><strong>Required role</strong>: <code>operator</code></p>
 <p><strong>Parameters</strong>:
 - <code>provider</code> (optional): Specific provider name</p>
 <p><strong>Returns</strong>: A configuration summary (provider mode, active provider names and counts, default provider, configuration source, file paths and last-updated time), not per-provider configuration</p>

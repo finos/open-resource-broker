@@ -6675,9 +6675,12 @@ authenticated with the configured strategy (bearer token, IAM, Cognito, and so
 on) before it reaches a tool, and each tool enforces the same minimum role its
 REST equivalent requires — <code>request_machines</code>, <code>return_machines</code>,
 <code>cancel_request</code>, <code>stop_machines</code>, and <code>start_machines</code> require at least the
-<code>operator</code> role; the remaining tools require <code>viewer</code>.</p>
+<code>operator</code> role. <code>get_provider_config</code>, a read tool that reports configuration
+file paths, also requires <code>operator</code>; the remaining tools require <code>viewer</code>.</p>
 <p>When <code>server.auth.enabled</code> is false, every caller is treated as an anonymous
-viewer, so the mutating tools listed above are refused for everyone. Bind to
+viewer, so the operator-role tools listed above, including the read-only
+<code>get_provider_config</code>, are refused for everyone over HTTP; over stdio, which has
+no caller identity, they still work. Bind to
 <code>127.0.0.1</code> (the default) unless authentication is enabled; binding to a
 non-loopback host with authentication disabled logs a warning. The stdio
 transport has no network boundary and is not affected by this configuration.</p>
