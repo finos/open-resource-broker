@@ -248,21 +248,6 @@ class AWSLaunchTemplateManager:
             aws_template,
         )
 
-    def _create_or_reuse_base_template(self, aws_template: AWSTemplate) -> LaunchTemplateResult:
-        """
-        Create or reuse a base launch template (not per-request).
-        This strategy creates one template per template_id and reuses it.
-
-        Args:
-            aws_template: The AWS template configuration
-
-        Returns:
-            LaunchTemplateResult with template details
-        """
-        # This would be implemented for base template strategy
-        # For now, not implemented as we're using per-request strategy
-        raise NotImplementedError("Base template strategy not yet implemented")
-
     def _use_existing_template_strategy(self, aws_template: AWSTemplate) -> LaunchTemplateResult:
         """
         Use an existing launch template specified in the template configuration.
@@ -417,18 +402,18 @@ class AWSLaunchTemplateManager:
         if ebs_optimized is not None:
             lt_data["EbsOptimized"] = ebs_optimized
 
-        if getattr(aws_template, "monitoring_enabled", None) is not None:
+        if aws_template.monitoring_enabled is not None:
             lt_data["Monitoring"] = {"Enabled": aws_template.monitoring_enabled}
 
-        root_size = getattr(aws_template, "machine_disk_size_gb", None)
+        root_size = aws_template.machine_disk_size_gb
         if root_size is not None:
-            volume_type = getattr(aws_template, "machine_disk_type", "gp3")
+            volume_type = aws_template.machine_disk_type
             ebs: dict[str, Any] = {
                 "VolumeSize": root_size,
                 "VolumeType": volume_type,
                 "DeleteOnTermination": True,
             }
-            iops = getattr(aws_template, "iops", None)
+            iops = aws_template.iops
             if iops is not None and volume_type in ["io1", "io2", "gp3"]:
                 ebs["Iops"] = iops
             lt_data["BlockDeviceMappings"] = [{"DeviceName": "/dev/xvda", "Ebs": ebs}]
@@ -479,7 +464,7 @@ class AWSLaunchTemplateManager:
                 return "warn_on_iam_denial"
             aws_config = self.aws_client.get_selected_aws_provider_config()
             if aws_config is not None and hasattr(aws_config, "launch_template"):
-                mode = getattr(aws_config.launch_template, "on_update_failure", None)
+                mode = aws_config.launch_template.on_update_failure
                 if mode in ("fail", "warn", "warn_on_iam_denial"):
                     return mode
                 if mode is not None:
@@ -526,7 +511,7 @@ class AWSLaunchTemplateManager:
             # on_update_failure cannot mask unrelated faults.
             if not isinstance(e, ClientError):
                 raise
-            if getattr(e, "operation_name", "") != "CreateLaunchTemplateVersion":
+            if e.operation_name != "CreateLaunchTemplateVersion":
                 raise
             if mode == "warn_on_iam_denial":
                 code = e.response.get("Error", {}).get("Code", "")
@@ -601,7 +586,11 @@ class AWSLaunchTemplateManager:
             "Launch template %s does not exist. Creating new template.", template_name
         )
 
-        lt_tags = self._create_launch_template_tags(aws_template, request)
+        # The AWS launch template ID does not exist until the create call returns,
+        # so the tag carries the template name at create time.
+        lt_tags = self._create_launch_template_tags(
+            aws_template, request, resource_id=template_name
+        )
 
         response = self._call(
             self.aws_client.ec2_client.create_launch_template,
@@ -617,9 +606,11 @@ class AWSLaunchTemplateManager:
         lt_id = launch_template["LaunchTemplateId"]
         self._logger.info("Created launch template %s", lt_id)
 
+        # Re-tag with the AWS ID so the final orb:resource-id is the template ID.
+        # If this call fails in warn mode, the tag keeps the template name.
         self._tag_resource_safe(
             lt_id,
-            self._create_launch_template_tags(aws_template, request),
+            self._create_launch_template_tags(aws_template, request, resource_id=lt_id),
             resource_description="launch-template",
         )
 
@@ -853,7 +844,7 @@ class AWSLaunchTemplateManager:
             hasattr(aws_template, "machine_disk_size_gb")
             and aws_template.machine_disk_size_gb is not None
         ):
-            volume_type = getattr(aws_template, "machine_disk_type", "gp3")
+            volume_type = aws_template.machine_disk_type
             self._logger.info(
                 "Adding block device mapping: volume_size=%s, volume_type=%s",
                 aws_template.machine_disk_size_gb,
@@ -925,7 +916,11 @@ class AWSLaunchTemplateManager:
         )
 
     def _create_launch_template_tags(
-        self, aws_template: AWSTemplate, request: Request
+        self,
+        aws_template: AWSTemplate,
+        request: Request,
+        *,
+        resource_id: Optional[str] = None,
     ) -> list[dict[str, str]]:
         """
         Create tags for the launch template resource itself.
@@ -933,6 +928,8 @@ class AWSLaunchTemplateManager:
         Args:
             aws_template: The AWS template configuration
             request: The associated request
+            resource_id: Value for the orb:resource-id tag (template name or ID).
+                Omitted from the tags when not given.
 
         Returns:
             List of tag dictionaries
@@ -952,6 +949,7 @@ class AWSLaunchTemplateManager:
                 request_id=str(request.request_id),
                 template_id=str(aws_template.template_id),
                 provider_api="LaunchTemplate",
+                resource_id=resource_id,
             ),
         )
 

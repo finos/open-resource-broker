@@ -26,15 +26,11 @@ Moto limitations accounted for:
   _delete_orb_launch_template can find and verify ownership before deleting.
 """
 
-import sys
-from pathlib import Path
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import boto3
 import pytest
-
-sys.path.insert(0, str(Path(__file__).parent.parent.parent / "src"))
 
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.infrastructure.aws_client import AWSClient
@@ -849,10 +845,7 @@ def test_external_lt_not_deleted_on_cancel(aws_client, subnet_id, sg_id, ec2):
         )
 
         # Cancel — _delete_orb_launch_template must not delete the external LT
-        # moto does not implement the reservation-id filter, so resolve the
-        # reservation without it.
-        with patch.object(handler, "_lookup_reservation_instance_ids", return_value=[]):
-            cancel_result = handler.cancel_resource(result["resource_ids"][0], req_id)
+        cancel_result = handler.cancel_resource(result["resource_ids"][0], req_id)
         assert cancel_result["status"] == "success"
 
         # Assert external LT still exists

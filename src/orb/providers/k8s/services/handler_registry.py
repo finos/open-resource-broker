@@ -14,8 +14,10 @@ between its strategy shell and its handler factory.
 from __future__ import annotations
 
 import asyncio
+from datetime import timezone
 from typing import TYPE_CHECKING, Any, Callable, Mapping, Optional
 
+from orb.domain.base.clock import Clock, SystemClock
 from orb.domain.base.operation_outcome import Accepted, Completed, Failed, OperationOutcome
 from orb.domain.base.ports import LoggingPort
 from orb.domain.base.provider_fulfilment import ProviderFulfilment
@@ -30,6 +32,8 @@ from orb.providers.k8s.infrastructure.handlers.shared.namespace_resolver import 
 )
 from orb.providers.k8s.infrastructure.handlers.statefulset_handler import K8sStatefulSetHandler
 from orb.providers.k8s.infrastructure.k8s_client import K8sClient
+from orb.providers.k8s.services.return_placeholders import unreadable_placeholders
+from orb.providers.k8s.utilities.labels import K8sValidationError
 from orb.providers.k8s.value_objects import KubernetesProviderApi
 from orb.providers.k8s.watch.multi_namespace import MultiNamespaceWatcher
 from orb.providers.k8s.watch.node_state_cache import K8sNodeStateCache
@@ -82,8 +86,10 @@ class K8sHandlerRegistry:
         default_api: str = KubernetesProviderApi.POD.value,
         provider_type: str = "k8s",
         template_class: Optional[type[K8sTemplate]] = None,
+        clock: Optional[Clock] = None,
     ) -> None:
         self._config = config
+        self._clock: Clock = clock or SystemClock()
         self._logger = logger
         self._client_provider = client_provider
         self._watch_manager_provider = watch_manager_provider
@@ -348,9 +354,14 @@ class K8sHandlerRegistry:
             # number of ids released against the controller's replicas, so ids of
             # one controller must not be split across calls.
             by_namespace: dict[str, list[str]] = {}
-            for (namespace, _origin), grouped in self._group_by_placement(
+            groups, invalid_ids = self._group_by_placement(
                 list(machine_ids), machine_coordinates, request
-            ).items():
+            )
+            # Machines whose stored namespace is invalid are not released; the
+            # rest of the batch proceeds.
+            failed_names.extend(invalid_ids)
+            delete_failures = 0
+            for (namespace, _origin), grouped in groups.items():
                 by_namespace.setdefault(namespace, []).extend(grouped)
             for namespace, names in by_namespace.items():
                 release_result = await handler.release_hosts(
@@ -360,10 +371,12 @@ class K8sHandlerRegistry:
                     release_result if isinstance(release_result, dict) else {}
                 )
                 deleted.extend(release_info.get("deleted", names))
-                failed_names.extend(
+                failed_deletes = [
                     str(entry[0] if isinstance(entry, (tuple, list)) else entry)
                     for entry in (release_info.get("failed_deletes") or [])
-                )
+                ]
+                failed_names.extend(failed_deletes)
+                delete_failures += len(failed_deletes)
             if failed_names:
                 # Some deletes failed. Report the per-ID split under
                 # ``provider_data`` so the deprovisioning orchestrator can mark
@@ -376,7 +389,9 @@ class K8sHandlerRegistry:
                 )
                 return Failed(
                     error=f"{len(failed_names)} of {len(machine_ids)} pod deletions failed",
-                    recoverable=True,
+                    # An invalid stored namespace never succeeds on retry; only
+                    # failed deletes are worth retrying.
+                    recoverable=delete_failures > 0,
                     metadata={
                         "provider_api": provider_api,
                         "provider_data": {
@@ -404,26 +419,37 @@ class K8sHandlerRegistry:
         machine_ids: list[str],
         machine_coordinates: Optional[dict[str, dict[str, Any]]],
         request: Request,
-    ) -> dict[tuple[str, Optional[str]], list[str]]:
+    ) -> tuple[dict[tuple[str, Optional[str]], list[str]], list[str]]:
         """Group machine ids by ``(namespace, origin request id)``.
 
         Namespace precedence per machine: its persisted ``provider_data``, then
         the request's own ``provider_data``, then the configured default.
         Machines without coordinates land in the default namespace with no
         origin request id.
+
+        Returns the groups plus the ids whose stored namespace is invalid; those
+        machines are left out of the groups so one bad row cannot fail the batch.
         """
         request_data = request.provider_data or {}
         groups: dict[tuple[str, Optional[str]], list[str]] = {}
+        invalid: list[str] = []
         for mid in machine_ids:
             coords = (machine_coordinates or {}).get(mid) or {}
             placed = coords.get("provider_data") or {}
             source = placed if placed.get("namespace") else request_data
-            namespace = resolve_namespace_from_provider_data(
-                source if isinstance(source, dict) else {}, self._config
-            )
+            try:
+                namespace = resolve_namespace_from_provider_data(
+                    source if isinstance(source, dict) else {}, self._config
+                )
+            except K8sValidationError:
+                self._logger.warning(
+                    "Kubernetes machine has an invalid stored namespace: machine_id=%s", mid
+                )
+                invalid.append(mid)
+                continue
             origin = str(coords["request_id"]) if coords.get("request_id") else None
             groups.setdefault((namespace, origin), []).append(mid)
-        return groups
+        return groups, invalid
 
     async def _read_return_pods(
         self,
@@ -431,17 +457,26 @@ class K8sHandlerRegistry:
         resource_ids: list[str],
         request: Request,
         machine_coordinates: Optional[dict[str, dict[str, Any]]],
-    ) -> tuple[list[dict[str, Any]], set[str], ProviderFulfilment]:
-        """List the returned pods per (namespace, origin request) group."""
+    ) -> tuple[list[dict[str, Any]], set[str], set[str], ProviderFulfilment]:
+        """List the returned pods per (namespace, origin request) group.
+
+        Returns the pods, the ids whose pods could not be listed, the ids whose
+        stored placement is invalid, and the fulfilment.
+        """
         instances: list[dict[str, Any]] = []
         unreadable: set[str] = set()
-        groups = self._group_by_placement(list(resource_ids), machine_coordinates, request)
+        groups, invalid_ids = self._group_by_placement(
+            list(resource_ids), machine_coordinates, request
+        )
+        invalid = set(invalid_ids)
         for (namespace, origin), names in groups.items():
             result = await asyncio.to_thread(handler.read_pods_for_return, namespace, origin, names)
             instances.extend(result.instances)
             unreadable |= result.unreadable
-        pending = len(unreadable) + sum(
-            1 for i in instances if i.get("status") not in ("terminated", "unknown")
+        pending = (
+            len(unreadable)
+            + len(invalid)
+            + sum(1 for i in instances if i.get("status") not in ("terminated", "unknown"))
         )
         fulfilment = ProviderFulfilment(
             state="in_progress" if pending else "fulfilled",
@@ -449,7 +484,7 @@ class K8sHandlerRegistry:
             target_units=len(resource_ids),
             pending_count=pending,
         )
-        return instances, unreadable, fulfilment
+        return instances, unreadable, invalid, fulfilment
 
     async def get_status(
         self,
@@ -482,10 +517,11 @@ class K8sHandlerRegistry:
                 or getattr(getattr(request, "request_type", None), "value", None) == "return"
             )
             unreadable: set[str] = set()
+            invalid: set[str] = set()
             if is_return:
                 # A return request's own id labels no pod: read the returned pods
                 # by the request that created them, in the namespace they live in.
-                instances, unreadable, fulfilment = await self._read_return_pods(
+                instances, unreadable, invalid, fulfilment = await self._read_return_pods(
                     handler, list(resource_ids or []), request, machine_coordinates
                 )
             else:
@@ -533,7 +569,7 @@ class K8sHandlerRegistry:
                 [
                     mid
                     for mid in (resource_ids or [])
-                    if mid and mid not in live_ids and mid not in unreadable
+                    if mid and mid not in live_ids and mid not in unreadable and mid not in invalid
                 ]
                 if names_machines
                 else []
@@ -564,6 +600,23 @@ class K8sHandlerRegistry:
                         }
                     )
 
+            unreadable_timed_out = False
+            if is_return and (unreadable or invalid):
+                # Machines whose pods could not be read, or whose stored placement
+                # is invalid, are reported as failed only once the return has
+                # settled, so a pod still on its way out can finish first.
+                settled = self._return_settled(request, instances, unreadable)
+                unreadable_timed_out = bool(unreadable) and settled
+                for ids, failed in ((unreadable, unreadable_timed_out), (invalid, settled)):
+                    instances.extend(
+                        unreadable_placeholders(
+                            sorted(ids),
+                            machine_coordinates,
+                            synthetic_instance_type,
+                            status="failed" if failed else "unknown",
+                        )
+                    )
+
             metadata: dict[str, Any] = {
                 "provider_api": provider_api,
                 "fulfilment": fulfilment,
@@ -584,9 +637,26 @@ class K8sHandlerRegistry:
                 if unreadable:
                     # A failed list proves nothing: never close these out.
                     metadata["unreadable_resource_ids"] = sorted(unreadable)
+                if invalid:
+                    metadata["invalid_placement_resource_ids"] = sorted(invalid)
+                    self._logger.warning(
+                        "Kubernetes return has machines with an invalid placement: "
+                        "request_id=%s count=%d",
+                        request.request_id,
+                        len(invalid),
+                    )
+                if unreadable_timed_out:
+                    metadata["return_unreadable_timed_out"] = True
+                    self._logger.warning(
+                        "Kubernetes return stopped waiting for unreadable machines: "
+                        "request_id=%s count=%d",
+                        request.request_id,
+                        len(unreadable),
+                    )
                 all_confirmed_gone = (
                     not non_terminal
                     and not unreadable
+                    and not invalid  # defensive: held invalid ids are already pending above
                     and any(i.get("status") == "terminated" for i in instances)
                 )
                 if all_confirmed_gone:
@@ -597,7 +667,9 @@ class K8sHandlerRegistry:
                     ]
                     return Completed(resource_ids=completed_ids, metadata=metadata)
                 # Otherwise still draining.
-                pending_ids = non_terminal + sorted(unreadable) or list(resource_ids)
+                pending_ids = non_terminal + sorted(
+                    (unreadable | invalid) - set(non_terminal)
+                ) or list(resource_ids)
                 return Accepted(
                     request_id=str(request.request_id),
                     pending_resource_ids=pending_ids,
@@ -621,6 +693,34 @@ class K8sHandlerRegistry:
         except Exception as exc:
             self._logger.error("Kubernetes get_status failed: %s", exc, exc_info=True)
             return Failed(error=str(exc), recoverable=True)
+
+    def _return_wait_is_over(self, request: Request) -> bool:
+        """Whether a return has waited longer than ``return_unreadable_timeout_seconds``.
+
+        The age is measured from the creation of the return request. A request
+        without a creation time never times out.
+        """
+        created = getattr(request, "created_at", None)
+        if created is None:
+            self._logger.warning(
+                "Kubernetes return has no creation time, so its unreadable wait cannot end: "
+                "request_id=%s",
+                request.request_id,
+            )
+            return False
+        if created.tzinfo is None:
+            created = created.replace(tzinfo=timezone.utc)
+        waited = (self._clock.now() - created).total_seconds()
+        return waited >= self._config.return_unreadable_timeout_seconds
+
+    def _return_settled(
+        self, request: Request, instances: list[dict[str, Any]], unreadable: set[str]
+    ) -> bool:
+        """Whether no pod is still on its way out and no unreadable id is still inside its wait."""
+        draining = any(
+            i.get("status") not in ("terminated", "failed", "unknown") for i in instances
+        )
+        return (not unreadable or self._return_wait_is_over(request)) and not draining
 
     def _names_machines(self, handler: K8sHandlerBase, provider_api: str) -> bool:
         """Whether *handler*'s resource ids name machines (see ``resource_ids_name_machines``).

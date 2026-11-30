@@ -222,7 +222,9 @@ class AWSHandler(ProviderHandlerBase, ABC):
         """Extract instance IDs from API response if available."""
         return extractor(api_response)
 
-    def _resolve_provider_api(self, request: Any, aws_template: Any = None) -> str:
+    def _resolve_provider_api(
+        self, request: Request, aws_template: Optional[AWSTemplate] = None
+    ) -> str:
         """Resolve the provider_api value to stamp onto instance data.
 
         Priority order:
@@ -239,15 +241,13 @@ class AWSHandler(ProviderHandlerBase, ABC):
         Returns:
             Resolved provider_api string.
         """
-        if aws_template is not None:
-            value = getattr(aws_template, "provider_api", None)
-            if value:
-                return value.value if hasattr(value, "value") else str(value)
-        metadata = getattr(request, "metadata", None) or {}
-        value = metadata.get("provider_api")
+        value = aws_template.provider_api if aws_template is not None else None
+        if value:
+            return value.value if hasattr(value, "value") else str(value)
+        value = request.metadata.get("provider_api")
         if value:
             return value
-        value = getattr(request, "provider_api", None)
+        value = request.provider_api
         if value:
             return value
         return self._default_provider_api()
@@ -819,6 +819,8 @@ class AWSHandler(ProviderHandlerBase, ABC):
         template: AWSTemplate,
         resource_prefix_key: str,
         provider_api: str,
+        *,
+        resource_id: Optional[str] = None,
     ) -> list[dict]:
         """Build the flat tag list for an AWS resource.
 
@@ -831,6 +833,8 @@ class AWSHandler(ProviderHandlerBase, ABC):
             resource_prefix_key: Key passed to config_port.get_resource_prefix
                                  (e.g. "fleet", "spot_fleet", "asg").
             provider_api:        AWS API label for the system tag (e.g. "EC2Fleet").
+            resource_id:         Optional name or ID of the ORB-created resource; adds
+                                 an orb:resource-id tag when given.
 
         Returns:
             Merged list of {"Key": k, "Value": v} dicts ready for AWS API calls.
@@ -847,6 +851,7 @@ class AWSHandler(ProviderHandlerBase, ABC):
             provider_api=provider_api,
             template_tags=template.tags,
             logger=self._logger,
+            resource_id=resource_id,
         )
 
     def _get_tag_failure_mode(self) -> str:

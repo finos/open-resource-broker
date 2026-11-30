@@ -90,8 +90,7 @@ class TestEnsureContainer:
         external = MagicMock()
         app = Application(skip_validation=True, container=external)
         # _ensure_container should set _container = external when not None
-        with patch("orb.domain.base.decorators.set_domain_container"):
-            app._ensure_container()
+        app._ensure_container()
         assert app._container is external
 
     def test_pre_registers_configuration_manager_when_config_dict_provided(self):
@@ -102,7 +101,6 @@ class TestEnsureContainer:
 
         with (
             patch("orb.config.managers.configuration_manager.ConfigurationManager") as mock_cm_cls,
-            patch("orb.domain.base.decorators.set_domain_container"),
         ):
             mock_cm = MagicMock()
             mock_cm_cls.return_value = mock_cm
@@ -119,8 +117,7 @@ class TestEnsureContainer:
         mock_container = MagicMock()
         app = Application(skip_validation=True, container=mock_container, config_path=str(cfg_file))
 
-        with patch("orb.domain.base.decorators.set_domain_container"):
-            app._ensure_container()
+        app._ensure_container()
 
         mock_container.register_instance.assert_called()
 
@@ -150,8 +147,7 @@ class TestEnsureConfigManager:
         app = Application(skip_validation=True, container=mock_container)
         app._container = mock_container
 
-        with patch("orb.domain.base.decorators.set_domain_container"):
-            app._ensure_config_manager()
+        app._ensure_config_manager()
 
         assert app.provider_type == "k8s"
 
@@ -166,8 +162,7 @@ class TestEnsureConfigManager:
         app = Application(skip_validation=True, container=mock_container)
         app._container = mock_container
 
-        with patch("orb.domain.base.decorators.set_domain_container"):
-            app._ensure_config_manager()
+        app._ensure_config_manager()
 
         assert app.provider_type == "aws"
 
@@ -198,7 +193,7 @@ class TestApplicationInitialize:
         app._container = MagicMock()
         app._container.is_lazy_loading_enabled.return_value = True
         app._config_manager = MagicMock()
-        app._config_manager.get.side_effect = RuntimeError("boom")
+        app._config_manager.get_typed.side_effect = RuntimeError("boom")
 
         loop = asyncio.new_event_loop()
         try:
@@ -206,6 +201,14 @@ class TestApplicationInitialize:
         finally:
             loop.close()
         assert result is False
+
+    def test_reset_all_singletons_clears_logging_guard(self):
+        from orb.infrastructure.logging.logger import _LoggingState
+        from tests.utilities.reset_singletons import reset_all_singletons
+
+        _LoggingState.initialized = True
+        reset_all_singletons()
+        assert _LoggingState.initialized is False
 
     def test_shutdown_clears_initialized(self):
         from orb.bootstrap import Application

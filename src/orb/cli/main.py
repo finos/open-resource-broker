@@ -94,6 +94,23 @@ def _apply_log_level_flag(args: Any) -> None:
         logging.getLogger().setLevel(getattr(logging, level.upper()))
 
 
+def _start_update_check(args: Any) -> Any:
+    """Start the opt-in update lookup; never raises."""
+    try:
+        from orb import _package
+        from orb.cli.update_check import start
+        from orb.domain.base.ports.configuration_port import ConfigurationPort
+        from orb.domain.base.ports.logging_port import LoggingPort
+
+        container = get_container()
+        return start(
+            args, container.get(ConfigurationPort), _package.__version__, container.get(LoggingPort)
+        )
+    except Exception as e:
+        get_logger(__name__).debug("Update check skipped: %s", type(e).__name__)
+        return None
+
+
 async def main() -> None:
     """Serve as main CLI entry point."""
     try:
@@ -237,11 +254,16 @@ async def main() -> None:
             sys.exit(0)  # pragma: no cover
 
         if args.resource in ["templates", "template"] and args.action == "generate":
-            from orb.interface.templates_generate_handler import handle_templates_generate
+            from orb.cli.handler_wiring import register_template_handlers
+            from orb.cli.registry import bind
+            from orb.interface.templates_generate_handler import TemplatesGenerateHandler
 
-            # Attach container for early-dispatch parity with execute_command.
-            if not hasattr(args, "_container") or args._container is None:
-                args._container = get_container()
+            handle_templates_generate = bind(
+                TemplatesGenerateHandler, "handle", group=register_template_handlers
+            )
+            # Build the container before the guarded dispatch so a container that cannot
+            # be built is reported once by the outer handler, as it always was.
+            get_container()
             try:
                 result = await handle_templates_generate(args)
                 if result.get("status") == "success":
@@ -275,6 +297,7 @@ async def main() -> None:
                 traceback.print_exc()
             sys.exit(1)
 
+        update_check = _start_update_check(args)
         try:
             from orb.infrastructure.mocking.dry_run_context import dry_run_context
 
@@ -298,6 +321,9 @@ async def main() -> None:
                     print_success(f"Output written to {args.output}")
             else:
                 print(formatted_output)
+
+            if update_check is not None:
+                update_check.finish()
 
             if exit_code != 0:
                 sys.exit(exit_code)

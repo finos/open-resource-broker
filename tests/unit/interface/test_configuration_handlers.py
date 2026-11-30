@@ -5,11 +5,11 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from orb.interface.command_handlers import (
-    handle_provider_config,
-    handle_reload_provider_config,
-    handle_validate_provider_config,
-)
+from orb.interface.command_handlers import handle_provider_config, handle_reload_provider_config
+from orb.interface.config_command_handlers import ConfigHandlers
+from tests.utilities.cli_handlers import handler_method
+
+handle_validate_provider_config = handler_method(ConfigHandlers, "validate_provider_config")
 
 
 class TestProviderConfigHandlers:
@@ -45,13 +45,28 @@ class TestProviderConfigHandlers:
 
     @pytest.mark.asyncio
     async def test_handle_validate_provider_config(self):
-        """Test handle_validate_provider_config function - takes only args, no app param."""
-        args = Namespace(resource="provider", action="validate")
+        """Runs the validate query on the query bus and formats the result."""
+        from orb.application.ports.query_bus_port import QueryBusPort
+        from orb.interface.response_formatting_service import ResponseFormattingService
 
-        # handle_validate_provider_config takes only args (no app parameter)
+        raw = {"validation": {"status": "valid", "errors": []}}
+        query_bus = AsyncMock()
+        query_bus.execute.return_value = raw
+        formatter = Mock()
+        formatter.format_config.return_value = {"formatted": True}
+        container = Mock()
+        container.get.side_effect = lambda t: {
+            QueryBusPort: query_bus,
+            ResponseFormattingService: formatter,
+        }.get(t, Mock())
+        args = Namespace(resource="config", action="validate", verbose=True, _container=container)
+
         result = await handle_validate_provider_config(args)
 
-        assert isinstance(result, dict)
+        query_bus.execute.assert_awaited_once()
+        assert query_bus.execute.await_args.args[0].verbose is True
+        formatter.format_config.assert_called_once_with(raw)
+        assert result == {"formatted": True}
 
     @pytest.mark.asyncio
     async def test_handle_reload_provider_config(self):
@@ -93,8 +108,11 @@ class TestConfigurationHandlerImports:
         from orb.interface.command_handlers import (
             handle_provider_config,
             handle_reload_provider_config,
-            handle_validate_provider_config,
         )
+        from orb.interface.config_command_handlers import ConfigHandlers
+        from tests.utilities.cli_handlers import handler_method
+
+        handle_validate_provider_config = handler_method(ConfigHandlers, "validate_provider_config")
 
         # Verify all handlers are callable functions
         assert callable(handle_provider_config)

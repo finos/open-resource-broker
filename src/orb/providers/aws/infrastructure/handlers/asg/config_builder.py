@@ -188,7 +188,7 @@ class ASGConfigBuilder(BaseConfigBuilder):
             }
 
         price_type = template.price_type
-        percent_on_demand = getattr(template, "percent_on_demand", None)
+        percent_on_demand = template.percent_on_demand
         needs_spot_distribution = percent_on_demand is not None or price_type in (
             "spot",
             "heterogeneous",
@@ -256,11 +256,13 @@ class ASGConfigBuilder(BaseConfigBuilder):
             else []
         )
 
+        asg_name = f"{self._config_port.get_resource_prefix('asg')}{request.request_id}"
         tag_context = self._build_tag_context(
             request_id=str(request.request_id),
             template_id=str(template.template_id),
             provider_api="ASG",
             template_tags=template.tags,
+            resource_id=asg_name,
         )
 
         return {
@@ -274,7 +276,7 @@ class ASGConfigBuilder(BaseConfigBuilder):
             "security_group_ids": template.security_group_ids or [],
             "tags": template.tags or {},
             "price_type": template.price_type,
-            "asg_name": f"{self._config_port.get_resource_prefix('asg')}{request.request_id}",
+            "asg_name": asg_name,
             "min_size": 0,
             "max_size": request.requested_count * 2,
             "default_cooldown": 300,
@@ -304,7 +306,7 @@ class ASGConfigBuilder(BaseConfigBuilder):
         self, template: AWSTemplate, requested_count: int
     ) -> dict[str, Any]:
         """Calculate on-demand / spot capacity split."""
-        percent_on_demand = getattr(template, "percent_on_demand", None)
+        percent_on_demand = template.percent_on_demand
         price_type = template.price_type
 
         if percent_on_demand is not None:

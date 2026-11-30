@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "orb-py"
-version = "1.10.0"
+version = "1.11.0"
 description = "Open Resource Broker (ORB) — dynamic cloud resource provisioning via CLI and REST API"
 readme = "README.md"
 license = "Apache-2.0"
@@ -315,6 +315,7 @@ dev = [
     "pg8000>=1.31.0",
     "kmock>=0.7",
     "filelock>=4.1.0",  # cross-worker lock in live Kubernetes tests
+    "defusedxml>=0.7.1,<1.0.0",  # SDK license gate parses registry XML
     # --- toolchain from dependency-groups.docs ---
     "mkdocs>=1.5.0,<2.0.0",
     "mkdocs-material>=9.1.0,<10.0.0",
@@ -458,6 +459,7 @@ test = [
     # k8s HTTP-level mock server (test-only, not shipped with the package)
     "kmock>=0.7",
     "filelock>=4.1.0",  # cross-worker lock in live Kubernetes tests
+    "defusedxml>=0.7.1,<1.0.0",  # SDK license gate parses registry XML
 ]
 
 docs = [
@@ -600,6 +602,8 @@ include-package-data = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "src/orb/k8s_legacy/tests"]
+# Resolve `orb` from the source tree so tests do not need to edit sys.path.
+pythonpath = ["src"]
 norecursedirs = [
     # atheris fuzz harnesses (fuzz_*.py scripts run by the fuzz workflow, not
     # pytest tests); atheris is only installed in the ``fuzz`` group.

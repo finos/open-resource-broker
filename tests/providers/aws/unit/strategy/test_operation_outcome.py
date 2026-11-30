@@ -140,9 +140,9 @@ class TestAssertNeverExhaustiveness:
                 return "requires_follow_up"
             case Failed():
                 return "failed"
-            case _ as unreachable:
-                assert_never(unreachable)
-                raise AssertionError("unreachable")  # pragma: no cover
+            case _:
+                assert_never(outcome)
+                raise AssertionError("unreachable: unhandled OperationOutcome")
 
     def test_accepted_classified(self):
         assert self._classify(Accepted(request_id="r")) == "accepted"
