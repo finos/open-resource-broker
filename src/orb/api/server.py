@@ -216,7 +216,7 @@ def create_fastapi_app(server_config: Any) -> Any:
     app.state.auth_enabled = server_config.auth.enabled
 
     # Register API routers
-    _register_routers(app)
+    has_events_router = _register_routers(app)
 
     # FastAPI auto-instrumentation — must be called after routers are registered
     # so the instrumentor sees the complete route table when building span names.
@@ -256,17 +256,14 @@ def create_fastapi_app(server_config: Any) -> Any:
     # not an error — operators may have valid reasons (e.g. a shared queue
     # upstream), so we warn but do not refuse to start.
     _workers = getattr(server_config, "workers", 1) or 1
-    if _workers > 1:
-        _registered_routes = {getattr(r, "path", "") for r in app.routes}
-        _has_events_route = any("/events" in p for p in _registered_routes)
-        if _has_events_route:
-            logger.warning(
-                "MULTI_WORKER_SSE: server.workers=%d but the SSE events router is registered. "
-                "The in-process event queue is NOT shared across worker processes — SSE "
-                "subscribers may silently miss events published by other workers. "
-                "Set server.workers=1 or route SSE through a shared pub/sub backend.",
-                _workers,
-            )
+    if _workers > 1 and has_events_router:
+        logger.warning(
+            "MULTI_WORKER_SSE: server.workers=%d but the SSE events router is registered. "
+            "The in-process event queue is NOT shared across worker processes — SSE "
+            "subscribers may silently miss events published by other workers. "
+            "Set server.workers=1 or route SSE through a shared pub/sub backend.",
+            _workers,
+        )
 
     # Configure OpenAPI documentation
     configure_openapi(app, server_config)
@@ -275,12 +272,15 @@ def create_fastapi_app(server_config: Any) -> Any:
     return app
 
 
-def _register_routers(app: Any) -> None:
+def _register_routers(app: Any) -> bool:
     """
     Register API routers.
 
     Args:
         app: FastAPI application
+
+    Returns:
+        Whether the SSE events router was registered.
     """
     try:
         from orb.api.routers import (
@@ -306,8 +306,10 @@ def _register_routers(app: Any) -> None:
         app.include_router(providers.router, prefix="/api/v1")
         app.include_router(admin.router, prefix="/api/v1")
         app.include_router(config.router, prefix="/api/v1")
+        return True
 
     except ImportError as e:
         logger = get_logger(__name__)
         logger.error("Failed to import routers: %s", e, exc_info=True)
         # Continue without routers - they might not be fully implemented yet
+        return False
