@@ -2,6 +2,10 @@
 
 ## Overview
 
+For the proposed neutral field vocabulary across schedulers and providers, see [Canonical Machine Field Specification](canonical-machine-fields.md).
+
+The code samples below are illustrative. The registry in the code today is `HostFactoryFieldMappings` and the per-provider `FieldMappingPort` adapters registered in `FieldMappingRegistry`.
+
 This document describes the scheduler-aware field mapping architecture implemented to handle the mapping between HostFactory template fields and internal domain model fields, with provider-specific extensions.
 
 ## Problem Statement
@@ -16,7 +20,7 @@ The original implementation had several issues:
 
 ### 1. Scheduler-Aware Field Mapping Registry
 
-**Location**: `src/infrastructure/scheduler/field_mappings.py`
+**Location**: `src/orb/infrastructure/scheduler/hostfactory/field_mappings.py`
 
 The `SchedulerProviderFieldMappings` class provides a centralized registry for mapping scheduler-specific field names to internal domain model fields, with provider-aware conditional mapping.
 
@@ -47,7 +51,7 @@ class SchedulerProviderFieldMappings:
 
 ### 2. Improved Scheduler Strategy
 
-**Location**: `src/infrastructure/scheduler/strategies/symphony_hostfactory.py`
+**Location**: `src/orb/infrastructure/scheduler/hostfactory/field_mapper.py`
 
 The scheduler strategy now uses the field mapping registry to perform provider-aware field mapping:
 
@@ -75,7 +79,7 @@ def _map_template_fields(self, template: Dict[str, Any]) -> Dict[str, Any]:
 
 ### 3. Field Transformation Utilities
 
-**Location**: `src/infrastructure/scheduler/field_mappings.py`
+**Location**: `src/orb/infrastructure/scheduler/hostfactory/field_mappings.py`
 
 The `FieldTransformationUtils` class handles complex field transformations:
 
@@ -85,7 +89,7 @@ The `FieldTransformationUtils` class handles complex field transformations:
 
 ### 4. Fixed AWSTemplate Field Inheritance
 
-**Location**: `src/providers/aws/domain/template/aggregate.py`
+**Location**: `src/orb/providers/aws/domain/template/aws_template_aggregate.py`
 
 The AWSTemplate now properly inherits fields from CoreTemplate:
 
@@ -104,9 +108,9 @@ class AWSTemplate(CoreTemplate):
 ### 5. Updated AWS Handlers
 
 **Locations**: 
-- `src/providers/aws/infrastructure/handlers/run_instances_handler.py`
-- `src/providers/aws/infrastructure/handlers/spot_fleet_handler.py`
-- `src/providers/aws/infrastructure/handlers/ec2_fleet_handler.py`
+- `src/orb/providers/aws/infrastructure/handlers/run_instances/handler.py`
+- `src/orb/providers/aws/infrastructure/handlers/spot_fleet/handler.py`
+- `src/orb/providers/aws/infrastructure/handlers/ec2_fleet/handler.py`
 
 All handlers now use the correct inherited field names:
 
