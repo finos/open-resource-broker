@@ -15,7 +15,7 @@
     "src/orb/infrastructure/storage/json/strategy.py": 797,
     "src/orb/infrastructure/storage/repositories/request_repository.py": 693,
     "src/orb/infrastructure/storage/sql/strategy.py": 921,
-    "src/orb/infrastructure/template/configuration_manager.py": 854,
+    "src/orb/infrastructure/template/configuration_manager.py": 845,
     "src/orb/interface/init_command_handler.py": 1032,
     "src/orb/interface/server_command_handlers.py": 650,
     "src/orb/k8s_legacy/impl/watchers/events.py": 692,

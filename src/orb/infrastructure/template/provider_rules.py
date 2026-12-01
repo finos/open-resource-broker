@@ -7,7 +7,24 @@ request and when templates are loaded.
 
 from typing import Any, Optional
 
+from pydantic import ValidationError as PydanticValidationError
+
 from orb.domain.base.ports.logging_port import LoggingPort
+
+# Provider types whose rules a template must satisfy to load.
+_ENFORCED_AT_LOAD = frozenset({"aws", "azure", "gcp"})
+
+
+def rejection_reason(error: Exception) -> str:
+    """One-line reason for a template conversion failure."""
+    if isinstance(error, PydanticValidationError):
+        parts = [
+            f"{'.'.join(str(p) for p in item['loc']) or 'template'}: {item['msg']}"
+            for item in error.errors()
+        ]
+        if parts:
+            return "; ".join(parts)
+    return str(error)
 
 
 class ProviderTemplateRules:
@@ -133,6 +150,17 @@ class ProviderTemplateRules:
                 provider_type,
             )
         return validator
+
+    def load_errors(self, row: dict[str, Any], validators: dict[Any, Any]) -> list[str]:
+        """Rule errors that keep ``row`` from loading.
+
+        Only rows that name their provider (stamp, API or provider name) are
+        judged: a deployment with a single instance never decides for a row
+        that names nothing.  ``validators`` is the load's validator cache.
+        """
+        return self.errors(
+            row, allow_single_instance=False, validators=validators, only_types=_ENFORCED_AT_LOAD
+        )
 
     def errors(
         self,
