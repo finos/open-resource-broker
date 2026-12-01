@@ -15,6 +15,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from orb.domain.base.operation_outcome import Accepted, Completed, Failed, OperationOutcome
 from orb.domain.base.operation_outcome_rules import (
+    create_exception_failure,
     create_failure,
     create_outcome,
     decide_termination,
@@ -1078,10 +1079,9 @@ class AWSProviderStrategy(PluginHandlerMixin, ProviderStrategy):
 
         except Exception as exc:
             self._logger.error("AWS acquire failed: %s", exc, exc_info=True)
-            return Failed(
-                error=str(exc),
-                recoverable=False,
-                metadata=self._created_ids(result.data) if result is not None else {},
+            return create_exception_failure(
+                exc,
+                metadata=self._created_ids(result.data) if result is not None else None,
             )
 
     @staticmethod

@@ -13,9 +13,11 @@ handled fewer instances than requested reports ``success`` True with
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass, field
 from typing import Any
 
+from orb.domain.base.exceptions import OperationNotSupportedError, ProviderNotReadyError, QuotaError
 from orb.domain.base.operation_outcome import Accepted, Completed, Failed
 
 
@@ -56,6 +58,36 @@ def create_outcome(
 def create_failure(error_message: str | None) -> Failed:
     """Decide the outcome of a create result that reports failure."""
     return Failed(error=error_message or "Provider returned failure", recoverable=False)
+
+
+def create_exception_failure(
+    exc: BaseException,
+    timeout_seconds: float | None = None,
+    metadata: dict[str, Any] | None = None,
+) -> Failed:
+    """Decide the outcome of a create call that raised.
+
+    Timeouts and a provider that is not ready are recoverable; an unsupported
+    operation, a quota error and any other exception are not. ``timeout_seconds``
+    only adds the elapsed limit to the timeout text; callers without a dispatch
+    timeout omit it. The caller must handle exceptions that are not failures of the
+    create itself (such as an open circuit breaker) before calling this.
+    """
+    recoverable = False
+    if isinstance(exc, (TimeoutError, asyncio.TimeoutError)):
+        suffix = "" if timeout_seconds is None else f" after {timeout_seconds:.0f}s"
+        error = f"Dispatch timed out{suffix}"
+        recoverable = True
+    elif isinstance(exc, ProviderNotReadyError):
+        error = f"Provider not ready: {exc.message}"
+        recoverable = True
+    elif isinstance(exc, OperationNotSupportedError):
+        error = f"Operation not supported: {exc.message}"
+    elif isinstance(exc, QuotaError):
+        error = f"Quota exceeded: {exc}"
+    else:
+        error = f"Provisioning failed: {exc}"
+    return Failed(error=error, recoverable=recoverable, metadata=dict(metadata or {}))
 
 
 def reconcile_ids(
