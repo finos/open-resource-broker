@@ -152,11 +152,11 @@ _NON_STRING_TAGS = {"count": 5, "enabled": True, "empty": None, "ratio": 1.5}
 def _tag_values_from_every_producer() -> dict[str, list[dict[str, Any]]]:
     from types import SimpleNamespace
 
+    from orb.providers.aws.infrastructure.handlers.run_instances.config_builder import (
+        RunInstancesConfigBuilder,
+    )
     from orb.providers.aws.infrastructure.handlers.shared.base_config_builder import (
         BaseConfigBuilder,
-    )
-    from orb.providers.aws.infrastructure.handlers.shared.base_context_mixin import (
-        BaseContextMixin,
     )
     from orb.providers.aws.infrastructure.launch_template.manager import (
         AWSLaunchTemplateManager,
@@ -173,9 +173,6 @@ def _tag_values_from_every_producer() -> dict[str, list[dict[str, Any]]]:
         subnet_id=None,
     )
 
-    class _Mixin(BaseContextMixin):
-        config_port = None
-
     manager = AWSLaunchTemplateManager.__new__(AWSLaunchTemplateManager)
     port = MagicMock()
     port.get_resource_prefix.return_value = ""
@@ -184,7 +181,12 @@ def _tag_values_from_every_producer() -> dict[str, list[dict[str, Any]]]:
     manager._logger = MagicMock()
 
     return {
-        "mixin": _Mixin()._prepare_standard_tags(template, "req-1")["custom_tags"],  # type: ignore[arg-type]
+        "run_instances": RunInstancesConfigBuilder(
+            None, None, MagicMock(), MagicMock()
+        )._prepare_standard_tags(
+            template,  # type: ignore[arg-type]
+            "req-1",
+        )["custom_tags"],
         "manager": manager._prepare_template_context(
             template,  # type: ignore[arg-type]
             SimpleNamespace(request_id="req-1"),  # type: ignore[arg-type]
@@ -195,7 +197,7 @@ def _tag_values_from_every_producer() -> dict[str, list[dict[str, Any]]]:
     }
 
 
-@pytest.mark.parametrize("producer", ["mixin", "manager", "builder"])
+@pytest.mark.parametrize("producer", ["run_instances", "manager", "builder"])
 def test_non_string_tag_values_render_as_json_strings(producer: str) -> None:
     custom_tags = _tag_values_from_every_producer()[producer]
     renderer = JinjaSpecRenderer(MagicMock())

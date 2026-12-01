@@ -13,7 +13,6 @@ import pytest
 
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.infrastructure.handlers.asg.config_builder import ASGConfigBuilder
-from orb.providers.aws.infrastructure.handlers.shared.base_context_mixin import BaseContextMixin
 from orb.providers.aws.infrastructure.handlers.spot_fleet.config_builder import (
     SpotFleetConfigBuilder,
 )
@@ -64,18 +63,9 @@ def test_builders_split_capacity_as_pinned(price_type, percent, count, spot_expe
     assert (asg["on_demand_count"], asg["spot_count"]) == asg_expected
 
 
-def test_context_mixin_has_no_capacity_calculation():
-    assert not hasattr(BaseContextMixin, "_calculate_capacity_distribution")
-
-
-def test_only_run_instances_handler_uses_context_mixin():
-    from orb.providers.aws.infrastructure.handlers.asg.handler import ASGHandler
-    from orb.providers.aws.infrastructure.handlers.ec2_fleet.handler import EC2FleetHandler
-    from orb.providers.aws.infrastructure.handlers.run_instances.handler import (
-        RunInstancesHandler,
+def test_run_instances_config_builder_has_no_capacity_calculation():
+    from orb.providers.aws.infrastructure.handlers.run_instances.config_builder import (
+        RunInstancesConfigBuilder,
     )
-    from orb.providers.aws.infrastructure.handlers.spot_fleet.handler import SpotFleetHandler
 
-    assert issubclass(RunInstancesHandler, BaseContextMixin)
-    for handler in (ASGHandler, EC2FleetHandler, SpotFleetHandler):
-        assert not issubclass(handler, BaseContextMixin)
+    assert not hasattr(RunInstancesConfigBuilder, "_calculate_capacity_distribution")
