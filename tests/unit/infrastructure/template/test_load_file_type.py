@@ -114,11 +114,13 @@ def test_a_name_selecting_an_azure_instance_wins_over_the_file_type(manager) -> 
     assert "conflicting" in "".join(_judge(manager, row, "k8s"))
 
 
-def test_a_name_selecting_a_k8s_instance_is_not_judged_by_the_file_type(manager) -> None:
+def test_a_name_selecting_a_k8s_instance_is_judged_by_k8s_not_the_file_type(manager) -> None:
     _set_instances(manager, [_instance("k8s-1", "k8s"), _instance("azure-1", "azure")])
     row = _bare(_azure_examples()[0], "named-k8s", provider_name="k8s-1")
     row["location"], row["region"] = "eastus", "westus"
-    assert _judge(manager, row, "azure") == []
+    errors = "".join(_judge(manager, row, "azure"))
+    assert "conflicting" not in errors
+    assert "machine_image" in errors
 
 
 @pytest.mark.parametrize(
@@ -132,6 +134,21 @@ def test_a_name_selecting_an_instance_of_the_file_type_is_judged_by_it(
     row = _bare(base, "named", provider_name="inst-1", **bad)
     assert _judge(prod_manager, row, file_type)
     assert _judge(prod_manager, _bare(base, "bare", **bad), file_type)
+
+
+@pytest.mark.parametrize(
+    ("type_", "bad"), [("k8s", {"namespace": "Bad_NS"}), ("oci", {"capacity_type": "spot"})]
+)
+@pytest.mark.parametrize("file_type", [None, "aws"])
+def test_a_name_selecting_a_k8s_or_oci_instance_is_judged_in_the_shared_file(
+    prod_manager, type_, bad, file_type
+) -> None:
+    _set_instances(prod_manager, [_instance("inst-1", type_)])
+    base = _k8s_rows()[0] if type_ == "k8s" else _oci_rows()[0]
+    row = _bare(base, "named", provider_name="inst-1", **bad)
+    assert _judge(prod_manager, row, file_type)
+    assert prod_manager._convert_template_dicts([row]) == []
+    assert _judge(prod_manager, _bare(base, "ok", provider_name="inst-1"), file_type) == []
 
 
 def test_an_aws_file_type_is_not_applied(manager) -> None:

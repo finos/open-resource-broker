@@ -172,8 +172,12 @@ class ProviderTemplateRules:
         load's validator cache.
         """
         resolved = self.resolve_type(row, False)
-        if not resolved and file_type in _FILE_TYPES and self._named_type(row) in (None, file_type):
-            resolved = file_type
+        if not resolved:
+            named = self._named_type(row)
+            if named in self.UNCHANGED_TYPES:
+                resolved = named
+            elif file_type in _FILE_TYPES and named in (None, file_type):
+                resolved = file_type
         return self.errors(
             row,
             allow_single_instance=False,
