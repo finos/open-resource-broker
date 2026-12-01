@@ -99,14 +99,19 @@ class _Logger:
         self.warnings.append(str(msg))
 
 
-class _GlobalConfig(dict):
-    def __init__(self, counts: dict[str, int], data: dict[str, Any]) -> None:
-        super().__init__(data)
-        self._counts = counts
+def _global_config(counts: dict[str, int], data: dict[str, Any]) -> dict[str, Any]:
+    """A dict (the service checks isinstance) that counts reads of the global layer.
 
-    def __getitem__(self, key: str) -> Any:
-        self._counts["global"] += 1
-        return super().__getitem__(key)
+    The counter lives in the closure so the dict subclass adds no instance state
+    and keeps dict equality.
+    """
+
+    class _GlobalConfig(dict):
+        def __getitem__(self, key: str) -> Any:
+            counts["global"] += 1
+            return super().__getitem__(key)
+
+    return _GlobalConfig(data)
 
 
 class _Layer:
@@ -158,7 +163,7 @@ class _ProviderConfig:
 
 class _ConfigManager:
     def __init__(self, counts: dict[str, int], global_raw, type_layers, instance_layers) -> None:
-        self._template_config = _GlobalConfig(counts, global_raw)
+        self._template_config = _global_config(counts, global_raw)
         self._provider_config = _ProviderConfig(counts, type_layers, instance_layers)
 
     def get_template_config(self) -> dict[str, Any]:
