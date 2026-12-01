@@ -196,10 +196,8 @@ class SpotFleetConfigBuilder(BaseConfigBuilder):
                 if capacity["on_demand_count"] > 0
                 else None
             ),
-            "instance_interruption_behavior": getattr(  # getattr: undeclared on AWSTemplate
-                template, "instance_interruption_behavior", "terminate"
-            ),
-            "replace_unhealthy_instances": getattr(template, "replace_unhealthy_instances", True),
+            "instance_interruption_behavior": "terminate",
+            "replace_unhealthy_instances": True,
             "spot_price": (
                 str(template.max_price)
                 if hasattr(template, "max_price") and template.max_price is not None

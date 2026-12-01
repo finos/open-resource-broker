@@ -293,7 +293,8 @@ def resolve_aurora_connection(config: Any) -> tuple[Any, Any]:
     connection_string = (
         config.get("connection_string")
         if isinstance(config, dict)
-        else getattr(config, "connection_string", None)  # getattr: mixed config shapes
+        # getattr: config is a dict or an untyped settings object
+        else getattr(config, "connection_string", None)
     )
     if isinstance(connection_string, str) and connection_string:
         return make_url(connection_string), None
@@ -309,7 +310,7 @@ def resolve_aurora_connection(config: Any) -> tuple[Any, Any]:
         settings = _validated_aurora_settings(raw)
         return _aurora_url(settings), settings
 
-    if callable(getattr(config, "get_typed", None)):
+    if callable(getattr(config, "get_typed", None)):  # getattr: duck-typed settings object
         from orb.providers.aws.configuration.config import AWSProviderConfig
 
         aws_cfg = config.get_typed(AWSProviderConfig)
@@ -343,10 +344,10 @@ def _aurora_engine(url: Any, settings: Any) -> Any:
             u,
             pool_size=settings.pool_size,
             max_overflow=settings.max_overflow,
-            pool_timeout=getattr(settings, "pool_timeout", 30),  # getattr: not on SqlStrategyConfig
-            pool_recycle=getattr(settings, "pool_recycle", 3600),
+            pool_timeout=30,
+            pool_recycle=3600,
             pool_pre_ping=True,
-            echo=getattr(settings, "echo", False),
+            echo=False,
             hide_parameters=True,
         ),
     )

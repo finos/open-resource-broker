@@ -234,15 +234,6 @@ class ASGHandler(AWSHandler, FleetGroupingMixin):
         # Add ASG tags
         self._tag_asg(asg_name, aws_template, str(request.request_id))
 
-        # getattr: undeclared on AWSTemplate; enable instance protection if specified
-        if getattr(aws_template, "instance_protection", None):
-            self._enable_instance_protection(asg_name)  # type: ignore[attr-defined]
-
-        # Set instance lifecycle hooks if needed
-        lifecycle_hooks = getattr(aws_template, "lifecycle_hooks", None)
-        if lifecycle_hooks:
-            self._set_lifecycle_hooks(asg_name, lifecycle_hooks)  # type: ignore[attr-defined]
-
         return asg_name
 
     def _tag_asg(self, asg_name: str, aws_template: AWSTemplate, request_id: str) -> None:

@@ -265,7 +265,7 @@ class ASGConfigBuilder(BaseConfigBuilder):
             resource_id=asg_name,
         )
 
-        return {  # getattr: undeclared on AWSTemplate
+        return {
             "request_id": str(request.request_id),
             "requested_count": request.requested_count,
             "desired_capacity": request.requested_count,
@@ -288,8 +288,8 @@ class ASGConfigBuilder(BaseConfigBuilder):
                 template.context if hasattr(template, "context") and template.context else None
             ),
             "has_context": hasattr(template, "context") and bool(template.context),
-            "has_instance_protection": bool(getattr(template, "instance_protection", None)),
-            "has_lifecycle_hooks": bool(getattr(template, "lifecycle_hooks", None)),
+            "has_instance_protection": False,
+            "has_lifecycle_hooks": False,
             "abis_instance_requirements": abis_instance_requirements,
             "has_abis": has_abis,
             "has_machine_types": has_machine_types,

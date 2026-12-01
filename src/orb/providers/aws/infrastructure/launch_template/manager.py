@@ -40,7 +40,6 @@ _OVERRIDE_FIELDS = frozenset(
         "machine_role",
         "machine_disk_size_gb",
         "iops",
-        "ebs_optimized",
         "monitoring_enabled",
     }
 )
@@ -308,7 +307,8 @@ class AWSLaunchTemplateManager:
             )
 
     def _has_overrides(self, aws_template: AWSTemplate) -> bool:
-        """Return True if any override field is set on the template."""  # getattr: dynamic name
+        """Return True if any override field is non-None on the template."""
+        # getattr: field names come from _OVERRIDE_FIELDS
         return any(getattr(aws_template, field, None) is not None for field in _OVERRIDE_FIELDS)
 
     def inspect_launch_template(self, launch_template_id: str, version: str) -> LTInspection:
@@ -397,10 +397,6 @@ class AWSLaunchTemplateManager:
             lt_data["IamInstanceProfile"] = {
                 "Name": self._extract_instance_profile_name(aws_template.machine_role)
             }
-
-        ebs_optimized = getattr(aws_template, "ebs_optimized", None)  # getattr: undeclared field
-        if ebs_optimized is not None:
-            lt_data["EbsOptimized"] = ebs_optimized
 
         if aws_template.monitoring_enabled is not None:
             lt_data["Monitoring"] = {"Enabled": aws_template.monitoring_enabled}
@@ -491,9 +487,10 @@ class AWSLaunchTemplateManager:
         Tag-step failures are not caught here; they follow the
         tagging.on_tag_failure contract via _tag_resource_safe.
         """
-        override_fields = [  # getattr: undeclared field
-            f for f in _OVERRIDE_FIELDS if getattr(aws_template, f, None) is not None
-        ]
+        # getattr: field names come from _OVERRIDE_FIELDS
+        # getattr: field names come from _OVERRIDE_FIELDS
+        field_values = {f: getattr(aws_template, f, None) for f in _OVERRIDE_FIELDS}
+        override_fields = [f for f, value in field_values.items() if value is not None]
         self._logger.info(
             "Applying overrides %s to existing launch template %s",
             override_fields,
@@ -646,7 +643,7 @@ class AWSLaunchTemplateManager:
             )
         instance_name = f"{self.config_port.get_resource_prefix('instance')}{request.request_id}"
 
-        return {  # getattr: undeclared field
+        return {
             # Basic values
             "image_id": template.machine_image,
             "instance_type": (
@@ -681,7 +678,7 @@ class AWSLaunchTemplateManager:
                 if hasattr(template, "machine_role") and template.machine_role
                 else None
             ),
-            "ebs_optimized": (getattr(template, "ebs_optimized", None)),
+            "ebs_optimized": None,
             "monitoring_enabled": (
                 template.monitoring_enabled
                 if hasattr(template, "monitoring_enabled")
@@ -710,7 +707,7 @@ class AWSLaunchTemplateManager:
             "has_user_data": hasattr(template, "machine_bootstrap")
             and bool(template.machine_bootstrap),
             "has_instance_profile": bool(template.machine_role),
-            "has_ebs_optimized": getattr(template, "ebs_optimized", None) is not None,
+            "has_ebs_optimized": False,
             "has_monitoring": hasattr(template, "monitoring_enabled")
             and template.monitoring_enabled is not None,
             "has_root_device_volume_size": hasattr(template, "machine_disk_size_gb")
@@ -826,11 +823,6 @@ class AWSLaunchTemplateManager:
                 # ARN format: arn:aws:iam::account-id:role/role-name
                 instance_profile_name = instance_profile_name.split("/")[-1]
             launch_template_data["IamInstanceProfile"] = {"Name": instance_profile_name}
-
-        # Add EBS optimization if specified (check if attribute exists)
-        ebs_optimized = getattr(aws_template, "ebs_optimized", None)  # getattr: undeclared field
-        if ebs_optimized is not None:
-            launch_template_data["EbsOptimized"] = ebs_optimized
 
         # Add monitoring if specified
         if (

@@ -249,7 +249,7 @@ class BotocoreMetricsHandler:
 
             # Extract request metadata
             endpoint = kwargs.get("endpoint", {})
-            # getattr: untyped botocore argument
+            # getattr: botocore passes untyped endpoint objects
             region = getattr(endpoint, "region_name", "unknown")
             request_size = (
                 self._estimate_request_size(kwargs.get("params", {}))
@@ -313,7 +313,7 @@ class BotocoreMetricsHandler:
 
             # Determine status code if available
             http_response = kwargs.get("http_response")
-            # getattr: untyped botocore argument
+            # getattr: botocore passes untyped response objects
             status_code = getattr(http_response, "status_code", 200)
 
             attrs_base = {"service": context.service, "operation": context.operation}

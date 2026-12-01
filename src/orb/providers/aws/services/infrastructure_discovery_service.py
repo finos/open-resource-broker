@@ -354,7 +354,7 @@ class AWSInfrastructureDiscoveryService:
                     show_filter = None
 
             # Handle all flag
-            if cli_args and getattr(cli_args, "all", False):
+            if cli_args and getattr(cli_args, "all", False):  # getattr: argparse extras
                 show_all = True
 
             vpcs = self.discover_vpcs()
