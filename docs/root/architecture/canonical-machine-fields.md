@@ -87,6 +87,50 @@ Provider-specific settings that have no neutral meaning stay under the
 provider's own namespace (for example `provider_config.*`), not in the
 canonical set.
 
+### Machine-record vocabulary
+
+The machine record (`src/orb/domain/machine/aggregate.py`) already uses one
+set of names for every provider, and the HostFactory strategy
+(`src/orb/infrastructure/scheduler/hostfactory/hostfactory_strategy.py`)
+renames them for output. These names are the proposed machine-record
+vocabulary; the table lists today's record name against the HostFactory
+output name.
+
+| Concept | Record field | HostFactory output |
+|---------|--------------|--------------------|
+| Identity | `machine_id` | `machineId` |
+| Display name | `name` | `name` |
+| Lifecycle status | `status` | `status` and `result` |
+| Status detail | `status_reason` | `message` |
+| Private address | `private_ip` | `privateIpAddress` |
+| Public address | `public_ip` | `publicIpAddress` |
+| Start time | `launch_time` | `launchtime` (epoch seconds) |
+| Owning request | `request_id` | `requestId` |
+| Return request | `return_request_id` | `returnRequestId` |
+| Template | `template_id` | `templateId` |
+| Image | `image_id` | `imageId` |
+| Provider | `provider_name` | `providerName` |
+| Provider handle | `resource_id` | none |
+
+Provider-native values that have no row above go in `provider_data`, not in a
+new top-level record field.
+
+### Extension channel
+
+A provider adds scheduler vocabulary only through `FieldMappingPort`
+(`get_mappings`, `apply_defaults`, `derive_attributes`), registered in
+`FieldMappingRegistry`. The rules:
+
+- A provider entry may add a name the generic table does not have, or map a
+  generic external name to a provider-specific internal name. It does not
+  rewrite the meaning of a canonical name.
+- A concept in the canonical table is mapped to its canonical name unless the
+  provider has no such concept, in which case it has no entry.
+- `derive_attributes` returns `None` when the provider cannot derive CPU and
+  memory; callers must not guess.
+- Scheduler code never imports a provider package to read these tables; it
+  reads the registry.
+
 ### Provider emission rule
 
 A provider maps its own native names to the canonical names when it produces a
