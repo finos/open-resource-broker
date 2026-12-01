@@ -142,7 +142,8 @@ def test_readyz_endpoint_leaks_nothing(tmp_path: Path, aws_fails: bool) -> None:
 def test_cli_health_command_leaks_nothing(
     tmp_path: Path, aws_fails: bool, storage_raises: bool
 ) -> None:
-    from orb.interface.health_command_handler import handle_health_check
+    from orb.interface.health_command_handler import HealthCommandHandler
+    from tests.utilities.cli_handlers import build_handler
 
     health = _health_check(tmp_path, aws_fails=aws_fails, storage_raises=storage_raises)
     scheduler = MagicMock(spec=SchedulerPort)
@@ -167,7 +168,7 @@ def test_cli_health_command_leaks_nothing(
     args = MagicMock()
     args._container = container
 
-    result = handle_health_check(args)
+    result = build_handler(HealthCommandHandler, container).handle_health_check(args)
 
     checks = scheduler.format_health_response.call_args[0][0]
     _assert_clean(repr(checks))

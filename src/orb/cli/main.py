@@ -218,13 +218,14 @@ async def main() -> None:
 
         # Skip application initialization for init command
         if args.resource == "init":
-            from orb.interface.init_command_handler import handle_init
+            from orb.cli.handler_wiring import register_init_handlers
+            from orb.cli.registry import bind
+            from orb.interface.init_command_handler import InitCommandHandler
 
-            # Attach container so handle_init (and any future early-dispatch
-            # handlers) can resolve DI ports via args._container, matching the
-            # contract set by execute_command / router.py.
-            if not hasattr(args, "_container") or args._container is None:
-                args._container = get_container()
+            handle_init = bind(InitCommandHandler, "handle", group=register_init_handlers)
+            # Build the container before dispatch so a container that cannot be built
+            # surfaces here, as it always did.
+            get_container()
             result = await handle_init(args)
             sys.exit(result)
 

@@ -5,10 +5,12 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from orb.interface.command_handlers import handle_provider_config, handle_reload_provider_config
 from orb.interface.config_command_handlers import ConfigHandlers
+from orb.interface.system_command_handlers import SystemCommandHandlers
 from tests.utilities.cli_handlers import handler_method
 
+handle_provider_config = handler_method(SystemCommandHandlers, "provider_config")
+handle_reload_provider_config = handler_method(SystemCommandHandlers, "reload_provider_config")
 handle_validate_provider_config = handler_method(ConfigHandlers, "validate_provider_config")
 
 
@@ -105,15 +107,6 @@ class TestConfigurationHandlerImports:
 
     def test_import_configuration_handlers(self):
         """Test that all configuration handlers can be imported."""
-        from orb.interface.command_handlers import (
-            handle_provider_config,
-            handle_reload_provider_config,
-        )
-        from orb.interface.config_command_handlers import ConfigHandlers
-        from tests.utilities.cli_handlers import handler_method
-
-        handle_validate_provider_config = handler_method(ConfigHandlers, "validate_provider_config")
-
         # Verify all handlers are callable functions
         assert callable(handle_provider_config)
         assert callable(handle_validate_provider_config)

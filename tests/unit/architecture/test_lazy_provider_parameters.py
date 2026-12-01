@@ -17,6 +17,20 @@ from tests.unit.architecture.conftest import SRC_ORB, collect_python_files
 
 # (class or function, parameter, provided type)
 EXPECTED_PROVIDERS: set[tuple[str, str, str]] = {
+    ("HealthCommandHandler", "scheduler_provider", "SchedulerPort"),
+    ("HealthCommandHandler", "config_provider", "ConfigurationPort"),
+    ("HealthCommandHandler", "health_check_provider", "HealthCheckPort"),
+    ("HealthCommandHandler", "template_repository_provider", "TemplateRepository"),
+    ("HealthCommandHandler", "registry_provider", "ProviderRegistryService"),
+    ("HealthCommandHandler", "console_provider", "ConsolePort"),
+    ("InfrastructureCommandHandler", "discovery_provider", "ProviderDiscoveryPort"),
+    ("InfrastructureCommandHandler", "console_provider", "ConsolePort"),
+    ("InitCommandHandler", "registry_provider", "ProviderRegistryPort"),
+    ("ProviderConfigHandler", "selection_provider", "ProviderSelectionPort"),
+    ("ProviderConfigHandler", "formatter_provider", "ResponseFormattingService"),
+    ("ProviderConfigHandler", "registry_provider", "ProviderRegistryService"),
+    ("ProviderInitResourceReleaser", "registry_provider", "ProviderRegistryPort"),
+    ("SystemCommandHandlers", "registry_provider", "ProviderRegistryService"),
     ("StorageHandlers", "query_bus_provider", "QueryBusPort"),
     ("StorageHandlers", "config_manager_provider", "ConfigurationManager"),
     ("TemplateReadHandlers", "console_provider", "ConsolePort"),

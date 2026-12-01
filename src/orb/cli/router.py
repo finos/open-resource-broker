@@ -51,7 +51,7 @@ async def execute_command(args, app, resource_parsers) -> str | tuple[str, int]:
 
     result = await handler(args)
 
-    if isinstance(result, int):  # handle_init returns a bare int exit code
+    if isinstance(result, int):  # the init handler returns a bare int exit code
         return "", result
 
     from orb.application.dto.interface_response import InterfaceResponse

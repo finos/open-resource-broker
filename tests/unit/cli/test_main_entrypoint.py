@@ -283,43 +283,45 @@ class TestMainSchedulerOverride:
 
 
 class TestMainInitDispatch:
-    def test_dispatches_to_handle_init_and_exits_with_its_result(self, monkeypatch):
+    @staticmethod
+    def _bind_init(monkeypatch, code):
+        bind = MagicMock(return_value=AsyncMock(return_value=code))
+        monkeypatch.setattr("orb.cli.registry.bind", bind)
+        return bind
+
+    def test_dispatches_to_init_handler_and_exits_with_its_result(self, monkeypatch):
         args = _base_args(resource="init", action=None)
         monkeypatch.setattr(cli_main, "parse_args", lambda: (args, {}))
         monkeypatch.setattr(cli_main, "get_container", MagicMock)
-        monkeypatch.setattr(
-            "orb.interface.init_command_handler.handle_init", AsyncMock(return_value=0)
-        )
+        bind = self._bind_init(monkeypatch, 0)
 
         with pytest.raises(SystemExit) as exc_info:
             _run(cli_main.main())
         assert exc_info.value.code == 0
+        from orb.cli.handler_wiring import register_init_handlers
+        from orb.interface.init_command_handler import InitCommandHandler
+
+        bind.assert_called_once_with(InitCommandHandler, "handle", group=register_init_handlers)
 
     def test_init_nonzero_exit_code_propagates(self, monkeypatch):
         args = _base_args(resource="init", action=None)
         monkeypatch.setattr(cli_main, "parse_args", lambda: (args, {}))
         monkeypatch.setattr(cli_main, "get_container", MagicMock)
-        monkeypatch.setattr(
-            "orb.interface.init_command_handler.handle_init", AsyncMock(return_value=1)
-        )
+        self._bind_init(monkeypatch, 1)
 
         with pytest.raises(SystemExit) as exc_info:
             _run(cli_main.main())
         assert exc_info.value.code == 1
 
-    def test_reuses_existing_container_when_already_attached(self, monkeypatch):
+    def test_init_does_not_attach_a_container_to_the_arguments(self, monkeypatch):
         args = _base_args(resource="init", action=None)
-        args._container = MagicMock()  # already attached, non-None
         monkeypatch.setattr(cli_main, "parse_args", lambda: (args, {}))
-        get_container_mock = MagicMock()
-        monkeypatch.setattr(cli_main, "get_container", get_container_mock)
-        monkeypatch.setattr(
-            "orb.interface.init_command_handler.handle_init", AsyncMock(return_value=0)
-        )
+        monkeypatch.setattr(cli_main, "get_container", MagicMock)
+        self._bind_init(monkeypatch, 0)
 
         with pytest.raises(SystemExit):
             _run(cli_main.main())
-        get_container_mock.assert_not_called()
+        assert getattr(args, "_container", None) is None
 
 
 # ---------------------------------------------------------------------------

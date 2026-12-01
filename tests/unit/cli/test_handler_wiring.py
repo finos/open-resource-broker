@@ -39,6 +39,24 @@ GROUPS: dict[Callable[[Any], None], list[tuple[str, str]]] = {
     handler_wiring.register_storage_handlers: [
         ("orb.interface.storage_command_handlers", "StorageHandlers"),
     ],
+    handler_wiring.register_system_handlers: [
+        ("orb.interface.health_command_handler", "HealthCommandHandler"),
+        ("orb.interface.provider_config_handler", "ProviderConfigHandler"),
+        ("orb.interface.provider_resource_release", "ProviderInitResourceReleaser"),
+        ("orb.interface.system_command_handlers", "SystemCommandHandlers"),
+    ],
+    handler_wiring.register_provider_config_handlers: [
+        ("orb.interface.provider_config_handler", "ProviderConfigHandler"),
+        ("orb.interface.provider_resource_release", "ProviderInitResourceReleaser"),
+    ],
+    handler_wiring.register_infrastructure_handlers: [
+        ("orb.interface.infrastructure_command_handler", "InfrastructureCommandHandler"),
+        ("orb.interface.provider_resource_release", "ProviderInitResourceReleaser"),
+    ],
+    handler_wiring.register_init_handlers: [
+        ("orb.interface.init_command_handler", "InitCommandHandler"),
+        ("orb.interface.provider_resource_release", "ProviderInitResourceReleaser"),
+    ],
 }
 
 HANDLER_CLASSES = [
@@ -68,6 +86,10 @@ ORCHESTRATOR_PARAMETERS = [
     ("TemplateWriteHandlers", "_update_orchestrator", "update_template"),
     ("TemplateWriteHandlers", "_delete_orchestrator", "delete_template"),
     ("TemplateWriteHandlers", "_refresh_orchestrator", "refresh_templates"),
+    ("SystemCommandHandlers", "_provider_health_orchestrator", "get_provider_health"),
+    ("SystemCommandHandlers", "_list_providers_orchestrator", "list_providers"),
+    ("SystemCommandHandlers", "_provider_config_orchestrator", "get_provider_config"),
+    ("SystemCommandHandlers", "_provider_metrics_orchestrator", "get_provider_metrics"),
 ]
 
 
@@ -171,6 +193,46 @@ def test_lazy_providers_are_not_called_while_a_handler_is_built() -> None:
     assert resolved.isdisjoint({"ConfigurationManager", "TemplateGenerationService", "ConsolePort"})
 
 
+# Handler class and the services it receives as providers: none may be resolved while it is built.
+LAZY_SERVICES = [
+    (
+        "HealthCommandHandler",
+        {
+            "SchedulerPort",
+            "ConfigurationPort",
+            "HealthCheckPort",
+            "TemplateRepository",
+            "ProviderRegistryService",
+            "ConsolePort",
+        },
+    ),
+    ("InfrastructureCommandHandler", {"ProviderDiscoveryPort", "ConsolePort"}),
+    ("InitCommandHandler", {"ProviderRegistryPort"}),
+    (
+        "ProviderConfigHandler",
+        {"ProviderSelectionPort", "ResponseFormattingService", "ProviderRegistryService"},
+    ),
+    ("ProviderInitResourceReleaser", {"ProviderRegistryPort"}),
+    ("SystemCommandHandlers", {"ProviderRegistryService"}),
+]
+
+
+@pytest.mark.unit
+@pytest.mark.cli
+@pytest.mark.parametrize(("class_name", "lazy"), LAZY_SERVICES, ids=[n for n, _ in LAZY_SERVICES])
+def test_services_reached_inside_guarded_blocks_are_not_resolved_when_a_handler_is_built(
+    class_name: str, lazy: set[str]
+) -> None:
+    container = _RecordingContainer()
+    for registrar in GROUPS:
+        registrar(container)
+    handler_cls = next(c for c in container.factories if c.__name__ == class_name)
+
+    container.get(handler_cls)
+
+    assert {c.__name__ for c in container.resolved}.isdisjoint(lazy)
+
+
 @pytest.mark.unit
 @pytest.mark.cli
 @pytest.mark.parametrize(("class_name", "attribute", "key"), ORCHESTRATOR_PARAMETERS)
@@ -223,6 +285,33 @@ def test_the_generate_early_path_loads_only_the_template_group() -> None:
         "other = ('request_command_handlers', 'request_query_handlers', 'machine_command_handlers',"
         " 'config_command_handlers', 'scheduler_command_handlers', 'storage_command_handlers',"
         " 'system_command_handlers', 'init_command_handler', 'server_command_handlers')\n"
+        "print(json.dumps(sorted(m for m in sys.modules if m.startswith('orb.interface.') and "
+        "m.rsplit('.', 1)[-1] in other or m == 'mcp')))\n"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-I", "-c", probe], capture_output=True, text=True, timeout=180
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert json.loads(proc.stdout.strip().splitlines()[-1]) == []
+
+
+@pytest.mark.unit
+@pytest.mark.cli
+def test_the_init_early_path_loads_only_the_init_group() -> None:
+    probe = (
+        "import json, sys\n"
+        "from orb.cli.handler_wiring import register_init_handlers\n"
+        "from orb.cli.registry import bind\n"
+        "from orb.interface.init_command_handler import InitCommandHandler\n"
+        "bind(InitCommandHandler, 'handle', group=register_init_handlers)\n"
+        "from orb.infrastructure.di.container import DIContainer\n"
+        "c = DIContainer()\n"
+        "register_init_handlers(c)\n"
+        "other = ('request_command_handlers', 'request_query_handlers', 'machine_command_handlers',"
+        " 'config_command_handlers', 'scheduler_command_handlers', 'storage_command_handlers',"
+        " 'system_command_handlers', 'health_command_handler', 'provider_config_handler',"
+        " 'infrastructure_command_handler', 'template_command_handlers',"
+        " 'templates_generate_handler', 'server_command_handlers')\n"
         "print(json.dumps(sorted(m for m in sys.modules if m.startswith('orb.interface.') and "
         "m.rsplit('.', 1)[-1] in other or m == 'mcp')))\n"
     )
