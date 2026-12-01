@@ -105,7 +105,7 @@ def _get_moto_version() -> str:
     try:
         import moto  # type: ignore[import-untyped]
 
-        return getattr(moto, "__version__", "unknown")
+        return getattr(moto, "__version__", "unknown")  # getattr: moto version attribute
     except (ImportError, AttributeError):
         return "unknown"
 

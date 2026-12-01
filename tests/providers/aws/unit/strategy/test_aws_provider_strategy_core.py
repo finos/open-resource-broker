@@ -1392,3 +1392,20 @@ def test_template_listing_is_not_an_advertised_provider_operation():
     strategy = _make_strategy()
     capabilities = strategy.get_capabilities()
     assert ProviderOperationType.GET_AVAILABLE_TEMPLATES not in capabilities.supported_operations
+
+
+def test_image_cache_provider_name_defaults_to_aws_when_unnamed(monkeypatch):
+    captured = {}
+
+    class _Cache:
+        def __init__(self, provider_name, cache_dir, ttl_seconds=3600):
+            captured["name"] = provider_name
+
+    monkeypatch.setattr(
+        "orb.providers.aws.infrastructure.caching.aws_image_cache.AWSImageCache", _Cache
+    )
+    strategy = _make_strategy()
+    strategy._provider_name = None
+    with pytest.raises(RuntimeError):  # no AWS client in the test; the cache is built first
+        strategy._create_image_resolution_service()
+    assert captured["name"] == "aws"

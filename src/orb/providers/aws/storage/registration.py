@@ -293,7 +293,7 @@ def resolve_aurora_connection(config: Any) -> tuple[Any, Any]:
     connection_string = (
         config.get("connection_string")
         if isinstance(config, dict)
-        else getattr(config, "connection_string", None)
+        else getattr(config, "connection_string", None)  # getattr: mixed config shapes
     )
     if isinstance(connection_string, str) and connection_string:
         return make_url(connection_string), None
@@ -343,7 +343,7 @@ def _aurora_engine(url: Any, settings: Any) -> Any:
             u,
             pool_size=settings.pool_size,
             max_overflow=settings.max_overflow,
-            pool_timeout=getattr(settings, "pool_timeout", 30),
+            pool_timeout=getattr(settings, "pool_timeout", 30),  # getattr: not on SqlStrategyConfig
             pool_recycle=getattr(settings, "pool_recycle", 3600),
             pool_pre_ping=True,
             echo=getattr(settings, "echo", False),

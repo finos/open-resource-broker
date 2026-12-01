@@ -329,7 +329,7 @@ class AWSInfrastructureDiscoveryService:
             cli_args = provider_config.get("cli_args")
 
             # Handle summary flag
-            if cli_args and getattr(cli_args, "summary", False):
+            if cli_args and getattr(cli_args, "summary", False):  # getattr: argparse extras
                 return self._discover_infrastructure_summary(provider_config)
 
             # Handle show flag (filter resources)

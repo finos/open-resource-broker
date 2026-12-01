@@ -902,7 +902,7 @@ class AWSProviderStrategy(ProviderStrategy):
         Returns:
             Dict with ``region`` and ``profile`` keys.
         """
-        return {
+        return {  # getattr: argparse Namespace extras
             "profile": getattr(args, "aws_profile", None) or None,
             "region": getattr(args, "aws_region", None) or cls.get_default_region(),
         }
@@ -924,7 +924,7 @@ class AWSProviderStrategy(ProviderStrategy):
     def get_cli_infrastructure_defaults(cls, args: Any) -> dict[str, Any]:
         """Extract AWS-specific infrastructure defaults from parsed CLI args."""
         result: dict[str, Any] = {}
-        if getattr(args, "subnet_ids", None):
+        if getattr(args, "subnet_ids", None):  # getattr: argparse Namespace extras
             result["subnet_ids"] = [s.strip() for s in args.subnet_ids.split(",")]
         if getattr(args, "security_group_ids", None):
             result["security_group_ids"] = [s.strip() for s in args.security_group_ids.split(",")]
@@ -1028,7 +1028,7 @@ class AWSProviderStrategy(ProviderStrategy):
         cache_dir = self._config_port.get_cache_dir() if self._config_port else ""
 
         cache = AWSImageCache(
-            provider_name=getattr(self, "provider_name", "aws"),
+            provider_name=self.provider_name or "aws",
             cache_dir=cache_dir,
             ttl_seconds=3600,
         )

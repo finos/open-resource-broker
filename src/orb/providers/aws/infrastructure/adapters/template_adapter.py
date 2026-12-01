@@ -188,6 +188,7 @@ class AWSTemplateAdapter(TemplateAdapterPort):
         if not is_microvm:
             # Validate instance type(s) — not applicable to MicroVM
             machine_types_map = template.machine_types
+            # getattr: core Template lacks AWS fields
             abis = getattr(template, "abis_instance_requirements", None)
             if not (machine_types_map or abis):
                 errors["machine_types"] = (
@@ -408,6 +409,7 @@ class AWSTemplateAdapter(TemplateAdapterPort):
         errors = []
 
         # Validate fleet type if specified
+        # getattr: core Template lacks AWS fields
         fleet_type = getattr(template, "fleet_type", None)
         if fleet_type and fleet_type not in ["instant", "request", "maintain"]:
             errors.append(
@@ -439,7 +441,7 @@ class AWSTemplateAdapter(TemplateAdapterPort):
         """Determine the appropriate provider API based on template configuration."""
         # Check for spot fleet indicators
         if (
-            getattr(template, "spot_price", None)
+            getattr(template, "spot_price", None)  # getattr: core Template lacks AWS fields
             or getattr(template, "fleet_type", None) == "request"
         ):
             return "SpotFleet"

@@ -433,7 +433,7 @@ class AWSTemplate(Template):
         return value.value
 
     def _get_allocation_strategy_for_api(self, api: str) -> Optional[str]:
-        """Spot-pool strategy in the wire format for *api*, or None when unset."""
+        """Spot-pool strategy in the wire format for *api*, or None when unset."""  # getattr: enum or str
         strategy = getattr(self.allocation_strategy, "value", self.allocation_strategy)
         if not strategy:
             return None
