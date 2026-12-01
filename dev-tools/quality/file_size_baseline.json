@@ -29,7 +29,7 @@
     "src/orb/providers/aws/infrastructure/handlers/base_handler.py": 1025,
     "src/orb/providers/aws/infrastructure/handlers/ec2_fleet/handler.py": 951,
     "src/orb/providers/aws/infrastructure/handlers/run_instances/handler.py": 964,
-    "src/orb/providers/aws/infrastructure/handlers/spot_fleet/handler.py": 870,
+    "src/orb/providers/aws/infrastructure/handlers/spot_fleet/handler.py": 868,
     "src/orb/providers/aws/infrastructure/launch_template/manager.py": 1015,
     "src/orb/providers/aws/registration.py": 745,
     "src/orb/providers/aws/services/infrastructure_discovery_service.py": 626,
