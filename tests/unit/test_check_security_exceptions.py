@@ -292,3 +292,22 @@ class TestPyPiFixesNeedingNewerPython:
         with patch("check_security_exceptions.fetch_requires_python") as fetch:
             assert find_fixes(_record("Debian:13", "acl", "2.3.2-3")) == [("acl", "2.3.2-3")]
         fetch.assert_not_called()
+
+
+def test_trivyignore_exceptions_have_future_expiry_dates():
+    import datetime
+
+    import yaml
+
+    root = Path(__file__).parents[2]
+    data = yaml.safe_load((root / ".trivyignore.yaml").read_text())
+    today = datetime.date.today()
+    # Only vulnerability exceptions expire; the secrets entry is a path-scoped
+    # test fixture with no CVE to re-check.
+    for entry in data["vulnerabilities"]:
+        expiry = entry.get("expired_at")
+        label = f"vulnerabilities:{entry.get('id')}"
+        # PyYAML parses an ISO date to datetime.date; a quoted string is a
+        # different type that Trivy may not honour.
+        assert type(expiry) is datetime.date, f"{label}: expired_at must be a date"
+        assert expiry > today, f"{label}: expired_at {expiry} is already expired"
