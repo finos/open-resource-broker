@@ -162,7 +162,7 @@ class TestMetadataProviderDataBoundary:
 
         Application, infrastructure, interface, and CLI layers must not write
         directly to aggregate.provider_data — they must call the aggregate
-        method (set_provider_data / with_launch_template_info / etc.) or
+        method (set_provider_data / with_template_reference / etc.) or
         delegate to a provider.
         """
         violations = _scan_provider_data_violations()

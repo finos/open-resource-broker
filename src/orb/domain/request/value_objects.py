@@ -8,11 +8,11 @@ This module provides a centralized interface to all request value objects organi
 
 from .request_identifiers import MachineReference, RequestId, ResourceIdentifier
 from .request_metadata import (
-    LaunchTemplateInfo,
     MachineCount,
     RequestConfiguration,
     RequestTag,
     RequestTimeout,
+    TemplateReferenceInfo,
 )
 
 # Import all value objects from specialized modules
@@ -20,7 +20,7 @@ from .request_types import MachineResult, RequestStatus, RequestType
 
 # Export all value objects
 __all__: list[str] = [
-    "LaunchTemplateInfo",
+    "TemplateReferenceInfo",
     "MachineCount",
     "MachineReference",
     "MachineResult",

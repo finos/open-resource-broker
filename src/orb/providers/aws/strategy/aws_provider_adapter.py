@@ -6,11 +6,11 @@ from typing import Optional
 from orb.domain.base.ports import LoggingPort
 from orb.domain.base.provider_interfaces import (
     ProviderInstanceState,
-    ProviderLaunchTemplate,
     ProviderResourceIdentifier,
     ProviderResourceTag,
     ProviderResourceValidator,
     ProviderStateMapper,
+    ProviderTemplateReference,
 )
 from orb.infrastructure.di.injectable import injectable
 
@@ -91,7 +91,7 @@ class AWSResourceValidator:
 
         return True
 
-    def validate_launch_template(self, template: ProviderLaunchTemplate) -> bool:
+    def validate_template_reference(self, template: ProviderTemplateReference) -> bool:
         """Validate AWS launch template format."""
         # Validate template ID format
         if not self.validate_resource_identifier(template.template_id, "launch_template"):
@@ -148,13 +148,13 @@ class AWSProviderAdapter:
             region=region,
         )
 
-    def create_launch_template(
+    def create_template_reference(
         self, template_id: str, version: Optional[str] = None
-    ) -> ProviderLaunchTemplate:
+    ) -> ProviderTemplateReference:
         """Create an AWS launch template."""
-        template = ProviderLaunchTemplate(template_id=template_id, version=version)
+        template = ProviderTemplateReference(template_id=template_id, version=version)
 
-        if not self._resource_validator.validate_launch_template(template):
+        if not self._resource_validator.validate_template_reference(template):
             self._logger.warning("Invalid AWS launch template: %s", template_id)
             raise ValueError(f"Invalid AWS launch template: {template_id}")
 

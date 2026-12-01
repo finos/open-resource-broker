@@ -4,9 +4,9 @@ import pytest
 
 from orb.domain.base.provider_interfaces import (
     ProviderInstanceState,
-    ProviderLaunchTemplate,
     ProviderResourceIdentifier,
     ProviderResourceTag,
+    ProviderTemplateReference,
 )
 
 # ---------------------------------------------------------------------------
@@ -103,21 +103,21 @@ class TestProviderResourceIdentifier:
 
 
 # ---------------------------------------------------------------------------
-# ProviderLaunchTemplate
+# ProviderTemplateReference
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.unit
-class TestProviderLaunchTemplate:
+class TestProviderTemplateReference:
     def test_creates_valid_template(self):
-        lt = ProviderLaunchTemplate(template_id="lt-abc123", version="1")
+        lt = ProviderTemplateReference(template_id="lt-abc123", version="1")
         assert lt.template_id == "lt-abc123"
         assert lt.version == "1"
 
     def test_empty_template_id_raises(self):
         with pytest.raises(ValueError, match="Template ID cannot be empty"):
-            ProviderLaunchTemplate(template_id="")
+            ProviderTemplateReference(template_id="")
 
     def test_version_optional(self):
-        lt = ProviderLaunchTemplate(template_id="lt-abc123")
+        lt = ProviderTemplateReference(template_id="lt-abc123")
         assert lt.version is None
