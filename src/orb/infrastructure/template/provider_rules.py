@@ -14,6 +14,10 @@ from orb.domain.base.ports.logging_port import LoggingPort
 # Provider types whose rules a template must satisfy to load.
 _ENFORCED_AT_LOAD = frozenset({"aws", "azure", "gcp", "k8s", "oci"})
 
+# Types a row may take from the file it sits in when it names nothing itself.
+# AWS rows without a name are not judged, whatever file they are in.
+_FILE_TYPES = frozenset({"azure", "gcp", "k8s", "oci"})
+
 
 def rejection_reason(error: Exception) -> str:
     """One-line reason for a template conversion failure."""
@@ -48,6 +52,10 @@ class ProviderTemplateRules:
         "RunInstances": "aws",
         "MicroVM": "aws",
         "OCICompute": "oci",
+        "VMSS": "azure",
+        "VMSSUniform": "azure",
+        "CycleCloud": "azure",
+        "MIG": "gcp",
     }
 
     # Types whose validators are applied only when the row names its type or API.
@@ -151,15 +159,34 @@ class ProviderTemplateRules:
             )
         return validator
 
-    def load_errors(self, row: dict[str, Any], validators: dict[Any, Any]) -> list[str]:
+    def load_errors(
+        self, row: dict[str, Any], validators: dict[Any, Any], file_type: Optional[str] = None
+    ) -> list[str]:
         """Rule errors that keep ``row`` from loading.
 
-        Only rows that name their provider (stamp, API or provider name) are
-        judged: a deployment with a single instance never decides for a row
-        that names nothing.  ``validators`` is the load's validator cache.
+        Only rows that can be attributed to a provider are judged: by their
+        stamp or API, by a ``provider_name`` that selects an enabled instance,
+        or, for a row that does neither, by the provider type of the file it
+        was read from (``file_type``).  A deployment with a single instance
+        never decides for a row that names nothing.  ``validators`` is the
+        load's validator cache.
         """
+        resolved = self.resolve_type(row, False)
+        if not resolved and file_type in _FILE_TYPES and not self._names_instance(row):
+            resolved = file_type
         return self.errors(
-            row, allow_single_instance=False, validators=validators, only_types=_ENFORCED_AT_LOAD
+            row,
+            allow_single_instance=False,
+            validators=validators,
+            only_types=_ENFORCED_AT_LOAD,
+            resolved_type=resolved,
+        )
+
+    def _names_instance(self, row: dict[str, Any]) -> bool:
+        """Whether the row's provider name selects an enabled instance."""
+        name = row.get("providerName") or row.get("provider_name")
+        return bool(name) and any(
+            getattr(p, "name", None) == name for p in self._enabled_instances()
         )
 
     def errors(
