@@ -105,6 +105,9 @@ def test_election_is_absent_from_the_default_render():
     for provider in ("aws", "k8s"):
         docs = render("--set", f"provider.type={provider}")
         assert "leader_election" not in docker_json(docs)["server"]
+        assert docs == render(
+            "--set", f"provider.type={provider}", "--set", "leaderElection.enabled=false"
+        )
         assert not [
             d for d in docs if d["kind"] == "Role" and d["metadata"]["name"].endswith("-lease")
         ]
