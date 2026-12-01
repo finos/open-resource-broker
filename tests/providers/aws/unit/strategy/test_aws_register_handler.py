@@ -13,6 +13,7 @@ import pytest
 from orb.providers.aws.configuration.config import AWSProviderConfig
 from orb.providers.aws.strategy.aws_provider_strategy import AWSProviderStrategy
 from orb.providers.base.strategy import ProviderOperation, ProviderOperationType
+from tests.providers.aws.outcome_helpers import outcome_for_test
 
 KEY = "PluginFleet"
 
@@ -33,7 +34,9 @@ class StubHandler:
         self.provider_name = provider_name
 
     def check_hosts_status(self, request):
-        return SimpleNamespace(instances=[{"instance_id": "i-plugin"}], fulfilment=MagicMock())
+        return outcome_for_test(
+            SimpleNamespace(instances=[{"instance_id": "i-plugin"}], fulfilment=MagicMock())
+        )
 
 
 class OtherHandler(StubHandler):

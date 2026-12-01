@@ -16,6 +16,7 @@ import pytest
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.infrastructure.aws_client import AWSClient
 from orb.providers.aws.infrastructure.aws_handler_factory import AWSHandlerFactory
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from tests.providers.aws.handler_helpers import make_config_port, make_logger, make_moto_aws_client
 
 REGION = "eu-west-2"
@@ -306,7 +307,7 @@ class TestProviderDataResourceType:
         template = _asg_template(subnet_id, sg_id)
         request = _make_request(request_id="cc-asg-rt-001", requested_count=1)
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"] is True
         assert result["provider_data"]["resource_type"] == "asg"
@@ -317,7 +318,7 @@ class TestProviderDataResourceType:
         template = _run_instances_template(subnet_id, sg_id)
         request = _make_request(request_id="cc-run-rt-001", requested_count=1)
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"] is True
         assert result["provider_data"]["resource_type"] == "run_instances"
@@ -406,8 +407,8 @@ class TestIdempotency:
         template = _run_instances_template(subnet_id, sg_id)
         request = _make_request(request_id="cc-idem-run-001", requested_count=1)
 
-        result1 = handler.acquire_hosts(request, template)
-        result2 = handler.acquire_hosts(request, template)
+        result1 = handler_result_of(handler.acquire_hosts(request, template))
+        result2 = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result1["success"] is True
         assert result2["success"] is True
@@ -422,8 +423,8 @@ class TestIdempotency:
         template = _ec2_fleet_template(subnet_id, sg_id)
         request = _make_request(request_id="cc-idem-fleet-001", requested_count=1)
 
-        result1 = handler.acquire_hosts(request, template)
-        result2 = handler.acquire_hosts(request, template)
+        result1 = handler_result_of(handler.acquire_hosts(request, template))
+        result2 = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result1["success"] is True
         assert result2["success"] is True

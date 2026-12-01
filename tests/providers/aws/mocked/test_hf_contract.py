@@ -15,6 +15,7 @@ from unittest.mock import MagicMock
 import jsonschema
 import pytest
 
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from tests.providers.aws.handler_helpers import make_config_port, make_logger, make_moto_aws_client
 from tests.providers.aws.live.plugin_io_schemas import (
     expected_get_available_templates_schema_default,
@@ -158,7 +159,7 @@ def _acquire_run_instances(subnet_id: str, sg_id: str) -> tuple[Any, Any, list[s
     handler = _make_run_instances_handler(aws_client, logger, config_port)
     template = _run_instances_template(subnet_id, sg_id)
     request = _make_request(request_id="req-contract-run-001", requested_count=1)
-    result = handler.acquire_hosts(request, template)
+    result = handler_result_of(handler.acquire_hosts(request, template))
     instance_ids = result["provider_data"]["instance_ids"]
     reservation_id = result["resource_ids"][0]
     return handler, request, instance_ids, reservation_id
@@ -177,7 +178,7 @@ def _build_request_dto_from_run_instances(
         resource_ids=[reservation_id],
         provider_data={"instance_ids": instance_ids, "reservation_id": reservation_id},
     )
-    check_result = handler.check_hosts_status(status_request)
+    check_result = handler_result_of(handler.check_hosts_status(status_request))
     machine_data_list = check_result.instances
 
     # Build MachineReferenceDTOs from raw machine dicts returned by check_hosts_status
@@ -464,7 +465,7 @@ class TestGetRequestStatusSchema:
             resource_ids=[reservation_id],
             provider_data={"instance_ids": instance_ids, "reservation_id": reservation_id},
         )
-        check_result = handler.check_hosts_status(status_request)
+        check_result = handler_result_of(handler.check_hosts_status(status_request))
         machine_data_list = check_result.instances
 
         machines = []

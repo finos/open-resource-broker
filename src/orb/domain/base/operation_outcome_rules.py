@@ -15,10 +15,11 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, cast
 
 from orb.domain.base.exceptions import OperationNotSupportedError, ProviderNotReadyError, QuotaError
 from orb.domain.base.operation_outcome import Accepted, Completed, Failed
+from orb.domain.base.provider_fulfilment import ProviderFulfilment
 
 
 def create_outcome(
@@ -55,9 +56,13 @@ def create_outcome(
     return Accepted(request_id=request_id, pending_resource_ids=resource_ids, metadata=merged)
 
 
-def create_failure(error_message: str | None) -> Failed:
+def create_failure(error_message: str | None, metadata: dict[str, Any] | None = None) -> Failed:
     """Decide the outcome of a create result that reports failure."""
-    return Failed(error=error_message or "Provider returned failure", recoverable=False)
+    return Failed(
+        error=error_message or "Provider returned failure",
+        recoverable=False,
+        metadata=dict(metadata or {}),
+    )
 
 
 def create_exception_failure(
@@ -235,3 +240,70 @@ def termination_outcome(
             "partial": decision.partial,
         },
     )
+
+
+CANCEL_FAILED_FALLBACK = "Cancel failed"
+STATUS_FAILED_FALLBACK = "Provider reported the request as failed"
+
+
+def cancel_outcome(
+    resource_id: str,
+    request_id: str,
+    status: Any,
+    message: Any,
+    metadata: dict[str, Any] | None,
+) -> Accepted | Failed:
+    """Decide the outcome of cancelling one provider resource.
+
+    Only ``status == "success"`` is accepted; every other value (an error, a missing
+    status, an unknown string) fails the cancel, so a cancel is never reported as done
+    on a status the provider did not state.
+    """
+    if status == "success":
+        return Accepted(
+            request_id=request_id,
+            pending_resource_ids=[resource_id],
+            metadata=dict(metadata or {}),
+        )
+    return Failed(
+        error=message if isinstance(message, str) and message else CANCEL_FAILED_FALLBACK,
+        recoverable=False,
+        metadata=dict(metadata or {}),
+    )
+
+
+def release_outcome(machine_ids: list[str], request_id: str) -> Accepted | Completed:
+    """Decide the outcome of a release call that returned without raising.
+
+    A release that fails raises, so a return means every id is terminating. An empty
+    id list has nothing pending and is complete.
+    """
+    if not machine_ids:
+        return Completed(resource_ids=[])
+    decision = decide_termination(machine_ids, True, None, None)
+    # A success decision always gives Accepted.
+    return cast(Accepted, termination_outcome(decision, request_id, None, None))
+
+
+def status_outcome(
+    request_id: str,
+    resource_ids: list[str],
+    fulfilment: ProviderFulfilment,
+    metadata: dict[str, Any] | None,
+) -> Completed | Accepted | Failed:
+    """Express a provider fulfilment verdict as a coarse typed outcome.
+
+    ``fulfilled`` is Completed; ``in_progress`` and ``partial`` are both Accepted;
+    ``failed`` is Failed. The class is a coarse view: consumers must read the
+    fulfilment state and its ``final`` flag from the metadata and never poll on
+    Accepted alone.
+    """
+    meta = dict(metadata or {})
+    state = fulfilment.state
+    if state == "fulfilled":
+        return Completed(resource_ids=list(resource_ids), metadata=meta)
+    if state == "failed":
+        return Failed(
+            error=fulfilment.message or STATUS_FAILED_FALLBACK, recoverable=False, metadata=meta
+        )
+    return Accepted(request_id=request_id, pending_resource_ids=list(resource_ids), metadata=meta)

@@ -10,20 +10,17 @@ import asyncio
 import re
 from abc import ABC, abstractmethod
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, Callable, Iterable, Optional, TypeVar
+from typing import Any, Callable, Iterable, Optional, TypeVar
 
 from botocore.exceptions import ClientError
 
 from orb.domain.base.exceptions import InfrastructureError
-from orb.domain.base.provider_handler_base import BaseProviderHandler
-from orb.infrastructure.di.injectable import injectable
-
-if TYPE_CHECKING:
-    from orb.domain.base.provider_fulfilment import CheckHostsStatusResult
 from orb.domain.base.ports import ErrorHandlingPort, LoggingPort
 from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.provider_handler_base import BaseProviderHandler
 from orb.domain.request.aggregate import Request
 from orb.domain.template.template_aggregate import Template
+from orb.infrastructure.di.injectable import injectable
 from orb.infrastructure.resilience import CircuitBreakerOpenError, MaxRetriesExceededError
 from orb.providers.aws.configuration.cleanup_config import CleanupConfig
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
@@ -42,6 +39,9 @@ from orb.providers.aws.infrastructure.aws_client import AWSClient
 from orb.providers.aws.infrastructure.handlers.launch_template_cleanup import (
     LaunchTemplateCleanupService,
 )
+from orb.providers.aws.infrastructure.handlers.shared.outcome_template_mixin import (
+    OutcomeTemplateMixin,
+)
 from orb.providers.aws.infrastructure.tags import build_resource_tags
 from orb.providers.aws.resilience.call_executor import (
     EVENTUAL_CONSISTENCY_ERRORS,
@@ -56,7 +56,7 @@ TResponse = TypeVar("TResponse")
 
 
 @injectable
-class AWSHandler(ProviderHandlerBase, ABC):
+class AWSHandler(ProviderHandlerBase, OutcomeTemplateMixin, ABC):
     """
     Integrated AWS handler base class following Clean Architecture and CQRS patterns.
 
@@ -157,67 +157,6 @@ class AWSHandler(ProviderHandlerBase, ABC):
         if machine_adapter:
             self._logger.debug("Machine adapter provided for AWS handler")
 
-    def acquire_hosts(self, request: Request, aws_template: AWSTemplate) -> dict[str, Any]:
-        """
-        Acquire hosts using the specified AWS template.
-
-        Validates common prerequisites then delegates to _acquire_hosts_internal.
-
-        Args:
-            request: The request to fulfill
-            aws_template: The AWS template to use
-
-        Returns:
-            dict[str, Any]: Structured result with resource IDs and instance data
-
-        Raises:
-            AWSValidationError: If the template is invalid
-            QuotaExceededError: If AWS quotas would be exceeded
-            InfrastructureError: For other AWS API errors
-        """
-        self._validate_prerequisites(aws_template)
-        return self._acquire_hosts_internal(request, aws_template)
-
-    @abstractmethod
-    def _acquire_hosts_internal(
-        self, request: Request, aws_template: AWSTemplate
-    ) -> dict[str, Any]:
-        """
-        Handler-specific host acquisition logic.
-
-        Called by acquire_hosts after common prerequisites have been validated.
-        Subclasses implement their AWS-specific provisioning here.
-
-        Args:
-            request: The request to fulfill
-            aws_template: The AWS template to use
-
-        Returns:
-            dict[str, Any]: Structured result with resource IDs and instance data
-        """
-
-    @abstractmethod
-    def check_hosts_status(self, request: Request) -> "CheckHostsStatusResult":
-        """Check the status of hosts for a request.
-
-        Returns a ``CheckHostsStatusResult`` containing both per-instance
-        detail dicts and the provider's ``ProviderFulfilment`` verdict.
-
-        Every concrete handler MUST emit a ``ProviderFulfilment`` — no
-        fallback to count-based logic is permitted.  The application layer
-        raises ``ProviderContractError`` if fulfilment is absent.
-
-        Args:
-            request: The request to check
-
-        Returns:
-            CheckHostsStatusResult with instances and fulfilment verdict.
-
-        Raises:
-            AWSEntityNotFoundError: If the AWS resource is not found
-            InfrastructureError: For other AWS API errors
-        """
-
     def _extract_instance_ids(self, api_response: dict[str, Any], extractor: Any) -> list[str]:
         """Extract instance IDs from API response if available."""
         return extractor(api_response)
@@ -282,55 +221,6 @@ class AWSHandler(ProviderHandlerBase, ABC):
             stamped.setdefault("provider_api", provider_api_value)
             result.append(stamped)
         return result
-
-    @abstractmethod
-    def release_hosts(
-        self,
-        machine_ids: list[str],
-        resource_mapping: Optional[dict[str, tuple[Optional[str], int]]] = None,
-        request_id: str = "",
-    ) -> None:
-        """
-        Release hosts by instance ID.
-
-        Args:
-            machine_ids: List of instance IDs to terminate
-            resource_mapping: Optional mapping of instance_id to (resource_id, desired_capacity)
-                              for intelligent resource management (e.g. ASG/fleet capacity reduction)
-            request_id: Original provisioning request ID, used for launch template cleanup
-
-        Raises:
-            AWSEntityNotFoundError: If the AWS resource is not found
-            InfrastructureError: For other AWS API errors
-        """
-
-    @abstractmethod
-    def cancel_resource(self, resource_id: str, request_id: str) -> dict[str, Any]:
-        """
-        Cancel the AWS resource associated with a request.
-
-        Called when a request needs to be cancelled before instances are
-        assigned. Each handler implements the appropriate teardown for its
-        resource type (delete fleet, cancel spot fleet, delete ASG, etc.).
-
-        Args:
-            resource_id: The AWS resource ID (fleet ID, ASG name, etc.)
-            request_id: The ORB request ID, used for launch template cleanup
-
-        Returns:
-            Dictionary with cancellation results containing at minimum a
-            ``status`` key of ``"success"`` or ``"error"``.
-        """
-
-    def cancel_resource_with_members(
-        self, resource_id: str, request_id: str, instance_ids: list[str]
-    ) -> dict[str, Any]:
-        """Cancel a resource, given the instances created for it.
-
-        Fleet and group handlers abort the resource itself and ignore the ids;
-        handlers that launch instances directly override this to terminate them.
-        """
-        return self.cancel_resource(resource_id, request_id)
 
     @classmethod
     @abstractmethod

@@ -19,6 +19,7 @@ from orb.providers.aws.infrastructure.aws_client import AWSClient
 from orb.providers.aws.infrastructure.handlers.asg.handler import ASGHandler
 from orb.providers.aws.infrastructure.handlers.ec2_fleet.handler import EC2FleetHandler
 from orb.providers.aws.infrastructure.handlers.run_instances.handler import RunInstancesHandler
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from orb.providers.aws.infrastructure.handlers.spot_fleet.config_builder import (
     SpotFleetConfigBuilder,
 )
@@ -177,7 +178,7 @@ def acquired_3(run_instances_handler, moto_vpc_resources):
     reservation_id = None
     for i in range(3):
         request = _make_request(request_id=f"req-partial-acquire-{i}", requested_count=1)
-        result = run_instances_handler.acquire_hosts(request, template)
+        result = handler_result_of(run_instances_handler.acquire_hosts(request, template))
         assert result["success"] is True, f"acquire_hosts failed on call {i}: {result}"
         instance_ids.extend(result["provider_data"]["instance_ids"])
         if reservation_id is None:
@@ -261,7 +262,7 @@ class TestPartialReturnRunInstances:
                 "reservation_id": reservation_id,
             },
         )
-        result = handler.check_hosts_status(status_request)
+        result = handler_result_of(handler.check_hosts_status(status_request))
 
         assert len(result.instances) == 3
 
@@ -430,7 +431,7 @@ class TestPartialReturnCapacityReduction:
             security_group_ids=[sg_id],
         )
         request = _make_capacity_request("req-asg-cap-001", requested_count=2)
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
         assert result["success"] is True
         asg_name = result["resource_ids"][0]
 
@@ -493,7 +494,7 @@ class TestPartialReturnCapacityReduction:
             security_group_ids=[sg_id],
         )
         request = _make_capacity_request("req-ec2fleet-cap-001", requested_count=2)
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
         assert result["success"] is True
         fleet_id = result["resource_ids"][0]
 
@@ -565,7 +566,7 @@ class TestPartialReturnCapacityReduction:
             security_group_ids=[sg_id],
         )
         request = _make_capacity_request("req-spot-cap-001", requested_count=2)
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
         assert result["success"] is True
         fleet_id = result["resource_ids"][0]
 
@@ -665,7 +666,7 @@ class TestMaintainFleetReturnBelowLiveCount:
             security_group_ids=[sg_id],
         )
         request = _make_capacity_request("req-ec2fleet-below-001", requested_count=2)
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
         assert result["success"] is True
         fleet_id = result["resource_ids"][0]
 
@@ -755,7 +756,7 @@ class TestMaintainFleetReturnBelowLiveCount:
             security_group_ids=[sg_id],
         )
         request = _make_capacity_request("req-spot-below-001", requested_count=2)
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
         assert result["success"] is True
         fleet_id = result["resource_ids"][0]
 

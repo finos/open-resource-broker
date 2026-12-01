@@ -20,6 +20,7 @@ import pytest
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.infrastructure.aws_client import AWSClient
 from orb.providers.aws.infrastructure.aws_handler_factory import AWSHandlerFactory
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from tests.providers.aws.handler_helpers import make_config_port, make_logger, make_moto_aws_client
 
 REGION = "eu-west-2"
@@ -275,7 +276,7 @@ class TestASGProvisionLifecycle:
         template = _asg_template(subnet_id, sg_id)
         request = _make_request(request_id="integ-asg-001", requested_count=2)
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"] is True
         asg_name = result["resource_ids"][0]
@@ -289,13 +290,13 @@ class TestASGProvisionLifecycle:
         template = _asg_template(subnet_id, sg_id)
         request = _make_request(request_id="integ-asg-002", requested_count=1)
 
-        acquire_result = handler.acquire_hosts(request, template)
+        acquire_result = handler_result_of(handler.acquire_hosts(request, template))
         asg_name = acquire_result["resource_ids"][0]
 
         from orb.domain.base.provider_fulfilment import CheckHostsStatusResult
 
         status_request = _make_request(resource_ids=[asg_name])
-        result = handler.check_hosts_status(status_request)
+        result = handler_result_of(handler.check_hosts_status(status_request))
 
         # moto does not spin up ASG instances automatically
         assert isinstance(result, CheckHostsStatusResult)
@@ -324,7 +325,7 @@ class TestEC2FleetProvisionLifecycle:
         template = _ec2_fleet_template(subnet_id, sg_id, fleet_type=fleet_type)
         request = _make_request(request_id=f"integ-fleet-{fleet_type}", requested_count=1)
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"] is True
         fleet_id = result["resource_ids"][0]
@@ -340,7 +341,7 @@ class TestEC2FleetProvisionLifecycle:
         template = _ec2_fleet_template(subnet_id, sg_id)
         request = _make_request(request_id="integ-fleet-pd", requested_count=1)
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["provider_data"]["resource_type"] == "ec2_fleet"
 
@@ -350,13 +351,13 @@ class TestEC2FleetProvisionLifecycle:
         template = _ec2_fleet_template(subnet_id, sg_id, fleet_type="instant")
         request = _make_request(request_id="integ-fleet-status", requested_count=1)
 
-        acquire_result = handler.acquire_hosts(request, template)
+        acquire_result = handler_result_of(handler.acquire_hosts(request, template))
         fleet_id = acquire_result["resource_ids"][0]
 
         from orb.domain.base.provider_fulfilment import CheckHostsStatusResult
 
         status_request = _make_request(resource_ids=[fleet_id])
-        result = handler.check_hosts_status(status_request)
+        result = handler_result_of(handler.check_hosts_status(status_request))
 
         assert isinstance(result, CheckHostsStatusResult)
 
@@ -383,7 +384,7 @@ class TestSpotFleetProvisionLifecycle:
         template = _spot_fleet_template(subnet_id, sg_id, fleet_type=fleet_type)
         request = _make_request(request_id=f"integ-spot-{fleet_type}", requested_count=1)
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"] is True
         fleet_id = result["resource_ids"][0]
@@ -399,7 +400,7 @@ class TestSpotFleetProvisionLifecycle:
         template = _spot_fleet_template(subnet_id, sg_id)
         request = _make_request(request_id="integ-spot-pd", requested_count=1)
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["provider_data"]["resource_type"] == "spot_fleet"
 
@@ -409,13 +410,13 @@ class TestSpotFleetProvisionLifecycle:
         template = _spot_fleet_template(subnet_id, sg_id)
         request = _make_request(request_id="integ-spot-status", requested_count=1)
 
-        acquire_result = handler.acquire_hosts(request, template)
+        acquire_result = handler_result_of(handler.acquire_hosts(request, template))
         fleet_id = acquire_result["resource_ids"][0]
 
         from orb.domain.base.provider_fulfilment import CheckHostsStatusResult
 
         status_request = _make_request(resource_ids=[fleet_id])
-        result = handler.check_hosts_status(status_request)
+        result = handler_result_of(handler.check_hosts_status(status_request))
 
         assert isinstance(result, CheckHostsStatusResult)
 
@@ -441,7 +442,7 @@ class TestRunInstancesProvisionLifecycle:
         template = _run_instances_template(subnet_id, sg_id)
         request = _make_request(request_id="integ-run-001", requested_count=1)
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"] is True
         assert len(result["resource_ids"]) == 1
@@ -453,7 +454,7 @@ class TestRunInstancesProvisionLifecycle:
         template = _run_instances_template(subnet_id, sg_id)
         request = _make_request(request_id="integ-run-002", requested_count=2)
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         instance_ids = result["provider_data"]["instance_ids"]
         assert len(instance_ids) >= 1
@@ -468,7 +469,7 @@ class TestRunInstancesProvisionLifecycle:
         template = _run_instances_template(subnet_id, sg_id)
         request = _make_request(request_id="integ-run-003", requested_count=1)
 
-        acquire_result = handler.acquire_hosts(request, template)
+        acquire_result = handler_result_of(handler.acquire_hosts(request, template))
         instance_ids = acquire_result["provider_data"]["instance_ids"]
         reservation_id = acquire_result["resource_ids"][0]
 
@@ -480,7 +481,7 @@ class TestRunInstancesProvisionLifecycle:
                 "reservation_id": reservation_id,
             },
         )
-        result = handler.check_hosts_status(status_request)
+        result = handler_result_of(handler.check_hosts_status(status_request))
 
         assert len(result.instances) == len(instance_ids)
         assert result.instances[0]["instance_id"] == instance_ids[0]
@@ -491,7 +492,7 @@ class TestRunInstancesProvisionLifecycle:
         template = _run_instances_template(subnet_id, sg_id)
         request = _make_request(request_id="integ-run-004", requested_count=1)
 
-        acquire_result = handler.acquire_hosts(request, template)
+        acquire_result = handler_result_of(handler.acquire_hosts(request, template))
         instance_ids = acquire_result["provider_data"]["instance_ids"]
 
         handler.release_hosts(instance_ids)
@@ -507,7 +508,7 @@ class TestRunInstancesProvisionLifecycle:
         request = _make_request(request_id="integ-run-005", requested_count=1)
 
         # Acquire
-        acquire_result = handler.acquire_hosts(request, template)
+        acquire_result = handler_result_of(handler.acquire_hosts(request, template))
         assert acquire_result["success"] is True
         instance_ids = acquire_result["provider_data"]["instance_ids"]
         reservation_id = acquire_result["resource_ids"][0]
@@ -523,7 +524,7 @@ class TestRunInstancesProvisionLifecycle:
             resource_ids=[reservation_id],
             provider_data={"instance_ids": instance_ids, "reservation_id": reservation_id},
         )
-        status = handler.check_hosts_status(status_request)
+        status = handler_result_of(handler.check_hosts_status(status_request))
         assert len(status.instances) >= 1
 
         # Release
@@ -544,5 +545,5 @@ class TestRunInstancesProvisionLifecycle:
         assert template.security_group_ids[0] == sg_id
 
         request = _make_request(request_id="integ-run-006", requested_count=1)
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
         assert result["success"] is True

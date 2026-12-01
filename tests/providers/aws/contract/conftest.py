@@ -19,6 +19,7 @@ from orb.providers.aws.infrastructure.aws_client import AWSClient
 from orb.providers.aws.infrastructure.aws_handler_factory import AWSHandlerFactory
 from orb.providers.aws.infrastructure.handlers.asg.handler import ASGHandler
 from orb.providers.aws.infrastructure.handlers.run_instances.handler import RunInstancesHandler
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from orb.providers.aws.infrastructure.launch_template.manager import AWSLaunchTemplateManager
 from orb.providers.aws.utilities.aws_operations import AWSOperations
 from tests.providers.aws.handler_helpers import make_config_port, make_logger, make_moto_aws_client
@@ -210,13 +211,13 @@ class _HandlerMonitoringAdapter:
         self._handler = handler
 
     def acquire_hosts(self, request: Any, template: Any) -> dict:
-        return self._handler.acquire_hosts(request, template)
+        return handler_result_of(self._handler.acquire_hosts(request, template))
 
     def release_hosts(self, machine_ids: list) -> None:
         return self._handler.release_hosts(machine_ids)
 
     def check_hosts_status(self, request: Any) -> list:
-        return self._handler.check_hosts_status(request)
+        return handler_result_of(self._handler.check_hosts_status(request))
 
     def get_provider_info(self) -> dict:
         return {"provider_type": "aws", "handler": type(self._handler).__name__}
@@ -271,7 +272,7 @@ def provisioned_resource_ids(moto_vpc_resources, _aws_client, _logger, _config_p
         tags={"Environment": "contract-test"},
     )
     request = _make_request(request_id="contract-mon-001", requested_count=1)
-    result = handler.acquire_hosts(request, template)
+    result = handler_result_of(handler.acquire_hosts(request, template))
     instance_ids = result.get("provider_data", {}).get("instance_ids", [])
     reservation_id = result["resource_ids"][0]
     status_request = _make_request(
@@ -279,7 +280,7 @@ def provisioned_resource_ids(moto_vpc_resources, _aws_client, _logger, _config_p
         resource_ids=[reservation_id],
         provider_data={"instance_ids": instance_ids, "reservation_id": reservation_id},
     )
-    yield handler, instance_ids, status_request
+    yield _HandlerMonitoringAdapter(handler), instance_ids, status_request
 
 
 @pytest.fixture

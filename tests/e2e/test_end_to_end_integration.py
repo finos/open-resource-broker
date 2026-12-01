@@ -19,6 +19,7 @@ from orb.providers.aws.infrastructure.handlers.asg.handler import ASGHandler
 from orb.providers.aws.infrastructure.handlers.base_handler import AWSHandler
 from orb.providers.aws.infrastructure.handlers.ec2_fleet.handler import EC2FleetHandler
 from orb.providers.aws.infrastructure.handlers.run_instances.handler import RunInstancesHandler
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from orb.providers.aws.infrastructure.handlers.spot_fleet.handler import SpotFleetHandler
 from orb.providers.aws.infrastructure.launch_template.manager import AWSLaunchTemplateManager
 from orb.providers.aws.strategy.aws_provider_strategy import AWSProviderStrategy
@@ -169,7 +170,7 @@ def test_full_end_to_end_flow():
         config_port=config_port,
     )
 
-    result = handler.acquire_hosts(request, aws_template)
+    result = handler_result_of(handler.acquire_hosts(request, aws_template))
 
     assert result["success"] is True
     assert result["resource_ids"] == ["sfr-12345"]

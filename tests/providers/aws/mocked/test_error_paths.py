@@ -9,6 +9,7 @@ import json
 import pytest
 
 from orb.providers.aws.exceptions.aws_exceptions import AWSValidationError
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from tests.providers.aws.mocked.conftest import (
     _make_config_port,
     _make_logger,
@@ -207,7 +208,7 @@ class TestAWSAPIErrors:
         from orb.domain.base.provider_fulfilment import CheckHostsStatusResult
 
         request = make_request(resource_ids=["asg-totally-fake-does-not-exist"])
-        result = asg_handler.check_hosts_status(request)
+        result = handler_result_of(asg_handler.check_hosts_status(request))
         assert isinstance(result, CheckHostsStatusResult)
 
     def test_run_instances_invalid_ami_propagates_or_returns_failure(
@@ -227,7 +228,7 @@ class TestAWSAPIErrors:
         request = make_request(request_id="req-err-ami-001", requested_count=1)
 
         try:
-            result = run_instances_handler.acquire_hosts(request, template)
+            result = handler_result_of(run_instances_handler.acquire_hosts(request, template))
             # If it returns a dict, it must have a success key
             assert "success" in result
         except Exception as exc:
@@ -338,7 +339,7 @@ class TestEC2FleetHandlerEdgeCases:
         bad_template = bad_template.model_copy(update={"fleet_type": None})
         request = make_request(request_id="req-fleet-err-001")
 
-        result = handler.acquire_hosts(request, bad_template)
+        result = handler_result_of(handler.acquire_hosts(request, bad_template))
 
         assert result["success"] is False
 
@@ -358,13 +359,13 @@ class TestEC2FleetHandlerEdgeCases:
             subnet_id=vpc["subnet_id"], sg_id=vpc["sg_id"], fleet_type="maintain"
         )
         request = make_request(request_id="req-fleet-err-002", requested_count=1)
-        acquire_result = h.acquire_hosts(request, template)
+        acquire_result = handler_result_of(h.acquire_hosts(request, template))
         fleet_id = acquire_result["resource_ids"][0]  # type: ignore[index]
 
         from orb.domain.base.provider_fulfilment import CheckHostsStatusResult
 
         status_request = make_request(resource_ids=[fleet_id], metadata={"fleet_type": "maintain"})
-        result = h.check_hosts_status(status_request)
+        result = handler_result_of(h.check_hosts_status(status_request))
         assert isinstance(result, CheckHostsStatusResult)
 
     def test_release_hosts_with_resource_mapping(self, handler, vpc):
@@ -372,7 +373,7 @@ class TestEC2FleetHandlerEdgeCases:
             subnet_id=vpc["subnet_id"], sg_id=vpc["sg_id"], fleet_type="instant"
         )
         request = make_request(request_id="req-fleet-err-003", requested_count=1)
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
         fleet_id = result["resource_ids"][0]
 
         fake_instance_ids = ["i-bbbbbbbbbbbbbbb01"]
@@ -445,7 +446,7 @@ class TestSpotFleetHandlerEdgeCases:
 
         h = _make_spot_handler_patched(moto_aws)
         request = make_request(resource_ids=["sfr-00000000-0000-0000-0000-000000000000"])
-        result = h.check_hosts_status(request)
+        result = handler_result_of(h.check_hosts_status(request))
         assert isinstance(result, CheckHostsStatusResult)
 
     def test_release_hosts_with_resource_mapping(self, moto_aws, vpc):
@@ -459,7 +460,7 @@ class TestSpotFleetHandlerEdgeCases:
             allocation_strategy="lowest_price",
         )
         request = make_request(request_id="req-spot-err-002", requested_count=1)
-        result = h.acquire_hosts(request, template)
+        result = handler_result_of(h.acquire_hosts(request, template))
         fleet_id = result["resource_ids"][0]  # type: ignore[index]
 
         fake_instance_ids = ["i-ccccccccccccccc01"]
@@ -522,7 +523,7 @@ class TestRunInstancesHandlerEdgeCases:
     def test_check_hosts_status_falls_back_to_resource_ids(self, handler, vpc):
         template = make_aws_template(subnet_id=vpc["subnet_id"], sg_id=vpc["sg_id"])
         request = make_request(request_id="req-run-err-003", requested_count=1)
-        acquire_result = handler.acquire_hosts(request, template)
+        acquire_result = handler_result_of(handler.acquire_hosts(request, template))
         reservation_id = acquire_result["resource_ids"][0]
 
         status_request = make_request(
@@ -530,20 +531,20 @@ class TestRunInstancesHandlerEdgeCases:
             resource_ids=[reservation_id],
             provider_data={},
         )
-        result = handler.check_hosts_status(status_request)
+        result = handler_result_of(handler.check_hosts_status(status_request))
 
         assert isinstance(result.instances, list)
         assert len(result.instances) == 1
 
     def test_check_hosts_status_no_ids_returns_empty(self, handler):
         request = make_request(resource_ids=[], provider_data={})
-        result = handler.check_hosts_status(request)
+        result = handler_result_of(handler.check_hosts_status(request))
         assert result.instances == []
 
     def test_check_hosts_status_multiple_instances(self, handler, vpc):
         template = make_aws_template(subnet_id=vpc["subnet_id"], sg_id=vpc["sg_id"])
         request = make_request(request_id="req-run-err-004", requested_count=3)
-        acquire_result = handler.acquire_hosts(request, template)
+        acquire_result = handler_result_of(handler.acquire_hosts(request, template))
 
         instance_ids = acquire_result["provider_data"]["instance_ids"]
         reservation_id = acquire_result["resource_ids"][0]
@@ -553,7 +554,7 @@ class TestRunInstancesHandlerEdgeCases:
             resource_ids=[reservation_id],
             provider_data={"instance_ids": instance_ids, "reservation_id": reservation_id},
         )
-        result = handler.check_hosts_status(status_request)
+        result = handler_result_of(handler.check_hosts_status(status_request))
 
         assert len(result.instances) == len(instance_ids)
         assert {r["instance_id"] for r in result.instances} == set(instance_ids)
@@ -561,7 +562,7 @@ class TestRunInstancesHandlerEdgeCases:
     def test_release_hosts_idempotent_on_already_terminated(self, handler, vpc):
         template = make_aws_template(subnet_id=vpc["subnet_id"], sg_id=vpc["sg_id"])
         request = make_request(request_id="req-run-err-005", requested_count=1)
-        acquire_result = handler.acquire_hosts(request, template)
+        acquire_result = handler_result_of(handler.acquire_hosts(request, template))
         instance_ids = acquire_result["provider_data"]["instance_ids"]
 
         handler.release_hosts(instance_ids)
