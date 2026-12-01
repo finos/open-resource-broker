@@ -110,3 +110,30 @@ class TestMeEndpoint:
         client = TestClient(app, raise_server_exceptions=False)
         resp = client.get("/me/")
         assert isinstance(resp.json()["permissions"], list)
+
+
+INFORMATIONAL = (
+    "informational and derived from the role. Authorization is decided by the "
+    "role (``require_role``), not by this list."
+)
+
+
+def _squash(text: str) -> str:
+    return " ".join(text.split())
+
+
+@pytest.mark.unit
+@pytest.mark.api
+def test_permissions_are_documented_as_informational_in_the_openapi_operation():
+    schema = _make_app().openapi()
+    operation = schema["paths"]["/me/"]["get"]
+    assert INFORMATIONAL in _squash(operation["description"])
+    assert "informational" in operation["responses"]["200"]["description"]
+
+
+@pytest.mark.unit
+def test_authorization_page_says_permissions_are_informational():
+    from pathlib import Path
+
+    page = Path(__file__).resolve().parents[3] / "docs/root/security/authorization.md"
+    assert INFORMATIONAL.replace("``", "`") in _squash(page.read_text())
