@@ -24,11 +24,10 @@ if TYPE_CHECKING:
 
 
 class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
-    """
-    Registry for provider strategy factories.
+    """Registry for provider strategy factories (MULTI_CHOICE: several strategies at once).
 
-    Uses MULTI_CHOICE mode - multiple provider strategies simultaneously.
-    Thread-safe singleton implementation using BaseRegistry.
+    Use ``get_provider_registry()`` for the process-wide singleton.
+    Constructing ``ProviderRegistry()`` directly gives an independent registry.
     """
 
     def __init__(self, config_port: Optional[ConfigurationPort] = None) -> None:
