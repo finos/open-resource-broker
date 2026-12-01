@@ -204,6 +204,20 @@ Without `ssm:GetParameter`, the AMI resolution step fails before any EC2 call, s
 |---|---|---|---|---|
 | `ORB_AWS_TAGGING__ON_TAG_FAILURE` | `tagging.on_tag_failure` | `warn`, `fail` | `warn` | `warn` — logs a warning and provisioning continues; resources are created without `orb:` tags. `fail` — request fails if tagging fails at or before creation; tagging after creation never fails the request. |
 | `ORB_AWS_LAUNCH_TEMPLATE__ON_UPDATE_FAILURE` | `launch_template.on_update_failure` | `fail`, `warn`, `warn_on_iam_denial` | `warn_on_iam_denial` | `warn_on_iam_denial` — fall back to existing LT only on IAM denials from `CreateLaunchTemplateVersion`; other errors propagate. `warn` — fall back on any `CreateLaunchTemplateVersion` ClientError; tagging and non-AWS errors propagate. `fail` — propagate any failure. |
+| `ORB_AWS_SPOT_PLACEMENT_SCORE_ENABLED` | `spot_placement_score_enabled` | `true`, `false` | `false` | `true` — before a one-shot spot launch, ORB asks EC2 for zone scores and narrows the template's subnets to the top-scoring zones (see [Spot placement scoring](#spot-placement-scoring-optional)). Any failure, including a denied call, logs a warning and the launch proceeds with the template's own subnets. |
+
+## Spot placement scoring (optional)
+
+Needed only when `spot_placement_score_enabled` is `true` (default `false`). ORB then calls `ec2:GetSpotPlacementScores` and `ec2:DescribeSubnets` once each before a one-shot spot launch. Neither action supports resource-level permissions, so the statement uses `"Resource": "*"`.
+
+| Action | Why |
+|---|---|
+| `ec2:GetSpotPlacementScores` | Scores each availability zone for the template's instance types |
+| `ec2:DescribeSubnets` | Maps the template's subnets to zone ids, which is how scores are reported |
+
+If either call is denied or fails, ORB logs a warning (at most once per failure type every 15 minutes) and launches with the template's subnets unchanged. Scoring never blocks provisioning.
+
+AWS limits scoring: the target capacity accepted is based on your recent Spot usage, and AWS can limit new request configurations within a 24-hour period. A request over either limit fails, and ORB falls back as above.
 
 ## Example least-privilege IAM policy
 
@@ -305,10 +319,21 @@ The policy below covers all four handler types with tagging and launch template 
         "ssm:GetParameter"
       ],
       "Resource": "arn:aws:ssm:*::parameter/aws/service/*"
+    },
+    {
+      "Sid": "SpotPlacementScoringOptional",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:GetSpotPlacementScores",
+        "ec2:DescribeSubnets"
+      ],
+      "Resource": "*"
     }
   ]
 }
 ```
+
+`SpotPlacementScoringOptional` is needed only when spot placement scoring is enabled (see [Spot placement scoring](#spot-placement-scoring-optional)).
 
 `SSMForAMIResolution` can be omitted if no template ever uses an SSM-style `image_id` (see [AMI resolution via SSM](#ami-resolution-via-ssm-conditional)). The resource scopes access to the AWS-published public parameters under `/aws/service/`.
 
