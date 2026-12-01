@@ -147,7 +147,7 @@ class TestResolveConfigs:
 
     def test_raises_configuration_error_when_cm_throws(self):
         from orb.domain.base.exceptions import ConfigurationError
-        from orb.interface.server_command_handlers import _resolve_configs
+        from tests.utilities.server_handlers import resolve_configs as _resolve_configs
 
         container, _, _ = self._make_container_with_cm(raises=RuntimeError("boom"))
         args = _args()
@@ -158,7 +158,7 @@ class TestResolveConfigs:
 
     def test_raises_configuration_error_when_server_config_is_none(self):
         from orb.domain.base.exceptions import ConfigurationError
-        from orb.interface.server_command_handlers import _resolve_configs
+        from tests.utilities.server_handlers import resolve_configs as _resolve_configs
 
         # get_typed_with_defaults must actually return None (not a MagicMock)
         container, mock_cm, _ = self._make_container_with_cm(returns=MagicMock())
@@ -170,7 +170,7 @@ class TestResolveConfigs:
             _resolve_configs(args)
 
     def test_scheduler_override_calls_port_manager(self):
-        from orb.interface.server_command_handlers import _resolve_configs
+        from tests.utilities.server_handlers import resolve_configs as _resolve_configs
 
         mock_server_config = MagicMock()
         container, mock_cm, mock_port_manager = self._make_container_with_cm(
@@ -188,7 +188,7 @@ class TestResolveConfigs:
 
     def test_ui_config_load_failure_is_debug_logged_not_raised(self):
         """UIConfig load failure is debug-only; server_config is still returned."""
-        from orb.interface.server_command_handlers import _resolve_configs
+        from tests.utilities.server_handlers import resolve_configs as _resolve_configs
 
         mock_server_config = MagicMock()
         container, mock_cm, _ = self._make_container_with_cm(returns=mock_server_config)
@@ -213,12 +213,12 @@ class TestResolveConfigs:
 
 @pytest.mark.unit
 class TestBuildRuntime:
-    _RESOLVE_CONFIGS = "orb.interface.server_command_handlers._resolve_configs"
+    _RESOLVE_CONFIGS = "orb.interface.server_command_handlers.ServerHandlers._resolve_configs"
 
     @patch(_RESOLVE_CONFIGS)
     def test_api_only_selects_run_api_foreground(self, mock_resolve):
         """api_only=True must call run_api_foreground regardless of ui_config."""
-        from orb.interface.server_command_handlers import _build_runtime
+        from tests.utilities.server_handlers import build_runtime as _build_runtime
 
         server_cfg = _make_server_config()
         ui_cfg = _make_ui_config(enabled=True, mode="embedded")
@@ -235,8 +235,13 @@ class TestBuildRuntime:
         with (
             patch("orb.interface.server_runtime.run_api_foreground", mock_run_api),
             patch("orb.interface.server_runtime.run_embedded_foreground", mock_run_embedded),
-            patch("orb.interface.server_command_handlers._initialize_application", AsyncMock()),
-            patch("orb.interface.server_command_handlers._schedule_startup_recovery"),
+            patch(
+                "orb.interface.server_command_handlers.ServerHandlers._initialize_application",
+                AsyncMock(),
+            ),
+            patch(
+                "orb.interface.server_command_handlers.ServerHandlers._schedule_startup_recovery"
+            ),
         ):
             asyncio_run = __import__("asyncio")
             asyncio_run.run(runtime())
@@ -247,7 +252,7 @@ class TestBuildRuntime:
     @patch(_RESOLVE_CONFIGS)
     def test_embedded_ui_selects_run_embedded_foreground(self, mock_resolve):
         """enabled UI with embedded mode must call run_embedded_foreground."""
-        from orb.interface.server_command_handlers import _build_runtime
+        from tests.utilities.server_handlers import build_runtime as _build_runtime
 
         server_cfg = _make_server_config()
         ui_cfg = _make_ui_config(enabled=True, mode="embedded")
@@ -266,8 +271,13 @@ class TestBuildRuntime:
         with (
             patch("orb.interface.server_runtime.run_api_foreground", mock_run_api),
             patch("orb.interface.server_runtime.run_embedded_foreground", mock_run_embedded),
-            patch("orb.interface.server_command_handlers._initialize_application", AsyncMock()),
-            patch("orb.interface.server_command_handlers._schedule_startup_recovery"),
+            patch(
+                "orb.interface.server_command_handlers.ServerHandlers._initialize_application",
+                AsyncMock(),
+            ),
+            patch(
+                "orb.interface.server_command_handlers.ServerHandlers._schedule_startup_recovery"
+            ),
         ):
             _asyncio.run(runtime())
 
@@ -277,7 +287,7 @@ class TestBuildRuntime:
     @patch(_RESOLVE_CONFIGS)
     def test_no_ui_config_selects_run_api_foreground(self, mock_resolve):
         """ui_config=None always routes to run_api_foreground."""
-        from orb.interface.server_command_handlers import _build_runtime
+        from tests.utilities.server_handlers import build_runtime as _build_runtime
 
         server_cfg = _make_server_config()
         mock_resolve.return_value = (server_cfg, None)
@@ -293,8 +303,13 @@ class TestBuildRuntime:
 
         with (
             patch("orb.interface.server_runtime.run_api_foreground", mock_run_api),
-            patch("orb.interface.server_command_handlers._initialize_application", AsyncMock()),
-            patch("orb.interface.server_command_handlers._schedule_startup_recovery"),
+            patch(
+                "orb.interface.server_command_handlers.ServerHandlers._initialize_application",
+                AsyncMock(),
+            ),
+            patch(
+                "orb.interface.server_command_handlers.ServerHandlers._schedule_startup_recovery"
+            ),
         ):
             _asyncio.run(runtime())
 
@@ -507,7 +522,7 @@ class TestLoopbackReloadRequest:
 # ---------------------------------------------------------------------------
 
 
-_RESOLVE_CONFIGS = "orb.interface.server_command_handlers._resolve_configs"
+_RESOLVE_CONFIGS = "orb.interface.server_command_handlers.ServerHandlers._resolve_configs"
 _RESOLVE_PATHS = "orb.interface.server_command_handlers._resolve_lifecycle_paths"
 
 
@@ -542,7 +557,7 @@ class TestHandleServerReloadModePaths:
                 side_effect=fake_loopback,
             ):
                 with patch("asyncio.to_thread", new=_fake_to_thread):
-                    from orb.interface.server_command_handlers import handle_server_reload
+                    from tests.utilities.server_handlers import handle_server_reload
 
                     await handle_server_reload(_args())
 
@@ -577,7 +592,7 @@ class TestHandleServerReloadModePaths:
                 side_effect=fake_loopback,
             ):
                 with patch("asyncio.to_thread", new=_fake_to_thread):
-                    from orb.interface.server_command_handlers import handle_server_reload
+                    from tests.utilities.server_handlers import handle_server_reload
 
                     await handle_server_reload(_args())
 
@@ -613,7 +628,7 @@ class TestHandleServerReloadModePaths:
                 side_effect=fake_loopback,
             ):
                 with patch("asyncio.to_thread", new=_fake_to_thread):
-                    from orb.interface.server_command_handlers import handle_server_reload
+                    from tests.utilities.server_handlers import handle_server_reload
 
                     await handle_server_reload(_args())
 
@@ -655,7 +670,7 @@ class TestHandleServerUiExport:
     async def test_static_dir_none_raises_validation_error(self, tmp_path):
         """When _ui_resolve_static_dir returns None, ValidationError is raised."""
         from orb.domain.base.exceptions import ValidationError
-        from orb.interface.server_command_handlers import handle_server_ui_export
+        from tests.utilities.server_handlers import handle_server_ui_export
 
         dest = tmp_path / "output"
         args = argparse.Namespace(dest=str(dest), force=False)
@@ -670,7 +685,7 @@ class TestHandleServerUiExport:
     async def test_dest_is_file_raises_validation_error(self, tmp_path):
         """dest pointing at a file (not dir) raises ValidationError."""
         from orb.domain.base.exceptions import ValidationError
-        from orb.interface.server_command_handlers import handle_server_ui_export
+        from tests.utilities.server_handlers import handle_server_ui_export
 
         dest_file = tmp_path / "notadir.txt"
         dest_file.write_text("content")
@@ -690,7 +705,7 @@ class TestHandleServerUiExport:
     async def test_dest_non_empty_without_force_raises_validation_error(self, tmp_path):
         """Non-empty dest without --force raises ValidationError."""
         from orb.domain.base.exceptions import ValidationError
-        from orb.interface.server_command_handlers import handle_server_ui_export
+        from tests.utilities.server_handlers import handle_server_ui_export
 
         dest = tmp_path / "output"
         dest.mkdir()
@@ -710,7 +725,7 @@ class TestHandleServerUiExport:
     @pytest.mark.asyncio
     async def test_happy_path_copies_files(self, tmp_path):
         """With a valid static dir and new dest, shutil.copytree is called."""
-        from orb.interface.server_command_handlers import handle_server_ui_export
+        from tests.utilities.server_handlers import handle_server_ui_export
 
         fake_static = tmp_path / "static"
         fake_static.mkdir()
@@ -732,7 +747,7 @@ class TestHandleServerUiExport:
     @pytest.mark.asyncio
     async def test_force_flag_allows_overwrite(self, tmp_path):
         """--force with an existing non-empty dest succeeds via dirs_exist_ok."""
-        from orb.interface.server_command_handlers import handle_server_ui_export
+        from tests.utilities.server_handlers import handle_server_ui_export
 
         fake_static = tmp_path / "static"
         fake_static.mkdir()
@@ -764,7 +779,9 @@ class TestInitializeApplication:
     async def test_logs_error_when_initialize_returns_false(self):
         """When Application.initialize() returns False, error is logged and the function
         returns early without starting daemon services."""
-        from orb.interface.server_command_handlers import _initialize_application
+        from tests.utilities.server_handlers import (
+            initialize_application as _initialize_application,
+        )
 
         mock_container = MagicMock()
         mock_config_port = MagicMock()
@@ -780,7 +797,7 @@ class TestInitializeApplication:
         with (
             patch("orb.bootstrap.Application", return_value=mock_app),
             patch(
-                "orb.infrastructure.logging.logger.get_logger",
+                "orb.interface.server_command_handlers.get_logger",
                 return_value=mock_logger,
             ),
         ):
@@ -794,7 +811,9 @@ class TestInitializeApplication:
     @pytest.mark.asyncio
     async def test_logs_warning_when_start_daemon_returns_false(self):
         """When start_daemon_services() returns False, a warning is logged (no raise)."""
-        from orb.interface.server_command_handlers import _initialize_application
+        from tests.utilities.server_handlers import (
+            initialize_application as _initialize_application,
+        )
 
         mock_container = MagicMock()
         mock_config_port = MagicMock()
@@ -810,7 +829,7 @@ class TestInitializeApplication:
         with (
             patch("orb.bootstrap.Application", return_value=mock_app),
             patch(
-                "orb.infrastructure.logging.logger.get_logger",
+                "orb.interface.server_command_handlers.get_logger",
                 return_value=mock_logger,
             ),
         ):
@@ -833,7 +852,9 @@ class TestInitializeApplication:
         from orb.application.services.provisioning_orchestration_service import (
             ProvisioningOrchestrationService,
         )
-        from orb.interface.server_command_handlers import _initialize_application
+        from tests.utilities.server_handlers import (
+            initialize_application as _initialize_application,
+        )
 
         recovery_service = MagicMock()
 
@@ -876,7 +897,7 @@ class TestStartupRecovery:
         from orb.application.services.provisioning_orchestration_service import (
             ProvisioningOrchestrationService,
         )
-        from orb.interface.server_command_handlers import _run_startup_recovery
+        from tests.utilities.server_handlers import run_startup_recovery as _run_startup_recovery
 
         recovery_service = MagicMock()
         recovery_service.recover_stuck_acquiring_requests.return_value = 3
@@ -899,7 +920,7 @@ class TestStartupRecovery:
         from orb.application.services.provisioning_orchestration_service import (
             ProvisioningOrchestrationService,
         )
-        from orb.interface.server_command_handlers import _run_startup_recovery
+        from tests.utilities.server_handlers import run_startup_recovery as _run_startup_recovery
 
         recovery_service = MagicMock()
         recovery_service.recover_stuck_acquiring_requests.side_effect = RuntimeError("boom")
@@ -922,16 +943,18 @@ class TestStartupRecovery:
         import asyncio as _asyncio
 
         from orb.interface import server_command_handlers as sch
+        from tests.utilities.server_handlers import server_handlers
 
         started = _asyncio.Event()
         release = _asyncio.Event()
 
-        async def _fake_recovery(container):
+        async def _fake_recovery():
             started.set()
             await release.wait()
 
-        with patch.object(sch, "_run_startup_recovery", _fake_recovery):
-            task = sch._schedule_startup_recovery(MagicMock())
+        handlers = server_handlers(MagicMock())
+        with patch.object(handlers, "_run_startup_recovery", _fake_recovery):
+            task = handlers._schedule_startup_recovery()
             # Scheduling did not block on / await the sweep: at the point
             # _schedule_startup_recovery returned the coroutine had not yet run.
             assert not started.is_set()
@@ -950,7 +973,7 @@ class TestStartupRecovery:
         """Structural guard on the serve path: runtime() schedules the recovery
         sweep (fire-and-forget) and starts serving without awaiting it, so
         readiness never depends on the sweep completing."""
-        from orb.interface.server_command_handlers import _build_runtime
+        from tests.utilities.server_handlers import build_runtime as _build_runtime
 
         server_cfg = _make_server_config()
         with patch(_RESOLVE_CONFIGS, return_value=(server_cfg, None)):
@@ -970,9 +993,12 @@ class TestStartupRecovery:
         import asyncio as _asyncio
 
         with (
-            patch("orb.interface.server_command_handlers._initialize_application", init_mock),
             patch(
-                "orb.interface.server_command_handlers._schedule_startup_recovery",
+                "orb.interface.server_command_handlers.ServerHandlers._initialize_application",
+                init_mock,
+            ),
+            patch(
+                "orb.interface.server_command_handlers.ServerHandlers._schedule_startup_recovery",
                 schedule_mock,
             ),
             patch("orb.interface.server_runtime.run_api_foreground", _fake_serve),

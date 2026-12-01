@@ -1,6 +1,6 @@
 """Additional unit tests for server_runtime.
 
-Focuses on run_embedded_foreground dev-mode, split-mode (unknown-mode fallback),
+Focuses on run_embedded_foreground dev-mode, split-mode,
 _find_reflex_bin, _orb_ui_dir, and _run_split_mode error paths.
 """
 

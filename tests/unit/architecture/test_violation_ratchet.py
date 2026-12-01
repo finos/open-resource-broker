@@ -552,3 +552,38 @@ def test_reasonless_suppression_counter_ignores_explained_and_non_comments(line:
 def test_reasonless_suppression_counter_raises_on_untokenizable_source() -> None:
     with pytest.raises((tokenize.TokenError, IndentationError, SyntaxError)):
         _reasonless_suppressions_in_source("x = (1,\n")
+
+
+@pytest.mark.unit
+@pytest.mark.architecture
+def test_interface_container_use_stays_at_the_server_free_ceiling() -> None:
+    """The interface ceilings sit exactly at what is left, so a regression cannot hide."""
+    ceilings = _load_ceilings()
+    assert ceilings["interface_service_locator_sites"] == _count_interface_service_locators()
+    assert ceilings["interface_container_parameters"] == _count_interface_container_parameters()
+    assert ceilings["interface_args_container_reads"] == _count_interface_args_container_reads()
+    assert ceilings["cli_infrastructure_direct_imports"] == _count_cli_infrastructure() == 9
+
+
+@pytest.mark.unit
+@pytest.mark.architecture
+def test_format_invalidation_goes_through_the_selector() -> None:
+    """Callers drop cached strategies through ``FormatSelector.invalidate``, not a container helper."""
+    offenders = [
+        str(f.relative_to(SRC_ORB))
+        for f in collect_python_files(SRC_ORB)
+        if "invalidate_formats" in f.read_text(encoding="utf-8")
+    ]
+    assert offenders == []
+    for rel in ("cli/main.py", "api/routers/admin.py"):
+        assert ".get(FormatSelector).invalidate()" in (SRC_ORB / rel).read_text(encoding="utf-8")
+    for rel in ("cli/main.py", "cli/handler_wiring.py"):
+        assert "orb.infrastructure.scheduler" not in (SRC_ORB / rel).read_text(encoding="utf-8")
+
+
+@pytest.mark.unit
+@pytest.mark.architecture
+def test_run_embedded_foreground_has_no_unknown_mode_fallback() -> None:
+    source = (SRC_ORB / "interface" / "server_runtime.py").read_text(encoding="utf-8")
+    assert "Unknown UI mode" not in source
+    assert source.count("run_api_foreground(") == 1  # the definition only

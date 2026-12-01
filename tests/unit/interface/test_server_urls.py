@@ -9,10 +9,11 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from orb.interface import server_command_handlers as handlers
+from tests.utilities import server_handlers as helpers
 
-_BUILD_RUNTIME = "orb.interface.server_command_handlers._build_runtime"
+_BUILD_RUNTIME = "orb.interface.server_command_handlers.ServerHandlers._build_runtime"
 _RESOLVE_PATHS = "orb.interface.server_command_handlers._resolve_lifecycle_paths"
-_RESOLVE_CONFIGS = "orb.interface.server_command_handlers._resolve_configs"
+_RESOLVE_CONFIGS = "orb.interface.server_command_handlers.ServerHandlers._resolve_configs"
 
 
 def _server(host: str = "127.0.0.1", port: int = 8000) -> SimpleNamespace:
@@ -126,7 +127,7 @@ async def test_start_prints_urls_in_every_mode(
         patch("orb.interface.server_daemon", daemon, create=True),
         patch("os.close"),
     ):
-        result = await handlers.handle_server_start(_args(foreground=foreground, **overrides))
+        result = await helpers.handle_server_start(_args(foreground=foreground, **overrides))
 
     err = capsys.readouterr().err
     assert err.count("ORB API listening on ") == 1
@@ -152,7 +153,7 @@ async def test_start_failure_does_not_announce_urls(capsys) -> None:
         patch("orb.interface.server_daemon", daemon, create=True),
         pytest.raises(Exception),  # noqa: B017 - the error is wrapped by the interface decorator
     ):
-        await handlers.handle_server_start(_args())
+        await helpers.handle_server_start(_args())
 
     assert "listening on" not in capsys.readouterr().err
 
@@ -170,7 +171,7 @@ async def test_status_reports_urls_when_running(_id, server, ui, overrides, expe
         patch(_RESOLVE_PATHS, return_value=("/tmp/p.pid", "/tmp/p.log", "/tmp")),
         patch("orb.interface.server_daemon", daemon, create=True),
     ):
-        result = await handlers.handle_server_status(_args(**overrides))
+        result = await helpers.handle_server_status(_args(**overrides))
 
     for key, value in expected.items():
         assert result[key] == value
@@ -189,7 +190,7 @@ async def test_status_omits_urls_when_not_running() -> None:
         patch(_RESOLVE_PATHS, return_value=("/tmp/p.pid", "/tmp/p.log", "/tmp")),
         patch("orb.interface.server_daemon", daemon, create=True),
     ):
-        result = await handlers.handle_server_status(_args())
+        result = await helpers.handle_server_status(_args())
 
     assert "api_url" not in result
 
@@ -211,7 +212,7 @@ async def test_daemon_start_announces_only_after_success(outcome, capsys) -> Non
         patch("orb.interface.server_daemon", daemon, create=True),
     ):
         try:
-            result = await handlers.handle_server_start(_args())
+            result = await helpers.handle_server_start(_args())
         except Exception:  # noqa: BLE001 - wrapped by the interface decorator
             result = {}
 

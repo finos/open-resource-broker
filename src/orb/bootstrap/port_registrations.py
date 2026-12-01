@@ -25,10 +25,20 @@ def _build_format_selector(c):
     from orb.interface.format_selection import FormatSelector
     from orb.interface.response_formatting_service import ResponseFormattingService
 
+    # The factory is resolved on the first invalidation and kept, so a SIGHUP handler
+    # that invalidates after startup never has to call into the container.
+    factory: list[SchedulerStrategyFactory] = []
+
+    def invalidate() -> None:
+        if not factory:
+            factory.append(c.get(SchedulerStrategyFactory))
+        factory[0].invalidate()
+
     return FormatSelector(
         lambda: c.get(ResponseFormattingService),
         lambda: c.get(ConfigurationPort),
         lambda n: c.get(SchedulerStrategyFactory).create_strategy(n, c),
+        invalidate,
     )
 
 

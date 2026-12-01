@@ -65,9 +65,9 @@ def _make_ui_config(enabled=False, mode="embedded", backend_port=3001, frontend_
 
 
 # Patch target constants
-_RESOLVE_CONFIGS = "orb.interface.server_command_handlers._resolve_configs"
+_RESOLVE_CONFIGS = "orb.interface.server_command_handlers.ServerHandlers._resolve_configs"
 _RESOLVE_PATHS = "orb.interface.server_command_handlers._resolve_lifecycle_paths"
-_BUILD_RUNTIME = "orb.interface.server_command_handlers._build_runtime"
+_BUILD_RUNTIME = "orb.interface.server_command_handlers.ServerHandlers._build_runtime"
 
 
 # ---------------------------------------------------------------------------
@@ -90,7 +90,7 @@ class TestHandleServerStart:
         mock_daemon.start.return_value = {"pid": 42, "status": "started"}
 
         with patch("orb.interface.server_daemon", mock_daemon, create=True):
-            from orb.interface.server_command_handlers import handle_server_start
+            from tests.utilities.server_handlers import handle_server_start
 
             await handle_server_start(_args(foreground=False))
 
@@ -121,7 +121,7 @@ class TestHandleServerStart:
             patch("orb.interface.server_daemon", mock_daemon, create=True),
             patch("os.close"),
         ):
-            from orb.interface.server_command_handlers import handle_server_start
+            from tests.utilities.server_handlers import handle_server_start
 
             result = await handle_server_start(_args(foreground=True))
 
@@ -149,7 +149,7 @@ class TestHandleServerStart:
         mock_daemon.start.return_value = expected
 
         with patch("orb.interface.server_daemon", mock_daemon, create=True):
-            from orb.interface.server_command_handlers import handle_server_start
+            from tests.utilities.server_handlers import handle_server_start
 
             result = await handle_server_start(_args())
 
@@ -175,7 +175,7 @@ class TestHandleServerStop:
         mock_daemon.stop.return_value = {"status": "stopped"}
 
         with patch("orb.interface.server_daemon", mock_daemon, create=True):
-            from orb.interface.server_command_handlers import handle_server_stop
+            from tests.utilities.server_handlers import handle_server_stop
 
             await handle_server_stop(_args(timeout=60))
 
@@ -194,7 +194,7 @@ class TestHandleServerStop:
         mock_daemon.stop.return_value = {"status": "stopped"}
 
         with patch("orb.interface.server_daemon", mock_daemon, create=True):
-            from orb.interface.server_command_handlers import handle_server_stop
+            from tests.utilities.server_handlers import handle_server_stop
 
             await handle_server_stop(_args(timeout=None))
 
@@ -213,7 +213,7 @@ class TestHandleServerStop:
         mock_daemon.stop.return_value = expected
 
         with patch("orb.interface.server_daemon", mock_daemon, create=True):
-            from orb.interface.server_command_handlers import handle_server_stop
+            from tests.utilities.server_handlers import handle_server_stop
 
             result = await handle_server_stop(_args())
 
@@ -239,7 +239,7 @@ class TestHandleServerStatus:
         mock_daemon.status.return_value = {"running": True}
 
         with patch("orb.interface.server_daemon", mock_daemon, create=True):
-            from orb.interface.server_command_handlers import handle_server_status
+            from tests.utilities.server_handlers import handle_server_status
 
             await handle_server_status(_args())
 
@@ -266,7 +266,7 @@ class TestHandleServerStatus:
         mock_daemon.status.return_value = {"running": True}
 
         with patch("orb.interface.server_daemon", mock_daemon, create=True):
-            from orb.interface.server_command_handlers import handle_server_status
+            from tests.utilities.server_handlers import handle_server_status
 
             await handle_server_status(_args())
 
@@ -284,7 +284,7 @@ class TestHandleServerStatus:
         mock_daemon.status.return_value = {}
 
         with patch("orb.interface.server_daemon", mock_daemon, create=True):
-            from orb.interface.server_command_handlers import handle_server_status
+            from tests.utilities.server_handlers import handle_server_status
 
             await handle_server_status(_args())
 
@@ -303,7 +303,7 @@ class TestHandleServerStatus:
         mock_daemon.status.return_value = expected
 
         with patch("orb.interface.server_daemon", mock_daemon, create=True):
-            from orb.interface.server_command_handlers import handle_server_status
+            from tests.utilities.server_handlers import handle_server_status
 
             result = await handle_server_status(_args())
 
@@ -319,12 +319,12 @@ class TestHandleServerStatus:
 @pytest.mark.cli
 class TestHandleServerRestart:
     @pytest.mark.asyncio
-    @patch("orb.interface.server_command_handlers.handle_server_start")
-    @patch("orb.interface.server_command_handlers.handle_server_stop")
+    @patch("orb.interface.server_command_handlers.ServerHandlers.start")
+    @patch("orb.interface.server_command_handlers.ServerHandlers.stop")
     async def test_restart_chains_stop_then_start(self, mock_stop, mock_start):
         mock_stop.return_value = {"status": "stopped"}
         mock_start.return_value = {"pid": 99}
-        from orb.interface.server_command_handlers import handle_server_restart
+        from tests.utilities.server_handlers import handle_server_restart
 
         result = await handle_server_restart(_args())
 
@@ -333,13 +333,13 @@ class TestHandleServerRestart:
         assert result == {"stop": {"status": "stopped"}, "start": {"pid": 99}}
 
     @pytest.mark.asyncio
-    @patch("orb.interface.server_command_handlers.handle_server_start")
-    @patch("orb.interface.server_command_handlers.handle_server_stop")
+    @patch("orb.interface.server_command_handlers.ServerHandlers.start")
+    @patch("orb.interface.server_command_handlers.ServerHandlers.stop")
     async def test_restart_same_args_passed_to_both(self, mock_stop, mock_start):
         mock_stop.return_value = {}
         mock_start.return_value = {}
         args = _args(timeout=30)
-        from orb.interface.server_command_handlers import handle_server_restart
+        from tests.utilities.server_handlers import handle_server_restart
 
         await handle_server_restart(args)
 
@@ -380,7 +380,7 @@ class TestHandleServerReload:
                 return_value=None,
             ):
                 with patch("http.client.HTTPConnection", return_value=mock_conn):
-                    from orb.interface.server_command_handlers import handle_server_reload
+                    from tests.utilities.server_handlers import handle_server_reload
 
                     result = await handle_server_reload(_args())
 
@@ -405,7 +405,7 @@ class TestHandleServerReload:
                 return_value=None,
             ):
                 with patch("http.client.HTTPConnection", side_effect=OSError("refused")):
-                    from orb.interface.server_command_handlers import handle_server_reload
+                    from tests.utilities.server_handlers import handle_server_reload
 
                     result = await handle_server_reload(_args())
 
@@ -437,7 +437,7 @@ class TestHandleServerReload:
                     "asyncio.to_thread",
                     side_effect=ValueError("reload IPC requires a loopback host"),
                 ):
-                    from orb.interface.server_command_handlers import handle_server_reload
+                    from tests.utilities.server_handlers import handle_server_reload
 
                     result = await handle_server_reload(_args())
 
@@ -474,7 +474,7 @@ class TestHandleServerReload:
                 return_value="my-secret-token",
             ):
                 with patch("http.client.HTTPConnection", return_value=mock_conn):
-                    from orb.interface.server_command_handlers import handle_server_reload
+                    from tests.utilities.server_handlers import handle_server_reload
 
                     await handle_server_reload(_args())
 
@@ -510,7 +510,7 @@ class TestHandleServerReload:
                 return_value=None,
             ):
                 with patch("http.client.HTTPConnection", return_value=mock_conn):
-                    from orb.interface.server_command_handlers import handle_server_reload
+                    from tests.utilities.server_handlers import handle_server_reload
 
                     await handle_server_reload(_args())
 
@@ -536,7 +536,7 @@ class TestHandleServerLogs:
         mock_daemon.tail_log.return_value = "line1\nline2\n"
 
         with patch("orb.interface.server_daemon", mock_daemon, create=True):
-            from orb.interface.server_command_handlers import handle_server_logs
+            from tests.utilities.server_handlers import handle_server_logs
 
             result = await handle_server_logs(_args(lines=20))
 
@@ -555,7 +555,7 @@ class TestHandleServerLogs:
         mock_daemon.tail_log.return_value = ""
 
         with patch("orb.interface.server_daemon", mock_daemon, create=True):
-            from orb.interface.server_command_handlers import handle_server_logs
+            from tests.utilities.server_handlers import handle_server_logs
 
             await handle_server_logs(_args(lines=None))
 
@@ -625,7 +625,7 @@ class TestResolveConfigsRealDI:
     def test_resolve_configs_returns_server_config_instance(self):
         """_resolve_configs must return a ServerConfig (not raise) when wired correctly."""
         from orb.config.schemas.server_schema import ServerConfig
-        from orb.interface.server_command_handlers import _resolve_configs
+        from tests.utilities.server_handlers import resolve_configs as _resolve_configs
 
         args = self._make_args_with_real_container()
         server_config, ui_config = _resolve_configs(args)
@@ -639,7 +639,7 @@ class TestResolveConfigsRealDI:
 
     def test_resolve_configs_server_config_has_expected_defaults(self):
         """ServerConfig loaded via real ConfigurationManager has valid typed fields."""
-        from orb.interface.server_command_handlers import _resolve_configs
+        from tests.utilities.server_handlers import resolve_configs as _resolve_configs
 
         args = self._make_args_with_real_container()
         server_config, _ = _resolve_configs(args)
@@ -659,7 +659,7 @@ class TestResolveConfigsRealDI:
 
     def test_resolve_configs_cli_overrides_applied(self):
         """CLI args (host/port/workers) must override values from ServerConfig."""
-        from orb.interface.server_command_handlers import _resolve_configs
+        from tests.utilities.server_handlers import resolve_configs as _resolve_configs
 
         args = self._make_args_with_real_container(host="0.0.0.0", port=9000, workers=4)
         server_config, _ = _resolve_configs(args)

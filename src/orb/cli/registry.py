@@ -195,23 +195,19 @@ def build_registry() -> None:
     register("system", "reload", _system("reload_provider_config"))
 
     # --- server (process lifecycle) ---
-    from orb.interface.server_command_handlers import (
-        handle_server_logs,
-        handle_server_reload,
-        handle_server_restart,
-        handle_server_start,
-        handle_server_status,
-        handle_server_stop,
-        handle_server_ui_export,
-    )
+    from orb.cli.handler_wiring import register_server_handlers
+    from orb.interface.server_command_handlers import ServerHandlers
 
-    register("server", "start", handle_server_start)
-    register("server", "stop", handle_server_stop)
-    register("server", "status", handle_server_status)
-    register("server", "restart", handle_server_restart)
-    register("server", "reload", handle_server_reload)
-    register("server", "logs", handle_server_logs)
-    register("server", "ui-export", handle_server_ui_export)
+    def _server(method: str) -> Handler:
+        return bind(ServerHandlers, method, group=register_server_handlers)
+
+    register("server", "start", _server("start"))
+    register("server", "stop", _server("stop"))
+    register("server", "status", _server("status"))
+    register("server", "restart", _server("restart"))
+    register("server", "reload", _server("reload"))
+    register("server", "logs", _server("logs"))
+    register("server", "ui-export", _server("ui_export"))
 
     # --- templates ---
     from orb.cli.handler_wiring import register_template_handlers

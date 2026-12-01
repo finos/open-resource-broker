@@ -16,11 +16,12 @@ from fastapi.testclient import TestClient
 
 from orb.api.dependencies import CurrentUser, get_current_user
 from orb.api.routers.admin import router as admin_router
+from orb.bootstrap.port_registrations import _build_format_selector
 from orb.config.managers.configuration_manager import ConfigurationManager
 from orb.domain.base.ports.configuration_port import ConfigurationPort
 from orb.infrastructure.scheduler.factory import SchedulerStrategyFactory
 from orb.infrastructure.scheduler.registry import get_scheduler_registry
-from orb.interface.format_selection import select_formatter
+from orb.interface.format_selection import FormatSelector
 from orb.interface.response_formatting_service import ResponseFormattingService
 from tests.utilities.reset_singletons import reset_all_singletons
 
@@ -41,6 +42,7 @@ class _Container:
             SchedulerStrategyFactory: factory,
             ResponseFormattingService: configured,
         }
+        self.services[FormatSelector] = _build_format_selector(self)
 
     @staticmethod
     def _strategy(name: str, build: int) -> MagicMock:
@@ -72,7 +74,7 @@ def probe_container():
 
 
 def _output(container) -> int:
-    formatter = select_formatter(container, "reload-probe")
+    formatter = container.get(FormatSelector).select("reload-probe")
     return formatter.format_machine_list([]).data["build"]
 
 
@@ -102,7 +104,7 @@ def test_sighup_reload_changes_header_selected_output(probe_container):
     _reload_config_from_signal(
         MagicMock(),
         probe_container.services[ConfigurationManager],
-        probe_container.services[SchedulerStrategyFactory],
+        probe_container.services[FormatSelector],
     )
 
     assert (first, _output(probe_container)) == (1, 2)
@@ -115,13 +117,13 @@ def test_failed_reload_keeps_the_cached_format(probe_container):
     cm = probe_container.services[ConfigurationManager]
     cm.reload.side_effect = ValueError("bad config")
 
-    _reload_config_from_signal(MagicMock(), cm, probe_container.services[SchedulerStrategyFactory])
+    _reload_config_from_signal(MagicMock(), cm, probe_container.services[FormatSelector])
 
     assert (first, _output(probe_container)) == (1, 1)
 
 
 def test_server_scheduler_override_invalidates_before_the_formatter_is_resolved():
-    from orb.interface.server_command_handlers import _resolve_configs
+    from tests.utilities.server_handlers import resolve_configs as _resolve_configs
 
     container = _Container()
     container.services[ConfigurationManager].get_typed_with_defaults.side_effect = lambda t: t()

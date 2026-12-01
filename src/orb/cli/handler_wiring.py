@@ -371,3 +371,32 @@ def register_init_handlers(container: Any) -> None:
             releaser=c.get(ProviderInitResourceReleaser),
         ),
     )
+
+
+def register_server_handlers(container: Any) -> None:
+    """Register the ``orb server`` handler class; every collaborator is resolved at its command."""
+    from orb.application.services.deadline_release_service import DeadlineReleaseService
+    from orb.application.services.provisioning_orchestration_service import (
+        ProvisioningOrchestrationService,
+    )
+    from orb.config.managers.configuration_manager import ConfigurationManager
+    from orb.domain.base.ports.configuration_port import ConfigurationPort
+    from orb.interface.format_selection import FormatSelector
+    from orb.interface.server_command_handlers import ServerHandlers
+
+    def _build(c: Any) -> ServerHandlers:
+        def application_factory(config_path: str | None) -> Any:
+            from orb.bootstrap import Application
+
+            return Application(config_path=config_path, skip_validation=True, container=c)
+
+        return ServerHandlers(
+            config_manager_provider=lambda: c.get(ConfigurationManager),
+            config_provider=lambda: c.get(ConfigurationPort),
+            format_selector_provider=lambda: c.get(FormatSelector),
+            recovery_provider=lambda: c.get(ProvisioningOrchestrationService),
+            release_provider=lambda: c.get_optional(DeadlineReleaseService),
+            application_factory=application_factory,
+        )
+
+    _register(container, ServerHandlers, _build)

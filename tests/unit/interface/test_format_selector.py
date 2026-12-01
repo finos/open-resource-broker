@@ -74,9 +74,33 @@ def test_selector_resolves_nothing_at_construction():
         lambda: container.get(ResponseFormattingService),
         lambda: container.get(ConfigurationPort),
         lambda n: container.get(SchedulerStrategyFactory).create_strategy(n, container),
+        lambda: container.get(SchedulerStrategyFactory).invalidate(),
     )
 
     assert container.log == [FormatSelector]
+
+
+def test_bootstrap_selector_touches_the_factory_only_when_invalidated():
+    container = _Container()
+    container.factory.invalidate = MagicMock()  # type: ignore[method-assign]
+
+    selector = container.get(FormatSelector)
+    assert container.log == [FormatSelector]
+
+    selector.invalidate()
+    selector.invalidate()
+
+    assert container.log == [FormatSelector, SchedulerStrategyFactory]
+    assert container.factory.invalidate.call_count == 2
+
+
+def test_invalidate_calls_the_injected_callable_once():
+    calls: list[int] = []
+    selector = FormatSelector(MagicMock(), MagicMock(), MagicMock(), lambda: calls.append(1))
+
+    selector.invalidate()
+
+    assert calls == [1]
 
 
 def test_selector_reads_state_changed_after_construction(registry):
