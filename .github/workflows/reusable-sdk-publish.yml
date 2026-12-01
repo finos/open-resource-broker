@@ -154,14 +154,27 @@ jobs:
     - name: Build TypeScript SDK
       run: cd sdk/typescript && npm run build
 
-    - name: Upgrade npm CLI for OIDC trusted publishing (>= 11.5.1)
-      # OIDC trusted publishing to registry.npmjs.org requires npm CLI >= 11.5.1;
-      # the setup-node-bundled npm may still be older, so upgrade before publish.
+    - name: Verify npm CLI supports OIDC trusted publishing (>= 11.5.1)
+      # OIDC trusted publishing to registry.npmjs.org requires npm CLI >= 11.5.1.
+      # The npm bundled with the Node 24 toolchain meets that floor (Node 24.5.0
+      # is the first 24.x with npm 11.5.1), so assert it instead of installing
+      # an unpinned global npm in a job that holds id-token. A toolchain that is
+      # too old fails closed here rather than at publish time.
       # Only needed on the npmjs + trusted path (github uses GITHUB_TOKEN, and
       # the npmjs + token path uses the NODE_AUTH_TOKEN auth line, neither of
       # which needs the newer OIDC-capable npm).
       if: matrix.destination != 'github' && inputs.auth-mode != 'token'
-      run: npm install -g npm@11.21.1
+      run: |
+        ver=$(npm --version)
+        if ! [[ "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          echo "::error::could not read a plain npm version (got '$ver')"
+          exit 1
+        fi
+        if [ "$(printf '%s\n' 11.5.1 "$ver" | LC_ALL=C sort -V | head -n1)" != 11.5.1 ]; then
+          echo "::error::npm $ver is older than 11.5.1, required for OIDC trusted publishing"
+          exit 1
+        fi
+        echo "npm $ver"
 
     - name: Verify npm package contents
       run: |

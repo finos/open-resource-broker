@@ -381,3 +381,85 @@ def test_csharp_restore_is_not_locked_and_ci_runs_the_guard() -> None:
         in makefile.split("sdk-csharp-check-drift:")[1].split("sdk-check-drift:")[0]
     )
     assert "check_csharp_lock_selftest.sh" in (GITHUB / "workflows" / "sdk.yml").read_text()
+
+
+NPM_GUARD_IF = "matrix.destination != 'github' && inputs.auth-mode != 'token'"
+GLOBAL_NPM_INSTALL = re.compile(r"\bnpm\s+(install|i|add)\b[^\n]*(\s-g\b|--global\b)")
+
+
+@pytest.mark.unit
+def test_no_global_npm_installs() -> None:
+    offenders = [name for name, script in _run_scripts() if GLOBAL_NPM_INSTALL.search(script)]
+    assert offenders == []
+
+
+def _npm_guard_step() -> dict:
+    data = yaml.safe_load((GITHUB / "workflows" / "reusable-sdk-publish.yml").read_text())
+    steps = [
+        step
+        for job in data["jobs"].values()
+        for step in job.get("steps", [])
+        if "inputs.auth-mode != 'token'" in str(step.get("if", ""))
+        and "matrix.destination != 'github'" in str(step.get("if", ""))
+    ]
+    assert len(steps) == 1
+    return steps[0]
+
+
+@pytest.mark.unit
+@pytest.mark.skipif(shutil.which("bash") is None, reason="bash required")
+@pytest.mark.parametrize(
+    ("reported", "ok"),
+    [
+        ("11.5.0", False),
+        ("11.5.1", True),
+        ("11.21.3", True),
+        ("12.0.0", True),
+        ("10.9.9", False),
+        ("", False),
+        ("garbage", False),
+        ("11.5", False),
+        ("11.6.0-beta.1", False),
+    ],
+)
+def test_npm_guard_fails_closed(tmp_path: Path, reported: str, ok: bool) -> None:
+    step = _npm_guard_step()
+    assert step["if"] == NPM_GUARD_IF
+    shim = tmp_path / "npm"
+    shim.write_text(f'#!/bin/sh\n[ "$1" = "--version" ] || exit 2\nprintf "%s" "{reported}"\n')
+    shim.chmod(0o755)
+    # The Actions shell is `bash -e {0}`; a failing `$(npm --version)` must fail the step.
+    result = subprocess.run(
+        ["bash", "-e", "-c", step["run"]],
+        env={"PATH": f"{tmp_path}:/usr/bin:/bin"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert (result.returncode == 0) is ok, result.stdout + result.stderr
+    if not ok:
+        assert "::error::" in result.stdout
+
+
+@pytest.mark.unit
+def test_npm_guard_fails_when_npm_itself_fails(tmp_path: Path) -> None:
+    shim = tmp_path / "npm"
+    shim.write_text("#!/bin/sh\nexit 1\n")
+    shim.chmod(0o755)
+    result = subprocess.run(
+        ["bash", "-e", "-c", _npm_guard_step()["run"]],
+        env={"PATH": f"{tmp_path}:/usr/bin:/bin"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode != 0
+
+
+@pytest.mark.unit
+def test_go_sdk_has_no_third_party_requires() -> None:
+    # No dependencies means nothing to licence-check; a first `require` must
+    # come with a licence step for Go.
+    go_mod = (ROOT / "sdk" / "go" / "go.mod").read_text()
+    assert not re.search(r"^\s*require\b", go_mod, re.MULTILINE)
+
