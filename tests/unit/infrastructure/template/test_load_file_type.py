@@ -244,13 +244,20 @@ def test_generic_row_seen_first_pins_the_id_untyped() -> None:
     assert types == {"only": "k8s"}
 
 
-def test_duplicate_id_follows_the_first_file_naming_a_type(prod_manager) -> None:
+def test_duplicate_id_in_a_typed_first_file_is_judged(prod_manager) -> None:
     bad = _bare(_k8s_rows()[0], "same", namespace="Bad_NS")
     files = {"k8s_templates.json": ("k8s", [bad]), "templates.json": (None, [dict(bad)])}
     strategy = _reader(files)
     prod_manager.scheduler_strategy = strategy
     strategy.get_template_paths.return_value = list(files)
     assert prod_manager._load_templates_sync() == []
+
+
+def test_duplicate_id_in_an_untyped_first_file_takes_no_file_type() -> None:
+    bad = _bare(_k8s_rows()[0], "same", namespace="Bad_NS")
+    files = {"templates.json": (None, [bad]), "k8s_templates.json": ("k8s", [dict(bad)])}
+    _, file_types = load_rows(_reader(files), list(files), None)
+    assert file_types == {}
 
 
 @pytest.mark.asyncio

@@ -307,6 +307,15 @@ def test_unstamped_foreign_api_on_an_aws_only_deployment_names_the_disabled_prov
     assert expected in adapter.validate_template_config(row)
 
 
+@pytest.mark.parametrize("api", ["EC2Fleet", "ASG", "SpotFleet", "RunInstances"])
+def test_unstamped_aws_api_on_an_azure_only_deployment_is_not_rejected_as_disabled(
+    registry, api
+) -> None:
+    adapter = _adapter(registry, [_instance("azure-1", "azure")])
+    row = {"templateId": "t", "providerApi": api, "imageId": "ami-0abc"}
+    assert not _has(adapter.validate_template_config(row), "which is not enabled")
+
+
 def test_azure_api_is_judged_by_azure_even_when_the_row_names_an_aws_instance(registry) -> None:
     adapter = _adapter(registry, [_instance("aws-1", "aws"), _instance("azure-1", "azure")])
     errors = adapter.validate_template_config(_azure_row("VMSS", provider_name="aws-1"))

@@ -193,8 +193,11 @@ class ProviderTemplateRules:
         return None
 
     def _not_enabled_error(self, row: dict[str, Any], provider_type: str) -> Optional[str]:
-        """Error for an unstamped row whose API belongs to a provider that is not enabled."""
-        if provider_type in self.UNCHANGED_TYPES:
+        """Error for an unstamped row whose API belongs to a disabled Azure or GCP provider.
+
+        AWS rows are not rejected here: on main an unstamped AWS row loads on any deployment.
+        """
+        if provider_type not in ("azure", "gcp"):
             return None
         instances = self._enabled_instances()
         if not instances or any(getattr(p, "type", None) == provider_type for p in instances):
