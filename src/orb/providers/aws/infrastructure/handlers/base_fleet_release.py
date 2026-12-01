@@ -57,7 +57,6 @@ from orb.providers.aws.infrastructure.handlers.shared.fleet_partial_terminate im
     terminate_members,
 )
 from orb.providers.aws.utilities.aws_operations import AWSOperations
-from orb.providers.aws.utilities.partial_terminate import PartialTerminateError
 
 
 class BaseFleetReleaseManager(ABC):
@@ -196,8 +195,8 @@ class BaseFleetReleaseManager(ABC):
 
                 try:
                     self._terminate_instances(fleet_id, instance_ids)
-                except PartialTerminateError as partial:
-                    restore_capacity(self, decision, fleet_id, fleet_details, partial, extra)
+                except Exception as exc:
+                    restore_capacity(self, decision, fleet_id, fleet_details, exc, extra)
                     raise
                 self._logger.info(
                     "Terminated %s %s instances: %s", fleet_label, fleet_id, instance_ids

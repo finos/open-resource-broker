@@ -246,6 +246,28 @@ def test_restore_gives_back_only_what_the_clamp_at_zero_subtracted():
     assert targets == [0, 4]  # 2 (re-read) + min(4 unaccepted weight, 2 subtracted) = 4, not 6
 
 
+def test_spot_restore_gives_back_only_what_the_clamp_at_zero_subtracted():
+    # Target 2 is below the returned weight (8): the reduction subtracts 2, not 8.
+    ec2 = MagicMock()
+    ec2.describe_spot_fleet_instances.return_value = {"ActiveInstances": ACTIVE}
+    config = _spot_fleet_config(
+        "maintain", 2, [{"InstanceType": "c5.xlarge", "WeightedCapacity": 4}]
+    )
+    ec2.describe_spot_fleet_requests.return_value = {
+        "SpotFleetRequestConfigs": [{"SpotFleetRequestConfig": config}]
+    }
+    mgr = _make_spot_release_manager(ec2_client_mock=ec2)
+    cast(
+        MagicMock, mgr._aws_ops.terminate_instances_with_fallback
+    ).side_effect = PartialTerminateError(["i-aaa"], ["i-bbb"])
+
+    with pytest.raises(PartialTerminateError):
+        mgr.release("sfr-m", ["i-aaa", "i-bbb"], {"SpotFleetRequestConfig": config})
+
+    targets = [c.kwargs["TargetCapacity"] for c in ec2.modify_spot_fleet_request.call_args_list]
+    assert targets == [0, 4]  # 2 (re-read) + min(4 unaccepted weight, 2 subtracted) = 4, not 6
+
+
 def test_doubled_drift_does_not_delete_a_maintain_fleet_with_other_members():
     # The restore failed, so the target already sits at 0 and the retry lowers it again:
     # the arithmetic now says "full return" while i-ccc still runs.
@@ -257,45 +279,52 @@ def test_doubled_drift_does_not_delete_a_maintain_fleet_with_other_members():
     ec2.delete_fleets.assert_not_called()
 
 
-def _request_fleet_retry(listing: list[str], states: dict[str, str]) -> MagicMock:
-    ec2 = _ec2([{"InstanceId": i, "InstanceType": "c5.xlarge"} for i in listing], 8, "request")
+def _request_fleet_retry(
+    listing: list[str] | None, states: dict[str, str]
+) -> tuple[MagicMock, Any]:
+    ec2 = _ec2(
+        [{"InstanceId": i, "InstanceType": "c5.xlarge"} for i in listing or []], 8, "request"
+    )
     ec2.describe_instances.return_value = {
         "Reservations": [
             {"Instances": [{"InstanceId": i, "State": {"Name": s}}]} for i, s in states.items()
         ]
     }
     mgr = _make_ec2_release_manager(ec2_client_mock=ec2)
+    if listing is None:
+        mgr._list_fleet_instance_ids = MagicMock(return_value=None)  # type: ignore[method-assign]
     mgr.release("fleet-r", ["i-bbb"], _fleet_details("request", 8, OVERRIDES))
-    return ec2
+    return ec2, mgr
 
 
-def test_request_fleet_retry_tears_down_when_the_accepted_ids_are_shutting_down():
-    ec2 = _request_fleet_retry(["i-aaa", "i-bbb"], {"i-aaa": "shutting-down"})
-    ec2.delete_fleets.assert_called_once()
-
-
-@pytest.mark.parametrize("listing", [[], ["i-zzz"]], ids=["empty", "names-no-returned-id"])
-def test_request_fleet_skipped_teardown_on_ambiguous_listing_is_alerted(listing):
-    ec2 = _request_fleet_retry(listing, {})
-    ec2.delete_fleets.assert_not_called()
-
-
-def test_ambiguous_listing_alert_names_the_fleet_and_the_returned_ids():
-    ec2 = _ec2([{"InstanceId": "i-zzz", "InstanceType": "c5.xlarge"}], 8, "request")
-    mgr = _make_ec2_release_manager(ec2_client_mock=ec2)
-    mgr.release("fleet-r", ["i-bbb"], _fleet_details("request", 8, OVERRIDES))
-
-    alerts = [
+def _skipped_alerts(mgr: Any) -> list:
+    return [
         c
         for c in cast(MagicMock, mgr._logger).warning.call_args_list
         if c.kwargs.get("extra", {}).get("event") == "aws.fleet_teardown_skipped"
     ]
+
+
+def test_request_fleet_retry_tears_down_when_the_accepted_ids_are_shutting_down():
+    ec2, mgr = _request_fleet_retry(["i-aaa", "i-bbb"], {"i-aaa": "shutting-down"})
+    ec2.delete_fleets.assert_called_once()
+    assert _skipped_alerts(mgr) == []
+
+
+@pytest.mark.parametrize(
+    "listing", [[], ["i-zzz"], None], ids=["empty", "names-no-returned-id", "unreadable"]
+)
+def test_request_fleet_skipped_teardown_on_ambiguous_listing_is_alerted(listing):
+    ec2, mgr = _request_fleet_retry(listing, {})
+
+    ec2.delete_fleets.assert_not_called()
+    alerts = _skipped_alerts(mgr)
     assert len(alerts) == 1
     assert "fleet-r" in alerts[0].args[1] and "i-bbb" in alerts[0].args[1]
 
 
 def test_request_fleet_retry_keeps_the_fleet_while_another_member_runs():
-    ec2 = _request_fleet_retry(["i-aaa", "i-bbb"], {"i-aaa": "running"})
+    ec2, _ = _request_fleet_retry(["i-aaa", "i-bbb"], {"i-aaa": "running"})
     ec2.delete_fleets.assert_not_called()
 
 

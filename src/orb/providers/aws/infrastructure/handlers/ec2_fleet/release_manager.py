@@ -237,6 +237,7 @@ class EC2FleetReleaseManager(BaseFleetReleaseManager):
         new_capacity = max(0, current_capacity - weighted)
         # The clamp at 0 can subtract less than the weight; a restore gives back only this.
         extra["capacity_reduced_by"] = current_capacity - new_capacity
+        extra["target_after_reduction"] = new_capacity
 
         self._logger.info(
             "Reducing %s fleet %s capacity from %s to %s "
@@ -268,7 +269,11 @@ class EC2FleetReleaseManager(BaseFleetReleaseManager):
         self._warn_if_target_changed(fleet_id, new_capacity, observed)
 
     def _raise_target_capacity(self, fleet_id: str, weight: int, extra: dict[str, Any]) -> None:
-        current = self._read_target_capacity(fleet_id, extra["current_capacity"])
+        # Fallback is the lowered target: the pre-reduction value plus the weight would
+        # overshoot the original target when the re-read fails.
+        current = self._read_target_capacity(
+            fleet_id, extra.get("target_after_reduction", extra["current_capacity"])
+        )
         self._retry(
             self._aws_client.ec2_client.modify_fleet,
             operation_type="critical",

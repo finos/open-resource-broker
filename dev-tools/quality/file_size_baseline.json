@@ -25,7 +25,7 @@
     "src/orb/providers/aws/infrastructure/adapters/machine_adapter.py": 820,
     "src/orb/providers/aws/infrastructure/aws_client.py": 623,
     "src/orb/providers/aws/infrastructure/handlers/asg/handler.py": 1011,
-    "src/orb/providers/aws/infrastructure/handlers/base_fleet_release.py": 653,
+    "src/orb/providers/aws/infrastructure/handlers/base_fleet_release.py": 652,
     "src/orb/providers/aws/infrastructure/handlers/base_handler.py": 1025,
     "src/orb/providers/aws/infrastructure/handlers/ec2_fleet/handler.py": 939,
     "src/orb/providers/aws/infrastructure/handlers/run_instances/handler.py": 964,

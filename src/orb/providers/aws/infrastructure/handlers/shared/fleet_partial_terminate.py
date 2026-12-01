@@ -17,10 +17,10 @@ def restore_capacity(
     decision: Any,
     fleet_id: str,
     fleet_details: dict[str, Any],
-    partial: PartialTerminateError,
+    error: Exception,
     extra: dict[str, Any],
 ) -> None:
-    """Give back the capacity taken for instances AWS did not accept for termination.
+    """Give back the capacity taken before a terminate call that did not finish.
 
     A maintain fleet's target was lowered for every returned id before the terminate
     call. The unaccepted instances still run and the fleet still counts them, so the
@@ -29,21 +29,38 @@ def restore_capacity(
     retry does lower it a second time: an alert is raised, and the empty-fleet guard in
     ``_compute_teardown_flag`` stops the early full return from deleting a fleet that
     still has other members.
+
+    *error* is the terminate failure. A ``PartialTerminateError`` restores the weight of
+    its unaccepted ids; any other error means the whole call failed and the full amount
+    subtracted is restored.
+
+    Cost window: if a timed-out terminate was in fact processed by AWS, the restore
+    raises the target for instances that are already gone. A maintain fleet can launch
+    paid replacements before the retry lowers the target again, and ``noTermination``
+    means those extras are not reaped. The restore is kept because leaving the target
+    lowered is the worse outcome; it is not free of side effects.
     """
     if not decision.requires_capacity_reduction:
         return
+    failed_ids = error.failed_ids if isinstance(error, PartialTerminateError) else None
+    if failed_ids is None and "capacity_reduced_by" not in extra:
+        return
     try:
-        weight = mgr._extract_capacity_input(fleet_id, fleet_details, partial.failed_ids)[1][
-            "weighted_capacity_to_return"
-        ]
-        weight = min(weight, extra.get("capacity_reduced_by", weight))
+        if failed_ids is None:
+            weight = extra["capacity_reduced_by"]
+        else:
+            weight = mgr._extract_capacity_input(fleet_id, fleet_details, failed_ids)[1][
+                "weighted_capacity_to_return"
+            ]
+            weight = min(weight, extra.get("capacity_reduced_by", weight))
         mgr._raise_target_capacity(fleet_id, weight, extra)
     except Exception as exc:
         emit_alert(
             mgr._logger,
             "aws.fleet_capacity_restore_failed",
             f"Could not restore {mgr._fleet_label()} {fleet_id} target capacity after a partial "
-            f"terminate; a retry lowers it again for {partial.failed_ids}: {exc}",
+            f"terminate; a retry lowers it again for "
+            f"{failed_ids if failed_ids is not None else 'the whole call'}: {exc}",
             resource_type="fleet",
             resource_id=fleet_id,
             request_id=mgr._resolve_request_id(fleet_details),
