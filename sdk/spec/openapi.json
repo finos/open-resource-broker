@@ -2133,7 +2133,7 @@
           "Observability"
         ],
         "summary": "Get Machine Metrics",
-        "description": "Return time-series metrics for a machine. Currently returns a stub structure with empty point arrays. Real data will be sourced from CloudWatch once wired up.",
+        "description": "Return time-series metrics for a machine: CPU, network in/out and memory. On AWS the data comes from CloudWatch (``source`` is ``cloudwatch``); memory needs the CloudWatch agent on the instance. A series with no datapoints is ``available: false`` with a ``reason`` and is never filled with zeros. When the machine's provider cannot supply metrics ``source`` is ``unavailable``.",
         "operationId": "getMachineMetrics",
         "parameters": [
           {
