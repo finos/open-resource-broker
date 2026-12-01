@@ -24,6 +24,7 @@ from orb.providers.oci.services import OCIPricingService
 
 # The confirm-time probe batches IDs into one search per chunk and stops after
 # a fixed budget; an unfinished probe is reported unavailable.
+_CAPACITY_CODES = {"OutOfHostCapacity", "OutOfCapacity", "InsufficientCapacity"}
 _PROBE_IDS_PER_QUERY = 10
 _PROBE_TIME_BUDGET_SECONDS = 30.0
 
@@ -441,8 +442,7 @@ class OCIComputeHandler:
                             requested_capacity_type == "preemptible"
                             and fallback_to_ondemand
                             and isinstance(launch_exc, OCICommandError)
-                            and launch_exc.code
-                            in {"OutOfHostCapacity", "OutOfCapacity", "InsufficientCapacity"}
+                            and (launch_exc.message_capacity or launch_exc.code in _CAPACITY_CODES)
                         ):
                             fallback_attempted = True
                             fallback_attempted_any = True
