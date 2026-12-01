@@ -352,7 +352,7 @@ class ASGHandler(AWSHandler, FleetGroupingMixin):
         """Reduce ASG capacity ahead of instance termination to avoid replacements."""
         self._capacity_manager.reduce_capacity(instance_ids)
 
-    def release_hosts(
+    def _release_hosts_internal(
         self,
         machine_ids: list[str],
         resource_mapping: Optional[dict[str, tuple[Optional[str], int]]] = None,
@@ -422,7 +422,7 @@ class ASGHandler(AWSHandler, FleetGroupingMixin):
             self._logger.error("Failed to release ASG hosts: %s", str(e))
             raise AWSInfrastructureError(f"Failed to release ASG hosts: {e!s}")
 
-    def cancel_resource(self, resource_id: str, request_id: str) -> dict[str, Any]:
+    def _cancel_resource_internal(self, resource_id: str, request_id: str) -> dict[str, Any]:
         """Cancel an Auto Scaling Group by deleting it.
 
         Cancelling is idempotent: a group that is already absent or being deleted
@@ -680,7 +680,7 @@ class ASGHandler(AWSHandler, FleetGroupingMixin):
     def _grouping_label(self) -> str:
         return "ASG"
 
-    def check_hosts_status(self, request: Request) -> CheckHostsStatusResult:
+    def _check_hosts_status_internal(self, request: Request) -> CheckHostsStatusResult:
         """Check the status of instances across all ASGs in the request.
 
         Fulfilment semantics:

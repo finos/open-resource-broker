@@ -22,6 +22,7 @@ from orb.providers.aws.infrastructure.handlers.shared.delete_outcome import (
     delete_asg_or_confirm_gone,
     emit_alert,
 )
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from orb.providers.aws.infrastructure.handlers.spot_fleet.handler import SpotFleetHandler
 from orb.providers.aws.infrastructure.handlers.spot_fleet.release_manager import (
     SpotFleetReleaseManager,
@@ -70,7 +71,7 @@ class TestRunInstancesCancel:
         handler = _run_instances_handler()
         handler.aws_client.ec2_client.describe_instances.side_effect = _client_error(code)
 
-        result = handler.cancel_resource("r-1", "req-1")
+        result = handler_result_of(handler.cancel_resource("r-1", "req-1"))
 
         assert result["status"] == "error"
         assert "may still be running" in result["message"]
@@ -82,7 +83,7 @@ class TestRunInstancesCancel:
         handler = _run_instances_handler()
         handler.aws_client.ec2_client.describe_instances.side_effect = RuntimeError("boom")
 
-        assert handler.cancel_resource("r-1", "req-1")["status"] == "error"
+        assert handler_result_of(handler.cancel_resource("r-1", "req-1"))["status"] == "error"
         handler.aws_ops.terminate_instances_with_fallback.assert_not_called()
 
     def test_retry_exhaustion_wrapper_is_error_with_alert(self):
@@ -93,7 +94,7 @@ class TestRunInstancesCancel:
 
         handler._retry_with_backoff = exhausted
 
-        result = handler.cancel_resource("r-1", "req-1")
+        result = handler_result_of(handler.cancel_resource("r-1", "req-1"))
 
         assert result["status"] == "error"
         assert "RequestLimitExceeded" in result["message"]
@@ -104,7 +105,7 @@ class TestRunInstancesCancel:
         handler.aws_client.ec2_client.describe_instances.return_value = {"Reservations": []}
 
         with patch("orb.providers.aws.infrastructure.handlers.run_instances.handler.time.sleep"):
-            result = handler.cancel_resource("r-1", "req-1")
+            result = handler_result_of(handler.cancel_resource("r-1", "req-1"))
 
         assert result["status"] == "success"
         assert "unverified" in result["message"]
@@ -124,7 +125,7 @@ class TestRunInstancesCancel:
         )
 
         with patch("orb.providers.aws.infrastructure.handlers.run_instances.handler.time.sleep"):
-            result = handler.cancel_resource("r-1", "req-1")
+            result = handler_result_of(handler.cancel_resource("r-1", "req-1"))
 
         assert result["status"] == "success"
         assert "unverified" in result["message"]
@@ -135,7 +136,7 @@ class TestRunInstancesCancel:
         page2 = _reservation(("i-2", "pending"))
         handler.aws_client.ec2_client.describe_instances.side_effect = [page1, page2]
 
-        result = handler.cancel_resource("r-1", "req-1")
+        result = handler_result_of(handler.cancel_resource("r-1", "req-1"))
 
         assert result["status"] == "success"
         ids = handler.aws_ops.terminate_instances_with_fallback.call_args.args[0]
@@ -155,7 +156,7 @@ class TestRunInstancesCancel:
             "denied"
         )
 
-        result = handler.cancel_resource("r-1", "req-1")
+        result = handler_result_of(handler.cancel_resource("r-1", "req-1"))
 
         assert result["status"] == "error"
         handler._cleanup_on_zero_capacity.assert_not_called()
@@ -167,7 +168,7 @@ class TestRunInstancesCancel:
         )
         handler._cleanup_on_zero_capacity.side_effect = RuntimeError("lt in use")
 
-        assert handler.cancel_resource("r-1", "req-1")["status"] == "success"
+        assert handler_result_of(handler.cancel_resource("r-1", "req-1"))["status"] == "success"
 
 
 # ---------------------------------------------------------------------------
@@ -257,7 +258,7 @@ class TestFleetCancelPartialFailures:
                 ]
             }
         )
-        result = handler.cancel_resource("sfr-1", "req-1")
+        result = handler_result_of(handler.cancel_resource("sfr-1", "req-1"))
         assert result["status"] == "error"
         assert _events(handler._logger) == ["aws.cancel_failed"]
 
@@ -272,7 +273,7 @@ class TestFleetCancelPartialFailures:
                 ]
             }
         )
-        assert handler.cancel_resource("sfr-1", "req-1")["status"] == "success"
+        assert handler_result_of(handler.cancel_resource("sfr-1", "req-1"))["status"] == "success"
 
     def test_spot_fleet_not_cancellable_but_still_active_is_error(self):
         handler = _spot_cancel_handler(
@@ -285,7 +286,7 @@ class TestFleetCancelPartialFailures:
                 ]
             }
         )
-        assert handler.cancel_resource("sfr-1", "req-1")["status"] == "error"
+        assert handler_result_of(handler.cancel_resource("sfr-1", "req-1"))["status"] == "error"
 
     def _ec2_handler(self, response):
         handler: Any = EC2FleetHandler(MagicMock(), MagicMock(), MagicMock(), MagicMock())
@@ -313,7 +314,7 @@ class TestFleetCancelPartialFailures:
         handler._fleet_release_manager._extract_capacity_input = MagicMock(
             return_value=(MagicMock(), {})
         )
-        assert handler.cancel_resource("f-1", "req-1")["status"] == "error"
+        assert handler_result_of(handler.cancel_resource("f-1", "req-1"))["status"] == "error"
 
     def test_ec2_maintain_delete_failure_propagates(self):
         handler = self._ec2_handler(
@@ -398,7 +399,7 @@ class TestAsgDelete:
             "AutoScalingGroups": [{"AutoScalingGroupName": "asg-1"}]
         }
 
-        result = handler.cancel_resource("asg-1", "req-1")
+        result = handler_result_of(handler.cancel_resource("asg-1", "req-1"))
 
         assert result["status"] == "error"
         assert _events(handler._logger) == ["aws.cancel_failed"]

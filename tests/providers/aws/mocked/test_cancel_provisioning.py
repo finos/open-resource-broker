@@ -17,6 +17,7 @@ from orb.domain.base.operations import Operation, OperationType
 from orb.providers.aws.infrastructure.adapters.aws_provisioning_adapter import (
     AWSProvisioningAdapter,
 )
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from orb.providers.aws.services.instance_operation_service import AWSInstanceOperationService
 from tests.providers.aws.mocked.test_cleanup_e2e import (
     _asg_template,
@@ -81,7 +82,9 @@ class SimpleHarness:
 
     def acquire(self, api: str, template: Any, request_id: str) -> str:
         handler = self.factory.create_handler(api)
-        result = handler.acquire_hosts(_make_request(request_id=request_id), template)
+        result = handler_result_of(
+            handler.acquire_hosts(_make_request(request_id=request_id), template)
+        )
         assert result["success"] is True
         return result["resource_ids"][0]
 

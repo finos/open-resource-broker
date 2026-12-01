@@ -19,6 +19,7 @@ import pytest
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.infrastructure.aws_client import AWSClient
 from orb.providers.aws.infrastructure.handlers.asg.handler import ASGHandler
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from orb.providers.aws.utilities.aws_operations import AWSOperations
 
 REGION = "eu-west-2"
@@ -212,7 +213,7 @@ class TestASGPriceTypes:
         )
         request = _make_request(request_id="asg-spot-001", requested_count=2)
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"] is True
         asg_name = result["resource_ids"][0]
@@ -238,7 +239,7 @@ class TestASGPriceTypes:
         )
         request = _make_request(request_id="asg-hetero-001", requested_count=4)
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"] is True
         asg_name = result["resource_ids"][0]
@@ -272,7 +273,7 @@ class TestASGRelease:
             security_group_ids=[vpc["sg_id"]],
         )
         request = _make_request(request_id=request_id, requested_count=count)
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
         asg_name = result["resource_ids"][0]
 
         # Run real instances in moto and attach them to the ASG
@@ -364,14 +365,14 @@ class TestASGCheckStatus:
             security_group_ids=[vpc["sg_id"]],
         )
         request = _make_request(request_id="asg-status-001", requested_count=1)
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
         asg_name = result["resource_ids"][0]
 
         # Delete the ASG directly
         asg_client.delete_auto_scaling_group(AutoScalingGroupName=asg_name, ForceDelete=True)
 
         status_request = _make_request(request_id="asg-status-001", resource_ids=[asg_name])
-        result = handler.check_hosts_status(status_request)
+        result = handler_result_of(handler.check_hosts_status(status_request))
 
         assert result.instances == []
 
@@ -393,7 +394,7 @@ class TestASGTags:
         )
         request = _make_request(request_id="asg-tags-001", requested_count=1)
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"] is True
         asg_name = result["resource_ids"][0]
@@ -419,7 +420,7 @@ class TestASGInstanceTypes:
         )
         request = _make_request(request_id="asg-multi-001", requested_count=3)
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"] is True
         asg_name = result["resource_ids"][0]
@@ -446,7 +447,7 @@ class TestASGInstanceTypes:
         )
         request = _make_request(request_id="asg-sizing-001", requested_count=4)
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"] is True
         asg_name = result["resource_ids"][0]

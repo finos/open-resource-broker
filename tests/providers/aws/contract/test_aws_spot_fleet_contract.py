@@ -17,6 +17,7 @@ import pytest
 
 from orb.domain.base.provider_fulfilment import CheckHostsStatusResult
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from orb.providers.aws.infrastructure.handlers.spot_fleet.handler import SpotFleetHandler
 from orb.providers.aws.utilities.aws_operations import AWSOperations
 from tests.providers.aws.contract.conftest import (
@@ -88,7 +89,9 @@ class TestAWSSpotFleetContract:
         sg_id = moto_vpc_resources["sg_id"]
         request = _make_request(request_id="contract-spot-001", requested_count=2)
 
-        result = spot_fleet_handler.acquire_hosts(request, _spot_fleet_template(subnet_id, sg_id))
+        result = handler_result_of(
+            spot_fleet_handler.acquire_hosts(request, _spot_fleet_template(subnet_id, sg_id))
+        )
 
         assert isinstance(result, dict)
         assert result["success"] is True
@@ -100,14 +103,14 @@ class TestAWSSpotFleetContract:
         sg_id = moto_vpc_resources["sg_id"]
         request = _make_request(request_id="contract-spot-002", requested_count=3)
 
-        fleet_id = spot_fleet_handler.acquire_hosts(
-            request, _spot_fleet_template(subnet_id, sg_id)
+        fleet_id = handler_result_of(
+            spot_fleet_handler.acquire_hosts(request, _spot_fleet_template(subnet_id, sg_id))
         )["resource_ids"][0]
 
         status_request = _make_request(
             request_id="contract-spot-002", requested_count=3, resource_ids=[fleet_id]
         )
-        result = spot_fleet_handler.check_hosts_status(status_request)
+        result = handler_result_of(spot_fleet_handler.check_hosts_status(status_request))
 
         assert isinstance(result, CheckHostsStatusResult)
         assert len(result.instances) == 3
@@ -124,8 +127,8 @@ class TestAWSSpotFleetContract:
         ec2 = boto3.client("ec2", region_name=REGION)
         request = _make_request(request_id="contract-spot-003", requested_count=2)
 
-        fleet_id = spot_fleet_handler.acquire_hosts(
-            request, _spot_fleet_template(subnet_id, sg_id)
+        fleet_id = handler_result_of(
+            spot_fleet_handler.acquire_hosts(request, _spot_fleet_template(subnet_id, sg_id))
         )["resource_ids"][0]
 
         status_request = _make_request(
@@ -133,7 +136,9 @@ class TestAWSSpotFleetContract:
         )
         instance_ids = [
             entry["instance_id"]
-            for entry in spot_fleet_handler.check_hosts_status(status_request).instances
+            for entry in handler_result_of(
+                spot_fleet_handler.check_hosts_status(status_request)
+            ).instances
         ]
         assert len(instance_ids) == 2
 

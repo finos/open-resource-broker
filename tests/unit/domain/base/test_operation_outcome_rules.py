@@ -364,3 +364,83 @@ class TestExceptionTextGuard:
     )
     def test_str_equals_message(self, exc):
         assert str(exc) == exc.message
+
+
+@pytest.mark.unit
+class TestCreateFailureMetadata:
+    def test_metadata_is_carried_and_copied(self):
+        meta = {"k": 1}
+        out = create_failure("x", meta)
+        assert out.metadata == {"k": 1}
+        assert out.metadata is not meta
+
+    def test_metadata_defaults_to_empty(self):
+        assert create_failure("x").metadata == {}
+
+
+@pytest.mark.unit
+class TestCancelOutcome:
+    def test_success_is_accepted_with_the_resource_pending(self):
+        out = rules.cancel_outcome("f-1", "req-1", "success", "m", {"k": 1})
+        assert out == Accepted(request_id="req-1", pending_resource_ids=["f-1"], metadata={"k": 1})
+
+    @pytest.mark.parametrize("status", ["error", "weird", "", None, 1, True])
+    def test_every_other_status_fails(self, status):
+        out = rules.cancel_outcome("f-1", "req-1", status, "denied", {"k": 1})
+        assert out == Failed(error="denied", recoverable=False, metadata={"k": 1})
+
+    @pytest.mark.parametrize("message", ["", None, 5, ["x"]])
+    def test_fallback_error_text(self, message):
+        assert rules.cancel_outcome("f", "r", "error", message, None).error == "Cancel failed"
+
+
+@pytest.mark.unit
+class TestReleaseOutcome:
+    def test_ids_are_pending_and_the_caller_request_id_is_kept(self):
+        assert rules.release_outcome(["i-1", "i-2"], "req-1") == Accepted(
+            request_id="req-1", pending_resource_ids=["i-1", "i-2"], metadata={}
+        )
+
+    def test_empty_request_id_is_allowed(self):
+        assert rules.release_outcome(["i-1"], "").request_id == ""  # type: ignore[union-attr]
+
+    def test_nothing_to_release_is_completed(self):
+        assert rules.release_outcome([], "req-1") == Completed(resource_ids=[])
+
+
+@pytest.mark.unit
+class TestStatusOutcome:
+    @staticmethod
+    def _f(state, message="msg", final=False):
+        from orb.domain.base.provider_fulfilment import ProviderFulfilment
+
+        return ProviderFulfilment(state=state, message=message, final=final)
+
+    def test_fulfilled_is_completed_with_the_resource_ids(self):
+        out = rules.status_outcome("r", ["fleet-1"], self._f("fulfilled"), {"k": 1})
+        assert out == Completed(resource_ids=["fleet-1"], metadata={"k": 1})
+
+    def test_fulfilled_with_no_resource_ids(self):
+        assert rules.status_outcome("r", [], self._f("fulfilled"), None) == Completed()
+
+    @pytest.mark.parametrize(
+        "state,final", [("in_progress", False), ("partial", False), ("partial", True)]
+    )
+    def test_unfinished_states_are_accepted(self, state, final):
+        out = rules.status_outcome("req-1", ["fleet-1"], self._f(state, final=final), None)
+        assert out == Accepted(request_id="req-1", pending_resource_ids=["fleet-1"])
+
+    def test_failed_carries_the_message(self):
+        out = rules.status_outcome("r", ["f"], self._f("failed", "no capacity"), None)
+        assert out == Failed(error="no capacity", recoverable=False)
+
+    def test_failed_with_empty_message_uses_the_fallback(self):
+        out = rules.status_outcome("r", ["f"], self._f("failed", ""), None)
+        assert (
+            out.error == rules.STATUS_FAILED_FALLBACK == "Provider reported the request as failed"
+        )  # type: ignore[union-attr]
+
+    def test_inputs_are_not_aliased(self):
+        ids = ["f"]
+        out = rules.status_outcome("r", ids, self._f("fulfilled"), None)
+        assert out.resource_ids == ids and out.resource_ids is not ids  # type: ignore[union-attr]

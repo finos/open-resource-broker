@@ -7,6 +7,8 @@ from unittest.mock import Mock
 import boto3
 import pytest
 
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
+
 try:
     from moto import mock_aws
 
@@ -350,7 +352,7 @@ class TestEC2FleetHandler:
         )
 
         # Test acquire_hosts method
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"]
         assert "resource_ids" in result
@@ -399,7 +401,7 @@ class TestEC2FleetHandler:
         )
 
         # Should handle failure gracefully - the handler catches exceptions and returns error result
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
         assert not result["success"]
         assert "error_message" in result
 
@@ -971,7 +973,7 @@ class TestASGHandler:
         aws_ops.execute_with_standard_error_handling = Mock(return_value="test-asg")
 
         # Test acquire_hosts method
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"]
         assert "resource_ids" in result
@@ -1358,7 +1360,7 @@ class TestSpotFleetHandler:
         )
 
         # Test acquire_hosts method
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"]
         assert "resource_ids" in result
@@ -1995,7 +1997,7 @@ class TestRunInstancesHandler:
         )
 
         # Test acquire_hosts method
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"]
         assert "resource_ids" in result
@@ -2043,7 +2045,7 @@ class TestRunInstancesHandler:
         )
 
         # Should handle failure gracefully
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
         assert not result["success"]
         assert "error_message" in result
 
@@ -2090,7 +2092,7 @@ class TestRunInstancesHandler:
         )
 
         # Test acquire_hosts method
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"]
         assert "resource_ids" in result

@@ -13,6 +13,7 @@ import boto3
 import pytest
 
 from orb.providers.aws.infrastructure.handlers.run_instances.handler import RunInstancesHandler
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from orb.providers.aws.utilities.aws_operations import AWSOperations
 from tests.providers.aws.mocked.test_run_instances_gaps import (
     _make_aws_client,
@@ -44,7 +45,9 @@ def _launch(handler: RunInstancesHandler, moto_vpc_resources: dict[str, Any]) ->
     template = _run_instances_template(
         moto_vpc_resources["subnet_ids"][0], moto_vpc_resources["sg_id"]
     )
-    result = handler.acquire_hosts(_make_request(request_id="req-abort"), template)
+    result = handler_result_of(
+        handler.acquire_hosts(_make_request(request_id="req-abort"), template)
+    )
     assert result["success"] is True
     return result
 
@@ -70,7 +73,9 @@ def test_returned_instance_ids_are_terminated_when_the_reservation_lookup_is_emp
     assert _live(instance_ids) == set(instance_ids)
 
     with patch.object(handler, "_lookup_reservation_instance_ids", return_value=[]):
-        outcome = handler.cancel_resource_with_members(reservation_id, "req-abort", instance_ids)
+        outcome = handler_result_of(
+            handler.cancel_resource_with_members(reservation_id, "req-abort", instance_ids)
+        )
 
     assert outcome["status"] == "success"
     assert _live(instance_ids) == set()
@@ -85,8 +90,10 @@ def test_returned_instance_ids_are_terminated_when_the_reservation_lookup_fails(
     with patch.object(
         handler, "_lookup_reservation_instance_ids", side_effect=RuntimeError("describe down")
     ):
-        outcome = handler.cancel_resource_with_members(
-            result["resource_ids"][0], "req-abort", instance_ids
+        outcome = handler_result_of(
+            handler.cancel_resource_with_members(
+                result["resource_ids"][0], "req-abort", instance_ids
+            )
         )
 
     assert outcome["status"] == "success"
@@ -110,7 +117,7 @@ def test_without_known_ids_an_empty_lookup_is_retried_before_it_is_given_up(
         patch.object(handler, "_lookup_reservation_instance_ids", side_effect=lagging_lookup),
         patch("orb.providers.aws.infrastructure.handlers.run_instances.handler.time.sleep"),
     ):
-        outcome = handler.cancel_resource(reservation_id, "req-abort")
+        outcome = handler_result_of(handler.cancel_resource(reservation_id, "req-abort"))
 
     assert outcome["status"] == "success"
     assert len(lookups) == 3
@@ -122,7 +129,7 @@ def test_the_lookup_retry_is_bounded(handler):
         patch.object(handler, "_lookup_reservation_instance_ids", return_value=[]) as lookup,
         patch("orb.providers.aws.infrastructure.handlers.run_instances.handler.time.sleep"),
     ):
-        outcome = handler.cancel_resource("r-none", "req-abort")
+        outcome = handler_result_of(handler.cancel_resource("r-none", "req-abort"))
 
     assert outcome["status"] == "success"
     assert lookup.call_count == 1 + RunInstancesHandler._CANCEL_LOOKUP_RETRIES
@@ -132,7 +139,7 @@ def test_a_failed_lookup_without_known_ids_is_still_an_error(handler):
     with patch.object(
         handler, "_lookup_reservation_instance_ids", side_effect=RuntimeError("describe down")
     ):
-        outcome = handler.cancel_resource("r-none", "req-abort")
+        outcome = handler_result_of(handler.cancel_resource("r-none", "req-abort"))
 
     assert outcome["status"] == "error"
 
@@ -178,8 +185,10 @@ def test_instances_not_yet_visible_to_ec2_are_waited_for_before_they_are_termina
         patch("orb.providers.aws.utilities.terminate_instances.time.sleep"),
         patch.object(handler, "_lookup_reservation_instance_ids", return_value=[]),
     ):
-        outcome = handler.cancel_resource_with_members(
-            result["resource_ids"][0], "req-abort", instance_ids
+        outcome = handler_result_of(
+            handler.cancel_resource_with_members(
+                result["resource_ids"][0], "req-abort", instance_ids
+            )
         )
 
     assert outcome["status"] == "success"

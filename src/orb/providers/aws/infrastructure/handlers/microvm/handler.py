@@ -235,7 +235,7 @@ class MicroVMHandler(AWSHandler):
     # Check Status
     # ------------------------------------------------------------------
 
-    def check_hosts_status(self, request: Request) -> CheckHostsStatusResult:
+    def _check_hosts_status_internal(self, request: Request) -> CheckHostsStatusResult:
         """Check the status of MicroVMs for a request."""
         microvm_ids = request.resource_ids
         if not microvm_ids:
@@ -373,7 +373,7 @@ class MicroVMHandler(AWSHandler):
     # Release
     # ------------------------------------------------------------------
 
-    def release_hosts(
+    def _release_hosts_internal(
         self,
         machine_ids: list[str],
         resource_mapping: Optional[dict[str, tuple[Optional[str], int]]] = None,
@@ -415,7 +415,7 @@ class MicroVMHandler(AWSHandler):
             microvmIdentifier=microvm_id,
         )
 
-    def cancel_resource(self, resource_id: str, request_id: str) -> dict[str, Any]:
+    def _cancel_resource_internal(self, resource_id: str, request_id: str) -> dict[str, Any]:
         """Cancel a MicroVM by terminating it."""
         try:
             self._terminate_single_microvm(resource_id)

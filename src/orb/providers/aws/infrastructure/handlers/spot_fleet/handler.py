@@ -279,7 +279,7 @@ class SpotFleetHandler(AWSHandler, FleetGroupingMixin):
             return (providers[0].config or {}).get("fleet_role")
         return None
 
-    def check_hosts_status(self, request: Request) -> CheckHostsStatusResult:
+    def _check_hosts_status_internal(self, request: Request) -> CheckHostsStatusResult:
         """Check the status of instances across all spot fleets in the request.
 
         Fulfilment semantics (same as EC2Fleet Maintain/Request):
@@ -527,7 +527,7 @@ class SpotFleetHandler(AWSHandler, FleetGroupingMixin):
     def _default_provider_api(self) -> str:
         return "SpotFleet"
 
-    def release_hosts(
+    def _release_hosts_internal(
         self,
         machine_ids: list[str],
         resource_mapping: Optional[dict[str, tuple[Optional[str], int]]] = None,
@@ -707,7 +707,7 @@ class SpotFleetHandler(AWSHandler, FleetGroupingMixin):
         """Find the Spot Fleet request ID for a specific instance."""
         return self._release_manager.find_fleet_for_instance(instance_id)
 
-    def cancel_resource(self, resource_id: str, request_id: str) -> dict[str, Any]:
+    def _cancel_resource_internal(self, resource_id: str, request_id: str) -> dict[str, Any]:
         """Cancel a Spot Fleet request by cancelling it and terminating its instances.
 
         Args:
