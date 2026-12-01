@@ -11,6 +11,7 @@ import pytest
 
 from orb.infrastructure.adapters.ports.auth import AuthContext, AuthStatus
 from orb.infrastructure.auth.token_fingerprint import fingerprint_token
+from tests.providers.aws.handler_helpers import make_logger
 
 
 def _make_context(**kwargs) -> AuthContext:
@@ -24,13 +25,7 @@ def _make_context(**kwargs) -> AuthContext:
     return AuthContext(**defaults)
 
 
-def _make_logger() -> MagicMock:
-    logger = MagicMock()
-    logger.debug = MagicMock()
-    logger.info = MagicMock()
-    logger.warning = MagicMock()
-    logger.error = MagicMock()
-    return logger
+_make_logger = make_logger
 
 
 def _make_strategy(enabled: bool = True, token_denylist=None) -> Any:

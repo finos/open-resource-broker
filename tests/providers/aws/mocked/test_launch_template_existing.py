@@ -11,10 +11,10 @@ Covers:
 - Image resolution skipped when launch_template_id is set
 """
 
+from functools import partial
 from typing import Any
 from unittest.mock import MagicMock, patch
 
-import boto3
 import pytest
 
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
@@ -22,6 +22,7 @@ from orb.providers.aws.infrastructure.launch_template.manager import (
     _OVERRIDE_FIELDS,
     AWSLaunchTemplateManager,
 )
+from tests.providers.aws.handler_helpers import make_config_port, make_logger, make_moto_aws_client
 
 REGION = "eu-west-2"
 FAKE_LT_ID = "lt-0123456789abcdef0"
@@ -32,38 +33,13 @@ FAKE_LT_ID = "lt-0123456789abcdef0"
 # ---------------------------------------------------------------------------
 
 
-def _make_logger() -> Any:
-    logger = MagicMock()
-    logger.debug = MagicMock()
-    logger.info = MagicMock()
-    logger.warning = MagicMock()
-    logger.error = MagicMock()
-    return logger
+_make_logger = make_logger
 
 
-def _make_config_port(prefix: str = "") -> Any:
-    from orb.config.schemas.cleanup_schema import CleanupConfig
-    from orb.config.schemas.provider_strategy_schema import ProviderDefaults
-
-    config_port = MagicMock()
-    config_port.get_resource_prefix.return_value = prefix
-    provider_defaults = ProviderDefaults(cleanup=CleanupConfig(enabled=False).model_dump())
-    provider_config = MagicMock()
-    provider_config.provider_defaults = {"aws": provider_defaults}
-    config_port.get_provider_config.return_value = provider_config
-    config_port.app_config = None
-    return config_port
+_make_config_port = partial(make_config_port, app_config=None)
 
 
-def _make_aws_client(region: str = REGION) -> Any:
-    from orb.providers.aws.infrastructure.aws_client import AWSClient
-
-    client = MagicMock(spec=AWSClient)
-    client.ec2_client = boto3.client("ec2", region_name=region)
-    client.autoscaling_client = boto3.client("autoscaling", region_name=region)
-    client.sts_client = boto3.client("sts", region_name=region)
-    client.ssm_client = boto3.client("ssm", region_name=region)
-    return client
+_make_aws_client = make_moto_aws_client
 
 
 def _make_request(request_id: str = "req-lt-test-001") -> Any:
