@@ -290,8 +290,14 @@ def test_microvm_resolves_to_aws(registry) -> None:
 
 def test_unstamped_foreign_api_on_an_aws_only_deployment_is_unsupported(registry) -> None:
     adapter = _adapter(registry, [_instance("aws-1", "aws")])
-    row = {"templateId": "t", "providerApi": "VMSS", "imageId": "ami-0abc"}
-    assert "Unsupported AWS provider API: VMSS" in adapter.validate_template_config(row)
+    row = {"templateId": "t", "providerApi": "Typo", "imageId": "ami-0abc"}
+    assert "Unsupported AWS provider API: Typo" in adapter.validate_template_config(row)
+
+
+def test_azure_api_is_judged_by_azure_even_when_the_row_names_an_aws_instance(registry) -> None:
+    adapter = _adapter(registry, [_instance("aws-1", "aws"), _instance("azure-1", "azure")])
+    errors = adapter.validate_template_config(_azure_row("VMSS", provider_name="aws-1"))
+    assert _has(errors, "conflicting")
 
 
 def test_aws_and_azure_deployment_never_reaches_the_single_instance_step(registry) -> None:
@@ -310,8 +316,8 @@ def test_aws_and_azure_deployment_never_reaches_the_single_instance_step(registr
 
 def test_row_naming_its_aws_instance_is_still_validated_as_aws(registry) -> None:
     adapter = _adapter(registry, [_instance("aws-1", "aws"), _instance("azure-1", "azure")])
-    errors = adapter.validate_template_config(_azure_row("VMSS", provider_name="aws-1"))
-    assert "Unsupported AWS provider API: VMSS" in errors
+    errors = adapter.validate_template_config(_azure_row("Typo", provider_name="aws-1"))
+    assert "Unsupported AWS provider API: Typo" in errors
 
 
 def test_aws_adapter_receives_the_row_unrenamed(registry) -> None:

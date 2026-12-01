@@ -345,7 +345,18 @@ $ orb templates show my-template
 }
 ```
 
+A template belongs to a provider by its `provider_type`, its `provider_api` or
+a `provider_name` that matches a provider instance. A template that states none
+of these belongs to the provider whose file it is in, such as
+`k8s_templates.json`. A template in the shared `templates.json` that states none
+of these, or an AWS template that names no provider, is not checked at load.
+
 Correct the template and run `orb templates validate` to confirm it.
+
+A `fleet_type` on an AWS template that uses ASG, RunInstances or MicroVM does not
+skip the template. Those APIs do not read the field, so `orb templates validate`
+reports a warning and the template stays valid. EC2Fleet and SpotFleet templates
+with a `fleet_type` those APIs do not support are skipped.
 
 ### File Access Issues
 

@@ -197,7 +197,7 @@ class TemplateConfigurationManager:
         self,
         template_dicts: list[dict[str, Any]],
         record_rejections: bool = True,
-        file_types: Optional[dict[str, str]] = None,
+        file_types: dict[str, str] = {},
     ) -> list[TemplateDTO]:
         """Convert template dicts to DTOs, logging and skipping any that fail.
 
@@ -216,10 +216,8 @@ class TemplateConfigurationManager:
         for template_dict in template_dicts:
             try:
                 dto = self._convert_dict_to_template_dto(template_dict)
-                row_id = template_dict.get("template_id") or template_dict.get("templateId")
-                rule_errors = rules.load_errors(
-                    template_dict, validators, (file_types or {}).get(str(row_id))
-                )
+                row_id = str(template_dict.get("template_id") or template_dict.get("templateId"))
+                rule_errors = rules.load_errors(template_dict, validators, file_types.get(row_id))
                 if rule_errors:
                     raise TemplateValidationError("; ".join(rule_errors))
                 all_templates.append(dto)

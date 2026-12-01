@@ -18,11 +18,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from orb.infrastructure.interfaces.provider import BaseProviderConfig
 from orb.infrastructure.logging.logger import get_logger
-from orb.providers.k8s.domain.template.k8s_template_aggregate import K8sToleration
 from orb.providers.k8s.utilities.dns_names import (
     DNS_1123_LABEL_REGEX as _DNS_1123_LABEL_RE,
     DNS_1123_SUBDOMAIN_REGEX as _DNS_SUBDOMAIN_RE,
 )
+from orb.providers.k8s.utilities.toleration_dict import TolerationDict
 
 _SA_NAMESPACE_FILE = Path("/var/run/secrets/kubernetes.io/serviceaccount/namespace")
 
@@ -364,13 +364,9 @@ class K8sProviderConfig(BaseSettings, BaseProviderConfig):  # type: ignore[misc]
     default_node_selector: Optional[dict[str, str]] = Field(
         None, description="Default ``nodeSelector`` applied to every managed pod."
     )
-    default_tolerations: Optional[list[dict[str, Any]]] = Field(
+    default_tolerations: Optional[list[TolerationDict]] = Field(
         None,
-        description=(
-            "Default ``tolerations`` applied to every managed pod.  Values may "
-            "be strings (key/operator/value/effect) or int (tolerationSeconds). "
-            "``operator`` must be ``Exists`` or ``Equal``."
-        ),
+        description="Default ``tolerations`` for every managed pod; ``operator`` is Exists or Equal.",
     )
     default_image_pull_secret: Optional[str] = Field(
         None, description="Default image pull secret name applied to every managed pod."
@@ -728,19 +724,6 @@ class K8sProviderConfig(BaseSettings, BaseProviderConfig):  # type: ignore[misc]
                     # Canonical key wins; discard the legacy copy.
                     updated.pop(legacy)
         return updated
-
-    @field_validator("default_tolerations")
-    @classmethod
-    def _validate_default_tolerations(
-        cls, v: Optional[list[dict[str, Any]]]
-    ) -> Optional[list[dict[str, Any]]]:
-        """Reject a toleration whose ``operator`` the pod template would also reject.
-
-        The original dicts are kept: they are passed to the Kubernetes client as written.
-        """
-        for entry in v or []:
-            K8sToleration.model_validate(entry)
-        return v
 
     @field_validator("default_restart_policy")
     @classmethod
