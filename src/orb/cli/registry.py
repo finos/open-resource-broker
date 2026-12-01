@@ -137,17 +137,15 @@ def build_registry() -> None:
 
     if importlib.util.find_spec("mcp") is not None:
 
-        async def _mcp_serve(args: Any) -> Any:
-            from orb.interface.mcp.catalog_server import handle_mcp_serve
-
-            return await handle_mcp_serve(args)
-
         async def _mcp_validate(args: Any) -> Any:
             from orb.interface.mcp.catalog_server import handle_mcp_validate
 
             return await handle_mcp_validate(args)
 
-        register("mcp", "serve", _mcp_serve)
+        from orb.cli.handler_wiring import register_mcp_handlers
+        from orb.interface.mcp.serve_handlers import McpServeHandlers
+
+        register("mcp", "serve", bind(McpServeHandlers, "serve", group=register_mcp_handlers))
         register("mcp", "validate", _mcp_validate)
 
     # --- infrastructure ---

@@ -9,13 +9,11 @@ cached by the factory.
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any
 
 from orb.application.ports.scheduler_port import SchedulerPort
 from orb.domain.base.exceptions import ApplicationError
 from orb.domain.base.ports.configuration_port import ConfigurationPort
 from orb.domain.request.exceptions import RequestValidationError
-from orb.infrastructure.scheduler.factory import SchedulerStrategyFactory
 from orb.infrastructure.scheduler.registry import get_scheduler_registry
 from orb.interface.response_formatting_service import ResponseFormattingService
 
@@ -68,14 +66,3 @@ class FormatSelector:
         except Exception as exc:
             raise ApplicationError(f"Scheduler format '{name}' could not be initialised") from exc
         return ResponseFormattingService(strategy)
-
-
-def select_formatter(container: Any, name: str | None) -> ResponseFormattingService:
-    """Return the formatter for the format ``name`` over ``container``."""
-    return FormatSelector(
-        lambda: container.get(ResponseFormattingService),
-        lambda: container.get(ConfigurationPort),
-        lambda n: container.get(SchedulerStrategyFactory).create_strategy(n, container),
-        # select-only wrapper, never invalidates; deleted with select_formatter
-        lambda: None,
-    ).select(name)

@@ -31,7 +31,6 @@ from orb.application.services.orchestration.get_provider_config import (
     GetProviderConfigOrchestrator,
 )
 from orb.application.services.orchestration.list_machines import ListMachinesOrchestrator
-from orb.infrastructure.di.container import DIContainer
 from orb.interface.catalog import OPERATION_CATALOG, Interface
 from orb.interface.mcp.catalog_server import (
     _MCP_TOOL_MIN_ROLE,
@@ -39,6 +38,7 @@ from orb.interface.mcp.catalog_server import (
     schema_from_input_dto,
 )
 from orb.interface.response_formatting_service import ResponseFormattingService
+from tests.utilities.mcp_server_parts import FakeServices, server_parts
 
 
 def _mcp_keys() -> set[str]:
@@ -72,7 +72,7 @@ async def _list_tools(server: Any) -> list[Any]:
 @pytest.mark.asyncio
 async def test_list_tools_matches_catalog_mcp_entries() -> None:
     """list_tools returns exactly the catalog's MCP-exposed operations."""
-    server = build_server(MagicMock(spec=DIContainer))
+    server = build_server(*server_parts(FakeServices({})))
     tools = await _list_tools(server)
 
     tool_names = {tool.name for tool in tools}
@@ -82,7 +82,7 @@ async def test_list_tools_matches_catalog_mcp_entries() -> None:
 @pytest.mark.asyncio
 async def test_each_tool_schema_carries_its_dto_fields() -> None:
     """Every tool's inputSchema exposes its input DTO's fields plus the per-call format."""
-    server = build_server(MagicMock(spec=DIContainer))
+    server = build_server(*server_parts(FakeServices({})))
     tools = await _list_tools(server)
 
     for tool in tools:
@@ -144,13 +144,14 @@ async def test_call_tool_returns_mcp_rendered_body() -> None:
 
     formatter = ResponseFormattingService(DefaultSchedulerStrategy(logger=MagicMock()))
 
-    container = MagicMock(spec=DIContainer)
-    container.get.side_effect = lambda cls: {
-        ListMachinesOrchestrator: orchestrator,
-        ResponseFormattingService: formatter,
-    }.get(cls)
+    services = FakeServices(
+        {
+            ListMachinesOrchestrator: orchestrator,
+            ResponseFormattingService: formatter,
+        }
+    )
 
-    server = build_server(container)
+    server = build_server(*server_parts(services))
     tool_result = await _call_tool(server, "list_machines", {"limit": 100})
 
     assert tool_result.is_error is False
@@ -167,7 +168,7 @@ async def test_call_tool_returns_mcp_rendered_body() -> None:
 @pytest.mark.asyncio
 async def test_call_tool_unknown_name_is_error_result() -> None:
     """An unknown tool name yields an isError result, not a raised exception."""
-    server = build_server(MagicMock(spec=DIContainer))
+    server = build_server(*server_parts(FakeServices({})))
     tool_result = await _call_tool(server, "does_not_exist", {})
 
     assert tool_result.is_error is True
@@ -180,13 +181,14 @@ async def test_call_tool_execution_failure_is_error_result() -> None:
     orchestrator = AsyncMock(spec=ListMachinesOrchestrator)
     orchestrator.execute.side_effect = RuntimeError("boom")
 
-    container = MagicMock(spec=DIContainer)
-    container.get.side_effect = lambda cls: {
-        ListMachinesOrchestrator: orchestrator,
-        ResponseFormattingService: MagicMock(spec=ResponseFormattingService),
-    }.get(cls)
+    services = FakeServices(
+        {
+            ListMachinesOrchestrator: orchestrator,
+            ResponseFormattingService: MagicMock(spec=ResponseFormattingService),
+        }
+    )
 
-    server = build_server(container)
+    server = build_server(*server_parts(services))
     tool_result = await _call_tool(server, "list_machines", {})
 
     assert tool_result.is_error is True
@@ -198,10 +200,10 @@ async def test_call_tool_execution_failure_is_error_result() -> None:
 # --------------------------------------------------------------------------- #
 
 
-def _acquire_machines_container() -> tuple[MagicMock, AsyncMock]:
-    """A container that resolves request_machines' orchestrator and formatter.
+def _acquire_machines_server_parts() -> tuple[FakeServices, AsyncMock]:
+    """A service map that resolves request_machines' orchestrator and formatter.
 
-    Returns the container and the orchestrator mock so a test can assert
+    Returns the services and the orchestrator mock so a test can assert
     whether the orchestrator was actually invoked.
     """
     orchestrator = AsyncMock(spec=AcquireMachinesOrchestrator)
@@ -209,12 +211,13 @@ def _acquire_machines_container() -> tuple[MagicMock, AsyncMock]:
         request_id="req-1", status="pending", machine_ids=[]
     )
 
-    container = MagicMock(spec=DIContainer)
-    container.get.side_effect = lambda cls: {
-        AcquireMachinesOrchestrator: orchestrator,
-        ResponseFormattingService: MagicMock(spec=ResponseFormattingService),
-    }.get(cls)
-    return container, orchestrator
+    services = FakeServices(
+        {
+            AcquireMachinesOrchestrator: orchestrator,
+            ResponseFormattingService: MagicMock(spec=ResponseFormattingService),
+        }
+    )
+    return services, orchestrator
 
 
 def _http_request(user_roles: list[str] | None) -> Any:
@@ -231,9 +234,9 @@ def _http_request(user_roles: list[str] | None) -> Any:
 @pytest.mark.asyncio
 async def test_call_tool_denies_mutating_tool_for_viewer_role() -> None:
     """A viewer-role HTTP caller is refused on an operator-only tool."""
-    container, orchestrator = _acquire_machines_container()
+    services, orchestrator = _acquire_machines_server_parts()
 
-    server = build_server(container)
+    server = build_server(*server_parts(services))
     tool_result = await _call_tool(
         server,
         "request_machines",
@@ -249,9 +252,9 @@ async def test_call_tool_denies_mutating_tool_for_viewer_role() -> None:
 @pytest.mark.asyncio
 async def test_call_tool_allows_mutating_tool_for_operator_role() -> None:
     """An operator-role HTTP caller reaches the orchestrator on an operator-only tool."""
-    container, orchestrator = _acquire_machines_container()
+    services, orchestrator = _acquire_machines_server_parts()
 
-    server = build_server(container)
+    server = build_server(*server_parts(services))
     tool_result = await _call_tool(
         server,
         "request_machines",
@@ -266,9 +269,9 @@ async def test_call_tool_allows_mutating_tool_for_operator_role() -> None:
 @pytest.mark.asyncio
 async def test_call_tool_denies_mutating_tool_with_no_identity() -> None:
     """An HTTP caller with no resolved role (auth disabled) is treated as viewer."""
-    container, orchestrator = _acquire_machines_container()
+    services, orchestrator = _acquire_machines_server_parts()
 
-    server = build_server(container)
+    server = build_server(*server_parts(services))
     tool_result = await _call_tool(
         server,
         "request_machines",
@@ -284,9 +287,9 @@ async def test_call_tool_denies_mutating_tool_with_no_identity() -> None:
 @pytest.mark.asyncio
 async def test_call_tool_mutating_tool_unaffected_outside_http_context() -> None:
     """With no HTTP request in scope (stdio, or a direct handler call), role is not checked."""
-    container, orchestrator = _acquire_machines_container()
+    services, orchestrator = _acquire_machines_server_parts()
 
-    server = build_server(container)
+    server = build_server(*server_parts(services))
     tool_result = await _call_tool(
         server, "request_machines", {"template_id": "t1", "requested_count": 1}
     )
@@ -327,38 +330,43 @@ async def test_call_tool_read_only_tool_allowed_for_viewer_role() -> None:
     orchestrator = AsyncMock(spec=ListMachinesOrchestrator)
     orchestrator.execute.return_value = output
 
-    container = MagicMock(spec=DIContainer)
-    container.get.side_effect = lambda cls: {
-        ListMachinesOrchestrator: orchestrator,
-        ResponseFormattingService: MagicMock(spec=ResponseFormattingService),
-    }.get(cls)
+    services = FakeServices(
+        {
+            ListMachinesOrchestrator: orchestrator,
+            ResponseFormattingService: MagicMock(spec=ResponseFormattingService),
+        }
+    )
 
-    server = build_server(container)
+    server = build_server(*server_parts(services))
     tool_result = await _call_tool(server, "list_machines", {}, request=_http_request(["viewer"]))
 
     assert tool_result.is_error is False
 
 
-def _provider_config_container() -> tuple[MagicMock, AsyncMock]:
+def _provider_config_server_parts() -> tuple[FakeServices, AsyncMock]:
     orchestrator = AsyncMock(spec=GetProviderConfigOrchestrator)
     orchestrator.execute.return_value = GetProviderConfigOutput(
         config={"config_file": "/etc/orb/config.json"}
     )
-    container = MagicMock(spec=DIContainer)
-    container.get.side_effect = lambda cls: {
-        GetProviderConfigOrchestrator: orchestrator,
-        ResponseFormattingService: MagicMock(spec=ResponseFormattingService),
-    }.get(cls)
-    return container, orchestrator
+    services = FakeServices(
+        {
+            GetProviderConfigOrchestrator: orchestrator,
+            ResponseFormattingService: MagicMock(spec=ResponseFormattingService),
+        }
+    )
+    return services, orchestrator
 
 
 @pytest.mark.asyncio
 async def test_call_tool_denies_get_provider_config_for_viewer_role() -> None:
     """The tool reports configuration file paths, so a viewer is refused."""
-    container, orchestrator = _provider_config_container()
+    services, orchestrator = _provider_config_server_parts()
 
     tool_result = await _call_tool(
-        build_server(container), "get_provider_config", {}, request=_http_request(["viewer"])
+        build_server(*server_parts(services)),
+        "get_provider_config",
+        {},
+        request=_http_request(["viewer"]),
     )
 
     assert tool_result.is_error is True
@@ -368,10 +376,13 @@ async def test_call_tool_denies_get_provider_config_for_viewer_role() -> None:
 
 @pytest.mark.asyncio
 async def test_call_tool_allows_get_provider_config_for_operator_role() -> None:
-    container, orchestrator = _provider_config_container()
+    services, orchestrator = _provider_config_server_parts()
 
     tool_result = await _call_tool(
-        build_server(container), "get_provider_config", {}, request=_http_request(["operator"])
+        build_server(*server_parts(services)),
+        "get_provider_config",
+        {},
+        request=_http_request(["operator"]),
     )
 
     assert tool_result.is_error is False
@@ -381,9 +392,9 @@ async def test_call_tool_allows_get_provider_config_for_operator_role() -> None:
 @pytest.mark.asyncio
 async def test_call_tool_rejects_wrong_typed_argument() -> None:
     """An argument whose type contradicts the tool's input schema is refused."""
-    container, orchestrator = _acquire_machines_container()
+    services, orchestrator = _acquire_machines_server_parts()
 
-    server = build_server(container)
+    server = build_server(*server_parts(services))
     tool_result = await _call_tool(
         server, "request_machines", {"template_id": "t1", "requested_count": "abc"}
     )
@@ -397,22 +408,22 @@ async def test_call_tool_rejects_wrong_typed_argument() -> None:
 @pytest.mark.asyncio
 async def test_call_tool_rejects_scalar_for_array_argument() -> None:
     """A scalar where the schema declares an array is refused."""
-    container = MagicMock(spec=DIContainer)
-    server = build_server(container)
+    services = FakeServices({})
+    server = build_server(*server_parts(services))
 
     tool_result = await _call_tool(server, "return_machines", {"machine_ids": "i-123"})
 
     assert tool_result.is_error is True
     assert "Input validation error" in tool_result.content[0].text
-    container.get.assert_not_called()
+    services.get.assert_not_called()
 
 
 @pytest.mark.asyncio
 async def test_call_tool_rejects_missing_required_argument() -> None:
     """Omitting a required field is reported as a validation error."""
-    container, orchestrator = _acquire_machines_container()
+    services, orchestrator = _acquire_machines_server_parts()
 
-    server = build_server(container)
+    server = build_server(*server_parts(services))
     tool_result = await _call_tool(server, "request_machines", {"template_id": "t1"})
 
     assert tool_result.is_error is True
@@ -424,9 +435,9 @@ async def test_call_tool_rejects_missing_required_argument() -> None:
 @pytest.mark.asyncio
 async def test_call_tool_accepts_valid_arguments() -> None:
     """Arguments matching the schema reach the orchestrator."""
-    container, orchestrator = _acquire_machines_container()
+    services, orchestrator = _acquire_machines_server_parts()
 
-    server = build_server(container)
+    server = build_server(*server_parts(services))
     tool_result = await _call_tool(
         server, "request_machines", {"template_id": "t1", "requested_count": 2}
     )
@@ -454,20 +465,21 @@ async def test_call_tool_format_argument_selects_another_format_and_rejects_unkn
     factory = MagicMock()
     factory.create_strategy.return_value = other
 
-    container = MagicMock(spec=DIContainer)
-    container.get.side_effect = lambda cls: {
-        ListMachinesOrchestrator: orchestrator,
-        ResponseFormattingService: configured,
-        ConfigurationPort: config,
-        SchedulerStrategyFactory: factory,
-    }.get(cls)
+    services = FakeServices(
+        {
+            ListMachinesOrchestrator: orchestrator,
+            ResponseFormattingService: configured,
+            ConfigurationPort: config,
+            SchedulerStrategyFactory: factory,
+        }
+    )
 
     from orb.infrastructure.scheduler.registry import get_scheduler_registry
 
     registry = get_scheduler_registry()
     registry.register("mcp-probe", lambda cfg: other, lambda c: None, strategy_class=MagicMock)
     try:
-        server = build_server(container)
+        server = build_server(*server_parts(services))
         chosen = await _call_tool(server, "list_machines", {"format": "mcp-probe"})
         unknown = await _call_tool(server, "list_machines", {"format": "nope"})
     finally:
@@ -498,13 +510,14 @@ async def test_list_requests_tool_passes_the_range_to_the_orchestrator() -> None
 
     orchestrator = AsyncMock(spec=ListRequestsOrchestrator)
     orchestrator.execute.return_value = ListRequestsOutput(requests=[])
-    container = MagicMock(spec=DIContainer)
-    container.get.side_effect = lambda cls: {
-        ListRequestsOrchestrator: orchestrator,
-        ResponseFormattingService: MagicMock(spec=ResponseFormattingService),
-    }.get(cls)
+    services = FakeServices(
+        {
+            ListRequestsOrchestrator: orchestrator,
+            ResponseFormattingService: MagicMock(spec=ResponseFormattingService),
+        }
+    )
 
-    server = build_server(container)
+    server = build_server(*server_parts(services))
     await _call_tool(
         server, "list_requests", {"start_time": "2026-11-01", "end_time": "2026-11-02T00:00:00Z"}
     )
@@ -520,15 +533,16 @@ async def test_list_requests_tool_bad_timestamp_is_an_error_naming_the_formats()
 
     # A real orchestrator, so the validation message is the genuine one
     orchestrator = ListRequestsOrchestrator(MagicMock(), MagicMock(), MagicMock())
-    container = MagicMock(spec=DIContainer)
-    container.get.side_effect = lambda cls: {
-        ListRequestsOrchestrator: orchestrator,
-        ResponseFormattingService: ResponseFormattingService(
-            DefaultSchedulerStrategy(logger=MagicMock())
-        ),
-    }.get(cls)
+    services = FakeServices(
+        {
+            ListRequestsOrchestrator: orchestrator,
+            ResponseFormattingService: ResponseFormattingService(
+                DefaultSchedulerStrategy(logger=MagicMock())
+            ),
+        }
+    )
 
-    server = build_server(container)
+    server = build_server(*server_parts(services))
     tool_result = await _call_tool(server, "list_requests", {"start_time": "yesterday"})
 
     assert tool_result.is_error is True
