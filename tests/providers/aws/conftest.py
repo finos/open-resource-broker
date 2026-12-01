@@ -26,6 +26,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+from functools import partial
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -42,6 +43,7 @@ from orb.providers.aws.infrastructure.handlers.run_instances.handler import RunI
 from orb.providers.aws.infrastructure.handlers.spot_fleet.handler import SpotFleetHandler
 from orb.providers.aws.infrastructure.launch_template.manager import AWSLaunchTemplateManager
 from orb.providers.aws.utilities.aws_operations import AWSOperations
+from tests.providers.aws.handler_helpers import make_config_port, make_logger, make_moto_aws_client
 from tests.shared.moto_network import seed_moto_network
 from tests.utilities.reset_singletons import reset_all_singletons
 
@@ -320,37 +322,13 @@ def autoscaling_client(moto_aws):
 # ---------------------------------------------------------------------------
 
 
-def _make_logger():
-    logger = MagicMock()
-    logger.debug = MagicMock()
-    logger.info = MagicMock()
-    logger.warning = MagicMock()
-    logger.error = MagicMock()
-    return logger
+_make_logger = make_logger
 
 
-def _make_config_port(prefix: str = ""):
-    from orb.config.schemas.cleanup_schema import CleanupConfig
-    from orb.config.schemas.provider_strategy_schema import ProviderDefaults
-
-    config_port = MagicMock()
-    config_port.get_resource_prefix.return_value = prefix
-    provider_defaults = ProviderDefaults(cleanup=CleanupConfig(enabled=True).model_dump())
-    provider_config = MagicMock()
-    provider_config.provider_defaults = {"aws": provider_defaults}
-    config_port.get_provider_config.return_value = provider_config
-    config_port.app_config = None
-    return config_port
+_make_config_port = partial(make_config_port, cleanup_enabled=True, app_config=None)
 
 
-def _make_moto_aws_client(region: str = REGION) -> AWSClient:
-    aws_client = MagicMock(spec=AWSClient)
-    aws_client.region_name = region
-    aws_client.ec2_client = boto3.client("ec2", region_name=region)
-    aws_client.autoscaling_client = boto3.client("autoscaling", region_name=region)
-    aws_client.sts_client = boto3.client("sts", region_name=region)
-    aws_client.ssm_client = boto3.client("ssm", region_name=region)
-    return aws_client
+_make_moto_aws_client = partial(make_moto_aws_client, set_region_name=True)
 
 
 def _make_launch_template_manager(aws_client: AWSClient, logger) -> AWSLaunchTemplateManager:

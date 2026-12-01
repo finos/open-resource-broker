@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from orb.infrastructure.adapters.ports.auth import AuthContext, AuthStatus
+from tests.providers.aws.handler_helpers import make_logger
 
 
 def _make_context(**kwargs) -> AuthContext:
@@ -21,13 +22,7 @@ def _make_context(**kwargs) -> AuthContext:
     return AuthContext(**defaults)
 
 
-def _make_logger() -> MagicMock:
-    logger = MagicMock()
-    logger.debug = MagicMock()
-    logger.info = MagicMock()
-    logger.warning = MagicMock()
-    logger.error = MagicMock()
-    return logger
+_make_logger = make_logger
 
 
 def _make_paginator_mock(pages: list[list[tuple[str, str]]]) -> MagicMock:
