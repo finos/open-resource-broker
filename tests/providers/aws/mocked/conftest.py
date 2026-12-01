@@ -10,16 +10,15 @@ by the parent conftest (``_aws_fake_credentials``) for the whole AWS
 non-live subtree.
 """
 
+from functools import partial
+
 import pytest
 
 # Re-export helpers so existing imports remain valid
 from tests.providers.aws.conftest import (
     REGION,
     _inject_moto_factory,
-    _make_config_port,
     _make_launch_template_manager,
-    _make_logger,
-    _make_moto_aws_client,
     make_asg_handler,
     make_aws_template,
     make_ec2_fleet_handler,
@@ -28,7 +27,12 @@ from tests.providers.aws.conftest import (
     make_run_instances_handler,
     make_spot_fleet_handler,
 )
+from tests.providers.aws.handler_helpers import make_config_port, make_logger, make_moto_aws_client
 from tests.shared.moto_reservation_filter import emulate_reservation_id_filter
+
+_make_logger = make_logger
+_make_config_port = partial(make_config_port, cleanup_enabled=True, app_config=None)
+_make_moto_aws_client = partial(make_moto_aws_client, set_region_name=True)
 
 __all__ = [
     "REGION",

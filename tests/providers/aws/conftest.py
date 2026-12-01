@@ -26,7 +26,6 @@ from __future__ import annotations
 import json
 import os
 import shutil
-from functools import partial
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -43,7 +42,6 @@ from orb.providers.aws.infrastructure.handlers.run_instances.handler import RunI
 from orb.providers.aws.infrastructure.handlers.spot_fleet.handler import SpotFleetHandler
 from orb.providers.aws.infrastructure.launch_template.manager import AWSLaunchTemplateManager
 from orb.providers.aws.utilities.aws_operations import AWSOperations
-from tests.providers.aws.handler_helpers import make_config_port, make_logger, make_moto_aws_client
 from tests.shared.moto_network import seed_moto_network
 from tests.utilities.reset_singletons import reset_all_singletons
 
@@ -320,15 +318,6 @@ def autoscaling_client(moto_aws):
 # ---------------------------------------------------------------------------
 # Handler factory helpers (shared across moto/ and contract/ subtrees)
 # ---------------------------------------------------------------------------
-
-
-_make_logger = make_logger
-
-
-_make_config_port = partial(make_config_port, cleanup_enabled=True, app_config=None)
-
-
-_make_moto_aws_client = partial(make_moto_aws_client, set_region_name=True)
 
 
 def _make_launch_template_manager(aws_client: AWSClient, logger) -> AWSLaunchTemplateManager:
