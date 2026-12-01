@@ -508,6 +508,12 @@ class TestFetchRetries:
         gate.fetch_url(URL)
         assert sleeps == [7, gate.MAX_BACKOFF]
 
+    @pytest.mark.parametrize("bad", ["\u00b2", "9" * 5000, "-1", ""])
+    def test_malformed_retry_after_means_no_hint(self, monkeypatch, sleeps, bad):
+        _script(monkeypatch, _http_error(429, bad), _FakeResponse())
+        assert gate.fetch_url(URL)
+        assert sleeps == [1]
+
     def test_sleep_budget_stops_retrying(self, monkeypatch, sleeps):
         script = _script(monkeypatch, _http_error(429, "30"))
         with pytest.raises(gate.FetchError):

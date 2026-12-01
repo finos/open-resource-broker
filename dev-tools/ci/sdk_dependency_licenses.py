@@ -32,7 +32,7 @@ A fetch that still fails after bounded retries (rate limiting, 5xx, timeouts,
 dropped connections) is a distinct fetch error, not a license verdict. It is
 reported as such and the run exits 3 unless a real violation makes it exit 1.
 Retries are limited per URL, and a run stops fetching from a host after three
-consecutive exhausted URLs and stops all fetching after a wall-clock deadline.
+consecutive exhausted URLs and stops starting new fetches after a wall-clock deadline.
 A response that trickles in slowly is only stopped by the CI job timeout.
 
 The resolved set (name, version, license, status) per SDK is printed and, when
@@ -109,7 +109,8 @@ class FetchError(RuntimeError):
 
 def _retry_after(exc: urllib.error.HTTPError) -> int | None:
     value = exc.headers.get("Retry-After") if exc.headers else None
-    return int(value) if value and value.strip().isdigit() else None
+    # ASCII digits only: str.isdigit() accepts '²', and int() rejects over-long strings.
+    return int(value) if value and re.fullmatch(r"[0-9]{1,6}", value.strip()) else None
 
 
 def fetch_url(url: str, deadline: float | None = None) -> bytes:
