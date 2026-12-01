@@ -439,7 +439,7 @@ class TestRequestProperties:
 
 
 # ---------------------------------------------------------------------------
-# record_status_check / with_last_fulfilment / with_launch_template_info
+# record_status_check / with_last_fulfilment / with_template_reference
 # ---------------------------------------------------------------------------
 
 
@@ -467,11 +467,24 @@ class TestRequestMetadataHelpers:
         updated = req.with_last_fulfilment(snap)
         assert updated.metadata["last_fulfilment"] == snap
 
-    def test_with_launch_template_info(self):
+    def test_with_template_reference(self):
         req = _make_request()
-        updated = req.with_launch_template_info("lt-abc", "1")
+        updated = req.with_template_reference("lt-abc", "1")
         assert updated.provider_data["launch_template_id"] == "lt-abc"
         assert updated.provider_data["launch_template_version"] == "1"
+        assert updated.version == req.version + 1
+        assert not hasattr(req, "with_launch_template_info")
+
+    def test_stored_provider_data_keys_load_and_reach_the_dto(self):
+        from orb.application.request.dto import RequestDTO
+
+        req = _make_request(
+            provider_data={"launch_template_id": "lt-old", "launch_template_version": "3"}
+        )
+        reloaded = Request(**req.model_dump())
+        dto = RequestDTO.from_domain(reloaded)
+        assert dto.launch_template_id == "lt-old"
+        assert dto.launch_template_version == "3"
 
     def test_update_metadata_merges(self):
         req = _make_request(metadata={"existing": "value"})
