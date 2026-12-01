@@ -369,6 +369,11 @@ class TestResourceTag:
         assert tag.key == "App"
         assert tag.value == "web"
 
+    def test_from_dict_key_value_format_gives_the_same_tag(self):
+        assert ResourceTag.from_dict({"Key": "App", "Value": "web"}) == ResourceTag.from_dict(
+            {"key": "App", "value": "web"}
+        )
+
     def test_from_dict_round_trip(self):
         tag = ResourceTag(key="a", value="b")
         assert ResourceTag.from_dict(tag.to_dict()) == tag
@@ -376,8 +381,8 @@ class TestResourceTag:
     @pytest.mark.parametrize(
         "data",
         [
-            {"Key": "a", "Value": "b"},
             {"Key": "a", "value": "b"},
+            {"key": "a", "Value": "b"},
             {"Env": "prod", "App": "x"},
             {"key": "a"},
             {"key": "a", "value": "b", "extra": "c"},

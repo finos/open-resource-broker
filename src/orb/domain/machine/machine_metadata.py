@@ -362,10 +362,19 @@ class ResourceTag(ValueObject):
 
     @classmethod
     def from_dict(cls, data: dict[str, str]) -> ResourceTag:
-        """Create a tag from the dictionary shape produced by ``to_dict``."""
-        if set(data) != {"key", "value"}:
-            raise ValueError("Tag dictionary must have exactly the keys 'key' and 'value'")
-        return cls(key=data["key"], value=data["value"])
+        """Create a tag from the shape produced by ``to_dict``.
+
+        The capitalised ``{"Key", "Value"}`` shape is also read. Any other
+        shape raises ``ValueError``.
+        """
+        keys = set(data)
+        if keys == {"key", "value"}:
+            return cls(key=data["key"], value=data["value"])
+        if keys == {"Key", "Value"}:
+            return cls(key=data["Key"], value=data["Value"])
+        raise ValueError(
+            "Tag dictionary must have the keys 'key' and 'value' (or 'Key' and 'Value')"
+        )
 
     @classmethod
     def get_default_tags(cls) -> list[ResourceTag]:
