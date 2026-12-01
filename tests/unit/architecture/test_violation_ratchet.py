@@ -554,15 +554,95 @@ def test_reasonless_suppression_counter_raises_on_untokenizable_source() -> None
         _reasonless_suppressions_in_source("x = (1,\n")
 
 
+_INTERFACE_CONTAINER_KEYS = (
+    "interface_service_locator_sites",
+    "interface_container_parameters",
+    "interface_args_container_reads",
+)
+
+
 @pytest.mark.unit
 @pytest.mark.architecture
-def test_interface_container_use_stays_at_the_server_free_ceiling() -> None:
-    """The interface ceilings sit exactly at what is left, so a regression cannot hide."""
+def test_interface_container_use_is_zero() -> None:
+    """The interface layer takes no container: counted and recorded values are both zero."""
     ceilings = _load_ceilings()
-    assert ceilings["interface_service_locator_sites"] == _count_interface_service_locators()
-    assert ceilings["interface_container_parameters"] == _count_interface_container_parameters()
-    assert ceilings["interface_args_container_reads"] == _count_interface_args_container_reads()
+    counted = {
+        "interface_service_locator_sites": _count_interface_service_locators(),
+        "interface_container_parameters": _count_interface_container_parameters(),
+        "interface_args_container_reads": _count_interface_args_container_reads(),
+    }
+    assert counted == dict.fromkeys(_INTERFACE_CONTAINER_KEYS, 0)
+    assert {key: ceilings[key] for key in _INTERFACE_CONTAINER_KEYS} == counted
     assert ceilings["cli_infrastructure_direct_imports"] == _count_cli_infrastructure() == 9
+
+
+def _foreign_container_accesses(source: str) -> int:
+    """Count ``<x>._container`` loads and stores and ``getattr/setattr(x, "_container")``.
+
+    ``self._container`` is skipped. Unlike the ratchet reader above this also sees stores,
+    so ``args._container = ...`` cannot come back unnoticed.
+    """
+    count = 0
+    for node in ast.walk(ast.parse(source)):
+        if (
+            isinstance(node, ast.Attribute)
+            and node.attr == "_container"
+            and not (isinstance(node.value, ast.Name) and node.value.id == "self")
+        ):
+            count += 1
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id in {"getattr", "setattr", "hasattr"}
+            and len(node.args) >= 2
+            and isinstance(node.args[1], ast.Constant)
+            and node.args[1].value == "_container"
+        ):
+            count += 1
+    return count
+
+
+@pytest.mark.unit
+@pytest.mark.architecture
+def test_no_source_passes_a_container_through_args() -> None:
+    files = [*collect_python_files(SRC_ORB / "interface"), SRC_ORB / "cli" / "router.py"]
+    offenders = {
+        str(f.relative_to(SRC_ORB)): n
+        for f in files
+        if (n := _foreign_container_accesses(f.read_text(encoding="utf-8")))
+    }
+    assert offenders == {}
+
+
+@pytest.mark.unit
+@pytest.mark.architecture
+@pytest.mark.parametrize(
+    "line",
+    [
+        "args._container = c",
+        "x = args._container",
+        "getattr(args, '_container', None)",
+        "setattr(args, '_container', c)",
+        "hasattr(args, '_container')",
+    ],
+)
+def test_foreign_container_access_detector_sees_each_form(line: str) -> None:
+    assert _foreign_container_accesses(line + "\n") == 1
+    assert _foreign_container_accesses("self._container = c\n") == 0
+
+
+@pytest.mark.unit
+@pytest.mark.architecture
+def test_the_format_selection_wrapper_is_gone() -> None:
+    name = "select_" + "formatter"
+    tests_root = Path(__file__).resolve().parents[2]
+    offenders = [
+        str(f)
+        for root in (SRC_ORB, tests_root)
+        for f in collect_python_files(root)
+        if name in f.read_text(encoding="utf-8")
+    ]
+    assert offenders == []
 
 
 @pytest.mark.unit

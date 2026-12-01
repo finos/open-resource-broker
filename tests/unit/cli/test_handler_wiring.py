@@ -14,7 +14,7 @@ import pytest
 
 from orb.cli import handler_wiring
 from orb.infrastructure.di.container import DIContainer, create_container
-from orb.interface.catalog import OPERATION_CATALOG
+from orb.interface.catalog import OPERATION_CATALOG, Interface
 
 # Each group registrar and the handler classes it must make resolvable.
 GROUPS: dict[Callable[[Any], None], list[tuple[str, str]]] = {
@@ -59,6 +59,9 @@ GROUPS: dict[Callable[[Any], None], list[tuple[str, str]]] = {
     ],
     handler_wiring.register_server_handlers: [
         ("orb.interface.server_command_handlers", "ServerHandlers"),
+    ],
+    handler_wiring.register_mcp_handlers: [
+        ("orb.interface.mcp.serve_handlers", "McpServeHandlers"),
     ],
 }
 
@@ -227,6 +230,15 @@ LAZY_SERVICES = [
             "DeadlineReleaseService",
         },
     ),
+    (
+        "McpServeHandlers",
+        {"ConfigurationPort", "FormatSelector"}
+        | {
+            entry.orchestrator.__name__
+            for entry in OPERATION_CATALOG.values()
+            if Interface.MCP in entry.exposed_on
+        },
+    ),
 ]
 
 
@@ -378,3 +390,23 @@ def test_templates_generate_with_an_unbuildable_container_reports_one_line(tmp_p
     assert proc.stdout == ""
     lines = [line for line in proc.stderr.splitlines() if line.strip()]
     assert len(lines) == 1 and lines[0].startswith("Fatal error:"), proc.stderr
+
+
+@pytest.mark.unit
+@pytest.mark.cli
+def test_building_the_registry_does_not_load_the_mcp_stack() -> None:
+    probe = (
+        "import json, os, sys, tempfile\n"
+        "d = tempfile.mkdtemp()\n"
+        "os.environ['ORB_CONFIG_DIR'] = d\n"
+        "os.environ['ORB_ROOT_DIR'] = d\n"
+        "from orb.cli.registry import build_registry\n"
+        "build_registry()\n"
+        "print(json.dumps(sorted(m for m in sys.modules if m == 'mcp' or "
+        "m.startswith('mcp.') or m == 'orb.interface.mcp.catalog_server')))\n"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-I", "-c", probe], capture_output=True, text=True, timeout=180
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert json.loads(proc.stdout.strip().splitlines()[-1]) == []

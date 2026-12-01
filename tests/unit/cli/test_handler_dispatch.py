@@ -132,6 +132,7 @@ BOUND = {
     ("machines", "status"): ("MachineHandlers", "get_machine_status"),
     ("machines", "stop"): ("MachineHandlers", "stop_machines"),
     ("machines", "terminate"): ("RequestWriteHandlers", "request_return_machines"),
+    ("mcp", "serve"): ("McpServeHandlers", "serve"),
     ("requests", "cancel"): ("RequestWriteHandlers", "cancel_request"),
     ("requests", "confirm-terminated"): ("RequestWriteHandlers", "confirm_terminated"),
     ("requests", "get-bulk"): ("RequestReadHandlers", "get_multiple_requests"),

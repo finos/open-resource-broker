@@ -46,6 +46,8 @@ pytestmark = [pytest.mark.kmock, pytest.mark.mcp]
 async def mcp_server_k8s(orb_config_dir_k8s, kmock_k8s):
     """Bootstrap the application and build the catalog MCP server over kmock."""
     from orb.bootstrap import Application
+    from orb.cli.handler_wiring import orchestrators_for
+    from orb.interface.format_selection import FormatSelector
     from orb.interface.mcp.catalog_server import build_server
 
     _register_all_kinds(kmock_k8s)
@@ -57,7 +59,7 @@ async def mcp_server_k8s(orb_config_dir_k8s, kmock_k8s):
 
     _inject_kmock_factory(kmock_k8s, _make_k8s_logger())
 
-    yield build_server(container)
+    yield build_server(orchestrators_for(container), lambda: container.get(FormatSelector))
 
 
 # ---------------------------------------------------------------------------

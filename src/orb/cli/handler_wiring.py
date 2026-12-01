@@ -400,3 +400,39 @@ def register_server_handlers(container: Any) -> None:
         )
 
     _register(container, ServerHandlers, _build)
+
+
+def orchestrators_for(container: Any) -> dict[str, Callable[[], Any]]:
+    """Map each MCP-exposed catalog key to a thunk resolving its orchestrator from ``container``."""
+    from orb.interface.catalog import OPERATION_CATALOG, Interface
+
+    def _thunk(cls: type) -> Callable[[], Any]:
+        return lambda: container.get(cls)
+
+    return {
+        key: _thunk(entry.orchestrator)
+        for key, entry in OPERATION_CATALOG.items()
+        if Interface.MCP in entry.exposed_on
+    }
+
+
+def register_mcp_handlers(container: Any) -> None:
+    """Register the ``orb mcp serve`` handler class; every collaborator is resolved at its call."""
+    from orb.domain.base.ports.configuration_port import ConfigurationPort
+    from orb.interface.format_selection import FormatSelector
+    from orb.interface.mcp.serve_handlers import McpServeHandlers
+
+    def _build(c: Any) -> McpServeHandlers:
+        def application_factory() -> Any:
+            from orb.bootstrap import Application
+
+            return Application(container=c)
+
+        return McpServeHandlers(
+            application_factory=application_factory,
+            config_provider=lambda: c.get(ConfigurationPort),
+            format_selector_provider=lambda: c.get(FormatSelector),
+            orchestrators=orchestrators_for(c),
+        )
+
+    _register(container, McpServeHandlers, _build)

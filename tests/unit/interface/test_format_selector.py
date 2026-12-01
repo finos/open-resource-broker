@@ -1,4 +1,4 @@
-"""FormatSelector resolves its collaborators lazily and matches select_formatter."""
+"""FormatSelector resolves its collaborators lazily."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from orb.domain.request.exceptions import RequestValidationError
 from orb.infrastructure.di.container import DIContainer
 from orb.infrastructure.scheduler.factory import SchedulerStrategyFactory
 from orb.infrastructure.scheduler.registry import get_scheduler_registry
-from orb.interface.format_selection import FormatSelector, select_formatter
+from orb.interface.format_selection import FormatSelector
 from orb.interface.response_formatting_service import ResponseFormattingService
 from tests.utilities.reset_singletons import reset_all_singletons
 
@@ -148,14 +148,8 @@ def test_selector_reads_state_changed_after_construction(registry):
     }
 
 
-def _outcome(call):
-    try:
-        return ("ok", call())
-    except Exception as exc:
-        return (type(exc), str(exc), type(exc.__cause__))
-
-
-def test_selector_matches_select_formatter(registry):
+def test_selector_picks_the_configured_or_the_named_format(registry):
+    _register(registry, "a")
     _register(registry, "other")
     registry.register(
         "broken",
@@ -166,15 +160,9 @@ def test_selector_matches_select_formatter(registry):
     container = _Container()
     selector = container.get(FormatSelector)
 
-    for name in (None, "", "a", "other", "nope", "broken"):
-        a = _outcome(lambda: selector.select(name))
-        b = _outcome(lambda: select_formatter(container, name))
-        if a[0] == "ok":
-            assert b[0] == "ok"
-            assert (name in (None, "", "a")) == (a[1] is container.formatter)
-            assert (a[1] is container.formatter) == (b[1] is container.formatter)
-        else:
-            assert a == b, name
+    for configured in (None, "", "a"):
+        assert selector.select(configured) is container.formatter
+    assert selector.select("other") is not container.formatter
 
     with pytest.raises(RequestValidationError, match="Unknown scheduler format 'nope'"):
         selector.select("nope")
