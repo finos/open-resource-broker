@@ -6,7 +6,7 @@ Native AWS Spec support allows you to specify AWS API configurations directly in
 
 ## Standardized Template Variables
 
-All handlers now provide consistent template variables through the BaseContextMixin pattern.
+The RunInstances, EC2 Fleet, Spot Fleet and Auto Scaling Group handlers each build their template variables in a `BaseConfigBuilder` subclass, so the same variables are available in every native spec.
 
 ### Standard Base Variables
 

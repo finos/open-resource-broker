@@ -22,6 +22,11 @@ from orb.domain.request.aggregate import Request
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 
 
+def default_capacity_type(price_type: Optional[str]) -> str:
+    """Default target capacity type for a price type (spot only for ``spot``)."""
+    return "spot" if price_type == "spot" else "on-demand"
+
+
 class BaseConfigBuilder(ABC):
     """Shared native-spec processing scaffold for all AWS config builders."""
 
