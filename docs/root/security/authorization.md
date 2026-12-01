@@ -42,9 +42,8 @@ and resolves to viewer.
 - Endpoints that need a minimum role are gated by `require_role` in
   `src/orb/api/dependencies.py`.
 - The `permissions` list returned by the `/me` route is derived from the
-  caller's role, not from the token claim. It is informational and derived from
-  the role. Authorization is decided by the role (`require_role`), not by this
-  list. The UI (`src/orb/ui/state.py`) uses it to show or hide actions; that is
+  caller's role, not from the token claim. It is informational only:
+  authorization is decided by the role (`require_role`), not by this list. The UI (`src/orb/ui/state.py`) uses it to show or hide actions; that is
   not server-side enforcement.
 - The loopback admin token (`src/orb/api/loopback_admin.py`) resolves to the
   admin role and sets `permissions` to `["*"]` on the request state. Nothing

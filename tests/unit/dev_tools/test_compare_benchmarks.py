@@ -101,3 +101,32 @@ def test_k_expression_drops_parameters_and_joins_with_or(tmp_path: Path) -> None
     k = tmp_path / "k.txt"
     assert cb.main([str(base), str(head), "--k-out", str(k)]) == 1
     assert k.read_text() == "a or b"
+
+
+@pytest.mark.unit
+def test_every_suite_benchmark_is_above_the_floor(tmp_path: Path) -> None:
+    """A benchmark under the floor is skipped by the gate, so it would never be compared."""
+    import subprocess
+
+    out = tmp_path / "bench.json"
+    root = Path(__file__).parents[3]
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            str(root / "tests" / "performance" / "benchmarks"),
+            f"--benchmark-json={out}",
+            "-p",
+            "no:cacheprovider",
+            "-q",
+            "-o",
+            "addopts=",
+        ],
+        check=True,
+        cwd=root,
+        capture_output=True,
+    )
+    # 2x headroom: the gate skips anything under the floor, and runners are noisy.
+    too_fast = {n: m for n, m in cb.load_medians(out).items() if m < 2 * cb.DEFAULT_FLOOR}
+    assert not too_fast, f"benchmarks under 2x the {cb.DEFAULT_FLOOR}s floor: {too_fast}"

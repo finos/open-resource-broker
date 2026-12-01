@@ -31,7 +31,7 @@ with atheris.instrument_imports(include=["orb"]):
         AWSSubnetId,
     )
 
-# class -> (key into PATTERNS, literal prefix of an ID of that class)
+# One row per ID class: the class, its key into PATTERNS, and its literal ID prefix.
 _CLASSES = (
     (AWSSubnetId, "subnet", "subnet-"),
     (AWSSecurityGroupId, "security_group", "sg-"),
