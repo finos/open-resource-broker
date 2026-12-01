@@ -12,8 +12,8 @@ from orb.application.services.machine_coordinates import load_machine_coordinate
 from orb.domain.base import UnitOfWorkFactory
 from orb.domain.base.clock import Clock, SystemClock
 from orb.domain.base.exceptions import ConcurrencyError
-from orb.domain.base.ports.configuration_port import ConfigurationPort
 from orb.domain.base.ports.logging_port import LoggingPort
+from orb.domain.base.ports.provider_config_port import ProviderConfigPort
 from orb.domain.machine.aggregate import Machine
 from orb.domain.machine.machine_status import MachineStatus
 from orb.domain.request.aggregate import Request
@@ -40,7 +40,7 @@ class MachineSyncService:
         self,
         command_bus: CommandBusPort,
         uow_factory: UnitOfWorkFactory,
-        config_port: ConfigurationPort,
+        config_port: ProviderConfigPort,
         logger: LoggingPort,
         provider_registry_service: Optional["ProviderRegistryService"] = None,
         clock: Optional[Clock] = None,

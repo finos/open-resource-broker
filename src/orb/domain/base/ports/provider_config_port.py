@@ -11,8 +11,7 @@ from typing import Any, Optional
 class ProviderConfigPort(ABC):
     """Focused port for reading provider configuration.
 
-    Extracted from ConfigurationPort to satisfy ISP - provisioning
-    and provider components only need these two methods.
+    Provisioning, selection and provider components only need these reads.
     """
 
     @abstractmethod
@@ -22,3 +21,7 @@ class ProviderConfigPort(ABC):
     @abstractmethod
     def get_provider_instance_config(self, provider_name: str) -> Any:
         """Get configuration for a specific provider instance."""
+
+    def get_active_providers(self) -> list[Any]:
+        """Get list of active providers."""
+        return []
