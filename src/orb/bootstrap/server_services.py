@@ -163,6 +163,19 @@ def _register_orchestrators(container: DIContainer) -> None:
             ),
         )
 
+    from orb.application.services.orchestration.get_machine_metrics import (
+        GetMachineMetricsOrchestrator,
+    )
+
+    if not container.is_registered(GetMachineMetricsOrchestrator):
+        container.register_singleton(
+            GetMachineMetricsOrchestrator,
+            lambda c: GetMachineMetricsOrchestrator(
+                query_bus=c.get(QueryBus),
+                logger=c.get(LoggingPort),
+            ),
+        )
+
     from orb.application.services.orchestration.list_templates import ListTemplatesOrchestrator
 
     if not container.is_registered(ListTemplatesOrchestrator):

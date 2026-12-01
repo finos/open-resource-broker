@@ -659,6 +659,7 @@ class TestCleanupAndHealthNotDeclared:
         [
             ProviderOperationType.CLEANUP_MACHINE_RESOURCES,
             ProviderOperationType.GET_MACHINE_HEALTH,
+            ProviderOperationType.GET_MACHINE_METRICS,
         ],
     )
     def test_not_declared_and_not_routed(self, strategy, operation_type):

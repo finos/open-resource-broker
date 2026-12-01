@@ -362,13 +362,14 @@ async def test_routes_validate_template_to_template_service():
 
 
 @pytest.mark.asyncio
-async def test_routes_start_stop_cleanup_and_machine_health_to_instance_service():
+async def test_routes_start_stop_cleanup_health_and_metrics_to_instance_service():
     strategy = _make_strategy()
     instance_service = MagicMock()
     instance_service.start_instances.return_value = ProviderResult.success_result({})
     instance_service.stop_instances.return_value = ProviderResult.success_result({})
     instance_service.cleanup_machine_resources.return_value = ProviderResult.success_result({})
     instance_service.get_machine_health.return_value = ProviderResult.success_result({})
+    instance_service.get_machine_metrics.return_value = ProviderResult.success_result({})
     strategy._instance_service = instance_service
 
     for op_type, method_name in (
@@ -376,6 +377,7 @@ async def test_routes_start_stop_cleanup_and_machine_health_to_instance_service(
         (ProviderOperationType.STOP_INSTANCES, "stop_instances"),
         (ProviderOperationType.CLEANUP_MACHINE_RESOURCES, "cleanup_machine_resources"),
         (ProviderOperationType.GET_MACHINE_HEALTH, "get_machine_health"),
+        (ProviderOperationType.GET_MACHINE_METRICS, "get_machine_metrics"),
     ):
         operation = ProviderOperation(operation_type=op_type, parameters={})
         result = await strategy._execute_operation_internal(operation)

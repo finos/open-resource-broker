@@ -23,6 +23,7 @@ pytestmark = pytest.mark.unit
         (OperationType.STOP_INSTANCES, "stop_instances"),
         (OperationType.CLEANUP_MACHINE_RESOURCES, "cleanup_machine_resources"),
         (OperationType.GET_MACHINE_HEALTH, "get_machine_health"),
+        (OperationType.GET_MACHINE_METRICS, "get_machine_metrics"),
     ],
 )
 async def test_blocking_instance_operations_leave_the_loop_responsive(operation_type, method):

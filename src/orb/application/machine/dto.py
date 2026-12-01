@@ -124,6 +124,20 @@ class MachineDTO(BaseDTO):
         return super().to_dict()
 
 
+class MachineMetricsDTO(BaseDTO):
+    """Time-series metrics for a machine.
+
+    ``source`` is ``"cloudwatch"`` when the provider answered and
+    ``"unavailable"`` when it could not. A series without datapoints is
+    ``available=False`` with a ``reason``; it is never filled with zeros.
+    """
+
+    machine_id: str
+    range: str
+    source: str
+    series: list[dict[str, Any]] = Field(default_factory=list)
+
+
 class MachineHealthDTO(BaseDTO):
     """Data transfer object for machine health."""
 
