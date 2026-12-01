@@ -44,14 +44,14 @@ from orb.infrastructure.di.injectable import injectable
 from orb.infrastructure.error.decorators import handle_infrastructure_exceptions
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.exceptions.aws_exceptions import (
-    AWSConfigurationError,
     AWSInfrastructureError,
-    AWSValidationError,
 )
 from orb.providers.aws.infrastructure.adapters.machine_adapter import AWSMachineAdapter
 from orb.providers.aws.infrastructure.aws_client import AWSClient
 from orb.providers.aws.infrastructure.handlers.base_handler import AWSHandler
-from orb.providers.aws.infrastructure.handlers.shared.base_context_mixin import BaseContextMixin
+from orb.providers.aws.infrastructure.handlers.run_instances.config_builder import (
+    RunInstancesConfigBuilder,
+)
 from orb.providers.aws.infrastructure.handlers.shared.delete_outcome import (
     emit_alert,
     error_code_of,
@@ -64,11 +64,7 @@ from orb.providers.aws.infrastructure.handlers.shared.instance_lifecycle import 
     is_unknown_ending,
 )
 from orb.providers.aws.infrastructure.handlers.shared.resource_id_tags import tag_after_launch
-from orb.providers.aws.infrastructure.launch_template.manager import (
-    AWSLaunchTemplateManager,
-    LTNetworkingState,
-)
-from orb.providers.aws.infrastructure.tags import build_system_tags, merge_tags
+from orb.providers.aws.infrastructure.launch_template.manager import AWSLaunchTemplateManager
 from orb.providers.aws.resilience.aws_retry_errors import AWS_SPOT_CAPACITY_ERROR_CODES
 from orb.providers.aws.utilities.aws_operations import AWSOperations
 from orb.providers.aws.utilities.terminate_instances import wait_until_visible
@@ -78,7 +74,7 @@ _CAPACITY_FALLBACK_KEY = "OrbCapacityFallback"
 
 
 @injectable
-class RunInstancesHandler(AWSHandler, BaseContextMixin):
+class RunInstancesHandler(AWSHandler):
     """Handler for direct EC2 instance operations using RunInstances."""
 
     def __init__(
@@ -329,48 +325,6 @@ class RunInstancesHandler(AWSHandler, BaseContextMixin):
     def _default_provider_api(self) -> str:
         return "RunInstances"
 
-    def _prepare_template_context(self, template: AWSTemplate, request: Request) -> dict[str, Any]:
-        """Prepare context with all computed values for template rendering."""
-        # Start with base context
-        context = self._prepare_base_context(
-            template,
-            str(request.request_id),
-            request.requested_count,
-        )
-        # Add standard flags
-        context.update(self._prepare_standard_flags(template))
-        # Add standard tags
-        tag_context = self._prepare_standard_tags(template, str(request.request_id))
-        context.update(tag_context)
-        # Add RunInstances-specific context
-        context.update(self._prepare_runinstances_specific_context(template, request))
-
-        return context
-
-    def _prepare_runinstances_specific_context(
-        self, template: AWSTemplate, request: Request
-    ) -> dict[str, Any]:
-        """Prepare RunInstances-specific context."""
-
-        if self.config_port is None:
-            raise AWSConfigurationError(
-                "config_port must be injected before calling _prepare_runinstances_specific_context"
-            )
-        return {
-            # RunInstances-specific values
-            "instance_name": f"{self.config_port.get_resource_prefix('instance')}{request.request_id}",
-            # Pricing configuration
-            "default_capacity_type": self._get_default_capacity_type(template.price_type),
-            # A spot launch also creates a spot-instances-request that carries the tags.
-            "tag_resource_types": (
-                ["instance", "spot-instances-request"]
-                if template.price_type == "spot"
-                else ["instance"]
-            ),
-            "has_spot_options": template.price_type == "spot",
-            "max_spot_price": (str(template.max_price) if template.max_price is not None else None),
-        }
-
     def _create_run_instances_params(
         self,
         aws_template: AWSTemplate,
@@ -379,41 +333,7 @@ class RunInstancesHandler(AWSHandler, BaseContextMixin):
         launch_template_version: str,
     ) -> dict[str, Any]:
         """Create RunInstances parameters with native spec support."""
-        # Try native spec processing with merge support
-        if self.aws_native_spec_service:
-            context = self._prepare_template_context(aws_template, request)
-            context.update(
-                {
-                    "launch_template_id": launch_template_id,
-                    "launch_template_version": launch_template_version,
-                }
-            )
-
-            native_spec = self.aws_native_spec_service.process_provider_api_spec_with_merge(
-                aws_template, request, "runinstances", context
-            )
-            if native_spec:
-                # Ensure launch template info is in the spec
-                if "LaunchTemplate" not in native_spec:
-                    native_spec["LaunchTemplate"] = {}
-                native_spec["LaunchTemplate"]["LaunchTemplateId"] = launch_template_id
-                native_spec["LaunchTemplate"]["Version"] = launch_template_version
-                # Ensure MinCount and MaxCount are set
-                if "MinCount" not in native_spec:
-                    native_spec["MinCount"] = 1
-                if "MaxCount" not in native_spec:
-                    native_spec["MaxCount"] = request.requested_count
-                self._logger.info(
-                    "Using native provider API spec with merge for RunInstances template %s",
-                    aws_template.template_id,
-                )
-                return native_spec
-
-            # Use template-driven approach with native spec service
-            return self.aws_native_spec_service.render_default_spec("runinstances", context)
-
-        # Fallback to legacy logic when native spec service is not available
-        return self._create_run_instances_params_legacy(
+        return self._config_builder().build(
             aws_template, request, launch_template_id, launch_template_version
         )
 
@@ -425,98 +345,18 @@ class RunInstancesHandler(AWSHandler, BaseContextMixin):
         launch_template_version: str,
     ) -> dict[str, Any]:
         """Create RunInstances parameters using legacy logic."""
-
-        # Base parameters using launch template
-        params = {
-            "LaunchTemplate": {
-                "LaunchTemplateId": launch_template_id,
-                "Version": launch_template_version,
-            },
-            "MinCount": 1,
-            "MaxCount": request.requested_count,
-        }
-
-        # Add instance type override if specified (overrides launch template)
-        if aws_template.machine_types:
-            # Use first machine type for RunInstances (single instance type only)
-            params["InstanceType"] = next(iter(aws_template.machine_types.keys()))
-
-        # Networking policy: if user supplies subnet_ids or security_group_ids
-        # alongside a launch_template_id, inspect the LT to detect a collision.
-        # If the LT already defines NetworkInterfaces/SubnetId/SecurityGroupIds,
-        # raise a clear validation error (AWS would reject the combination).
-        # If the LT has no networking, inject at the API level. If the describe
-        # call is denied by IAM, log a warning and assume the LT owns networking
-        # (safe default that avoids InvalidParameterCombination).
-        if aws_template.launch_template_id:
-            user_subnets = aws_template.subnet_ids or []
-            user_sgs = aws_template.security_group_ids or []
-            if user_subnets or user_sgs:
-                lt_state = self.launch_template_manager.inspect_launch_template(
-                    aws_template.launch_template_id,
-                    launch_template_version,
-                ).networking
-                if lt_state == LTNetworkingState.HAS_NETWORKING:
-                    raise AWSValidationError(
-                        f"Launch template {aws_template.launch_template_id} already "
-                        "defines networking (NetworkInterfaces, SubnetId, or "
-                        "SecurityGroupIds). Remove subnet_ids/security_group_ids "
-                        "from the template, or remove the conflicting fields from "
-                        "the launch template."
-                    )
-                if lt_state == LTNetworkingState.NO_NETWORKING:
-                    # LT has no networking — safe to inject at API level.
-                    if aws_template.subnet_id:
-                        params["SubnetId"] = aws_template.subnet_id
-                    elif len(user_subnets) == 1:
-                        params["SubnetId"] = user_subnets[0]
-                    if user_sgs:
-                        params["SecurityGroupIds"] = user_sgs
-                # UNKNOWN_UNAUTHORIZED: assume LT owns networking, do not inject.
-
-        # Add spot instance configuration if needed
-        if aws_template.price_type == "spot":
-            params["InstanceMarketOptions"] = {"MarketType": "spot"}
-
-            if aws_template.max_price is not None:
-                params["InstanceMarketOptions"]["SpotOptions"] = {  # type: ignore[index]
-                    "MaxPrice": str(aws_template.max_price)
-                }
-
-        # Add additional tags for instances (beyond launch template)
-        if self.config_port is None:
-            raise AWSConfigurationError(
-                "config_port must be injected before calling _build_run_instances_params"
-            )
-        instance_tags = merge_tags(
-            [
-                {
-                    "Key": "Name",
-                    "Value": f"{self.config_port.get_resource_prefix('instance')}{request.request_id}",
-                },
-                *(
-                    [{"Key": k, "Value": v} for k, v in aws_template.tags.items()]
-                    if aws_template.tags
-                    else []
-                ),
-            ],
-            build_system_tags(
-                request_id=str(request.request_id),
-                template_id=str(aws_template.template_id),
-                provider_api="RunInstances",
-            ),
+        return self._config_builder()._build_legacy(
+            aws_template, request, launch_template_id, launch_template_version
         )
-        tag_specifications: list[dict[str, Any]] = [
-            {"ResourceType": "instance", "Tags": instance_tags},
-        ]
-        if aws_template.price_type == "spot":
-            tag_specifications.append(
-                {"ResourceType": "spot-instances-request", "Tags": instance_tags}
-            )
 
-        params["TagSpecifications"] = tag_specifications
-
-        return params
+    def _config_builder(self) -> RunInstancesConfigBuilder:
+        # Built per call: tests and callers assign the collaborators after construction.
+        return RunInstancesConfigBuilder(
+            self.aws_native_spec_service,
+            self.config_port,
+            self._logger,
+            self.launch_template_manager,
+        )
 
     def check_hosts_status(self, request: Request) -> CheckHostsStatusResult:
         """Check the status of instances created by RunInstances.

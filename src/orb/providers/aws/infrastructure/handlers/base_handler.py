@@ -804,15 +804,6 @@ class AWSHandler(ProviderHandlerBase, ABC):
     # Utility methods for AWS operations (keeping existing functionality)
     # get_handler_type is inherited from ProviderHandlerBase.
 
-    def _get_default_capacity_type(self, price_type: str) -> str:
-        """Get default target capacity type based on price type."""
-        if price_type == "spot":
-            return "spot"
-        elif price_type == "ondemand":
-            return "on-demand"
-        else:  # heterogeneous or None
-            return "on-demand"
-
     def _build_resource_tags(
         self,
         request_id: str,
