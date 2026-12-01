@@ -1,6 +1,7 @@
 """Tests for the benchmark comparison used by the pull request performance gate."""
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -126,6 +127,8 @@ def test_every_suite_benchmark_is_above_the_floor(tmp_path: Path) -> None:
         check=True,
         cwd=root,
         capture_output=True,
+        # An inherited xdist worker id makes the child skip writing the benchmark json.
+        env={k: v for k, v in os.environ.items() if not k.startswith("PYTEST_XDIST")},
     )
     # 2x headroom: the gate skips anything under the floor, and runners are noisy.
     too_fast = {n: m for n, m in cb.load_medians(out).items() if m < 2 * cb.DEFAULT_FLOOR}
