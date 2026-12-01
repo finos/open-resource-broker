@@ -177,7 +177,7 @@ def _get_api_description() -> str:
     return """
 ## Open Resource Broker REST API
 
-This API provides dynamic cloud resource provisioning capabilities for IBM Spectrum Symphony Host Factory.
+ORB is a unified API for orchestrating and provisioning compute capacity. It serves ORB's native format and the IBM Spectrum Symphony Host Factory format.
 
 ### Features
 
