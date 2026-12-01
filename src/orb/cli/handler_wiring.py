@@ -227,3 +227,147 @@ def register_storage_handlers(container: Any) -> None:
             formatter=c.get(ResponseFormattingService),
         ),
     )
+
+
+def _register_releaser(container: Any) -> None:
+    """Register the releaser of provider resources cached while init-style commands run."""
+    from orb.domain.base.ports.provider_registry_port import ProviderRegistryPort
+    from orb.interface.provider_resource_release import ProviderInitResourceReleaser
+
+    _register(
+        container,
+        ProviderInitResourceReleaser,
+        lambda c: ProviderInitResourceReleaser(lambda: c.get(ProviderRegistryPort)),
+    )
+
+
+def _register_health_handler(container: Any) -> None:
+    """Register the health check handler; every collaborator is resolved at its check."""
+    from orb.application.ports.scheduler_port import SchedulerPort
+    from orb.application.services.provider_registry_service import ProviderRegistryService
+    from orb.domain.base.ports.configuration_port import ConfigurationPort
+    from orb.domain.base.ports.console_port import ConsolePort
+    from orb.domain.base.ports.health_check_port import HealthCheckPort
+    from orb.domain.template.repository import TemplateRepository
+    from orb.interface.health_command_handler import HealthCommandHandler
+
+    _register(
+        container,
+        HealthCommandHandler,
+        lambda c: HealthCommandHandler(
+            scheduler_provider=lambda: c.get(SchedulerPort),
+            config_provider=lambda: c.get(ConfigurationPort),
+            health_check_provider=lambda: c.get(HealthCheckPort),
+            template_repository_provider=lambda: c.get(TemplateRepository),
+            registry_provider=lambda: c.get(ProviderRegistryService),
+            console_provider=lambda: c.get(ConsolePort),
+        ),
+    )
+
+
+def _register_provider_config_handler(container: Any) -> None:
+    """Register the ``providers add|remove|update|...`` handler class."""
+    from orb.application.services.provider_registry_service import ProviderRegistryService
+    from orb.domain.base.ports import ProviderSelectionPort
+    from orb.interface.provider_config_handler import ProviderConfigHandler
+    from orb.interface.provider_resource_release import ProviderInitResourceReleaser
+    from orb.interface.response_formatting_service import ResponseFormattingService
+
+    _register_releaser(container)
+    _register(
+        container,
+        ProviderConfigHandler,
+        lambda c: ProviderConfigHandler(
+            selection_provider=lambda: c.get(ProviderSelectionPort),
+            formatter_provider=lambda: c.get(ResponseFormattingService),
+            registry_provider=lambda: c.get(ProviderRegistryService),
+            releaser=c.get(ProviderInitResourceReleaser),
+        ),
+    )
+
+
+def register_provider_config_handlers(container: Any) -> None:
+    """Register the provider configuration handler class."""
+    _register_provider_config_handler(container)
+
+
+def register_system_handlers(container: Any) -> None:
+    """Register the system and provider status handler class and what it delegates to."""
+    from orb.application.ports.query_bus_port import QueryBusPort
+    from orb.application.services.orchestration.get_provider_config import (
+        GetProviderConfigOrchestrator,
+    )
+    from orb.application.services.orchestration.get_provider_health import (
+        GetProviderHealthOrchestrator,
+    )
+    from orb.application.services.orchestration.get_provider_metrics import (
+        GetProviderMetricsOrchestrator,
+    )
+    from orb.application.services.orchestration.list_providers import ListProvidersOrchestrator
+    from orb.application.services.provider_registry_service import ProviderRegistryService
+    from orb.domain.base.ports import ProviderSelectionPort
+    from orb.domain.base.ports.configuration_port import ConfigurationPort
+    from orb.interface.health_command_handler import HealthCommandHandler
+    from orb.interface.provider_config_handler import ProviderConfigHandler
+    from orb.interface.response_formatting_service import ResponseFormattingService
+    from orb.interface.system_command_handlers import SystemCommandHandlers
+
+    _register_health_handler(container)
+    _register_provider_config_handler(container)
+    _register(
+        container,
+        SystemCommandHandlers,
+        lambda c: SystemCommandHandlers(
+            provider_health_orchestrator=c.get(GetProviderHealthOrchestrator),
+            list_providers_orchestrator=c.get(ListProvidersOrchestrator),
+            provider_config_orchestrator=c.get(GetProviderConfigOrchestrator),
+            provider_metrics_orchestrator=c.get(GetProviderMetricsOrchestrator),
+            query_bus=c.get(QueryBusPort),
+            formatter=c.get(ResponseFormattingService),
+            config_port=c.get(ConfigurationPort),
+            selection_port=c.get(ProviderSelectionPort),
+            registry_provider=lambda: c.get(ProviderRegistryService),
+            health_handler=c.get(HealthCommandHandler),
+            provider_config_handler=c.get(ProviderConfigHandler),
+        ),
+    )
+
+
+def register_infrastructure_handlers(container: Any) -> None:
+    """Register the infrastructure handler class."""
+    from orb.application.services.provider_registry_service import ProviderRegistryService
+    from orb.domain.base.ports.console_port import ConsolePort
+    from orb.domain.base.ports.provider_discovery_port import ProviderDiscoveryPort
+    from orb.interface.infrastructure_command_handler import InfrastructureCommandHandler
+    from orb.interface.provider_resource_release import ProviderInitResourceReleaser
+
+    _register_releaser(container)
+    _register(
+        container,
+        InfrastructureCommandHandler,
+        lambda c: InfrastructureCommandHandler(
+            discovery_provider=lambda: c.get(ProviderDiscoveryPort),
+            console_provider=lambda: c.get(ConsolePort),
+            registry_service=c.get(ProviderRegistryService),
+            releaser=c.get(ProviderInitResourceReleaser),
+        ),
+    )
+
+
+def register_init_handlers(container: Any) -> None:
+    """Register the ``orb init`` handler class."""
+    from orb.domain.base.ports.console_port import ConsolePort
+    from orb.domain.base.ports.provider_registry_port import ProviderRegistryPort
+    from orb.interface.init_command_handler import InitCommandHandler
+    from orb.interface.provider_resource_release import ProviderInitResourceReleaser
+
+    _register_releaser(container)
+    _register(
+        container,
+        InitCommandHandler,
+        lambda c: InitCommandHandler(
+            console=c.get(ConsolePort),
+            registry_provider=lambda: c.get(ProviderRegistryPort),
+            releaser=c.get(ProviderInitResourceReleaser),
+        ),
+    )

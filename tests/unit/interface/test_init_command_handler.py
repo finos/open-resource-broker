@@ -3,6 +3,9 @@
 from unittest.mock import MagicMock, patch
 
 import orb.interface.init_command_handler as _mod
+import orb.interface.init_provider_helpers as _helpers
+from orb.interface.init_command_handler import InitCommandHandler
+from tests.utilities.cli_handlers import build_handler
 
 
 def _make_strategy(regions=None, default_region="us-east-1"):
@@ -22,6 +25,10 @@ def _make_strategy(regions=None, default_region="us-east-1"):
         "region": {"required": True, "description": "AWS region"}
     }
     return strategy
+
+
+def _interactive_setup(container):
+    return build_handler(InitCommandHandler, container)._interactive_setup()
 
 
 def _mock_container():
@@ -47,11 +54,11 @@ def test_discover_infrastructure_uses_create_strategy_by_type():
             return_value=mock_registry,
         ),
     ):
-        result = _mod._discover_infrastructure(
+        result = _helpers._discover_infrastructure(
             "aws",
             {"region": "us-east-1", "profile": "my-profile"},
             mock_registry,
-            _mock_container(),
+            MagicMock(),
         )
 
     mock_registry.create_strategy_by_type.assert_called_once_with(
@@ -68,8 +75,8 @@ def test_get_operational_requirements_returns_region_for_aws():
         "region": {"required": True, "description": "AWS region"}
     }
 
-    with patch.object(_mod, "_get_provider_strategy", return_value=strategy):
-        result = _mod._get_operational_requirements("aws")
+    with patch.object(_helpers, "_get_provider_strategy", return_value=strategy):
+        result = _helpers._get_operational_requirements("aws")
 
     assert "region" in result
     assert result["region"]["required"] is True
@@ -80,8 +87,8 @@ def test_get_credential_requirements_returns_empty_for_aws():
     strategy = MagicMock()
     strategy.get_credential_requirements.return_value = {}
 
-    with patch.object(_mod, "_get_provider_strategy", return_value=strategy):
-        result = _mod._get_credential_requirements("aws")
+    with patch.object(_helpers, "_get_provider_strategy", return_value=strategy):
+        result = _helpers._get_credential_requirements("aws")
 
     assert result == {}
 
@@ -90,9 +97,9 @@ def test_operational_requirements_separate_from_credential_requirements():
     """get_operational_requirements and get_credential_requirements return different things."""
     strategy = _make_strategy()
 
-    with patch.object(_mod, "_get_provider_strategy", return_value=strategy):
-        cred_reqs = _mod._get_credential_requirements("aws")
-        op_reqs = _mod._get_operational_requirements("aws")
+    with patch.object(_helpers, "_get_provider_strategy", return_value=strategy):
+        cred_reqs = _helpers._get_credential_requirements("aws")
+        op_reqs = _helpers._get_operational_requirements("aws")
 
     assert cred_reqs == {}
     assert "region" in op_reqs
@@ -109,11 +116,11 @@ def test_discover_infrastructure_forwards_region_and_profile_to_strategy():
     with (
         patch("orb.providers.registry.get_provider_registry", return_value=mock_registry),
     ):
-        _mod._discover_infrastructure(
+        _helpers._discover_infrastructure(
             "aws",
             {"region": "eu-west-2", "profile": "my-prod-profile"},
             mock_registry,
-            _mock_container(),
+            MagicMock(),
         )
 
     mock_registry.create_strategy_by_type.assert_called_once_with(
@@ -171,13 +178,8 @@ def test_interactive_setup_tests_credentials_before_asking_for_region():
                 }
             ],
         ),
-        patch.object(
-            _mod,
-            "_get_operational_requirements",
-            return_value={"region": {"required": True, "description": "AWS region"}},
-        ),
     ):
-        _mod._interactive_setup(_mock_container())
+        _interactive_setup(_mock_container())
 
     assert "test_credentials" in call_order
     assert "prompt_operational_params" in call_order
@@ -218,7 +220,7 @@ def test_interactive_setup_returns_empty_on_credential_failure():
             ],
         ),
     ):
-        result = _mod._interactive_setup(_mock_container())
+        result = _interactive_setup(_mock_container())
 
     assert result == {}
 
@@ -237,7 +239,7 @@ def test_interactive_setup_raises_on_no_providers():
         patch("builtins.input", return_value="1"),
     ):
         with pytest.raises(ValueError, match="No providers registered"):
-            _mod._interactive_setup(_mock_container())
+            _interactive_setup(_mock_container())
 
 
 def test_write_config_file_fleet_role_in_config_subnet_ids_in_template_defaults(tmp_path):
@@ -274,9 +276,6 @@ def test_write_config_file_fleet_role_in_config_subnet_ids_in_template_defaults(
     mock_factory.ensure_provider_type_registered.return_value = True
     mock_factory._get_type_registration.return_value = mock_reg
 
-    mock_container = MagicMock()
-    mock_container.get.return_value = mock_factory
-
     mock_scheduler_registry = MagicMock()
     mock_scheduler_registry.get_extra_config_for_type.return_value = {}
 
@@ -297,7 +296,7 @@ def test_write_config_file_fleet_role_in_config_subnet_ids_in_template_defaults(
         ),
         patch("importlib.resources.files", return_value=_FakeFiles()),
     ):
-        _mod._write_config_file(config_file, user_config, container=mock_container)
+        _mod._write_config_file(config_file, user_config, registry=mock_factory)
 
     with open(config_file) as f:
         written = json.load(f)
@@ -409,9 +408,6 @@ def _write_config_file_with_strategy(tmp_path, provider_data, strategy_name_retu
     mock_factory.ensure_provider_type_registered.return_value = True
     mock_factory._get_type_registration.return_value = mock_reg
 
-    mock_container = MagicMock()
-    mock_container.get.return_value = mock_factory
-
     mock_scheduler_registry = MagicMock()
     mock_scheduler_registry.get_extra_config_for_type.return_value = {}
 
@@ -432,7 +428,7 @@ def _write_config_file_with_strategy(tmp_path, provider_data, strategy_name_retu
         ),
         patch("importlib.resources.files", return_value=_FakeFiles()),
     ):
-        _mod._write_config_file(config_file, user_config, container=mock_container)
+        _mod._write_config_file(config_file, user_config, registry=mock_factory)
 
     with open(config_file) as f:
         written = json.load(f)
@@ -491,9 +487,6 @@ def test_init_handler_fallback_name_when_strategy_unavailable(tmp_path) -> None:
     mock_factory.ensure_provider_type_registered.return_value = True
     mock_factory._get_type_registration.side_effect = RuntimeError("no strategy")
 
-    mock_container = MagicMock()
-    mock_container.get.return_value = mock_factory
-
     mock_scheduler_registry = MagicMock()
     mock_scheduler_registry.get_extra_config_for_type.return_value = {}
 
@@ -514,7 +507,7 @@ def test_init_handler_fallback_name_when_strategy_unavailable(tmp_path) -> None:
         ),
         patch("importlib.resources.files", return_value=_FakeFiles()),
     ):
-        _mod._write_config_file(config_file, user_config, container=mock_container)
+        _mod._write_config_file(config_file, user_config, registry=mock_factory)
 
     with open(config_file) as f:
         written = json.load(f)

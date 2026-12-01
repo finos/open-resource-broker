@@ -8,6 +8,8 @@ from unittest.mock import Mock
 
 import pytest
 
+from tests.utilities.cli_handlers import handler_method
+
 
 class TestCLIIntegration:
     """Test complete CLI integration scenarios."""
@@ -60,7 +62,9 @@ class TestCLIIntegration:
         )
 
         # Test async function-based handler
-        from orb.interface.command_handlers import handle_provider_config
+        from orb.interface.system_command_handlers import SystemCommandHandlers
+
+        handle_provider_config = handler_method(SystemCommandHandlers, "provider_config")
 
         # Handlers resolve the DI container from args._container.
         mock_command = Mock()
@@ -102,7 +106,11 @@ class TestCLIIntegration:
         mock_container.get.side_effect = container_get
 
         # Test async function-based handler
-        from orb.interface.command_handlers import handle_reload_provider_config
+        from orb.interface.system_command_handlers import SystemCommandHandlers
+
+        handle_reload_provider_config = handler_method(
+            SystemCommandHandlers, "reload_provider_config"
+        )
 
         # Handlers resolve the DI container from args._container.
         mock_command = Mock()

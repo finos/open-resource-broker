@@ -9,10 +9,13 @@ import pytest
 from requests.exceptions import HTTPError
 
 import orb.interface.init_command_handler as init_handler
+import orb.interface.init_provider_helpers as init_helpers
+from orb.interface.init_command_handler import InitCommandHandler
 from orb.providers.azure.configuration.config import AzureProviderConfig
 from orb.providers.azure.strategy.azure_provider_strategy import AzureProviderStrategy
 from orb.providers.gcp.configuration.config import GCPProviderConfig
 from orb.providers.gcp.strategy.gcp_provider_strategy import GCPProviderStrategy
+from tests.utilities.cli_handlers import build_handler
 
 _SHARED_AZURE_CREDENTIAL = (
     "orb.providers.azure.strategy.azure_provider_strategy.get_shared_default_azure_credential"
@@ -58,16 +61,20 @@ def test_init_credentials_work_from_strategy_class(
             MagicMock(return_value=(MagicMock(), "example-project")),
         )
 
-    sources = init_handler._get_available_credential_sources(provider_type, container)
+    sources = init_helpers._get_available_credential_sources(
+        provider_type, container.get.return_value
+    )
     assert sources and all("config_delta" in source for source in sources)
-    requirements = init_handler._get_credential_requirements(provider_type, container)
+    requirements = init_helpers._get_credential_requirements(
+        provider_type, container.get.return_value
+    )
     if provider_type == "azure":
         assert requirements["client_id"]["prompt"] is True
     else:
         assert requirements == {}
-    assert init_handler._get_operational_requirements(provider_type, container)
-    success, error = init_handler._test_provider_credentials(
-        provider_type, sources[0]["name"], container=container
+    assert init_helpers._get_operational_requirements(provider_type, container.get.return_value)
+    success, error = init_helpers._test_provider_credentials(
+        provider_type, sources[0]["name"], registry=container.get.return_value
     )
 
     assert success is True
@@ -221,7 +228,7 @@ def test_interactive_init_collects_azure_and_gcp_config(init_container, monkeypa
     answers = iter(values)
     monkeypatch.setattr("builtins.input", lambda _prompt: next(answers))
 
-    result = init_handler._interactive_setup(container)
+    result = build_handler(InitCommandHandler, container)._interactive_setup()
 
     config = result["providers"][0]["config"]
     if provider_type == "azure":
@@ -280,9 +287,9 @@ def test_azure_subscription_requires_explicit_valid_menu_selection(monkeypatch) 
 
     monkeypatch.setattr("builtins.input", answer)
 
-    selected = init_handler._prompt_operational_params(
+    selected = init_helpers._prompt_operational_params(
         AzureProviderStrategy,
-        container=MagicMock(),
+        console=MagicMock(),
         provider_config={"type": "azure"},
     )
 
@@ -304,9 +311,9 @@ def test_required_free_text_reprompts_after_blank_input(monkeypatch) -> None:
     answers = iter(["", "00000000-0000-0000-0000-000000000001"])
     monkeypatch.setattr("builtins.input", lambda _prompt: next(answers))
 
-    selected = init_handler._prompt_operational_params(
+    selected = init_helpers._prompt_operational_params(
         AzureProviderStrategy,
-        container=MagicMock(),
+        console=MagicMock(),
         provider_config={"type": "azure"},
     )
 
@@ -327,9 +334,9 @@ def test_invalid_custom_subscription_reprompts_before_config_is_written(monkeypa
     answers = iter(["not-a-uuid", "00000000-0000-0000-0000-000000000001"])
     monkeypatch.setattr("builtins.input", lambda _prompt: next(answers))
 
-    selected = init_handler._prompt_operational_params(
+    selected = init_helpers._prompt_operational_params(
         AzureProviderStrategy,
-        container=MagicMock(),
+        console=MagicMock(),
         provider_config={"type": "azure"},
     )
 
@@ -355,9 +362,9 @@ def test_azure_location_menu_uses_provider_default(monkeypatch) -> None:
 
     monkeypatch.setattr("builtins.input", answer)
 
-    selected = init_handler._prompt_operational_params(
+    selected = init_helpers._prompt_operational_params(
         AzureProviderStrategy,
-        container=MagicMock(),
+        console=MagicMock(),
         provider_config={"type": "azure"},
     )
 
@@ -377,16 +384,14 @@ def test_missing_azure_extra_has_short_install_hint(monkeypatch) -> None:
         MagicMock(side_effect=ImportError("No module named azure.mgmt.resource")),
     )
     monkeypatch.setattr("builtins.input", lambda _prompt: "00000000-0000-0000-0000-000000000001")
-    container = MagicMock()
+    console = MagicMock()
 
-    assert init_handler._prompt_operational_params(
+    assert init_helpers._prompt_operational_params(
         AzureProviderStrategy,
-        container=container,
+        console=console,
         provider_config={"type": "azure"},
     ) == {"subscription_id": "00000000-0000-0000-0000-000000000001"}
-    container.get.return_value.info.assert_any_call(
-        "  Discovery unavailable. Install orb-py[azure] to enable it."
-    )
+    console.info.assert_any_call("  Discovery unavailable. Install orb-py[azure] to enable it.")
 
 
 def test_gcp_discovery_uses_selected_project(monkeypatch) -> None:
@@ -452,7 +457,7 @@ def test_gcp_init_keeps_selected_project_when_region_listing_fails(monkeypatch) 
     monkeypatch.setattr(init_discovery, "default_project", lambda: "default-project")
     regions = MagicMock(side_effect=RuntimeError("Compute API unavailable"))
     monkeypatch.setattr(init_discovery, "list_regions", regions)
-    container = MagicMock()
+    console = MagicMock()
     answers = iter(["", "europe-west2"])
     prompts = []
 
@@ -461,18 +466,16 @@ def test_gcp_init_keeps_selected_project_when_region_listing_fails(monkeypatch) 
         return next(answers)
 
     monkeypatch.setattr("builtins.input", answer)
-    selected = init_handler._prompt_operational_params(
+    selected = init_helpers._prompt_operational_params(
         GCPProviderStrategy,
-        container=container,
+        console=console,
         provider_config={"type": "gcp"},
     )
 
     assert selected == {"project_id": "default-project", "region": "europe-west2"}
     assert prompts[0] == "  Select (2): "
     regions.assert_called_once_with("default-project")
-    container.get.return_value.info.assert_any_call(
-        "  Could not discover Default GCP region; enter it manually."
-    )
+    console.info.assert_any_call("  Could not discover Default GCP region; enter it manually.")
 
 
 def test_interactive_init_selects_discovered_resources(init_container, monkeypatch) -> None:
@@ -523,7 +526,7 @@ def test_interactive_init_selects_discovered_resources(init_container, monkeypat
         expected = {"project_id": "default-project", "region": "europe-west2"}
 
     monkeypatch.setattr("builtins.input", lambda _prompt: next(answers))
-    result = init_handler._interactive_setup(container)
+    result = build_handler(InitCommandHandler, container)._interactive_setup()
 
     assert result["providers"][0]["config"] == expected
 
@@ -551,7 +554,7 @@ def test_additional_azure_provider_uses_selected_identity_and_subscription(monke
     answers = iter(["", "managed-id", "", "1", "1", "1", "n"])
     monkeypatch.setattr("builtins.input", lambda _prompt: next(answers))
 
-    result = init_handler._configure_additional_provider(container)
+    result = build_handler(InitCommandHandler, container)._configure_additional_provider()
 
     assert result == {
         "type": "azure",
@@ -587,10 +590,10 @@ def test_discovery_passes_only_provider_config_to_strict_models(
         return strategy
 
     registry.create_strategy_by_type.side_effect = create_strategy
-    container = MagicMock()
+    console = MagicMock()
 
-    result = init_handler._discover_infrastructure(
-        provider_type, {"type": provider_type, **config_values}, registry, container
+    result = init_helpers._discover_infrastructure(
+        provider_type, {"type": provider_type, **config_values}, registry, console
     )
 
     assert result == {}
@@ -616,13 +619,10 @@ def _azure_cli_args(**overrides) -> argparse.Namespace:
 def test_non_interactive_init_rejects_azure_display_name_location() -> None:
     registry = MagicMock()
     registry._get_type_registration.return_value = MagicMock(strategy_class=AzureProviderStrategy)
-    container = MagicMock()
-    container.get.return_value = registry
-
     with pytest.raises(ValueError, match="eastus2"):
-        init_handler._get_default_config(_azure_cli_args(azure_location="East US 2"), container)
+        init_handler._get_default_config(_azure_cli_args(azure_location="East US 2"), registry)
 
-    config = init_handler._get_default_config(_azure_cli_args(azure_location="uksouth"), container)
+    config = init_handler._get_default_config(_azure_cli_args(azure_location="uksouth"), registry)
     assert config["providers"][0]["config"]["region"] == "uksouth"
 
 
@@ -664,7 +664,7 @@ def _gcp_cli_args(project_id, region) -> argparse.Namespace:
 
 def test_non_interactive_gcp_init_accepts_valid_project_and_region(gcp_cli_container) -> None:
     config = init_handler._get_default_config(
-        _gcp_cli_args("example-project", "europe-west2"), gcp_cli_container
+        _gcp_cli_args("example-project", "europe-west2"), gcp_cli_container.get.return_value
     )
 
     assert config["providers"][0]["config"] == {
@@ -680,7 +680,9 @@ def test_non_interactive_gcp_init_rejects_invalid_project_or_region(
     gcp_cli_container, project_id, region
 ) -> None:
     with pytest.raises(init_handler.InvalidInitInputError):
-        init_handler._get_default_config(_gcp_cli_args(project_id, region), gcp_cli_container)
+        init_handler._get_default_config(
+            _gcp_cli_args(project_id, region), gcp_cli_container.get.return_value
+        )
 
 
 def test_invalid_cli_value_is_reported_without_an_error_traceback(tmp_path, caplog) -> None:
@@ -701,7 +703,7 @@ def test_invalid_cli_value_is_reported_without_an_error_traceback(tmp_path, capl
     )
 
     with caplog.at_level(logging.ERROR):
-        assert asyncio.run(init_handler.handle_init(args)) == 1
+        assert asyncio.run(build_handler(InitCommandHandler, container).handle(args)) == 1
 
     assert not [record for record in caplog.records if record.levelno >= logging.ERROR]
     console.error.assert_called_once()

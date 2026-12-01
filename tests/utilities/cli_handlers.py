@@ -55,11 +55,13 @@ def handler_method(cls: type, method: str) -> Any:
     """Return ``async def (args)`` that runs ``cls.method`` on a handler built from ``args._container``.
 
     The handler is built by the real wiring factory, so the test exercises the same
-    constructor wiring as the CLI while still supplying its own container.
+    constructor wiring as the CLI while still supplying its own container. Arguments
+    without a container get a ``MagicMock`` one, for handlers that never use it.
     """
 
     async def call(args: Any) -> Any:
-        return await getattr(build_handler(cls, args._container), method)(args)
+        container = getattr(args, "_container", None) or MagicMock()
+        return await getattr(build_handler(cls, container), method)(args)
 
     call.__name__ = f"{cls.__name__}.{method}"
     return call

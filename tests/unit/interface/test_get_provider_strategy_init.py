@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
-import orb.interface.init_command_handler as _mod
+import orb.interface.init_provider_helpers as _mod
 
 
 def _mock_strategy_class():
@@ -60,10 +60,10 @@ def test_init_handler_returns_strategy_class_k8s() -> None:
 
 
 def test_init_handler_returns_none_when_registry_not_available() -> None:
-    """_get_provider_strategy returns None when no container is provided."""
-    # With container=None and no explicit registry, the function cannot resolve
-    # ProviderRegistryPort and should return None gracefully.
-    result = _mod._get_provider_strategy("aws", container=None)
+    """_get_provider_strategy returns None when no registry is provided."""
+    # With no registry the function cannot resolve a strategy class and should
+    # return None gracefully.
+    result = _mod._get_provider_strategy("aws", registry=None)
 
     assert result is None
 

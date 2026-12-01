@@ -1,12 +1,14 @@
 """Init command handler for ORB configuration initialization."""
 
+from __future__ import annotations
+
 import argparse
 import json
 import platform
 import shutil
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import TYPE_CHECKING, Any, Callable, Dict, Optional
 
 from orb.config.platform_dirs import (
     get_config_location,
@@ -14,14 +16,22 @@ from orb.config.platform_dirs import (
     get_scripts_location,
     get_work_location,
 )
-from orb.domain.base.ports.console_port import ConsolePort
-from orb.domain.base.ports.provider_registry_port import ProviderRegistryPort
 from orb.infrastructure.logging.logger import get_logger
 from orb.infrastructure.registry.cli_spec_registry import CLISpecRegistry
-from orb.interface.provider_resource_release import (
-    release_provider_init_resources,
-    resolve_provider_strategy_class,
+from orb.interface.init_provider_helpers import (
+    _discover_infrastructure,
+    _get_available_credential_sources,
+    _get_credential_requirements,
+    _get_provider_strategy,
+    _prompt_operational_params,
+    _test_provider_credentials,
+    registry_or_none,
 )
+
+if TYPE_CHECKING:
+    from orb.domain.base.ports.console_port import ConsolePort
+    from orb.domain.base.ports.provider_registry_port import ProviderRegistryPort
+    from orb.interface.provider_resource_release import ProviderInitResourceReleaser
 
 logger = get_logger(__name__)
 
@@ -37,110 +47,6 @@ class _InitOptions(argparse.Namespace):
 
 class InvalidInitInputError(ValueError):
     """A value given on the command line was rejected by the provider's validation."""
-
-
-async def handle_init(args) -> int:
-    """Handle orb init command."""
-    container = args._container
-    console = container.get(ConsolePort)
-    used_provider_types: set[str] = set()
-    try:
-        # Determine config directory
-        if args.config_dir:
-            config_dir = Path(args.config_dir)
-            run_dir = config_dir.parent
-            work_dir = run_dir / "work"
-            logs_dir = run_dir / "logs"
-            if getattr(args, "scripts_dir", None):
-                scripts_dir = Path(args.scripts_dir)
-            else:
-                scripts_dir = run_dir / "scripts"
-        else:
-            config_dir = get_config_location()
-            work_dir = get_work_location()
-            logs_dir = get_logs_location()
-            if getattr(args, "scripts_dir", None):
-                scripts_dir = Path(args.scripts_dir)
-            else:
-                scripts_dir = get_scripts_location()
-
-        # Check if already initialized
-        config_file = config_dir / "config.json"
-        if config_file.exists() and not args.force:
-            console.error(f"Configuration already exists at {config_dir}")
-            console.info("  Use --force to reinitialize")
-            console.info("")
-            console.info("To view current config:")
-            console.command("  orb config show")
-            return 1
-
-        # Get configuration
-        if args.non_interactive:
-            config = _get_default_config(args, container, used_provider_types)
-        else:
-            config = _interactive_setup(container, used_provider_types)
-
-        # Check if configuration was successful
-        if not config:
-            return 1
-
-        # Create directories
-        _create_directories(config_dir, work_dir, logs_dir)
-
-        # Determine which dirs differ from platform defaults (came from env vars or --config-dir)
-        default_logs = get_logs_location()
-        default_work = get_work_location()
-        default_scripts = get_scripts_location()
-        extra_paths: dict = {}
-        if logs_dir != default_logs:
-            extra_paths["logs_dir"] = logs_dir
-        if work_dir != default_work:
-            extra_paths["work_dir"] = work_dir
-        if scripts_dir != default_scripts:
-            extra_paths["scripts_dir"] = scripts_dir
-
-        # Write config file
-        _write_config_file(config_file, config, extra_paths, container)
-
-        # Copy platform-specific scripts
-        _copy_scripts(scripts_dir)
-
-        # Success message with separator
-        console.separator(char="━", color="green")
-        console.success("  ORB initialized successfully")
-        console.separator(char="━", color="green")
-        console.info("")  # Empty line
-        console.info("Created:")
-        console.info(f"  Config:  {config_dir}")
-        console.info(f"  Work:    {work_dir}")
-        console.info(f"  Logs:    {logs_dir}")
-        console.info(f"  Scripts: {scripts_dir}")
-        console.info("")  # Empty line
-        console.info("Next Steps:")
-        console.command("  1. Generate templates: orb templates generate")
-        console.command("  2. List templates:     orb templates list")
-        console.command("  3. Show infrastructure: orb infrastructure show")
-        console.command("  3. Show config:        orb config show")
-
-        return 0
-
-    except (KeyboardInterrupt, EOFError):
-        console.error("\nInitialization cancelled.")
-        return 1
-    except InvalidInitInputError as e:
-        console.error(str(e))
-        logger.debug("Invalid init input: %s", e)
-        return 1
-    except Exception as e:
-        console.error("Failed to initialize ORB")
-        console.error(f"  {e}")
-        console.info("")
-        console.info("To retry:")
-        console.command("  orb init --force")
-        logger.error("Failed to initialize ORB: %s", e, exc_info=True)
-        return 1
-    finally:
-        release_provider_init_resources(container, used_provider_types)
 
 
 def _get_available_schedulers() -> list[dict[str, str]]:
@@ -163,14 +69,9 @@ def _get_available_schedulers() -> list[dict[str, str]]:
     return schedulers
 
 
-def _get_available_providers(container: Any = None, registry: Any = None) -> list[dict[str, str]]:
+def _get_available_providers(registry: Any = None) -> list[dict[str, str]]:
     """Get available providers from provider registry."""
     try:
-        if registry is None:
-            if container is not None:
-                from orb.domain.base.ports.provider_registry_port import ProviderRegistryPort
-
-                registry = container.get(ProviderRegistryPort)
         if registry is None:
             return []
         registered_types = registry.get_registered_providers()
@@ -188,581 +89,12 @@ def _get_available_providers(container: Any = None, registry: Any = None) -> lis
         return []
 
 
-def _interactive_setup(
-    container: Any, used_provider_types: Optional[set[str]] = None
-) -> Dict[str, Any]:
-    """Interactive configuration setup.
-
-    Every provider type the operator selects is added to ``used_provider_types``
-    so the caller can release its init-scoped resources afterwards.
-    """
-    if used_provider_types is None:
-        used_provider_types = set()
-    console = container.get(ConsolePort)
-    try:
-        console.separator(char="=", color="cyan")
-        console.info("  ORB Configuration Setup")
-        console.separator(char="=", color="cyan")
-
-        # Scheduler type
-        console.info("")
-        console.info("[1/4] Scheduler Type")
-        console.separator(char="-", color="cyan")
-
-        schedulers = _get_available_schedulers()
-        for i, scheduler in enumerate(schedulers, 1):
-            console.info(f"  ({i}) {scheduler['display_name']} - {scheduler['description']}")
-
-        console.info("")
-        scheduler_choice = input("  Select scheduler (1): ").strip() or "1"
-        try:
-            scheduler_type = schedulers[int(scheduler_choice) - 1]["type"]
-        except (ValueError, IndexError):
-            scheduler_type = "default"
-
-        console.info("")
-        console.separator(char="-", color="cyan")
-
-        # Provider type
-        console.info("")
-        console.info("[2/4] Cloud Provider")
-        console.separator(char="-", color="cyan")
-
-        providers = _get_available_providers(container)
-        if not providers:
-            raise ValueError("No providers registered. Install a provider plugin to continue.")
-        for i, provider in enumerate(providers, 1):
-            console.info(f"  ({i}) {provider['display_name']} - {provider['description']}")
-
-        console.info("")
-        provider_choice = input("  Select provider (1): ").strip() or "1"
-        try:
-            provider_type = providers[int(provider_choice) - 1]["type"]
-        except (ValueError, IndexError):
-            provider_type = providers[0]["type"]
-        used_provider_types.add(provider_type)
-
-        console.info("")
-        console.separator(char="-", color="cyan")
-
-        # Provider configuration
-        console.info("")
-        console.info("[3/4] Provider Configuration")
-        console.separator(char="-", color="cyan")
-
-        # Step 1: pre-auth params (e.g. Azure tenant_id)
-        auth_requirements = _get_credential_requirements(provider_type, container=container)
-        provider_config: Dict[str, Any] = {"type": provider_type}
-        for param, info in auth_requirements.items():
-            if info.get("required") or info.get("prompt"):
-                prompt = f"  {info['description']}: "
-                value = input(prompt).strip()
-                if value or info.get("required"):
-                    provider_config[param] = value
-
-        # Step 2: select credentials
-        console.info("  Discovering credential sources...")
-        credential_sources = _get_available_credential_sources(provider_type, container=container)
-
-        console.info("")
-        console.info("Available credentials:")
-        for i, source in enumerate(credential_sources, 1):
-            console.info(f"  ({i}) {source['description']}")
-
-        choice = input("  Select credentials (1): ").strip() or "1"
-        try:
-            selected_source = credential_sources[int(choice) - 1]["name"]
-        except (ValueError, IndexError):
-            selected_source = None
-
-        # Step 3: test credentials (no region yet)
-        console.info("")
-        console.info("Testing credentials...")
-        success, error_msg = _test_provider_credentials(
-            provider_type, selected_source, container=container, **provider_config
-        )
-        if success:
-            console.success("Credentials verified successfully")
-            if selected_source is not None:
-                source_entry = next(
-                    (s for s in credential_sources if s["name"] == selected_source),
-                    None,
-                )
-                if source_entry is not None:
-                    provider_config.update(source_entry["config_delta"])
-        else:
-            console.error("[bold red]ERROR[/bold red] Authentication failed:")
-            console.error(f"        {error_msg}")
-            return {}
-
-        # Step 4: operational params (provider-specific, e.g. region, project, namespace)
-        strategy_class = _get_provider_strategy(provider_type, container=container)
-        op_params = _prompt_operational_params(
-            strategy_class, container=container, provider_config=provider_config
-        )
-        provider_config.update(op_params)
-
-        console.info("")
-        console.separator(char="-", color="cyan")
-
-        # Infrastructure discovery
-        console.info("")
-        console.info("[4/4] Infrastructure Discovery")
-        console.separator(char="-", color="cyan")
-        console.info("  Discover infrastructure for template defaults?")
-        console.info("  This will help create generic templates that work across provider setups.")
-        console.info("")
-        discover_choice = input("  Discover infrastructure? (Y/n): ").strip().lower()
-
-        infrastructure_defaults = {}
-        if discover_choice in ["", "y", "yes"]:
-            registry = container.get(ProviderRegistryPort)
-            infrastructure_defaults = _discover_infrastructure(
-                provider_type, provider_config, registry, container
-            )
-
-        # Create first provider instance — provider_config is treated as opaque;
-        # provider-specific layers unpack the individual keys they need.
-        first_provider = {
-            "type": provider_type,
-            "config": {k: v for k, v in provider_config.items() if k != "type"},
-            "infrastructure_defaults": infrastructure_defaults,
-        }
-
-        providers = [first_provider]
-
-        # Multi-provider loop
-        console.info("")
-        console.separator(char="-", color="cyan")
-        while True:
-            console.info("")
-            add_another = input("  Add another provider? (y/N): ").strip().lower()
-
-            if add_another not in ["y", "yes"]:
-                break
-
-            additional_provider = _configure_additional_provider(container, used_provider_types)
-            if additional_provider:
-                providers.append(additional_provider)
-
-        console.info("")
-
-        # Default provider selection (only when multiple providers configured)
-        default_provider_index = 0
-        if len(providers) > 1:
-            console.separator(char="-", color="cyan")
-            console.info("")
-            console.info("Default Provider Selection")
-            console.info("  Which provider should be used as the default?")
-            console.info("")
-            for i, p in enumerate(providers, 1):
-                config_summary = ", ".join(
-                    f"{k}={v}" for k, v in p.get("config", {}).items() if v is not None
-                )
-                console.info(f"  ({i}) {p['type']} - {config_summary}")
-            console.info("")
-            default_choice = input("  Select default provider (1): ").strip() or "1"
-            try:
-                default_provider_index = int(default_choice) - 1
-                if not (0 <= default_provider_index < len(providers)):
-                    default_provider_index = 0
-            except ValueError:
-                default_provider_index = 0
-            console.info("")
-
-        # Mark the default provider
-        for i, p in enumerate(providers):
-            p["is_default"] = i == default_provider_index
-
-        return {
-            "scheduler_type": scheduler_type,
-            "providers": providers,
-        }
-    except KeyboardInterrupt:
-        console.error("\n\nSetup cancelled by user")
-        raise
-    except EOFError:
-        console.error("\n\nUnexpected end of input")
-        console.info("  Run with --non-interactive for automated setup")
-        raise
-
-
-def _configure_additional_provider(
-    container: Any, used_provider_types: Optional[set[str]] = None
-) -> Optional[Dict[str, Any]]:
-    """Configure an additional provider instance."""
-    console = container.get(ConsolePort)
-    try:
-        console.info("")
-        console.info("Additional Provider Configuration")
-        console.separator(char="-", color="cyan")
-
-        # Provider type
-        providers = _get_available_providers(container)
-        if not providers:
-            raise ValueError("No providers registered. Install a provider plugin to continue.")
-        for i, provider in enumerate(providers, 1):
-            console.info(f"  ({i}) {provider['display_name']} - {provider['description']}")
-
-        console.info("")
-        provider_choice = input("  Select provider (1): ").strip() or "1"
-        try:
-            provider_type = providers[int(provider_choice) - 1]["type"]
-        except (ValueError, IndexError):
-            provider_type = providers[0]["type"]
-        if used_provider_types is not None:
-            used_provider_types.add(provider_type)
-
-        # Provider configuration
-        console.info("")
-        console.info("Provider Configuration")
-        console.separator(char="-", color="cyan")
-
-        # Step 1: pre-auth params (e.g. Azure tenant_id)
-        auth_requirements = _get_credential_requirements(provider_type, container=container)
-        provider_config: Dict[str, Any] = {"type": provider_type}
-        for param, info in auth_requirements.items():
-            if info.get("required") or info.get("prompt"):
-                prompt = f"  {info['description']}: "
-                value = input(prompt).strip()
-                if value or info.get("required"):
-                    provider_config[param] = value
-
-        # Step 2: select credentials
-        console.info("  Discovering credential sources...")
-        credential_sources = _get_available_credential_sources(provider_type, container=container)
-
-        console.info("")
-        console.info("Available credentials:")
-        for i, source in enumerate(credential_sources, 1):
-            console.info(f"  ({i}) {source['description']}")
-
-        choice = input("  Select credentials (1): ").strip() or "1"
-        try:
-            selected_source = credential_sources[int(choice) - 1]["name"]
-        except (ValueError, IndexError):
-            selected_source = None
-
-        # Step 3: test credentials (no region yet)
-        console.info("")
-        console.info("Testing credentials...")
-        success, error_msg = _test_provider_credentials(
-            provider_type, selected_source, container=container, **provider_config
-        )
-        if success:
-            console.success("Credentials verified successfully")
-            if selected_source is not None:
-                source_entry = next(
-                    (s for s in credential_sources if s["name"] == selected_source),
-                    None,
-                )
-                if source_entry is not None:
-                    provider_config.update(source_entry["config_delta"])
-        else:
-            console.error(f"Authentication failed: {error_msg}")
-            return None
-
-        # Step 4: operational params (provider-specific, e.g. region, project, namespace)
-        strategy_class = _get_provider_strategy(provider_type, container=container)
-        op_params = _prompt_operational_params(
-            strategy_class, container=container, provider_config=provider_config
-        )
-        provider_config.update(op_params)
-
-        # Infrastructure discovery
-        console.info("")
-        console.info("Infrastructure Discovery")
-        console.separator(char="-", color="cyan")
-        discover_choice = input("  Discover infrastructure? (Y/n): ").strip().lower()
-
-        infrastructure_defaults = {}
-        if discover_choice in ["", "y", "yes"]:
-            registry = container.get(ProviderRegistryPort)
-            infrastructure_defaults = _discover_infrastructure(
-                provider_type, provider_config, registry, container
-            )
-
-        return {
-            "type": provider_type,
-            "config": {k: v for k, v in provider_config.items() if k != "type"},
-            "infrastructure_defaults": infrastructure_defaults,
-        }
-
-    except KeyboardInterrupt:
-        console.error("\nProvider configuration cancelled")
-        return None
-    except Exception as e:
-        console.error(f"Failed to configure provider: {e}")
-        return None
-
-
-def _get_provider_strategy(
-    provider_type: str, registry: Any = None, container: Any = None
-) -> Optional[type]:
-    """Return the strategy CLASS for a provider type.
-
-    The credential inquiry methods (``get_available_credential_sources``,
-    ``test_credentials``, ``get_credential_requirements``,
-    ``get_operational_requirements``, ``generate_provider_name``) are all
-    classmethods and do not require an instance.  Returning the class directly
-    avoids constructing a strategy before any provider configuration exists on
-    disk.
-    """
-    return resolve_provider_strategy_class(provider_type, registry, container)
-
-
-def _prompt_operational_params(
-    strategy_class: Optional[type],
-    container: Any = None,
-    provider_config: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    """Interactively collect operational parameters from the operator.
-
-    Calls ``get_operational_requirements()`` on the strategy class to discover
-    what parameters are needed (e.g. region, project, namespace).  For each
-    required parameter the strategy class may optionally supply a list of
-    choices via ``get_operational_param_choices(param)`` or, for providers whose
-    choices depend on earlier selections,
-    ``get_contextual_operational_param_choices(param, selected_config)``.
-    Empty choices leave the field as free-text input.
-
-    Returns an opaque ``dict[str, Any]`` that the caller merges into the
-    provider config without inspecting individual keys.
-    """
-    if strategy_class is None:
-        return {}
-    if container is None:
-        return {}
-
-    console = container.get(ConsolePort)
-    op_requirements: dict[str, Any] = {}
-    try:
-        op_requirements = strategy_class.get_operational_requirements()
-    except Exception as e:
-        logger.debug("Could not get provider operational requirements from strategy: %s", e)
-
-    result: dict[str, Any] = {}
-    selected_config = dict(provider_config or {})
-    validates_input = hasattr(strategy_class, "validate_operational_param")
-    for param, info in op_requirements.items():
-        if not info.get("required"):
-            continue
-
-        description = info.get("description", param)
-
-        # Provider strategies may expose a list of (value, label) choices for
-        # a given parameter.
-        choices: list[tuple[str, str]] = []
-        default_value: str = ""
-        try:
-            if isinstance(strategy_class, type) and hasattr(
-                strategy_class, "get_contextual_operational_param_choices"
-            ):
-                choices = (
-                    strategy_class.get_contextual_operational_param_choices(param, selected_config)
-                    or []
-                )
-            elif hasattr(strategy_class, "get_operational_param_choices"):
-                choices = strategy_class.get_operational_param_choices(param) or []
-        except ImportError as exc:
-            if validates_input:
-                logger.debug("Could not discover %s: %s", description, exc, exc_info=True)
-                provider_type = (provider_config or {}).get("type")
-                console.info(
-                    f"  Discovery unavailable. Install orb-py[{provider_type}] to enable it."
-                )
-            else:
-                console.info(f"  Could not discover {description}: {exc}")
-            choices = []
-        except Exception as exc:
-            if validates_input:
-                logger.debug("Could not discover %s: %s", description, exc, exc_info=True)
-                console.info(f"  Could not discover {description}; enter it manually.")
-            else:
-                console.info(f"  Could not discover {description}: {exc}")
-            choices = []
-        try:
-            if hasattr(strategy_class, "get_operational_param_default"):
-                default_value = strategy_class.get_operational_param_default(param) or ""
-        except Exception:
-            # Strategy hook raised or returned a broken shape; empty default
-            # is safe fallback so the operator still gets prompted.
-            default_value = ""
-
-        console.info("")
-        if choices:
-            console.info(f"  Select {description}:")
-            for i, (val, label) in enumerate(choices, 1):
-                console.info(f"  ({i:2}) {val:<20} {label}")
-            other_num = len(choices) + 1
-            console.info(f"  ({other_num:2}) Other (enter custom value)")
-            console.info("")
-
-        while True:
-            custom_value = not choices
-            if not choices:
-                value = input(f"  {description}: ").strip() or default_value
-            else:
-                default_choice = next(
-                    (i for i, (choice, _) in enumerate(choices, 1) if choice == default_value),
-                    None if validates_input else 1,
-                )
-                prompt = f"  Select ({default_choice}): " if default_choice else "  Select: "
-                choice = input(prompt).strip() or str(default_choice or "")
-                try:
-                    idx = int(choice) - 1
-                except ValueError:
-                    idx = -1
-                if 0 <= idx < len(choices):
-                    value = choices[idx][0]
-                elif idx == len(choices):
-                    value = input(f"  Enter custom {description}: ").strip() or default_value
-                    custom_value = True
-                else:
-                    if validates_input:
-                        console.info("  Select a listed option or Other.")
-                        continue
-                    value = default_value
-
-            if validates_input:
-                if not value:
-                    console.info(f"  {description} is required.")
-                    continue
-                if custom_value and (
-                    error := strategy_class.validate_operational_param(
-                        param, value, selected_config
-                    )
-                ):
-                    console.info(f"  {error}")
-                    continue
-            result[param] = value
-            break
-
-        selected_config[param] = result[param]
-
-    return result
-
-
-def _get_available_credential_sources(provider_type: str, container: Any = None) -> list[dict]:
-    """Get available credential sources for provider via strategy.
-
-    ``container`` must be threaded from the init flow so the provider registry
-    can resolve the strategy class.  Without it ``_get_provider_strategy``
-    returns ``None`` and every provider degrades to the generic default.
-    """
-    strategy = _get_provider_strategy(provider_type, container=container)
-    if strategy is not None:
-        try:
-            sources = strategy.get_available_credential_sources()
-            if sources:
-                return sources
-        except Exception as e:
-            logger.debug("Could not get provider auth config sources from strategy: %s", e)
-    return [{"name": None, "description": "Default credentials"}]
-
-
-def _test_provider_credentials(
-    provider_type: str, credential_source: Optional[str], container: Any = None, **kwargs
-) -> tuple[bool, str]:
-    """Test provider credentials via strategy.
-
-    ``container`` must be threaded from the init flow so the provider registry
-    can resolve the strategy class; otherwise the strategy cannot be resolved
-    and credential testing incorrectly reports "Provider type not supported".
-    """
-    strategy = _get_provider_strategy(provider_type, container=container)
-    if strategy is None:
-        return False, "Provider type not supported"
-    try:
-        result = strategy.test_credentials(credential_source, **kwargs)
-        if result.get("success", False):
-            return True, ""
-        return False, result.get("error", "Unknown error")
-    except Exception as e:
-        return False, str(e)
-
-
-def _get_credential_requirements(provider_type: str, container: Any = None) -> dict:
-    """Get credential requirements for provider via strategy.
-
-    ``container`` must be threaded from the init flow so the provider registry
-    can resolve the strategy class.
-    """
-    strategy = _get_provider_strategy(provider_type, container=container)
-    if strategy is not None:
-        try:
-            return strategy.get_credential_requirements()
-        except Exception as e:
-            logger.debug("Could not get provider auth config requirements from strategy: %s", e)
-    return {}
-
-
-def _get_operational_requirements(provider_type: str, container: Any = None) -> dict:
-    """Get operational requirements for provider via strategy.
-
-    ``container`` must be threaded from the init flow so the provider registry
-    can resolve the strategy class.
-    """
-    strategy = _get_provider_strategy(provider_type, container=container)
-    if strategy is not None:
-        try:
-            return strategy.get_operational_requirements()
-        except Exception as e:
-            logger.debug("Could not get provider operational requirements from strategy: %s", e)
-    return {}
-
-
-def _discover_infrastructure(
-    provider_type: str,
-    provider_config: Dict[str, Any],
-    registry: ProviderRegistryPort,
-    container: Any,
-) -> Dict[str, Any]:
-    """Discover infrastructure interactively using the provider strategy.
-
-    Discovery requires a live provider instance (cluster / account access).
-    The instance is constructed via ``create_strategy_by_type`` using the
-    credentials and region the operator already confirmed in the init flow.
-    The wizard's ``type`` selector is not part of the provider config model.
-    Only provider config fields are forwarded to the strategy factory.
-
-    Args:
-        provider_type: The provider type identifier (e.g. ``"aws"``).
-        provider_config: Dict of provider config key/value pairs already
-            collected from the operator.  The shape is provider-specific
-            (e.g. ``{"context": ..., "namespace": ...}`` for Kubernetes or
-            ``{"region": ...}`` for AWS); all collected keys are forwarded
-            together and each provider's strategy picks up the fields it
-            understands.
-        registry: Live provider registry used to construct the strategy.
-        container: DI container for resolving console output port.
-    """
-    console = container.get(ConsolePort)
-    try:
-        config_values = {key: value for key, value in provider_config.items() if key != "type"}
-        strategy = registry.create_strategy_by_type(provider_type, config_values)
-        if strategy is None:
-            console.error(f"Failed to construct strategy for provider type: {provider_type}")
-            return {}
-
-        if hasattr(strategy, "discover_infrastructure_interactive"):
-            full_config = {"type": provider_type, "config": config_values}
-            return strategy.discover_infrastructure_interactive(full_config)
-        console.info(f"Infrastructure discovery not supported for provider type: {provider_type}")
-        return {}
-
-    except Exception as e:
-        console.error(f"Failed to discover infrastructure: {e}")
-        console.info("Continuing without infrastructure discovery...")
-        return {}
-
-
 def _get_default_config(
-    args, container: Any, used_provider_types: Optional[set[str]] = None
+    args, registry: Any, used_provider_types: Optional[set[str]] = None
 ) -> Dict[str, Any]:
     """Get default configuration from args."""
     return build_default_config(
-        container,
+        registry,
         provider_type=args.provider_type,
         scheduler_type=args.scheduler or "default",
         options=vars(args),
@@ -793,7 +125,7 @@ def validate_init_options(options: Mapping[str, Any]) -> None:
 
 
 def build_default_config(
-    container: Any,
+    registry: Any,
     *,
     provider_type: Optional[str],
     scheduler_type: str,
@@ -808,14 +140,14 @@ def build_default_config(
     """
     args = _InitOptions(**{**options, "provider_type": provider_type})
     # Get first available provider as default
-    providers = _get_available_providers(container)
+    providers = _get_available_providers(registry)
     resolved_type = provider_type or (providers[0]["type"] if providers else None)
     if not resolved_type:
         raise ValueError("No providers registered. Install a provider plugin to continue.")
     provider_type = resolved_type
     if used_provider_types is not None:
         used_provider_types.add(provider_type)
-    strategy_class = _get_provider_strategy(provider_type, container=container)
+    strategy_class = _get_provider_strategy(provider_type, registry=registry)
     infrastructure_defaults = (
         strategy_class.get_cli_infrastructure_defaults(args) if strategy_class is not None else {}
     )
@@ -898,7 +230,7 @@ def _write_config_file(
     config_file: Path,
     user_config: Dict[str, Any],
     extra_paths: Optional[Dict[str, Any]] = None,
-    container: Any = None,
+    registry: Any = None,
 ):
     """Write configuration file with multiple provider support."""
     # Process all providers
@@ -917,8 +249,7 @@ def _write_config_file(
         # provider config on disk, so no scaffolding is needed here.
         strategy_class = None
         try:
-            if container is not None:
-                registry = container.get(ProviderRegistryPort)
+            if registry is not None:
                 strategy_class = _get_provider_strategy(provider_type, registry=registry)
         except Exception as exc:
             # Best-effort; fall back to generic name and all-defaults-in-template.
@@ -1030,3 +361,445 @@ def _copy_scripts(scripts_dir: Path):
 
     except Exception as e:
         logger.warning(f"Failed to copy scripts: {e}", exc_info=True)
+
+
+class InitCommandHandler:
+    """CLI handler for ``orb init``.
+
+    Init runs before any provider is configured, so the registry is a provider:
+    each use resolves it where it always did, and a registry that cannot be
+    resolved degrades to "no providers" instead of failing the command.
+    """
+
+    def __init__(
+        self,
+        console: ConsolePort,
+        registry_provider: Callable[[], ProviderRegistryPort],
+        releaser: ProviderInitResourceReleaser,
+    ) -> None:
+        self._console = console
+        self._registry_provider = registry_provider
+        self._releaser = releaser
+
+    def _registry(self) -> Optional[ProviderRegistryPort]:
+        return registry_or_none(self._registry_provider)
+
+    async def handle(self, args) -> int:
+        """Handle orb init command."""
+        console = self._console
+        used_provider_types: set[str] = set()
+        try:
+            # Determine config directory
+            if args.config_dir:
+                config_dir = Path(args.config_dir)
+                run_dir = config_dir.parent
+                work_dir = run_dir / "work"
+                logs_dir = run_dir / "logs"
+                if getattr(args, "scripts_dir", None):
+                    scripts_dir = Path(args.scripts_dir)
+                else:
+                    scripts_dir = run_dir / "scripts"
+            else:
+                config_dir = get_config_location()
+                work_dir = get_work_location()
+                logs_dir = get_logs_location()
+                if getattr(args, "scripts_dir", None):
+                    scripts_dir = Path(args.scripts_dir)
+                else:
+                    scripts_dir = get_scripts_location()
+
+            # Check if already initialized
+            config_file = config_dir / "config.json"
+            if config_file.exists() and not args.force:
+                console.error(f"Configuration already exists at {config_dir}")
+                console.info("  Use --force to reinitialize")
+                console.info("")
+                console.info("To view current config:")
+                console.command("  orb config show")
+                return 1
+
+            # Get configuration
+            if args.non_interactive:
+                config = _get_default_config(
+                    args, registry_or_none(self._registry_provider), used_provider_types
+                )
+            else:
+                config = self._interactive_setup(used_provider_types)
+
+            # Check if configuration was successful
+            if not config:
+                return 1
+
+            # Create directories
+            _create_directories(config_dir, work_dir, logs_dir)
+
+            # Determine which dirs differ from platform defaults (came from env vars or --config-dir)
+            default_logs = get_logs_location()
+            default_work = get_work_location()
+            default_scripts = get_scripts_location()
+            extra_paths: dict = {}
+            if logs_dir != default_logs:
+                extra_paths["logs_dir"] = logs_dir
+            if work_dir != default_work:
+                extra_paths["work_dir"] = work_dir
+            if scripts_dir != default_scripts:
+                extra_paths["scripts_dir"] = scripts_dir
+
+            # Write config file
+            _write_config_file(
+                config_file, config, extra_paths, registry_or_none(self._registry_provider)
+            )
+
+            # Copy platform-specific scripts
+            _copy_scripts(scripts_dir)
+
+            # Success message with separator
+            console.separator(char="━", color="green")
+            console.success("  ORB initialized successfully")
+            console.separator(char="━", color="green")
+            console.info("")  # Empty line
+            console.info("Created:")
+            console.info(f"  Config:  {config_dir}")
+            console.info(f"  Work:    {work_dir}")
+            console.info(f"  Logs:    {logs_dir}")
+            console.info(f"  Scripts: {scripts_dir}")
+            console.info("")  # Empty line
+            console.info("Next Steps:")
+            console.command("  1. Generate templates: orb templates generate")
+            console.command("  2. List templates:     orb templates list")
+            console.command("  3. Show infrastructure: orb infrastructure show")
+            console.command("  3. Show config:        orb config show")
+
+            return 0
+
+        except (KeyboardInterrupt, EOFError):
+            console.error("\nInitialization cancelled.")
+            return 1
+        except InvalidInitInputError as e:
+            console.error(str(e))
+            logger.debug("Invalid init input: %s", e)
+            return 1
+        except Exception as e:
+            console.error("Failed to initialize ORB")
+            console.error(f"  {e}")
+            console.info("")
+            console.info("To retry:")
+            console.command("  orb init --force")
+            logger.error("Failed to initialize ORB: %s", e, exc_info=True)
+            return 1
+        finally:
+            self._releaser.release(used_provider_types)
+
+    def _interactive_setup(self, used_provider_types: Optional[set[str]] = None) -> Dict[str, Any]:
+        """Interactive configuration setup.
+
+        Every provider type the operator selects is added to ``used_provider_types``
+        so the caller can release its init-scoped resources afterwards.
+        """
+        if used_provider_types is None:
+            used_provider_types = set()
+        console = self._console
+        try:
+            console.separator(char="=", color="cyan")
+            console.info("  ORB Configuration Setup")
+            console.separator(char="=", color="cyan")
+
+            # Scheduler type
+            console.info("")
+            console.info("[1/4] Scheduler Type")
+            console.separator(char="-", color="cyan")
+
+            schedulers = _get_available_schedulers()
+            for i, scheduler in enumerate(schedulers, 1):
+                console.info(f"  ({i}) {scheduler['display_name']} - {scheduler['description']}")
+
+            console.info("")
+            scheduler_choice = input("  Select scheduler (1): ").strip() or "1"
+            try:
+                scheduler_type = schedulers[int(scheduler_choice) - 1]["type"]
+            except (ValueError, IndexError):
+                scheduler_type = "default"
+
+            console.info("")
+            console.separator(char="-", color="cyan")
+
+            # Provider type
+            console.info("")
+            console.info("[2/4] Cloud Provider")
+            console.separator(char="-", color="cyan")
+
+            providers = _get_available_providers(self._registry())
+            if not providers:
+                raise ValueError("No providers registered. Install a provider plugin to continue.")
+            for i, provider in enumerate(providers, 1):
+                console.info(f"  ({i}) {provider['display_name']} - {provider['description']}")
+
+            console.info("")
+            provider_choice = input("  Select provider (1): ").strip() or "1"
+            try:
+                provider_type = providers[int(provider_choice) - 1]["type"]
+            except (ValueError, IndexError):
+                provider_type = providers[0]["type"]
+            used_provider_types.add(provider_type)
+
+            console.info("")
+            console.separator(char="-", color="cyan")
+
+            # Provider configuration
+            console.info("")
+            console.info("[3/4] Provider Configuration")
+            console.separator(char="-", color="cyan")
+
+            # Step 1: pre-auth params (e.g. Azure tenant_id)
+            auth_requirements = _get_credential_requirements(
+                provider_type, registry=self._registry()
+            )
+            provider_config: Dict[str, Any] = {"type": provider_type}
+            for param, info in auth_requirements.items():
+                if info.get("required") or info.get("prompt"):
+                    prompt = f"  {info['description']}: "
+                    value = input(prompt).strip()
+                    if value or info.get("required"):
+                        provider_config[param] = value
+
+            # Step 2: select credentials
+            console.info("  Discovering credential sources...")
+            credential_sources = _get_available_credential_sources(
+                provider_type, registry=self._registry()
+            )
+
+            console.info("")
+            console.info("Available credentials:")
+            for i, source in enumerate(credential_sources, 1):
+                console.info(f"  ({i}) {source['description']}")
+
+            choice = input("  Select credentials (1): ").strip() or "1"
+            try:
+                selected_source = credential_sources[int(choice) - 1]["name"]
+            except (ValueError, IndexError):
+                selected_source = None
+
+            # Step 3: test credentials (no region yet)
+            console.info("")
+            console.info("Testing credentials...")
+            success, error_msg = _test_provider_credentials(
+                provider_type, selected_source, registry=self._registry(), **provider_config
+            )
+            if success:
+                console.success("Credentials verified successfully")
+                if selected_source is not None:
+                    source_entry = next(
+                        (s for s in credential_sources if s["name"] == selected_source),
+                        None,
+                    )
+                    if source_entry is not None:
+                        provider_config.update(source_entry["config_delta"])
+            else:
+                console.error("[bold red]ERROR[/bold red] Authentication failed:")
+                console.error(f"        {error_msg}")
+                return {}
+
+            # Step 4: operational params (provider-specific, e.g. region, project, namespace)
+            strategy_class = _get_provider_strategy(provider_type, registry=self._registry())
+            op_params = _prompt_operational_params(
+                strategy_class, console=console, provider_config=provider_config
+            )
+            provider_config.update(op_params)
+
+            console.info("")
+            console.separator(char="-", color="cyan")
+
+            # Infrastructure discovery
+            console.info("")
+            console.info("[4/4] Infrastructure Discovery")
+            console.separator(char="-", color="cyan")
+            console.info("  Discover infrastructure for template defaults?")
+            console.info(
+                "  This will help create generic templates that work across provider setups."
+            )
+            console.info("")
+            discover_choice = input("  Discover infrastructure? (Y/n): ").strip().lower()
+
+            infrastructure_defaults = {}
+            if discover_choice in ["", "y", "yes"]:
+                registry = self._registry_provider()
+                infrastructure_defaults = _discover_infrastructure(
+                    provider_type, provider_config, registry, console
+                )
+
+            # Create first provider instance — provider_config is treated as opaque;
+            # provider-specific layers unpack the individual keys they need.
+            first_provider = {
+                "type": provider_type,
+                "config": {k: v for k, v in provider_config.items() if k != "type"},
+                "infrastructure_defaults": infrastructure_defaults,
+            }
+
+            providers = [first_provider]
+
+            # Multi-provider loop
+            console.info("")
+            console.separator(char="-", color="cyan")
+            while True:
+                console.info("")
+                add_another = input("  Add another provider? (y/N): ").strip().lower()
+
+                if add_another not in ["y", "yes"]:
+                    break
+
+                additional_provider = self._configure_additional_provider(used_provider_types)
+                if additional_provider:
+                    providers.append(additional_provider)
+
+            console.info("")
+
+            # Default provider selection (only when multiple providers configured)
+            default_provider_index = 0
+            if len(providers) > 1:
+                console.separator(char="-", color="cyan")
+                console.info("")
+                console.info("Default Provider Selection")
+                console.info("  Which provider should be used as the default?")
+                console.info("")
+                for i, p in enumerate(providers, 1):
+                    config_summary = ", ".join(
+                        f"{k}={v}" for k, v in p.get("config", {}).items() if v is not None
+                    )
+                    console.info(f"  ({i}) {p['type']} - {config_summary}")
+                console.info("")
+                default_choice = input("  Select default provider (1): ").strip() or "1"
+                try:
+                    default_provider_index = int(default_choice) - 1
+                    if not (0 <= default_provider_index < len(providers)):
+                        default_provider_index = 0
+                except ValueError:
+                    default_provider_index = 0
+                console.info("")
+
+            # Mark the default provider
+            for i, p in enumerate(providers):
+                p["is_default"] = i == default_provider_index
+
+            return {
+                "scheduler_type": scheduler_type,
+                "providers": providers,
+            }
+        except KeyboardInterrupt:
+            console.error("\n\nSetup cancelled by user")
+            raise
+        except EOFError:
+            console.error("\n\nUnexpected end of input")
+            console.info("  Run with --non-interactive for automated setup")
+            raise
+
+    def _configure_additional_provider(
+        self, used_provider_types: Optional[set[str]] = None
+    ) -> Optional[Dict[str, Any]]:
+        """Configure an additional provider instance."""
+        console = self._console
+        try:
+            console.info("")
+            console.info("Additional Provider Configuration")
+            console.separator(char="-", color="cyan")
+
+            # Provider type
+            providers = _get_available_providers(self._registry())
+            if not providers:
+                raise ValueError("No providers registered. Install a provider plugin to continue.")
+            for i, provider in enumerate(providers, 1):
+                console.info(f"  ({i}) {provider['display_name']} - {provider['description']}")
+
+            console.info("")
+            provider_choice = input("  Select provider (1): ").strip() or "1"
+            try:
+                provider_type = providers[int(provider_choice) - 1]["type"]
+            except (ValueError, IndexError):
+                provider_type = providers[0]["type"]
+            if used_provider_types is not None:
+                used_provider_types.add(provider_type)
+
+            # Provider configuration
+            console.info("")
+            console.info("Provider Configuration")
+            console.separator(char="-", color="cyan")
+
+            # Step 1: pre-auth params (e.g. Azure tenant_id)
+            auth_requirements = _get_credential_requirements(
+                provider_type, registry=self._registry()
+            )
+            provider_config: Dict[str, Any] = {"type": provider_type}
+            for param, info in auth_requirements.items():
+                if info.get("required") or info.get("prompt"):
+                    prompt = f"  {info['description']}: "
+                    value = input(prompt).strip()
+                    if value or info.get("required"):
+                        provider_config[param] = value
+
+            # Step 2: select credentials
+            console.info("  Discovering credential sources...")
+            credential_sources = _get_available_credential_sources(
+                provider_type, registry=self._registry()
+            )
+
+            console.info("")
+            console.info("Available credentials:")
+            for i, source in enumerate(credential_sources, 1):
+                console.info(f"  ({i}) {source['description']}")
+
+            choice = input("  Select credentials (1): ").strip() or "1"
+            try:
+                selected_source = credential_sources[int(choice) - 1]["name"]
+            except (ValueError, IndexError):
+                selected_source = None
+
+            # Step 3: test credentials (no region yet)
+            console.info("")
+            console.info("Testing credentials...")
+            success, error_msg = _test_provider_credentials(
+                provider_type, selected_source, registry=self._registry(), **provider_config
+            )
+            if success:
+                console.success("Credentials verified successfully")
+                if selected_source is not None:
+                    source_entry = next(
+                        (s for s in credential_sources if s["name"] == selected_source),
+                        None,
+                    )
+                    if source_entry is not None:
+                        provider_config.update(source_entry["config_delta"])
+            else:
+                console.error(f"Authentication failed: {error_msg}")
+                return None
+
+            # Step 4: operational params (provider-specific, e.g. region, project, namespace)
+            strategy_class = _get_provider_strategy(provider_type, registry=self._registry())
+            op_params = _prompt_operational_params(
+                strategy_class, console=console, provider_config=provider_config
+            )
+            provider_config.update(op_params)
+
+            # Infrastructure discovery
+            console.info("")
+            console.info("Infrastructure Discovery")
+            console.separator(char="-", color="cyan")
+            discover_choice = input("  Discover infrastructure? (Y/n): ").strip().lower()
+
+            infrastructure_defaults = {}
+            if discover_choice in ["", "y", "yes"]:
+                registry = self._registry_provider()
+                infrastructure_defaults = _discover_infrastructure(
+                    provider_type, provider_config, registry, console
+                )
+
+            return {
+                "type": provider_type,
+                "config": {k: v for k, v in provider_config.items() if k != "type"},
+                "infrastructure_defaults": infrastructure_defaults,
+            }
+
+        except KeyboardInterrupt:
+            console.error("\nProvider configuration cancelled")
+            return None
+        except Exception as e:
+            console.error(f"Failed to configure provider: {e}")
+            return None
