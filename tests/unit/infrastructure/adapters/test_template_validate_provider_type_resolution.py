@@ -15,6 +15,7 @@ import pytest
 from orb.infrastructure.adapters.template_configuration_adapter import (
     TemplateConfigurationAdapter,
 )
+from orb.infrastructure.template.provider_rules import ProviderTemplateRules
 from tests.providers.contract.fresh_registry import freshly_registered_providers
 
 GCP_CONFIG = {
@@ -405,7 +406,7 @@ def test_normalisation_failure_skips_provider_rules_with_a_warning(registry, mon
     def boom(*_a, **_k):
         raise ValueError("secret-detail")
 
-    monkeypatch.setattr(TemplateConfigurationAdapter, "_to_internal_fields", staticmethod(boom))
+    monkeypatch.setattr(ProviderTemplateRules, "to_internal_fields", staticmethod(boom))
     errors = adapter.validate_template_config(_hf_azure_row(region="westus"))
     assert not _has(errors, "conflicting")
     logged = " ".join(str(a) for c in logger.warning.call_args_list for a in c.args)
