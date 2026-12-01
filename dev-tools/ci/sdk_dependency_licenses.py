@@ -96,6 +96,7 @@ class _AllowedRedirects(urllib.request.HTTPRedirectHandler):
     """Follow redirects only to an allowlisted HTTPS host."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]
+        """Refuse a redirect to a host that is not allowlisted."""
         _require_allowed(newurl)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
@@ -160,6 +161,7 @@ class _FetchGuard:
     """
 
     def __init__(self, fetch: Fetcher) -> None:
+        """Store the fetch function used for every request."""
         self._fetch = fetch
         self._deadline = time.monotonic() + RUN_DEADLINE
         self._cache: dict[str, bytes | FetchError] = {}
@@ -308,6 +310,7 @@ def to_expression(names: list[str]) -> str:
 
 
 def maven_license(group_artifact: str, version: str, fetch: Fetcher) -> str:
+    """Return the license of a Maven artifact, following parent POMs."""
     group, _, artifact = group_artifact.partition(":")
     try:
         return to_expression(pom_license_names(group, artifact, version, fetch))
@@ -318,6 +321,7 @@ def maven_license(group_artifact: str, version: str, fetch: Fetcher) -> str:
 
 
 def nuget_license(name: str, version: str, fetch: Fetcher) -> str:
+    """Return the license of a NuGet package."""
     lower = name.lower()
     url = f"{NUGET_FLAT}/{lower}/{version.lower()}/{lower}.nuspec"
     try:
@@ -340,6 +344,7 @@ def nuget_license(name: str, version: str, fetch: Fetcher) -> str:
 def resolve(
     sdk: str, packages: list[Package], lookup: Callable[[str, str], str]
 ) -> list[dict[str, str]]:
+    """Look up the license of every package and return one report row each."""
     rows = []
     for name, version in packages:
         row = {"Name": name, "Version": version, "SDK": sdk}
@@ -352,6 +357,7 @@ def resolve(
 
 
 def summary_markdown(sdk: str, rows: list[dict[str, str]], violations: set[str]) -> str:
+    """Render one SDK's resolved packages as a Markdown table."""
     resolved = [r for r in rows if r["Status"] == STATUS_RESOLVED]
     failed = len(rows) - len(resolved)
     lines = [
@@ -390,14 +396,14 @@ def run(sdks: dict[str, tuple[str, Path]], fetch: Fetcher, summary: Path | None)
             packages = parse_nuget_lockfile(lockfile)
             rows = resolve(sdk, packages, lambda n, v: nuget_license(n, v, guarded))
         if not rows:
-            print(f"{sdk}: no runtime packages found in {lockfile}", file=sys.stderr)
+            print(f"{sdk}: no runtime packages found in {lockfile}", file=sys.stderr)  # noqa: T201 CLI output
             exit_code = 1
             continue
         ok_rows = [r for r in rows if r["Status"] == STATUS_RESOLVED]
         violations = check(ok_rows, ignore_packages=set())[1] if ok_rows else []
         bad = {name for name, _ in violations}
         for name, license_str in violations:
-            print(
+            print(  # noqa: T201 CLI output
                 f"{sdk}: license {license_str!r} not in the FINOS runtime allowlist "
                 f"for package {name}",
                 file=sys.stderr,
@@ -405,13 +411,13 @@ def run(sdks: dict[str, tuple[str, Path]], fetch: Fetcher, summary: Path | None)
         for row in rows:
             if row["Status"] != STATUS_RESOLVED:
                 fetch_failed = True
-                print(
+                print(  # noqa: T201 CLI output
                     f"{sdk}: could not fetch metadata for {row['Name']} "
                     "(fetch error, not a license verdict)",
                     file=sys.stderr,
                 )
         report = summary_markdown(sdk, rows, bad)
-        print(report)
+        print(report)  # noqa: T201 CLI output
         if summary:
             with summary.open("a") as handle:
                 handle.write(report + "\n")
@@ -423,6 +429,7 @@ def run(sdks: dict[str, tuple[str, Path]], fetch: Fetcher, summary: Path | None)
 
 
 def main() -> int:
+    """Check every SDK lockfile and return the process exit code."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--java", type=Path, help="Java gradle.lockfile")
     parser.add_argument("--kotlin", type=Path, help="Kotlin gradle.lockfile")
