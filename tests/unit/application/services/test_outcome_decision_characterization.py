@@ -13,10 +13,15 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from orb.application.ports.resilience_port import CircuitBreakerOpenError
 from orb.application.services.provisioning_orchestration_service import (
     ProvisioningOrchestrationService,
 )
-from orb.domain.base.exceptions import OperationNotSupportedError, ProviderNotReadyError
+from orb.domain.base.exceptions import (
+    OperationNotSupportedError,
+    ProviderNotReadyError,
+    QuotaError,
+)
 from orb.domain.base.operation_outcome import Accepted, Completed, Failed
 from orb.domain.base.results import ProviderSelectionResult
 from orb.providers.base.strategy.provider_strategy import ProviderResult
@@ -162,6 +167,63 @@ class TestCreateDecision:
 # ---------------------------------------------------------------------------
 # terminate decision
 # ---------------------------------------------------------------------------
+
+
+class TestCreateExceptionDecision:
+    """What the orchestrator decides when the provider call raises."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("exc", "error", "recoverable", "counts_as_provider_failure"),
+        [
+            (TimeoutError("slow"), "Dispatch timed out after 10s", True, True),
+            (
+                ProviderNotReadyError("aws"),
+                "Provider not ready: Provider 'aws' is not ready",
+                True,
+                False,
+            ),
+            (
+                OperationNotSupportedError("aws", "create"),
+                "Operation not supported: Provider 'aws' does not support operation 'create'",
+                False,
+                False,
+            ),
+            (QuotaError("vcpu limit"), "Quota exceeded: vcpu limit", False, True),
+            (RuntimeError("kaput"), "Provisioning failed: kaput", False, True),
+        ],
+    )
+    async def test_exception_outcome(self, exc, error, recoverable, counts_as_provider_failure):
+        svc = _service()
+        svc._provider_selection_port.execute_operation = AsyncMock(side_effect=exc)
+        request = MagicMock()
+        request.request_id = "req-1"
+        request.metadata = {}
+        selection = ProviderSelectionResult(
+            provider_name="aws_x", provider_type="aws", selection_reason="t", confidence=1.0
+        )
+        res = await svc._dispatch_single_attempt(
+            MagicMock(), request, selection, count=1, dispatch_timeout_seconds=10.0
+        )
+        assert res.success is False
+        assert res.error_message == error
+        assert res.outcome == Failed(error=error, recoverable=recoverable)
+        assert res.counts_as_provider_failure is counts_as_provider_failure
+
+    @pytest.mark.asyncio
+    async def test_open_circuit_breaker_propagates(self):
+        svc = _service()
+        svc._provider_selection_port.execute_operation = AsyncMock(
+            side_effect=CircuitBreakerOpenError("open")
+        )
+        request = MagicMock()
+        request.request_id = "req-1"
+        request.metadata = {}
+        selection = ProviderSelectionResult(
+            provider_name="aws_x", provider_type="aws", selection_reason="t", confidence=1.0
+        )
+        with pytest.raises(CircuitBreakerOpenError):
+            await svc._dispatch_single_attempt(MagicMock(), request, selection, count=1)
 
 
 async def _terminate(result: Any, ids: list[str]) -> dict[str, Any]:
