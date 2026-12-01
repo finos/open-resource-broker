@@ -21,6 +21,7 @@ from orb.providers.registry.types import ProviderRegistration, UnsupportedProvid
 
 if TYPE_CHECKING:
     from orb.infrastructure.services.provider_selection_service import ProviderSelectionService
+    from orb.providers.base.strategy import ProviderStrategy
 
 
 class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
@@ -56,7 +57,7 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
         """Return the registered fallback strategy, or None if not set."""
         return self._fallback_strategy
 
-    def get_strategy(self, provider_identifier: str) -> Optional[Any]:
+    def get_strategy(self, provider_identifier: str) -> Optional["ProviderStrategy"]:
         """Get cached strategy instance."""
         return self._strategy_cache.get(provider_identifier)
 
