@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
+
 from orb.providers.base.strategy import ProviderOperation, ProviderOperationType
 from tests.providers.aws.mocked.conftest import (
     _inject_moto_factory,
@@ -89,3 +91,45 @@ def terminate_operation(
         },
         context={"correlation_id": "ret-1", "request_id": "ret-1"},
     )
+
+
+async def launch_instances(strategy: Any, count: int = 1) -> list[str]:
+    created = await strategy.execute_operation(
+        create_operation("RunInstances-OnDemand", count=count)
+    )
+    assert created.success, created.error_message
+    return [i["instance_id"] for i in created.data["instances"]]
+
+
+RETURN_ROWS = (
+    "adapter-success",
+    "direct-client-success",
+    "direct-client-duplicate-ids",
+    "TERMINATE_FLEET_ERROR",
+    "TERMINATE_INSTANCES_ERROR",
+)
+
+
+def prepare_return_row(
+    row: str, strategy: Any, monkeypatch: pytest.MonkeyPatch, ids: list[str]
+) -> tuple[list[str], str]:
+    """Arrange a terminate row; returns (requested ids, provider_api).
+
+    Every row except adapter-success makes the provisioning adapter's release fail:
+    RunInstances then falls back to the direct client, a fleet api reports
+    TERMINATE_FLEET_ERROR. TERMINATE_INSTANCES_ERROR also makes the direct terminate
+    helper raise. The duplicate row requests the same id twice.
+    """
+    from orb.providers.aws.services import instance_operation_service
+
+    def _boom(*_a: Any, **_k: Any) -> None:
+        raise RuntimeError("injected failure")
+
+    if row != "adapter-success":
+        adapter = strategy._get_instance_service()._provisioning_adapter
+        monkeypatch.setattr(adapter, "release_resources", _boom)
+    if row == "TERMINATE_INSTANCES_ERROR":
+        monkeypatch.setattr(instance_operation_service, "terminate_skipping_missing", _boom)
+    if row == "direct-client-duplicate-ids":
+        ids = [ids[0], ids[0]]
+    return ids, "EC2Fleet" if row == "TERMINATE_FLEET_ERROR" else "RunInstances"

@@ -1,0 +1,76 @@
+{
+  "_note": "Synthetic ProviderResult shapes written from the handler return contract, not recorded from a live run. MicroVM has no moto API, so it exists only here.",
+  "SpotFleet request (async false, no instances)": {
+    "result": {
+      "success": true,
+      "data": {"resource_ids": ["sfr-0123"], "instances": [], "provider_api": "SpotFleet"},
+      "metadata": {"method": "provisioning_adapter", "resource_type": "spot_fleet", "requires_async_polling": false},
+      "routing_info": {"execution_time_ms": 11, "provider": "aws"}
+    },
+    "expect": "Completed"
+  },
+  "EC2Fleet request (async false, no instances)": {
+    "result": {
+      "success": true,
+      "data": {"resource_ids": ["fleet-0123"], "instances": [], "provider_api": "EC2Fleet"},
+      "metadata": {"method": "provisioning_adapter", "resource_type": "ec2_fleet", "fleet_type": "request", "requires_async_polling": false, "capacity_constrained": false},
+      "routing_info": {"execution_time_ms": 12, "provider": "aws"}
+    },
+    "expect": "Completed"
+  },
+  "EC2Fleet maintain (async false, no instances)": {
+    "result": {
+      "success": true,
+      "data": {"resource_ids": ["fleet-0456"], "instances": [], "provider_api": "EC2Fleet"},
+      "metadata": {"method": "provisioning_adapter", "resource_type": "ec2_fleet", "fleet_type": "maintain", "requires_async_polling": false},
+      "routing_info": {"execution_time_ms": 12, "provider": "aws"}
+    },
+    "expect": "Completed"
+  },
+  "EC2Fleet instant (async true, instances)": {
+    "result": {
+      "success": true,
+      "data": {"resource_ids": ["fleet-0789"], "instances": [{"instance_id": "i-1", "resource_id": "fleet-0789"}], "provider_api": "EC2Fleet"},
+      "metadata": {"method": "provisioning_adapter", "resource_type": "ec2_fleet", "fleet_type": "instant", "requires_async_polling": true, "capacity_constrained": true},
+      "routing_info": {"execution_time_ms": 20, "provider": "aws"}
+    },
+    "expect": "Accepted"
+  },
+  "RunInstances": {
+    "result": {
+      "success": true,
+      "data": {"resource_ids": ["r-0123"], "instances": [{"instance_id": "i-1", "resource_id": "r-0123"}], "provider_api": "RunInstances"},
+      "metadata": {"method": "provisioning_adapter", "resource_type": "run_instances", "requires_async_polling": true},
+      "routing_info": {"execution_time_ms": 14, "provider": "aws"}
+    },
+    "expect": "Accepted"
+  },
+  "ASG": {
+    "result": {
+      "success": true,
+      "data": {"resource_ids": ["asg-0123"], "instances": [], "provider_api": "ASG"},
+      "metadata": {"method": "provisioning_adapter", "resource_type": "asg", "requires_async_polling": true},
+      "routing_info": {"execution_time_ms": 75, "provider": "aws"}
+    },
+    "expect": "Accepted"
+  },
+  "MicroVM": {
+    "result": {
+      "success": true,
+      "data": {"resource_ids": ["vm-0123"], "instances": [{"instance_id": "vm-0123"}], "provider_api": "MicroVM"},
+      "metadata": {"method": "handler", "requires_async_polling": true},
+      "routing_info": null
+    },
+    "expect": "Accepted"
+  },
+  "handler failure after create (no ids)": {
+    "result": {
+      "success": false,
+      "error_message": "post-create step failed",
+      "error_code": "CREATE_INSTANCES_ERROR",
+      "data": null,
+      "metadata": {}
+    },
+    "expect": "Failed"
+  }
+}

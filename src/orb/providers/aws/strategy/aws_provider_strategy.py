@@ -14,6 +14,13 @@ from typing import TYPE_CHECKING, Any, Callable, Optional
 from botocore.exceptions import BotoCoreError, ClientError
 
 from orb.domain.base.operation_outcome import Accepted, Completed, Failed, OperationOutcome
+from orb.domain.base.operation_outcome_rules import (
+    create_failure,
+    create_outcome,
+    decide_termination,
+    decide_termination_exception,
+    termination_outcome,
+)
 from orb.domain.base.ports import (
     ConfigPathsPort,
     ConfigSectionsPort,
@@ -1028,29 +1035,25 @@ class AWSProviderStrategy(PluginHandlerMixin, ProviderStrategy):
     # Typed provisioning interface — OperationOutcome
     # ------------------------------------------------------------------
 
-    async def acquire(self, request: Request) -> OperationOutcome:
-        """Submit an acquisition request to AWS.
+    async def acquire(
+        self,
+        request: Request,
+        template_config: dict[str, Any] | None = None,
+        *,
+        count: int | None = None,
+    ) -> OperationOutcome:
+        """Submit an acquisition request and return the outcome the orchestrator decides.
 
-        AWS provider operations are asynchronous: the API call (EC2Fleet,
-        SpotFleet, RunInstances, ASG) returns a request/fleet ID immediately
-        while instances transition through ``pending``.  The outcome is
-        therefore always ``Accepted`` on success.
-
-        Args:
-            request: Domain request describing resources to acquire.
-
-        Returns:
-            ``Accepted`` with pending instance IDs on success.
-            ``Failed`` on provider rejection or configuration error.
+        ``template_config`` is the provider-formatted template; ``count`` defaults to
+        the requested count. A failure raised after the provider call returned carries
+        the ids already created.
         """
+        result: ProviderResult | None = None
         try:
-            # Build operation using the strategy-layer types already imported at the
-            # module level (ProviderOperation / ProviderOperationType from
-            # orb.providers.base.strategy).  These are what execute_operation() expects.
             operation = ProviderOperation(
                 operation_type=ProviderOperationType.CREATE_INSTANCES,
-                template_config={},
-                count=request.requested_count,
+                template_config=template_config or {},
+                count=request.requested_count if count is None else count,
                 request_id=str(request.request_id),
                 request_metadata=dict(request.metadata),
                 context={
@@ -1062,44 +1065,44 @@ class AWSProviderStrategy(PluginHandlerMixin, ProviderStrategy):
             result = await self.execute_operation(operation)
 
             if not result.success:
-                return Failed(
-                    error=result.error_message or "AWS acquire failed",
-                    recoverable=False,
-                )
+                return create_failure(result.error_message)
 
-            resource_ids: list[str] = (result.data or {}).get("resource_ids", [])
-            request_id = str(request.request_id)
-
-            self._logger.info(
-                "AWS acquire accepted: request_id=%s, pending_resource_ids=%s",
-                request_id,
-                resource_ids,
+            outcome = create_outcome(
+                str(request.request_id),
+                result.data.get("resource_ids", []),
+                result.metadata,
+                result.data.get("provider_data"),
+                result.routing_info,
             )
-            return Accepted(
-                request_id=request_id,
-                pending_resource_ids=resource_ids,
-                metadata=result.metadata or {},
-            )
+            return outcome
 
         except Exception as exc:
             self._logger.error("AWS acquire failed: %s", exc, exc_info=True)
-            return Failed(error=str(exc), recoverable=False)
+            return Failed(
+                error=str(exc),
+                recoverable=False,
+                metadata=self._created_ids(result.data) if result is not None else {},
+            )
+
+    @staticmethod
+    def _created_ids(data: Any) -> dict[str, Any]:
+        """Ids already created, read from a create result's data (empty when unreadable)."""
+        if not isinstance(data, dict):
+            return {}
+        instances = [i for i in data.get("instances") or [] if isinstance(i, dict)]
+        return {
+            "resource_ids": [str(r) for r in data.get("resource_ids") or []],
+            "instance_ids": [str(i["instance_id"]) for i in instances if i.get("instance_id")],
+        }
 
     async def return_machines(self, machine_ids: list[str], request: Request) -> OperationOutcome:
-        """Submit a return (termination) request to AWS.
+        """Submit a return request and return the outcome the orchestrator decides.
 
-        AWS terminates asynchronously — ``TerminateInstances`` returns
-        immediately while instances move through ``shutting-down``.  The
-        outcome is therefore ``Accepted`` with the terminating IDs.
-
-        Args:
-            machine_ids: EC2 instance IDs to terminate.
-            request: Domain request providing context.
-
-        Returns:
-            ``Accepted`` with terminating instance IDs on success.
-            ``Failed`` on provider rejection or configuration error.
+        ``Accepted`` with the terminating ids on success; otherwise ``Failed`` listing
+        which ids succeeded and which failed.
         """
+        requested = list(machine_ids)
+        request_id = str(request.request_id)
         try:
             operation = ProviderOperation(
                 operation_type=ProviderOperationType.TERMINATE_INSTANCES,
@@ -1108,32 +1111,21 @@ class AWSProviderStrategy(PluginHandlerMixin, ProviderStrategy):
                 provider_api=request.provider_api or "RunInstances",
                 request=request,
                 context={
-                    "correlation_id": str(request.request_id),
-                    "request_id": str(request.request_id),
+                    "correlation_id": request_id,
+                    "request_id": request_id,
                 },
             )
             result = await self.execute_operation(operation)
-
-            if not result.success:
-                return Failed(
-                    error=result.error_message or "AWS return_machines failed",
-                    recoverable=False,
-                )
-
-            self._logger.info(
-                "AWS termination accepted: request_id=%s, terminating=%s",
-                request.request_id,
-                machine_ids,
-            )
-            return Accepted(
-                request_id=str(request.request_id),
-                pending_resource_ids=list(machine_ids),
-                metadata=result.metadata or {},
-            )
-
         except Exception as exc:
             self._logger.error("AWS return_machines failed: %s", exc, exc_info=True)
-            return Failed(error=str(exc), recoverable=False)
+            return termination_outcome(
+                decide_termination_exception(requested), request_id, str(exc), {}
+            )
+
+        decision = decide_termination(
+            requested, result.success, result.error_message, result.metadata
+        )
+        return termination_outcome(decision, request_id, result.error_message, result.metadata)
 
     async def get_status(self, resource_ids: list[str], request: Request) -> OperationOutcome:
         """Query AWS instance status for previously submitted resources.

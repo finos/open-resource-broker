@@ -33,18 +33,19 @@ from tests.unit.application.services.test_deprovisioning_orchestrator import (
 def _service() -> ProvisioningOrchestrationService:
     config_port = MagicMock()
     config_port.get_request_config.return_value = {"dispatch_timeout_seconds": 10.0}
+    scheduler = MagicMock()
+    scheduler.format_template_for_provider.return_value = {}
     breaker = MagicMock()
     breaker.has_state.return_value = False
     svc = ProvisioningOrchestrationService(
         uow_factory=MagicMock(),
-        scheduler=MagicMock(),
+        scheduler=scheduler,
         logger=MagicMock(),
         provider_selection_port=MagicMock(),
         provider_config_port=MagicMock(),
         config_port=config_port,
         circuit_breaker_factory=MagicMock(return_value=breaker),
     )
-    svc._scheduler.format_template_for_provider.return_value = {}
     return svc
 
 
