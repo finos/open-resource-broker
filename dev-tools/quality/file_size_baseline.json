@@ -9,7 +9,6 @@
     "src/orb/config/managers/configuration_manager.py": 653,
     "src/orb/domain/request/aggregate.py": 803,
     "src/orb/infrastructure/error/exception_handler.py": 717,
-    "src/orb/infrastructure/logging/logger.py": 658,
     "src/orb/infrastructure/scheduler/hostfactory/hostfactory_strategy.py": 969,
     "src/orb/infrastructure/scheduler/slurm/slurm_strategy.py": 606,
     "src/orb/infrastructure/storage/json/strategy.py": 797,
