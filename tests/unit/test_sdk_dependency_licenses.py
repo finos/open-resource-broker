@@ -409,9 +409,10 @@ class TestWorkflowWiring:
     def _job(self):
         return yaml.safe_load(WORKFLOW.read_text())["jobs"]["sdk-license-gate"]
 
-    def test_job_is_advisory_and_least_privilege(self):
+    def test_job_is_blocking_and_least_privilege(self):
         job = self._job()
-        assert job["continue-on-error"] is True
+        assert "continue-on-error" not in job
+        assert job["name"] == "SDK Runtime License Gate"
         assert job["permissions"] == {"contents": "read"}
 
     def test_checkout_is_sha_pinned_without_persisted_credentials(self):
