@@ -22,9 +22,9 @@ from orb.providers.oci.configuration.realms import is_allowed_realm_domain
 from orb.providers.oci.mapping import OCITemplateMapper
 from orb.providers.oci.services import OCIPricingService
 
+_CAPACITY_CODES = {"OutOfHostCapacity", "OutOfCapacity", "InsufficientCapacity"}
 # The confirm-time probe batches IDs into one search per chunk and stops after
 # a fixed budget; an unfinished probe is reported unavailable.
-_CAPACITY_CODES = {"OutOfHostCapacity", "OutOfCapacity", "InsufficientCapacity"}
 _PROBE_IDS_PER_QUERY = 10
 _PROBE_TIME_BUDGET_SECONDS = 30.0
 
