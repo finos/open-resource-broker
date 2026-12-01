@@ -6,6 +6,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from orb.bootstrap.port_registrations import _build_format_selector
+from orb.interface.format_selection import FormatSelector
 from orb.sdk.client import ORBClient
 from orb.sdk.exceptions import SDKError
 
@@ -32,15 +34,19 @@ def _mock_container(sdk: ORBClient, orchestrator_class, orchestrator, scheduler=
     """
     from orb.interface.response_formatting_service import ResponseFormattingService
 
+    assert sdk._container is not None
+    container: Any = sdk._container
+    selector = _build_format_selector(container)
+
     def _get(cls):
         if cls is orchestrator_class:
             return orchestrator
         if cls is ResponseFormattingService:
             return ResponseFormattingService(scheduler if scheduler is not None else MagicMock())
+        if cls is FormatSelector:
+            return selector
         raise KeyError(cls)
 
-    assert sdk._container is not None
-    container: Any = sdk._container
     container.get.side_effect = _get
     container.get_optional.return_value = scheduler
 

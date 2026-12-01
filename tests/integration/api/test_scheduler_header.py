@@ -15,10 +15,12 @@ from orb.api import dependencies as deps
 from orb.api.rest_render import render_rest
 from orb.api.server import create_fastapi_app
 from orb.application.services.orchestration.dtos import ListMachinesOutput
+from orb.bootstrap.port_registrations import _build_format_selector
 from orb.config.schemas.server_schema import AuthConfig, CORSConfig, ServerConfig
 from orb.domain.base.ports.configuration_port import ConfigurationPort
 from orb.infrastructure.scheduler.factory import SchedulerStrategyFactory
 from orb.infrastructure.scheduler.registry import get_scheduler_registry
+from orb.interface.format_selection import FormatSelector
 from orb.interface.response_formatting_service import ResponseFormattingService
 from tests.utilities.reset_singletons import reset_all_singletons
 
@@ -60,6 +62,7 @@ class _Container:
             ConfigurationPort: config,
             SchedulerStrategyFactory: SchedulerStrategyFactory(),
         }
+        self._services[FormatSelector] = _build_format_selector(self)
 
     def get(self, key):
         return self._services[key]
@@ -136,7 +139,7 @@ class TestFormatSelection:
         if not get_scheduler_registry().is_registered("default"):
             _register("default")
 
-        result = deps.get_request_formatter(request=request, container=container)
+        result = deps.get_request_formatter(request=request, selector=container.get(FormatSelector))
 
         assert result is container.configured
 

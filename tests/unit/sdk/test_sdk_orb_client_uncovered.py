@@ -25,6 +25,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from orb.bootstrap.port_registrations import _build_format_selector
+from orb.interface.format_selection import FormatSelector
 from orb.sdk.client import ORBClient
 from orb.sdk.exceptions import NotFoundError, SDKError
 
@@ -508,9 +510,13 @@ class TestGetRequestStatusAliases:
         mock_orchestrator = AsyncMock()
         mock_orchestrator.execute = _execute
 
+        selector = _build_format_selector(client._container)
+
         def _get(cls):
             if cls is ResponseFormattingService:
                 return ResponseFormattingService(MagicMock())
+            if cls is FormatSelector:
+                return selector
             return mock_orchestrator
 
         client._container.get.side_effect = _get  # type: ignore[union-attr]
@@ -540,9 +546,13 @@ class TestGetRequestStatusAliases:
         mock_orchestrator = AsyncMock()
         mock_orchestrator.execute = _execute
 
+        selector = _build_format_selector(client._container)
+
         def _get(cls):
             if cls is ResponseFormattingService:
                 return ResponseFormattingService(MagicMock())
+            if cls is FormatSelector:
+                return selector
             return mock_orchestrator
 
         client._container.get.side_effect = _get  # type: ignore[union-attr]

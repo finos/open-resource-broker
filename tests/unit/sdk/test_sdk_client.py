@@ -4,6 +4,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from orb.bootstrap.port_registrations import _build_format_selector
+from orb.interface.format_selection import FormatSelector
 from orb.sdk.client import OpenResourceBroker
 from orb.sdk.config import SDKConfig
 from orb.sdk.exceptions import ConfigurationError, ProviderError, SDKError
@@ -299,9 +301,13 @@ class TestConvenienceMethods:
         mock_scheduler = MagicMock()
         mock_scheduler.format_request_response.side_effect = lambda raw: raw
 
+        selector = _build_format_selector(mock_container)
+
         def _get(cls):
             if cls is ResponseFormattingService:
                 return ResponseFormattingService(mock_scheduler)
+            if cls is FormatSelector:
+                return selector
             return mock_orchestrator
 
         mock_container.get.side_effect = _get
@@ -326,9 +332,13 @@ class TestConvenienceMethods:
         mock_scheduler = MagicMock()
         mock_scheduler.format_request_response.side_effect = lambda raw: raw
 
+        selector = _build_format_selector(mock_container)
+
         def _get(cls):
             if cls is ResponseFormattingService:
                 return ResponseFormattingService(mock_scheduler)
+            if cls is FormatSelector:
+                return selector
             return mock_orchestrator
 
         mock_container.get.side_effect = _get
@@ -354,9 +364,12 @@ class TestConvenienceMethods:
         )
         mock_scheduler = MagicMock()
         mock_scheduler.format_request_response.side_effect = lambda raw: raw
+        selector = _build_format_selector(mock_container)
         mock_container.get.side_effect = lambda cls: (
             ResponseFormattingService(mock_scheduler)
             if cls is ResponseFormattingService
+            else selector
+            if cls is FormatSelector
             else mock_orchestrator
         )
         mock_container.get_optional.return_value = None
@@ -384,9 +397,13 @@ class TestConvenienceMethods:
         mock_scheduler = MagicMock()
         mock_scheduler.format_request_response.side_effect = lambda raw: raw
 
+        selector = _build_format_selector(mock_container)
+
         def _get(cls):
             if cls is ResponseFormattingService:
                 return ResponseFormattingService(mock_scheduler)
+            if cls is FormatSelector:
+                return selector
             return mock_orchestrator
 
         mock_container.get.side_effect = _get
@@ -413,9 +430,13 @@ class TestConvenienceMethods:
         mock_scheduler = MagicMock()
         mock_scheduler.format_request_status_response.side_effect = lambda reqs: {"requests": reqs}
 
+        selector = _build_format_selector(mock_container)
+
         def _get(cls):
             if cls is ResponseFormattingService:
                 return ResponseFormattingService(mock_scheduler)
+            if cls is FormatSelector:
+                return selector
             return mock_orchestrator
 
         mock_container.get.side_effect = _get
