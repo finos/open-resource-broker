@@ -141,6 +141,50 @@ out=$(render "${tag[@]}" --set 'server.trustedHosts[0]=*.example.com' \
     | yq 'select(.kind == "ConfigMap") | .data["docker.json"]' | jq -c '.server.trusted_hosts')
 case "$out" in *'"*.example.com"'*) ;; *) fail "subdomain wildcard host must be kept: $out" ;; esac
 
+# Leader election is off by default and adds nothing until enabled.
+aws=(--set provider.type=aws)
+out=$(render "${tag[@]}" "${aws[@]}")
+expect_eq "default render has no Lease role" "$(rbac_objects <<<"$out")" ""
+expect_eq "aws automount off by default" \
+    "$(yq -N 'select(.kind == "Deployment") | .spec.template.spec.automountServiceAccountToken' <<<"$out")" "false"
+case "$(yq 'select(.kind == "ConfigMap") | .data["docker.json"]' <<<"$out")" in
+    *leader_election*) fail "leader_election must be absent while it is disabled" ;;
+esac
+expect_eq "k8s automount" \
+    "$(render "${tag[@]}" | yq -N 'select(.kind == "Deployment") | .spec.template.spec.automountServiceAccountToken')" "true"
+
+# Enabled: a token, a Lease Role limited to one name, and the setting in the config.
+out=$(render "${tag[@]}" "${aws[@]}" --set leaderElection.enabled=true)
+expect_eq "lease rbac" "$(rbac_objects <<<"$out")" "Role/team-x RoleBinding/team-x "
+expect_eq "aws automount with election" \
+    "$(yq -N 'select(.kind == "Deployment") | .spec.template.spec.automountServiceAccountToken' <<<"$out")" "true"
+expect_eq "lease rules" "$(yq -N -o=json 'select(.kind == "Role") | .rules' <<<"$out" | jq -c .)" \
+    '[{"apiGroups":["coordination.k8s.io"],"resources":["leases"],"resourceNames":["orb-reconciler"],"verbs":["get","update"]},{"apiGroups":["coordination.k8s.io"],"resources":["leases"],"verbs":["create"]}]'
+expect_eq "lease binding" "$(yq -N 'select(.kind == "RoleBinding") | .subjects[0].name' <<<"$out")" "orb"
+expect_eq "lease config" "$(yq 'select(.kind == "ConfigMap") | .data["docker.json"]' <<<"$out" | jq -c .server.leader_election)" \
+    '{"enabled":true,"lease_name":"orb-reconciler"}'
+# rbac.create=false: the operator grants the rule; the election is still configured.
+out=$(render "${tag[@]}" "${aws[@]}" --set leaderElection.enabled=true --set rbac.create=false)
+expect_eq "no lease rbac when rbac.create=false" "$(rbac_objects <<<"$out")" ""
+expect_eq "election configured without rbac" \
+    "$(yq 'select(.kind == "ConfigMap") | .data["docker.json"]' <<<"$out" | jq -r .server.leader_election.enabled)" "true"
+# The Role must not go to the namespace default ServiceAccount.
+expect_reject "serviceAccount.name" "${tag[@]}" "${aws[@]}" --set leaderElection.enabled=true --set serviceAccount.create=false
+out=$(render "${tag[@]}" "${aws[@]}" --set leaderElection.enabled=true --set serviceAccount.create=false --set serviceAccount.name=shared)
+expect_eq "binding to an existing ServiceAccount" "$(yq -N 'select(.kind == "RoleBinding") | .subjects[0].name' <<<"$out")" "shared"
+# Election does not permit more replicas.
+expect_reject "replicaCount=2" "${tag[@]}" "${dynamo[@]}" --set leaderElection.enabled=true --set replicaCount=2
+expect_reject "replicaCount=2" "${tag[@]}" --set leaderElection.enabled=true --set replicaCount=2
+# A long release name keeps the Lease name a valid DNS label, identically in the Role and the config.
+long=$(printf 'a%.0s' $(seq 1 63))
+out=$(render "${tag[@]}" "${aws[@]}" --set leaderElection.enabled=true --set "fullnameOverride=$long")
+want="$(printf 'a%.0s' $(seq 1 51))-reconciler"
+expect_eq "long lease role name" "$(yq -N 'select(.kind == "Role") | .rules[0].resourceNames[0]' <<<"$out")" "$want"
+expect_eq "long lease config name" \
+    "$(yq 'select(.kind == "ConfigMap") | .data["docker.json"]' <<<"$out" | jq -r .server.leader_election.lease_name)" "$want"
+expect_eq "lease name length" "${#want}" "62"
+expect_reject "leaseName" "${tag[@]}" "${aws[@]}" --set leaderElection.enabled=true --set "leaderElection.leaseName=$long-reconciler"
+
 if [ "$failures" -ne 0 ]; then
     echo "$failures render check(s) failed" >&2
     exit 1

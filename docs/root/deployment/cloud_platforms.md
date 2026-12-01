@@ -26,6 +26,19 @@ Points that matter in production:
 - **Storage.** `json` and `sqlite` keep state in files on one volume and allow a single writer,
   so the chart fixes `replicaCount` to 1, uses the `Recreate` update strategy and fails to render
   when `replicaCount` is greater than 1. The claim is kept when the release is uninstalled.
+- **Leader election.** `leaderElection.enabled` (off by default) runs the request reconciler, the
+  background sync of in-flight requests with the provider, only on the replica that holds a
+  Kubernetes Lease. It does not make `replicaCount` above 1 safe, and the guard stays. These paths
+  are not gated: startup recovery of stuck requests, the per-request release timers and the
+  Kubernetes provider's orphan collector run on every replica, and a paused former leader can still
+  finish a write after another replica takes over. Enabling it mounts the ServiceAccount token into
+  the pod for every provider and adds a Role limited to `get` and `update` on one named Lease in
+  the release namespace plus `create` on Leases. The default Lease name is
+  `<fullname>-reconciler`, shortened to fit 63 characters. With `serviceAccount.create: false` the
+  election uses the token of the ServiceAccount named in `serviceAccount.name`, with every
+  permission that account already has. With `rbac.create: false` you grant the Lease rule
+  yourself; until you do, every Lease call is refused, the reconciler does not run and ORB logs the
+  missing rule at error level.
 - **Health probes.** Liveness and startup use `/livez`; readiness uses `/readyz`. In embedded UI
   mode (the default) the paths are `/orb/livez` and `/orb/readyz`. Set `ui.mode` to `split` or
   `disabled` for API-only deployments, which serve the probes at the root.

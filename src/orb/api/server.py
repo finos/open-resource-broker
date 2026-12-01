@@ -1,8 +1,11 @@
 """FastAPI server factory and application setup."""
 
+import asyncio
+import os
+import socket
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Optional
 
 try:
     from fastapi import FastAPI
@@ -73,6 +76,38 @@ def _resolve_request_reconciler() -> Any:
         return None
 
 
+def _start_leader_election(config: Any, reconciler: Any) -> Optional["asyncio.Task[None]"]:
+    """Run the reconciler only while this replica holds the Lease.
+
+    Returns None, leaving the reconciler stopped, when the pod cannot reach the
+    Kubernetes API: zero reconcilers is safe, two are not.
+    """
+    log = get_logger(__name__)
+    try:
+        from orb.infrastructure.coordination import lease_election as le
+
+        if not le.in_cluster():
+            raise RuntimeError("no in-cluster service account found")
+        namespace = config.namespace or le.service_account_namespace()
+        elector = le.LeaseElector(
+            le.LeaseApi(namespace, config.lease_name, config.retry_period),
+            identity=config.identity or os.environ.get("HOSTNAME") or socket.gethostname(),
+            namespace=namespace,
+            lease_name=config.lease_name,
+            lease_duration=config.lease_duration,
+            renew_deadline=config.renew_deadline,
+            retry_period=config.retry_period,
+            on_started=reconciler.start,
+            on_stopped=lambda graceful: (
+                reconciler.stop() if graceful else reconciler.stop(grace_seconds=0)
+            ),
+        )
+        return asyncio.create_task(elector.run())
+    except Exception as exc:
+        log.error("Leader election could not start; the request reconciler will not run: %s", exc)
+        return None
+
+
 def create_fastapi_app(server_config: Any) -> Any:
     """
     Create and configure FastAPI application.
@@ -130,6 +165,7 @@ def create_fastapi_app(server_config: Any) -> Any:
             # owns the SSE subscriber queues.
             publisher.bind_loop()
         reconciler = _resolve_request_reconciler()
+        election: Optional[asyncio.Task[None]] = None
         if reconciler is not None:
             workers = getattr(server_config, "workers", 1) or 1
             if workers > 1:
@@ -137,17 +173,32 @@ def create_fastapi_app(server_config: Any) -> Any:
                 # and storage, racing writes with each other.
                 get_logger(__name__).warning(
                     "Background request reconciliation is not started: server.workers=%d "
-                    "(it runs only with a single worker)",
+                    "(it runs only with a single worker; leader election is ignored)",
                     workers,
                 )
                 reconciler = None
+            elif getattr(server_config, "leader_election", None) and (
+                server_config.leader_election.enabled
+            ):
+                election = _start_leader_election(server_config.leader_election, reconciler)
             else:
                 reconciler.start()
         try:
             yield
         finally:
+            # Each step is isolated so a failure cannot skip the ones after it.
+            if election is not None:
+                election.cancel()
+                for result in await asyncio.gather(election, return_exceptions=True):
+                    if isinstance(result, Exception):
+                        get_logger(__name__).error(
+                            "Leader election ended with an error: %s", result
+                        )
             if reconciler is not None:
-                await reconciler.stop()
+                try:
+                    await reconciler.stop()
+                except Exception as exc:
+                    get_logger(__name__).error("Stopping the request reconciler failed: %s", exc)
             if publisher is not None:
                 await publisher.drain()
 
