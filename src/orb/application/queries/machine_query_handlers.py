@@ -15,17 +15,19 @@ from orb.application.base.handlers import BaseQueryHandler
 from orb.application.decorators import query_handler
 from orb.application.dto.queries import (
     GetMachineHealthQuery,
+    GetMachineMetricsQuery,
     GetMachineQuery,
     ListMachinesQuery,
 )
 from orb.application.dto.responses import MachineDTO, MachineHealthDTO
+from orb.application.machine.dto import MachineMetricsDTO
 from orb.application.ports.command_bus_port import CommandBusPort
 from orb.application.services.machine_sync_service import MachineSyncService
 from orb.application.services.orchestration.dtos import Paginated
 from orb.application.services.orchestration.page_cursor import KeysetPaginated
 from orb.application.services.provider_registry_service import ProviderRegistryService
 from orb.domain.base import UnitOfWorkFactory
-from orb.domain.base.exceptions import EntityNotFoundError
+from orb.domain.base.exceptions import EntityNotFoundError, OperationNotSupportedError
 from orb.domain.base.operations import Operation, OperationType
 from orb.domain.base.pagination import (
     Position,
@@ -220,6 +222,100 @@ class GetMachineHealthHandler(BaseQueryHandler[GetMachineHealthQuery, MachineHea
             overall_status=overall_status,
             system_status=system_status,
             instance_status=instance_status,
+        )
+
+
+# range -> (window seconds, period seconds). EC2 basic monitoring publishes at
+# 5 minute granularity, so a finer period would return nothing.
+_METRIC_RANGES: dict[str, tuple[int, int]] = {
+    "1h": (3600, 300),
+    "6h": (6 * 3600, 300),
+    "24h": (24 * 3600, 300),
+    "7d": (7 * 24 * 3600, 3600),
+}
+_METRIC_SERIES: tuple[tuple[str, str], ...] = (
+    ("cpu_percent", "%"),
+    ("memory_percent", "%"),
+    ("network_in_bytes", "bytes"),
+    ("network_out_bytes", "bytes"),
+)
+
+
+@query_handler(GetMachineMetricsQuery)
+class GetMachineMetricsHandler(BaseQueryHandler[GetMachineMetricsQuery, MachineMetricsDTO]):
+    """Handler for machine time-series metrics, answered by the machine's provider."""
+
+    def __init__(
+        self,
+        uow_factory: UnitOfWorkFactory,
+        logger: LoggingPort,
+        error_handler: ErrorHandlingPort,
+        provider_registry_service: ProviderRegistryService,
+    ) -> None:
+        super().__init__(logger, error_handler)
+        self.uow_factory = uow_factory
+        self._provider_registry_service = provider_registry_service
+
+    async def execute_query(self, query: GetMachineMetricsQuery) -> MachineMetricsDTO:
+        """Return metrics for a machine.
+
+        A provider that cannot answer (unsupported operation, error, missing
+        permission) yields every series as unavailable with a 200-style result;
+        only an unknown machine raises ``EntityNotFoundError``.
+        """
+        window, period = _METRIC_RANGES.get(query.range, _METRIC_RANGES["1h"])
+        with self.uow_factory.create_unit_of_work() as uow:
+            machine = uow.machines.get_by_id(query.machine_id)
+            if not machine:
+                raise EntityNotFoundError("Machine", query.machine_id)
+
+        operation = Operation(
+            operation_type=OperationType.GET_MACHINE_METRICS,
+            parameters={
+                "machine": machine,
+                "range": query.range,
+                "window_seconds": window,
+                "period_seconds": period,
+            },
+            context={"machine_id": str(machine.machine_id)},
+        )
+        data: dict[str, Any] = {}
+        reason = "provider_unsupported"
+        try:
+            result = await self._provider_registry_service.execute_operation(
+                machine.provider_name, operation
+            )
+            if result is not None and result.success and isinstance(result.data, dict):
+                data = result.data
+            else:
+                reason = "error"
+        except OperationNotSupportedError:
+            pass
+        except Exception as exc:
+            self.logger.warning("Metrics lookup failed for %s: %s", machine.machine_id, exc)
+            reason = "error"
+
+        provider_series = data.get("series") or {}
+        series: list[dict[str, Any]] = []
+        for name, unit in _METRIC_SERIES:
+            entry = provider_series.get(name) or {}
+            points = list(entry.get("points") or [])
+            series.append(
+                {
+                    "name": name,
+                    "unit": unit,
+                    "points": points,
+                    "available": bool(points),
+                    "reason": None
+                    if points
+                    else entry.get("reason") or data.get("reason") or reason,
+                }
+            )
+        return MachineMetricsDTO(
+            machine_id=str(machine.machine_id),
+            range=query.range,
+            source=data.get("source", "unavailable"),
+            series=series,
         )
 
 

@@ -47,6 +47,7 @@ class AWSCapabilityService:
                 ProviderOperationType.TAG_INSTANCES,
                 ProviderOperationType.CLEANUP_MACHINE_RESOURCES,
                 ProviderOperationType.GET_MACHINE_HEALTH,
+                ProviderOperationType.GET_MACHINE_METRICS,
                 ProviderOperationType.CANCEL_PROVISIONING,
                 ProviderOperationType.CLEANUP_ORPHANED_RESOURCES,
             ],

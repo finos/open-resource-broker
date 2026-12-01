@@ -9,6 +9,7 @@ from orb.providers.aws.infrastructure.adapters.machine_adapter import AWSMachine
 from orb.providers.aws.infrastructure.handlers.shared.delete_outcome import emit_alert, region_of
 from orb.providers.aws.resilience.call_executor import AWSCallExecutor
 from orb.providers.aws.services.spot_placement_service import AWSSpotPlacementService
+from orb.providers.aws.services.machine_metrics_service import AWSMachineMetricsService
 from orb.providers.aws.utilities.terminate_instances import (
     recently_launched_ids,
     terminate_skipping_missing,
@@ -43,6 +44,7 @@ class AWSInstanceOperationService:
         self._provider_type = provider_type
         self._executor = AWSCallExecutor.for_client(aws_client, "instance_operation", logger)
         self._spot_placement = AWSSpotPlacementService(aws_client, logger)
+        self._metrics_service = AWSMachineMetricsService(aws_client, logger)
 
     def _call(
         self,
@@ -560,6 +562,10 @@ class AWSInstanceOperationService:
             if isinstance(outcome, dict) and outcome.get("failed"):
                 failed.append(str(category))
         return failed
+
+    def get_machine_metrics(self, operation: ProviderOperation) -> ProviderResult:
+        """Return CloudWatch metrics for one machine (see AWSMachineMetricsService)."""
+        return self._metrics_service.get_machine_metrics(operation)
 
     def get_machine_health(self, operation: ProviderOperation) -> ProviderResult:
         """Perform a live health check for a single machine.

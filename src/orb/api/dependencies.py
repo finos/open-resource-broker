@@ -23,6 +23,9 @@ from orb.application.services.orchestration.create_template import CreateTemplat
 from orb.application.services.orchestration.dashboard_summary import DashboardSummaryOrchestrator
 from orb.application.services.orchestration.delete_template import DeleteTemplateOrchestrator
 from orb.application.services.orchestration.get_machine import GetMachineOrchestrator
+from orb.application.services.orchestration.get_machine_metrics import (
+    GetMachineMetricsOrchestrator,
+)
 from orb.application.services.orchestration.get_request_status import GetRequestStatusOrchestrator
 from orb.application.services.orchestration.get_template import GetTemplateOrchestrator
 from orb.application.services.orchestration.list_machines import ListMachinesOrchestrator
@@ -128,6 +131,11 @@ def get_list_machines_orchestrator() -> ListMachinesOrchestrator:
 def get_machine_orchestrator() -> GetMachineOrchestrator:
     """Get GetMachineOrchestrator from DI container."""
     return get_di_container().get(GetMachineOrchestrator)
+
+
+def get_machine_metrics_orchestrator() -> GetMachineMetricsOrchestrator:
+    """Get GetMachineMetricsOrchestrator from DI container."""
+    return get_di_container().get(GetMachineMetricsOrchestrator)
 
 
 def get_sync_machine_orchestrator():

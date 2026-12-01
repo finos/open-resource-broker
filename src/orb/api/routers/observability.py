@@ -9,12 +9,12 @@ except ImportError:
     raise ImportError("FastAPI routing requires: pip install orb-py[api]") from None
 
 from orb.api.dependencies import (
-    get_machine_orchestrator,
+    get_machine_metrics_orchestrator,
     get_request_status_orchestrator,
     require_role,
 )
 from orb.application.services.orchestration.dtos import (
-    GetMachineInput,
+    GetMachineMetricsInput,
     GetRequestStatusInput,
 )
 from orb.infrastructure.error.decorators import handle_rest_exceptions
@@ -22,7 +22,7 @@ from orb.infrastructure.error.decorators import handle_rest_exceptions
 router = APIRouter(prefix="", tags=["Observability"])
 
 # Module-level dependency variables to avoid B008 warnings
-GET_MACHINE_ORCHESTRATOR = Depends(get_machine_orchestrator)
+GET_MACHINE_METRICS_ORCHESTRATOR = Depends(get_machine_metrics_orchestrator)
 GET_REQUEST_STATUS_ORCHESTRATOR = Depends(get_request_status_orchestrator)
 
 _VALID_RANGES = {"1h", "6h", "24h", "7d"}
@@ -43,58 +43,45 @@ _FAILURE_STATUSES = {
     operation_id="getMachineMetrics",
     summary="Get Machine Metrics",
     description=(
-        "Return time-series metrics for a machine. "
-        "Currently returns a stub structure with empty point arrays. "
-        "Real data will be sourced from CloudWatch once wired up."
+        "Return time-series metrics for a machine: CPU, network in/out and memory. "
+        "On AWS the data comes from CloudWatch (``source`` is ``cloudwatch``); memory "
+        "needs the CloudWatch agent on the instance. A series with no datapoints is "
+        "``available: false`` with a ``reason`` and is never filled with zeros. When "
+        "the machine's provider cannot supply metrics ``source`` is ``unavailable``."
     ),
 )
 @handle_rest_exceptions(endpoint="/api/v1/machines/{machine_id}/metrics", method="GET")
 async def get_machine_metrics(
     machine_id: str,
     range: str = Query("1h", description="Time range — one of: 1h, 6h, 24h, 7d"),
-    orchestrator=GET_MACHINE_ORCHESTRATOR,
+    orchestrator=GET_MACHINE_METRICS_ORCHESTRATOR,
     _user=Depends(require_role("viewer")),
 ) -> JSONResponse:
     """
     Return time-series metrics for a specific machine.
 
     The ``range`` parameter controls the window of data requested.
-    Valid values: ``1h``, ``6h``, ``24h``, ``7d``.
-
-    **Current implementation:** stub only — all ``points`` arrays are empty and
-    ``source`` is ``"stub"``.  Consumers should check ``source`` before charting.
-
-    Note:
-        The stub shape is intentional and stable; the ``source`` field will change
-        from ``"stub"`` to ``"cloudwatch"`` once real metrics are wired up.
+    Valid values: ``1h``, ``6h``, ``24h``, ``7d``; any other value is treated as ``1h``.
     """
-    # Normalise range; default to 1h for unrecognised values.
     if range not in _VALID_RANGES:
         range = "1h"
 
-    result = await orchestrator.execute(GetMachineInput(machine_id=machine_id))
-    if result.machine is None:
+    result = await orchestrator.execute(GetMachineMetricsInput(machine_id=machine_id, range=range))
+    if result.metrics is None:
         return JSONResponse(
             content={"detail": f"Machine {machine_id} not found"},
             status_code=404,
         )
 
-    # Future: replace empty-points stub with CloudWatch GetMetricStatistics calls.
-    # Approach: derive the time window from `range`, query each metric series
-    # (AWS/EC2 for cpu; custom namespace for memory/network), and map
-    # CW datapoints → {"ts": <ISO>, "value": <float>} sorted ascending by ts.
-    response: dict[str, Any] = {
-        "machine_id": machine_id,
-        "range": range,
-        "series": [
-            {"name": "cpu_percent", "unit": "%", "points": []},
-            {"name": "memory_percent", "unit": "%", "points": []},
-            {"name": "network_in_bytes", "unit": "bytes", "points": []},
-            {"name": "network_out_bytes", "unit": "bytes", "points": []},
-        ],
-        "source": "stub",
-    }
-    return JSONResponse(content=response)
+    metrics = result.metrics
+    return JSONResponse(
+        content={
+            "machine_id": metrics.machine_id,
+            "range": metrics.range,
+            "series": metrics.series,
+            "source": metrics.source,
+        }
+    )
 
 
 @router.get(
