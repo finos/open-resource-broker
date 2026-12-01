@@ -171,7 +171,7 @@ def _ec2(active: list[dict], target: int, fleet_type: str = "maintain") -> Magic
 
 
 def test_maintain_fleet_partial_terminate_gives_back_the_unaccepted_weight():
-    ec2 = _ec2(ACTIVE, target=0)  # the target as left by the reduction
+    ec2 = _ec2(ACTIVE, target=8)  # the mock reads 8 both before and after the reduction
     mgr = _make_ec2_release_manager(ec2_client_mock=ec2)
     cast(
         MagicMock, mgr._aws_ops.terminate_instances_with_fallback
@@ -184,7 +184,7 @@ def test_maintain_fleet_partial_terminate_gives_back_the_unaccepted_weight():
         c.kwargs["TargetCapacitySpecification"]["TotalTargetCapacity"]
         for c in ec2.modify_fleet.call_args_list
     ]
-    assert targets == [0, 4]  # reduced for both, then +4 for the unaccepted i-bbb
+    assert targets == [0, 12]  # reduced for both, then +4 for the unaccepted i-bbb on the 8 read
     ec2.delete_fleets.assert_not_called()
 
 
@@ -192,7 +192,7 @@ def test_spot_maintain_fleet_partial_terminate_gives_back_the_unaccepted_weight(
     ec2 = MagicMock()
     ec2.describe_spot_fleet_instances.return_value = {"ActiveInstances": ACTIVE}
     config = _spot_fleet_config(
-        "maintain", 0, [{"InstanceType": "c5.xlarge", "WeightedCapacity": 4}]
+        "maintain", 8, [{"InstanceType": "c5.xlarge", "WeightedCapacity": 4}]
     )
     ec2.describe_spot_fleet_requests.return_value = {
         "SpotFleetRequestConfigs": [{"SpotFleetRequestConfig": config}]
@@ -207,7 +207,7 @@ def test_spot_maintain_fleet_partial_terminate_gives_back_the_unaccepted_weight(
         mgr.release("sfr-m", ["i-aaa", "i-bbb"], details)
 
     targets = [c.kwargs["TargetCapacity"] for c in ec2.modify_spot_fleet_request.call_args_list]
-    assert targets[-1] == targets[0] + 4
+    assert targets == [0, 12]  # the mock reads 8 both times; +4 for the unaccepted i-bbb
 
 
 def test_failed_restore_raises_an_alert_and_still_raises_the_partial():
@@ -226,6 +226,24 @@ def test_failed_restore_raises_an_alert_and_still_raises_the_partial():
         for c in cast(MagicMock, mgr._logger).error.call_args_list
     ]
     assert "aws.fleet_capacity_restore_failed" in events
+
+
+def test_restore_gives_back_only_what_the_clamp_at_zero_subtracted():
+    # Target 2 is below the returned weight (8): the reduction subtracts 2, not 8.
+    ec2 = _ec2(ACTIVE, target=2)
+    mgr = _make_ec2_release_manager(ec2_client_mock=ec2)
+    cast(
+        MagicMock, mgr._aws_ops.terminate_instances_with_fallback
+    ).side_effect = PartialTerminateError(["i-aaa"], ["i-bbb"])
+
+    with pytest.raises(PartialTerminateError):
+        mgr.release("fleet-m", ["i-aaa", "i-bbb"], _fleet_details("maintain", 2, OVERRIDES))
+
+    targets = [
+        c.kwargs["TargetCapacitySpecification"]["TotalTargetCapacity"]
+        for c in ec2.modify_fleet.call_args_list
+    ]
+    assert targets == [0, 4]  # 2 (re-read) + min(4 unaccepted weight, 2 subtracted) = 4, not 6
 
 
 def test_doubled_drift_does_not_delete_a_maintain_fleet_with_other_members():
@@ -254,6 +272,26 @@ def _request_fleet_retry(listing: list[str], states: dict[str, str]) -> MagicMoc
 def test_request_fleet_retry_tears_down_when_the_accepted_ids_are_shutting_down():
     ec2 = _request_fleet_retry(["i-aaa", "i-bbb"], {"i-aaa": "shutting-down"})
     ec2.delete_fleets.assert_called_once()
+
+
+@pytest.mark.parametrize("listing", [[], ["i-zzz"]], ids=["empty", "names-no-returned-id"])
+def test_request_fleet_skipped_teardown_on_ambiguous_listing_is_alerted(listing):
+    ec2 = _request_fleet_retry(listing, {})
+    ec2.delete_fleets.assert_not_called()
+
+
+def test_ambiguous_listing_alert_names_the_fleet_and_the_returned_ids():
+    ec2 = _ec2([{"InstanceId": "i-zzz", "InstanceType": "c5.xlarge"}], 8, "request")
+    mgr = _make_ec2_release_manager(ec2_client_mock=ec2)
+    mgr.release("fleet-r", ["i-bbb"], _fleet_details("request", 8, OVERRIDES))
+
+    alerts = [
+        c
+        for c in cast(MagicMock, mgr._logger).warning.call_args_list
+        if c.kwargs.get("extra", {}).get("event") == "aws.fleet_teardown_skipped"
+    ]
+    assert len(alerts) == 1
+    assert "fleet-r" in alerts[0].args[1] and "i-bbb" in alerts[0].args[1]
 
 
 def test_request_fleet_retry_keeps_the_fleet_while_another_member_runs():
@@ -416,3 +454,48 @@ def _group(desired: int) -> dict:
         "HealthCheckType": "EC2",
         "CreatedTime": "2026-01-01T00:00:00Z",
     }
+
+
+# ---------------------------------------------------------------------------
+# Cancel paths: a partial terminate is an error result, not a silent success
+# ---------------------------------------------------------------------------
+
+
+def test_asg_cancel_reports_members_that_were_not_terminated():
+    handler = _handler("asg")
+    handler._describe_asg_groups = MagicMock(  # type: ignore[method-assign]
+        return_value=[{"Instances": [{"InstanceId": "i-1"}, {"InstanceId": "i-2"}]}]
+    )
+    handler._scale_asg_to_zero = MagicMock()  # type: ignore[method-assign]
+    handler._delete_asg = MagicMock()  # type: ignore[method-assign]
+    handler.aws_ops.terminate_instances_with_fallback = MagicMock(  # type: ignore[method-assign]
+        side_effect=PartialTerminateError(["i-1"], ["i-2"])
+    )
+
+    result = handler.cancel_resource("asg-1", "req-1")
+
+    assert result["status"] == "error"
+    assert "may still be running" in result["message"] and "i-2" in result["message"]
+
+
+def test_run_instances_cancel_reports_instances_that_were_not_terminated():
+    aws_client = Mock()
+    aws_ops = MagicMock()
+    aws_ops.terminate_instances_with_fallback.side_effect = PartialTerminateError(["i-1"], ["i-2"])
+    config_port = Mock()
+    config_port.get_resource_prefix.return_value = ""
+    handler = RunInstancesHandler(
+        aws_client=aws_client,
+        logger=Mock(),
+        aws_ops=aws_ops,
+        launch_template_manager=Mock(),
+        config_port=config_port,
+    )
+
+    with patch(
+        "orb.providers.aws.infrastructure.handlers.run_instances.handler.wait_until_visible"
+    ):
+        result = handler.cancel_resource_with_members("r-1", "req-1", ["i-1", "i-2"])
+
+    assert result["status"] == "error"
+    assert "may still be running" in result["message"] and "i-2" in result["message"]

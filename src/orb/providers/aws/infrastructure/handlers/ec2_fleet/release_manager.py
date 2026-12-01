@@ -235,6 +235,8 @@ class EC2FleetReleaseManager(BaseFleetReleaseManager):
         current_capacity = self._read_target_capacity(fleet_id, extra["current_capacity"])
         weighted = extra["weighted_capacity_to_return"]
         new_capacity = max(0, current_capacity - weighted)
+        # The clamp at 0 can subtract less than the weight; a restore gives back only this.
+        extra["capacity_reduced_by"] = current_capacity - new_capacity
 
         self._logger.info(
             "Reducing %s fleet %s capacity from %s to %s "
