@@ -63,6 +63,9 @@ class LeaseApi:
         self._name = lease_name
         self._timeout = timeout
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="orb-lease")
+        # The API server is reached directly: HTTPS_PROXY, NO_PROXY and ~/.netrc must not apply.
+        self._session = requests.Session()
+        self._session.trust_env = False
 
     async def get(self) -> Response:
         return await self._call("GET", f"{self._collection}/{self._name}", None, None)
@@ -75,6 +78,7 @@ class LeaseApi:
 
     def close(self) -> None:
         self._pool.shutdown(wait=False, cancel_futures=True)
+        self._session.close()
 
     async def _call(
         self, method: str, url: str, body: Optional[dict[str, Any]], timeout: Optional[float]
@@ -85,11 +89,12 @@ class LeaseApi:
         )
         return await asyncio.wait_for(future, limit)
 
-    @staticmethod
-    def _request(method: str, url: str, body: Optional[dict[str, Any]], limit: float) -> Response:
+    def _request(
+        self, method: str, url: str, body: Optional[dict[str, Any]], limit: float
+    ) -> Response:
         # Projected tokens rotate, so the token is read on every call.
         token = (SA_DIR / "token").read_text().strip()
-        response = requests.request(
+        response = self._session.request(
             method,
             url,
             json=body,

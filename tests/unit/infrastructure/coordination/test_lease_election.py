@@ -429,7 +429,7 @@ def _response(status: int = 200, data: Any = None) -> MagicMock:
 class TestLeaseApi:
     async def test_token_is_reread_and_ca_is_used_for_verification(self, sa_dir, monkeypatch):
         request = MagicMock(return_value=_response())
-        monkeypatch.setattr(lease_election.requests, "request", request)
+        monkeypatch.setattr(lease_election.requests.Session, "request", request)
         api = LeaseApi("ns", "orb-reconciler", 2.0)
         try:
             await api.get()
@@ -447,10 +447,27 @@ class TestLeaseApi:
         )
         assert second.args[0] == "PUT"
 
+    async def test_proxy_and_netrc_environment_is_ignored(self, sa_dir, monkeypatch):
+        monkeypatch.setenv("HTTPS_PROXY", "http://proxy.invalid:3128")
+        monkeypatch.setenv("https_proxy", "http://proxy.invalid:3128")
+        monkeypatch.setenv("NO_PROXY", "")
+        api = LeaseApi("ns", "n", 2.0)
+        try:
+            session = api._session
+            settings = session.merge_environment_settings(
+                "https://10.0.0.1:443/x", {}, None, None, None
+            )
+            assert session.trust_env is False
+            assert settings["proxies"] == {}
+        finally:
+            api.close()
+
     async def test_non_json_body_is_tolerated(self, sa_dir, monkeypatch):
         response = _response(502)
         response.json.side_effect = ValueError
-        monkeypatch.setattr(lease_election.requests, "request", MagicMock(return_value=response))
+        monkeypatch.setattr(
+            lease_election.requests.Session, "request", MagicMock(return_value=response)
+        )
         api = LeaseApi("ns", "n", 2.0)
         try:
             assert await api.get() == (502, {})
@@ -465,7 +482,9 @@ class TestLeaseApi:
         asyncio.get_running_loop().set_default_executor(default)
         blocker = asyncio.get_running_loop().run_in_executor(None, release.wait)
         monkeypatch.setattr(
-            lease_election.requests, "request", MagicMock(return_value=_response(200, {"a": 1}))
+            lease_election.requests.Session,
+            "request",
+            MagicMock(return_value=_response(200, {"a": 1})),
         )
         api = LeaseApi("ns", "n", 2.0)
         try:
@@ -479,7 +498,9 @@ class TestLeaseApi:
     async def test_a_hung_call_is_bounded_by_the_total_timeout(self, sa_dir, monkeypatch):
         release = threading.Event()
         monkeypatch.setattr(
-            lease_election.requests, "request", lambda *a, **k: release.wait() or _response()
+            lease_election.requests.Session,
+            "request",
+            lambda *a, **k: release.wait() or _response(),
         )
         api = LeaseApi("ns", "n", 0.05)
         try:

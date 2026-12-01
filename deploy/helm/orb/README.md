@@ -49,9 +49,9 @@ oci://ghcr.io/finos/charts/orb --version <version> --set image.tag=<version>`).
 | `auth.strategy` | `none` | `none` or `bearer_token` |
 | `auth.existingSecret` | `""` | Secret holding the JWT signing key (`bearer_token`) |
 | `rbac.create` | `true` | Create the Roles/RoleBindings the chart needs (k8s provider namespaces, Lease) |
+| `rbac.clusterScoped` | `false` | Also create ClusterRole/ClusterRoleBinding |
 | `leaderElection.enabled` | `false` | Run the request reconciler only on the Lease holder; mounts the ServiceAccount token. Does not allow `replicaCount` above 1 |
 | `leaderElection.leaseName` | `""` | Lease name; empty uses `<fullname>-reconciler` shortened to 63 characters |
-| `rbac.clusterScoped` | `false` | Also create ClusterRole/ClusterRoleBinding |
 
 ## Authentication
 
