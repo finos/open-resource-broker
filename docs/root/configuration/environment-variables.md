@@ -108,6 +108,12 @@ ORB_AWS_LAUNCH_TEMPLATE__ON_UPDATE_FAILURE=fail
 # Values: warn (default), fail
 # warn — logs a warning and provisioning continues; resources are created without orb: tags.
 ORB_AWS_TAGGING__ON_TAG_FAILURE=warn
+
+# Rank a template's subnets by EC2 spot placement score before one-shot spot launches.
+# Needs ec2:GetSpotPlacementScores and ec2:DescribeSubnets. On any failure ORB warns and
+# launches with the template's own subnets.
+# Values: false (default), true
+ORB_AWS_SPOT_PLACEMENT_SCORE_ENABLED=false
 ```
 
 ## HostFactory integration variables

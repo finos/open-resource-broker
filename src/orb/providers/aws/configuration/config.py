@@ -205,6 +205,11 @@ class AWSProviderConfig(BaseSettings, BaseProviderConfig):  # type: ignore[misc]
         default_factory=TaggingConfiguration  # type: ignore[call-arg]
     )
 
+    spot_placement_score_enabled: bool = Field(
+        False,
+        description="Rank a template's subnets by EC2 spot placement score before one-shot launches",
+    )
+
     # AWS-specific batch sizes configuration
     batch_sizes: AWSBatchSizesConfig = Field(
         default_factory=AWSBatchSizesConfig,  # type: ignore[call-arg]

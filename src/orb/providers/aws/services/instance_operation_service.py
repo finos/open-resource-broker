@@ -8,6 +8,7 @@ from orb.domain.base.ports import LoggingPort
 from orb.providers.aws.infrastructure.adapters.machine_adapter import AWSMachineAdapter
 from orb.providers.aws.infrastructure.handlers.shared.delete_outcome import emit_alert, region_of
 from orb.providers.aws.resilience.call_executor import AWSCallExecutor
+from orb.providers.aws.services.spot_placement_service import AWSSpotPlacementService
 from orb.providers.aws.utilities.terminate_instances import (
     recently_launched_ids,
     terminate_skipping_missing,
@@ -41,6 +42,7 @@ class AWSInstanceOperationService:
         self._provider_name = provider_name
         self._provider_type = provider_type
         self._executor = AWSCallExecutor.for_client(aws_client, "instance_operation", logger)
+        self._spot_placement = AWSSpotPlacementService(aws_client, logger)
 
     def _call(
         self,
@@ -119,6 +121,8 @@ class AWSInstanceOperationService:
                 aws_template = aws_template.model_copy(
                     update={"machine_types": {aws_template.machine_type: 1}}
                 )
+
+            aws_template = await self._spot_placement.rank_subnets(aws_template, count)
 
             # Create request object
             from orb.domain.request.aggregate import Request
