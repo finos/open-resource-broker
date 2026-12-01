@@ -132,6 +132,7 @@ def test_pooled_accepts_values_equal_to_the_pool() -> None:
         {"memory": "1Gi"},
         {"network_mode": "open"},
         {"node_selector": {"zone": "b"}},
+        {"image_pull_secret": "other"},
     ],
 )
 def test_pooled_refuses_a_different_shape(fields: dict[str, Any]) -> None:

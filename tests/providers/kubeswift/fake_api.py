@@ -27,6 +27,8 @@ class FakeCustomObjectsApi:
         # When True, delete only sets deletionTimestamp (the object lingers).
         self.slow_delete = False
         self.fail_list = False
+        # Sandbox name -> HTTP status its create fails with.
+        self.create_errors: dict[str, int] = {}
 
     def sandboxes(self) -> dict[str, dict[str, Any]]:
         return {n: o for (p, _ns, n), o in self.objects.items() if p == "swiftsandboxes"}
@@ -35,6 +37,10 @@ class FakeCustomObjectsApi:
         self, group: str, version: str, namespace: str, plural: str, body: dict[str, Any], **_: Any
     ) -> dict[str, Any]:
         name = body["metadata"]["name"]
+        if name in self.create_errors:
+            raise ApiException(status=self.create_errors[name], reason="refused")
+        if (plural, namespace, name) in self.objects:
+            raise ApiException(status=409, reason="AlreadyExists")
         obj = {**body, "metadata": {**body["metadata"], "namespace": namespace}}
         obj["metadata"].setdefault("creationTimestamp", "2030-01-01T00:00:00Z")
         self.objects[(plural, namespace, name)] = obj

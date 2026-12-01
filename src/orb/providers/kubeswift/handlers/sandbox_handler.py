@@ -13,6 +13,9 @@ an OCI image booted as a microVM, either cold or checked out of a pre-booted
 * return reads the sandboxes themselves (their launcher pods carry no ORB
   labels), so a return completes only once each sandbox is gone;
 * release deletes the named sandboxes (404 counts as deleted).
+
+Every API call is timed and its failures are classified and counted through the
+base handler's helpers, as in the Pod handler.
 """
 
 from __future__ import annotations
@@ -23,6 +26,7 @@ from typing import Any, Optional
 from orb.domain.base.provider_fulfilment import CheckHostsStatusResult
 from orb.domain.request.aggregate import Request
 from orb.domain.template.template_aggregate import Template
+from orb.providers.k8s.exceptions.k8s_exceptions import K8sConflictError, classify_api_exception
 from orb.providers.k8s.infrastructure.handlers.base_handler import K8sHandlerBase, PodReadResult
 from orb.providers.k8s.infrastructure.k8s_client import K8sClient
 from orb.providers.k8s.utilities.labels import instance_label_key
@@ -51,6 +55,14 @@ _MAX_CONCURRENT_CALLS = 50
 def _items(response: Any) -> list[dict[str, Any]]:
     items = response.get("items") if isinstance(response, dict) else None
     return [item for item in items or [] if isinstance(item, dict)]
+
+
+def _is_conflict(exc: BaseException) -> bool:
+    """Whether *exc* is (or wraps) a 409 from the API server."""
+    # getattr: the retry layer may wrap the API error as ``last_exception``.
+    cause = getattr(exc, "last_exception", None)
+    candidate = cause if isinstance(cause, BaseException) else exc
+    return isinstance(classify_api_exception(candidate), K8sConflictError)
 
 
 def list_sandbox_names(client: K8sClient, namespace: str, label_selector: str) -> list[str]:
@@ -98,40 +110,74 @@ class KubeSwiftSandboxHandler(K8sHandlerBase):
         return labels
 
     def _get_pool(self, namespace: str, name: str) -> dict[str, Any]:
+        operation = "get_swiftsandboxpool"
         try:
-            return self.with_retry(
-                self.client.custom_objects_api.get_namespaced_custom_object,
-                group=GROUP,
-                version=VERSION,
-                namespace=namespace,
-                plural=POOL_PLURAL,
-                name=name,
-                operation_name="get_swiftsandboxpool",
-            )
+            with self._timed_api_call(operation):
+                return self.with_retry(
+                    self.client.custom_objects_api.get_namespaced_custom_object,
+                    group=GROUP,
+                    version=VERSION,
+                    namespace=namespace,
+                    plural=POOL_PLURAL,
+                    name=name,
+                    operation_name=operation,
+                )
         except Exception as exc:
             if self.is_not_found(exc):
+                self._record_api_exception(exc, operation=operation)
                 raise KubeSwiftTemplateError(
                     f"SwiftSandboxPool {namespace}/{name} not found"
                 ) from exc
-            raise
+            raise self._classify_and_record_api_exception(exc, operation=operation) from exc
 
     def _create(
         self, namespace: str, name: str, labels: dict[str, str], spec: dict[str, Any]
     ) -> None:
-        self.with_retry(
-            self.client.custom_objects_api.create_namespaced_custom_object,
-            group=GROUP,
-            version=VERSION,
-            namespace=namespace,
-            plural=SANDBOX_PLURAL,
-            body={
-                "apiVersion": f"{GROUP}/{VERSION}",
-                "kind": SANDBOX_KIND,
-                "metadata": {"name": name, "namespace": namespace, "labels": labels},
-                "spec": spec,
-            },
-            operation_name="create_swiftsandbox",
-        )
+        """Create one sandbox; a 409 on a sandbox of the same request counts as created.
+
+        Names are deterministic, so a retry after a lost response finds its own
+        sandbox already there.  A 409 on a sandbox of another request (or one
+        that cannot be read) is a real conflict.
+        """
+        operation = "create_swiftsandbox"
+        try:
+            with self._timed_api_call(operation):
+                self.with_retry(
+                    self.client.custom_objects_api.create_namespaced_custom_object,
+                    group=GROUP,
+                    version=VERSION,
+                    namespace=namespace,
+                    plural=SANDBOX_PLURAL,
+                    body={
+                        "apiVersion": f"{GROUP}/{VERSION}",
+                        "kind": SANDBOX_KIND,
+                        "metadata": {"name": name, "namespace": namespace, "labels": labels},
+                        "spec": spec,
+                    },
+                    operation_name=operation,
+                )
+        except Exception as exc:
+            if _is_conflict(exc) and self._is_ours(namespace, name, labels):
+                self._logger.debug(
+                    "SwiftSandbox %s/%s already exists for this request; treating as created",
+                    namespace,
+                    name,
+                )
+                return
+            raise self._classify_and_record_api_exception(exc, operation=operation) from exc
+
+    def _is_ours(self, namespace: str, name: str, labels: dict[str, str]) -> bool:
+        """Whether the existing sandbox *name* carries this request's request-id label."""
+        key = f"{self._config.label_prefix}/request-id"
+        try:
+            existing = self.client.custom_objects_api.get_namespaced_custom_object(
+                group=GROUP, version=VERSION, namespace=namespace, plural=SANDBOX_PLURAL, name=name
+            )
+        except Exception as exc:
+            self._record_api_exception(exc, operation="get_swiftsandbox")
+            return False
+        found = ((existing or {}).get("metadata") or {}).get("labels") or {}
+        return bool(labels.get(key)) and found.get(key) == labels.get(key)
 
     async def acquire_hosts(self, request: Request, template: Template) -> dict[str, Any]:
         typed: KubeSwiftTemplate = as_kubeswift_template(template)
@@ -220,17 +266,21 @@ class KubeSwiftSandboxHandler(K8sHandlerBase):
         }
 
     def _list(self, namespace: str, label_selector: str) -> list[dict[str, Any]]:
-        return _items(
-            self.with_retry(
-                self.client.custom_objects_api.list_namespaced_custom_object,
-                group=GROUP,
-                version=VERSION,
-                namespace=namespace,
-                plural=SANDBOX_PLURAL,
-                label_selector=label_selector,
-                operation_name="list_swiftsandboxes",
-            )
-        )
+        operation = "list_swiftsandboxes"
+        try:
+            with self._timed_api_call(operation):
+                response = self.with_retry(
+                    self.client.custom_objects_api.list_namespaced_custom_object,
+                    group=GROUP,
+                    version=VERSION,
+                    namespace=namespace,
+                    plural=SANDBOX_PLURAL,
+                    label_selector=label_selector,
+                    operation_name=operation,
+                )
+        except Exception as exc:
+            raise self._classify_and_record_api_exception(exc, operation=operation) from exc
+        return _items(response)
 
     def check_hosts_status(self, request: Request) -> CheckHostsStatusResult:
         """List the request's sandboxes and summarise them into a fulfilment verdict."""
@@ -248,11 +298,14 @@ class KubeSwiftSandboxHandler(K8sHandlerBase):
         origin_request_id: Optional[str],
         names: list[str],
     ) -> PodReadResult:
-        """Read the returned sandboxes (not pods): one that still exists is not gone.
+        """Read the returned sandboxes (not pods): one that is still listed is not gone.
 
-        A sandbox being deleted reads ``shutting-down``.  Any failure to list
-        leaves every name unreadable so the caller retries rather than treating
-        the sandboxes as gone.
+        A listed sandbox reads ``shutting-down`` even when its own status maps to
+        ``terminated`` or ``unknown`` (a ``Completed`` sandbox, an unrecognised
+        ``status.phase``, a delete that failed), so the return completes
+        only once the sandbox has disappeared.  Any failure to list leaves every
+        name unreadable so the caller retries rather than treating the
+        sandboxes as gone.
         """
         prefix = self._config.label_prefix
         selector = (
@@ -268,30 +321,33 @@ class KubeSwiftSandboxHandler(K8sHandlerBase):
                 "list swiftsandboxes failed for return read in %s: %s", namespace, exc
             )
             return PodReadResult(instances=[], unreadable=wanted)
-        return PodReadResult(
-            instances=[
-                self.instance_dict(obj)
-                for obj in objects
-                if (obj.get("metadata") or {}).get("name") in wanted
-            ]
-        )
+        instances = []
+        for obj in objects:
+            if (obj.get("metadata") or {}).get("name") not in wanted:
+                continue
+            instance = self.instance_dict(obj)
+            if instance["status"] in ("terminated", "unknown"):
+                phase = (obj.get("status") or {}).get("phase") or "unset"
+                instance["status"] = "shutting-down"
+                instance["status_reason"] = f"SwiftSandbox still exists (phase {phase})"
+            instances.append(instance)
+        return PodReadResult(instances=instances)
 
     # ------------------------------------------------------------------
     # release
     # ------------------------------------------------------------------
 
     def _delete(self, namespace: str, name: str) -> None:
+        operation = "delete_swiftsandbox"
         try:
-            self.with_retry(
-                delete_sandbox,
-                self.client,
-                namespace,
-                name,
-                operation_name="delete_swiftsandbox",
-            )
+            with self._timed_api_call(operation):
+                self.with_retry(
+                    delete_sandbox, self.client, namespace, name, operation_name=operation
+                )
         except Exception as exc:
-            if not self.is_not_found(exc):
-                raise
+            if self.is_not_found(exc):
+                return
+            raise self._classify_and_record_api_exception(exc, operation=operation) from exc
 
     async def release_hosts(
         self, machine_ids: list[str], provider_data: dict[str, Any]

@@ -50,6 +50,8 @@ def _pooled(template: KubeSwiftTemplate, pool: dict[str, Any]) -> dict[str, Any]
         "memory": (template.memory, pool_spec.get("memory")),
         "network_mode": (template.network_mode, pool_mode),
         "node_selector": (template.node_selector, pool_spec.get("nodeSelector")),
+        # The slot pulled its image with the pool's secret; a checkout cannot change it.
+        "image_pull_secret": (template.image_pull_secret, pool_spec.get("imagePullSecret")),
     }
     for name, (wanted, actual) in checks.items():
         if wanted is not None and wanted != actual:

@@ -60,11 +60,12 @@ def _request(request_id: str = ACQUIRE_ID, count: int = 2, **extra: Any) -> Any:
     return SimpleNamespace(**values)
 
 
-def _return_request(names: list[str]) -> Any:
+def _return_request(names: list[str], **extra: Any) -> Any:
     return _request(
         request_id=RETURN_ID,
         request_type=SimpleNamespace(value="return"),
         provider_data={"pod_names": names, "request_id": ACQUIRE_ID, "namespace": "ns"},
+        **extra,
     )
 
 

@@ -53,7 +53,7 @@ and `--kubeswift-context`.
 | Field | `SwiftSandbox` spec | Notes |
 |---|---|---|
 | `machine_image` | `image` | Required. For a pooled machine, must equal the pool's image. |
-| `pool` | `poolRef` | Check out of this `SwiftSandboxPool`. Image, CPU, memory, network and node selector come from the pool; a template value that differs is refused. |
+| `pool` | `poolRef` | Check out of this `SwiftSandboxPool`. Image, CPU, memory, network, node selector and image pull secret come from the pool; a template value that differs is refused. |
 | `cpu`, `memory` | `cpu`, `memory` | Cold boot size (default one vCPU, `512Mi`). |
 | `network_mode` | `network.mode` | `restricted` (default), `open`, `none`, `proxied` or `brokered`. |
 | `command`, `args` | `command`, `args` | Lists of strings. |
@@ -61,7 +61,7 @@ and `--kubeswift-context`.
 | `working_dir` | `workingDir` | Absolute path. |
 | `security_context` | `securityContext` | `run_as_user`, `run_as_group`, `run_as_non_root`. |
 | `timeout`, `ttl` | `timeout`, `ttl` | Go durations, for example `"1h"`. |
-| `node_selector`, `image_pull_secret` | `nodeSelector`, `imagePullSecret` | Cold boot. |
+| `node_selector`, `image_pull_secret` | `nodeSelector`, `imagePullSecret` | Cold boot. A pooled machine uses the pool's; a different value is refused. |
 | `gpu_profile` or `gpu_resource_claim` | `gpuProfileRef` or `gpuResourceClaim` | A PCIe GPU for a cold boot. A pooled machine takes its GPU from the pool. |
 | `scratch_disk` | `scratchDisk` | `{"blank": {"size": "10Gi"}}` or `{"pvc_ref": "name"}`; cold boot only. |
 | `model` | `model` | `{"image_ref": "...", "mount_path": "/model"}`; cold boot only. |
@@ -87,8 +87,13 @@ A sandbox whose command exits is `Completed`, which ORB reports as
 running. `private_ip` is set only when the guest has a network-scope address;
 the default NAT address is private to the launcher pod and is never reported.
 
-Return deletes the named sandboxes and completes once they are gone. Cancel
-deletes a request's sandboxes.
+A sandbox still starting after `pod_timeout_seconds` is reported `failed` but
+is not deleted by the provider (the Kubernetes provider's
+`delete_timed_out_pods` does nothing here); it is deleted when the machine is
+returned.
+
+Return deletes the named sandboxes and completes once none of them is listed
+any more, whatever its phase. Cancel deletes a request's sandboxes.
 
 ## RBAC
 
@@ -97,8 +102,17 @@ The provider never reads pods. In each namespace it uses:
 ```yaml
 - apiGroups: ["sandbox.kubeswift.io"]
   resources: ["swiftsandboxes"]
-  verbs: ["get", "list", "watch", "create", "delete"]
+  verbs: ["get", "list", "create", "delete"]
 - apiGroups: ["sandbox.kubeswift.io"]
   resources: ["swiftsandboxpools"]
   verbs: ["get"]
 ```
+
+## Limitations
+
+There is no orphan cleanup yet. If a create reaches the cluster after ORB gave
+up on the request (a client timeout, a lost response), that sandbox stays until
+someone deletes it. Set `ttl` on the template so KubeSwift deletes a sandbox
+once it has finished, and `timeout` to bound how long one may run; with both, an
+orphaned sandbox is removed at most `timeout` + `ttl` after it started. Orphan
+cleanup is a condition for this provider leaving experimental.
