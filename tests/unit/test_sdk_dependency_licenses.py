@@ -5,12 +5,15 @@ carry for every runtime coordinate in the committed lockfiles, so the real
 lockfiles can be run through the gate without network access.
 """
 
+import http.client
+import io
 import json
 import re
 import sys
 import time
 import urllib.error
 import urllib.request
+from email.message import Message
 from pathlib import Path
 
 import pytest
@@ -156,7 +159,7 @@ class TestRealLockfiles:
         text = summary.read_text()
         assert "| javax.annotation:javax.annotation-api | 1.3.2 |" in text
         assert "CDDL-1.1 OR GPL-2.0-only WITH Classpath-exception-2.0" in text
-        assert "| org.slf4j:slf4j-api | 1.7.36 | MIT | yes |" in text
+        assert "| org.slf4j:slf4j-api | 1.7.36 | MIT | allowed |" in text
 
     def test_dual_licensed_and_bom_entries_resolve(self):
         java = dict(gate.parse_gradle_lockfile(JAVA_LOCK))
@@ -402,6 +405,316 @@ class TestRedirectsAndXml:
 
     def test_plain_pom_still_parses(self):
         assert gate.parse_xml(_pom_xml(["MIT"], None)).tag.endswith("project")
+
+
+def _http_error(code: int, retry_after: str | None = None) -> urllib.error.HTTPError:
+    headers = Message()
+    if retry_after is not None:
+        headers["Retry-After"] = retry_after
+    return urllib.error.HTTPError("https://repo1.maven.org/x", code, "err", headers, io.BytesIO())
+
+
+class _Script:
+    """Scripted `_OPENER.open`: each call pops an exception or a response."""
+
+    def __init__(self, *steps: object) -> None:
+        self.steps = list(steps)
+        self.calls = 0
+
+    def __call__(self, url: str, timeout: int) -> object:
+        self.calls += 1
+        step = self.steps.pop(0) if len(self.steps) > 1 else self.steps[0]
+        if isinstance(step, BaseException):
+            raise step
+        return step
+
+
+class _ReadFails(_FakeResponse):
+    def __init__(self, exc: BaseException) -> None:
+        super().__init__()
+        self._exc = exc
+
+    def read(self, _n: int = -1) -> bytes:
+        raise self._exc
+
+
+URL = "https://repo1.maven.org/maven2/a/b/1/b-1.pom"
+
+
+@pytest.fixture
+def sleeps(monkeypatch):
+    slept: list[float] = []
+    monkeypatch.setattr(gate.time, "sleep", slept.append)
+    return slept
+
+
+def _script(monkeypatch, *steps):
+    script = _Script(*steps)
+    monkeypatch.setattr(gate._OPENER, "open", script)
+    return script
+
+
+@pytest.mark.unit
+class TestFetchRetries:
+    @pytest.mark.parametrize(
+        "exc",
+        [
+            ConnectionResetError("reset"),
+            http.client.IncompleteRead(b"x"),
+            http.client.RemoteDisconnected("gone"),
+        ],
+    )
+    def test_failure_while_reading_the_body_is_retried(self, monkeypatch, sleeps, exc):
+        script = _script(monkeypatch, _ReadFails(exc), _FakeResponse())
+        assert gate.fetch_url(URL) == b"<project/>"
+        assert script.calls == 2
+
+    @pytest.mark.parametrize(
+        "exc",
+        [
+            _http_error(429),
+            _http_error(503),
+            _http_error(403),
+            _http_error(408),
+            urllib.error.URLError("dns"),
+            TimeoutError(),
+        ],
+    )
+    def test_persistent_transient_failure_is_a_fetch_error(self, monkeypatch, sleeps, exc):
+        script = _script(monkeypatch, exc)
+        with pytest.raises(gate.FetchError):
+            gate.fetch_url(URL)
+        assert script.calls == gate.FETCH_ATTEMPTS
+        assert len(sleeps) == gate.FETCH_ATTEMPTS - 1
+
+    def test_ssl_error_is_a_retried_fetch_error(self, monkeypatch, sleeps):
+        import ssl
+
+        script = _script(monkeypatch, ssl.SSLError("bad"))
+        with pytest.raises(gate.FetchError):
+            gate.fetch_url(URL)
+        assert script.calls == gate.FETCH_ATTEMPTS
+
+    @pytest.mark.parametrize("code", [400, 401, 404, 410])
+    def test_definitive_http_answers_are_not_retried(self, monkeypatch, sleeps, code):
+        script = _script(monkeypatch, _http_error(code))
+        with pytest.raises(urllib.error.HTTPError):
+            gate.fetch_url(URL)
+        assert script.calls == 1
+        assert sleeps == []
+
+    def test_retry_after_is_honoured_then_clamped(self, monkeypatch, sleeps):
+        _script(monkeypatch, _http_error(429, "7"), _http_error(429, "9999"), _FakeResponse())
+        gate.fetch_url(URL)
+        assert sleeps == [7, gate.MAX_BACKOFF]
+
+    def test_sleep_budget_stops_retrying(self, monkeypatch, sleeps):
+        script = _script(monkeypatch, _http_error(429, "30"))
+        with pytest.raises(gate.FetchError):
+            gate.fetch_url(URL)
+        assert sum(sleeps) <= gate.SLEEP_BUDGET
+        assert script.calls < gate.FETCH_ATTEMPTS
+
+    def test_deadline_is_checked_before_each_retry(self, monkeypatch, sleeps):
+        script = _script(monkeypatch, _http_error(503))
+        with pytest.raises(gate.FetchError):
+            gate.fetch_url(URL, deadline=time.monotonic() - 1)
+        assert script.calls == 1
+
+    def test_retried_http_error_is_closed(self, monkeypatch, sleeps):
+        first = _http_error(503)
+        closed = []
+        monkeypatch.setattr(first, "close", lambda: closed.append(True))
+        _script(monkeypatch, first, _FakeResponse())
+        gate.fetch_url(URL)
+        assert closed == [True]
+
+    def test_size_cap_is_not_retried(self, monkeypatch, sleeps):
+        script = _script(monkeypatch, _FakeResponse(b"x" * (gate.MAX_BYTES + 1)))
+        with pytest.raises(ValueError):
+            gate.fetch_url(URL)
+        assert script.calls == 1
+
+
+def _fetch_error(url: str) -> bytes:
+    raise gate.FetchError("boom")
+
+
+@pytest.mark.unit
+class TestFetchErrorOutcome:
+    def _lock(self, tmp_path, *coords):
+        lock = tmp_path / "gradle.lockfile"
+        lock.write_text("".join(f"{c}=runtimeClasspath\n" for c in coords))
+        return lock
+
+    def test_license_lookup_propagates_fetch_error(self):
+        with pytest.raises(gate.FetchError):
+            gate.maven_license("g:a", "1", _fetch_error)
+        with pytest.raises(gate.FetchError):
+            gate.nuget_license("P", "1", _fetch_error)
+
+    def test_unfetchable_parent_pom_is_a_fetch_error(self):
+        def fetch(url: str) -> bytes:
+            if url.endswith("a-1.pom"):
+                return _pom_xml([], "g:parent")
+            raise gate.FetchError("boom")
+
+        with pytest.raises(gate.FetchError):
+            gate.maven_license("g:a", "1", fetch)
+
+    def test_resolve_marks_the_row_with_a_status_not_a_license(self):
+        rows = gate.resolve(
+            "Java", [("g:a", "1")], lambda n, v: gate.maven_license(n, v, _fetch_error)
+        )
+        assert rows[0]["Status"] == "fetch-error"
+        assert rows[0]["License"] == ""
+
+    def test_fetch_error_alone_exits_3(self, tmp_path, capsys):
+        summary = tmp_path / "s.md"
+        code = gate.run({"Java": ("maven", self._lock(tmp_path, "x:lib:1"))}, _fetch_error, summary)
+        assert code == gate.EXIT_FETCH_ERROR == 3
+        assert "fetch error" in capsys.readouterr().err
+        text = summary.read_text()
+        assert "| x:lib | 1 | - | fetch error |" in text
+        assert "0 package(s) resolved, 0 violation(s), 1 fetch error(s)." in text
+
+    def test_violation_takes_precedence_over_fetch_error(self, tmp_path):
+        def fetch(url: str) -> bytes:
+            if "gpl-lib" in url:
+                return _pom_xml(["GPL-3.0-only"], None)
+            raise gate.FetchError("boom")
+
+        lock = self._lock(tmp_path, "x:gpl-lib:1", "x:other:1")
+        assert gate.run({"Java": ("maven", lock)}, fetch, None) == 1
+
+    def test_one_fetch_error_does_not_hide_an_allowed_package(self, tmp_path):
+        def fetch(url: str) -> bytes:
+            if "good" in url:
+                return _pom_xml(["MIT"], None)
+            raise gate.FetchError("boom")
+
+        lock = self._lock(tmp_path, "x:good:1", "x:bad:1")
+        assert gate.run({"Java": ("maven", lock)}, fetch, None) == 3
+
+    def test_pom_naming_its_license_fetch_error_is_a_violation(self, tmp_path):
+        summary = tmp_path / "s.md"
+
+        def fetch(url: str) -> bytes:
+            return _pom_xml(["FETCH-ERROR"], None)
+
+        lock = self._lock(tmp_path, "x:lib:1")
+        assert gate.run({"Java": ("maven", lock)}, fetch, summary) == 1
+        assert "| x:lib | 1 | FETCH-ERROR | not allowed |" in summary.read_text()
+
+    def test_shared_parent_is_fetched_once_and_failures_are_cached(self, tmp_path):
+        calls: list[str] = []
+
+        def fetch(url: str) -> bytes:
+            calls.append(url)
+            if url.endswith("parent-1.pom"):
+                return _pom_xml(["MIT"], None)
+            return _pom_xml([], "g:parent")
+
+        lock = self._lock(tmp_path, "g:a:1", "g:b:1")
+        assert gate.run({"Java": ("maven", lock)}, fetch, None) == 0
+        assert sum(u.endswith("parent-1.pom") for u in calls) == 1
+
+        calls.clear()
+
+        def failing(url: str) -> bytes:
+            calls.append(url)
+            raise gate.FetchError("boom")
+
+        guard = gate._FetchGuard(failing)
+        for _ in range(2):
+            with pytest.raises(gate.FetchError):
+                guard(URL)
+        assert len(calls) == 1
+
+
+@pytest.mark.unit
+class TestCircuitBreaker:
+    def _guard(self, behaviour):
+        calls: list[str] = []
+
+        def fetch(url: str) -> bytes:
+            calls.append(url)
+            return behaviour(url)
+
+        return gate._FetchGuard(fetch), calls
+
+    @staticmethod
+    def _url(host: str, n: int) -> str:
+        return f"https://{host}/p{n}"
+
+    def test_three_exhausted_urls_trip_the_host(self):
+        guard, calls = self._guard(_fetch_error)
+        for n in range(gate.BREAKER_THRESHOLD):
+            with pytest.raises(gate.FetchError):
+                guard(self._url("repo1.maven.org", n))
+        before = len(calls)
+        with pytest.raises(gate.FetchError):
+            guard(self._url("repo1.maven.org", 99))
+        assert len(calls) == before
+
+    def test_breaker_is_per_host(self):
+        guard, _ = self._guard(lambda u: _fetch_error(u) if "maven" in u else b"<p/>")
+        for n in range(gate.BREAKER_THRESHOLD):
+            with pytest.raises(gate.FetchError):
+                guard(self._url("repo1.maven.org", n))
+        assert guard(self._url("api.nuget.org", 1)) == b"<p/>"
+
+    def test_success_resets_the_count(self):
+        guard, calls = self._guard(lambda u: b"ok" if "ok" in u else _fetch_error(u))
+        for n in range(gate.BREAKER_THRESHOLD - 1):
+            with pytest.raises(gate.FetchError):
+                guard(self._url("repo1.maven.org", n))
+        guard("https://repo1.maven.org/ok")
+        for n in range(10, 10 + gate.BREAKER_THRESHOLD - 1):
+            before = len(calls)
+            with pytest.raises(gate.FetchError):
+                guard(self._url("repo1.maven.org", n))
+            assert len(calls) == before + 1
+
+    @pytest.mark.parametrize("marker", ["missing", "big"])
+    def test_definitive_answers_reset_the_count(self, marker):
+        def behaviour(url: str) -> bytes:
+            if marker == "missing" and url.endswith("/missing"):
+                raise _http_error(404)
+            if marker == "big" and url.endswith("/big"):
+                raise ValueError("too big")
+            return _fetch_error(url)
+
+        guard, calls = self._guard(behaviour)
+        for n in range(gate.BREAKER_THRESHOLD - 1):
+            with pytest.raises(gate.FetchError):
+                guard(self._url("repo1.maven.org", n))
+        with pytest.raises((urllib.error.HTTPError, ValueError)):
+            guard(f"https://repo1.maven.org/{marker}")
+        for n in range(20, 20 + gate.BREAKER_THRESHOLD - 1):
+            before = len(calls)
+            with pytest.raises(gate.FetchError):
+                guard(self._url("repo1.maven.org", n))
+            assert len(calls) == before + 1
+
+    def test_deadline_stops_all_fetching(self, monkeypatch):
+        guard, calls = self._guard(lambda u: b"ok")
+        monkeypatch.setattr(gate.time, "monotonic", lambda: guard._deadline + 1)
+        with pytest.raises(gate.FetchError):
+            guard(self._url("repo1.maven.org", 1))
+        assert calls == []
+
+    def test_guard_passes_its_deadline_to_fetch_url(self, monkeypatch):
+        seen = {}
+
+        def fake(url: str, deadline: float | None = None) -> bytes:
+            seen["deadline"] = deadline
+            return b"ok"
+
+        monkeypatch.setattr(gate, "fetch_url", fake)
+        guard = gate._FetchGuard(fake)
+        guard(URL)
+        assert seen["deadline"] == guard._deadline
 
 
 @pytest.mark.unit
