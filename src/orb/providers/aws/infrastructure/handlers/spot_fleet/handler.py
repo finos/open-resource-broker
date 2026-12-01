@@ -54,6 +54,7 @@ from orb.providers.aws.infrastructure.handlers.shared.fleet_fulfilment import (
     compute_capacity_based_fulfilment,
 )
 from orb.providers.aws.infrastructure.handlers.shared.fleet_grouping_mixin import FleetGroupingMixin
+from orb.providers.aws.infrastructure.handlers.shared.resource_id_tags import tag_after_launch
 from orb.providers.aws.infrastructure.handlers.spot_fleet.config_builder import (
     SpotFleetConfigBuilder,
 )
@@ -143,15 +144,18 @@ class SpotFleetHandler(AWSHandler, FleetGroupingMixin):
             )
 
             fleet_id = response["SpotFleetRequestId"]
-
-            instances = []
+            tag_failure = tag_after_launch(self, [fleet_id], fleet_id)
 
             return {
                 "success": True,
                 "resource_ids": [fleet_id],
                 "instance_ids": [],  # SpotFleet doesn't return instance IDs immediately
-                "instances": instances,
-                "provider_data": {"resource_type": "spot_fleet", "requires_async_polling": False},
+                "instances": [],
+                "provider_data": {
+                    "resource_type": "spot_fleet",
+                    "requires_async_polling": False,
+                    "tag_failure": tag_failure,
+                },
             }
         except Exception as e:
             self._logger.error("SpotFleet creation failed: %s", e)
@@ -228,15 +232,9 @@ class SpotFleetHandler(AWSHandler, FleetGroupingMixin):
         if not fleet_role:
             return aws_template
 
-        resolved: Optional[str] = None
-        if "ec2fleet.amazonaws.com/AWSServiceRoleForEC2Fleet" in fleet_role:
-            account_id = self.aws_client.sts_client.get_caller_identity()["Account"]
-            resolved = (
-                f"arn:aws:iam::{account_id}:role/aws-service-role/"
-                f"spotfleet.amazonaws.com/AWSServiceRoleForEC2SpotFleet"
-            )
-            self._logger.info("Converted EC2Fleet role to SpotFleet role: %s", resolved)
-        elif fleet_role in (
+        resolved = fleet_role
+        converted = "ec2fleet.amazonaws.com/AWSServiceRoleForEC2Fleet" in fleet_role
+        if converted or fleet_role in (
             "AWSServiceRoleForEC2SpotFleet",
             "AmazonEC2SpotFleetTaggingRole",
         ):
@@ -245,8 +243,8 @@ class SpotFleetHandler(AWSHandler, FleetGroupingMixin):
                 f"arn:aws:iam::{account_id}:role/aws-service-role/"
                 f"spotfleet.amazonaws.com/AWSServiceRoleForEC2SpotFleet"
             )
-        else:
-            resolved = fleet_role
+            if converted:
+                self._logger.info("Converted EC2Fleet role to SpotFleet role: %s", resolved)
 
         if resolved != aws_template.fleet_role:
             aws_template = aws_template.model_copy(update={"fleet_role": resolved})

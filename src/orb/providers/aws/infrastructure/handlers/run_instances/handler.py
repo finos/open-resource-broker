@@ -63,6 +63,7 @@ from orb.providers.aws.infrastructure.handlers.shared.instance_lifecycle import 
     is_launch_failure,
     is_unknown_ending,
 )
+from orb.providers.aws.infrastructure.handlers.shared.resource_id_tags import tag_after_launch
 from orb.providers.aws.infrastructure.launch_template.manager import (
     AWSLaunchTemplateManager,
     LTNetworkingState,
@@ -143,6 +144,8 @@ class RunInstancesHandler(AWSHandler, BaseContextMixin):
             instance_ids = self._extract_instance_ids(
                 response, lambda r: [i["InstanceId"] for i in r.get("Instances", [])]
             )
+            spot_ids = [i.get("SpotInstanceRequestId") for i in response.get("Instances", [])]
+            tag_failure = tag_after_launch(self, [*instance_ids, *spot_ids], resource_id)
 
             # Create instances using existing machine adapter
             instances = []
@@ -168,6 +171,7 @@ class RunInstancesHandler(AWSHandler, BaseContextMixin):
                 # next status read syncs the machines and settles it once
                 # they are running.
                 "requires_async_polling": True,
+                "tag_failure": tag_failure,
             }
             if response.get(_CAPACITY_FALLBACK_KEY):
                 provider_data["capacity_fallback"] = response[_CAPACITY_FALLBACK_KEY]
@@ -331,21 +335,17 @@ class RunInstancesHandler(AWSHandler, BaseContextMixin):
 
     def _prepare_template_context(self, template: AWSTemplate, request: Request) -> dict[str, Any]:
         """Prepare context with all computed values for template rendering."""
-
         # Start with base context
         context = self._prepare_base_context(
             template,
             str(request.request_id),
             request.requested_count,
         )
-
         # Add standard flags
         context.update(self._prepare_standard_flags(template))
-
         # Add standard tags
         tag_context = self._prepare_standard_tags(template, str(request.request_id))
         context.update(tag_context)
-
         # Add RunInstances-specific context
         context.update(self._prepare_runinstances_specific_context(template, request))
 

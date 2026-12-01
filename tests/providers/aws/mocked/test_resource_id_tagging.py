@@ -1,0 +1,301 @@
+"""Fleets, spot requests and RunInstances instances carry ``orb:resource-id``."""
+
+from __future__ import annotations
+
+from typing import Any, cast
+from unittest.mock import MagicMock, patch
+
+import boto3
+import pytest
+from botocore.exceptions import ClientError
+
+from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
+from tests.providers.aws.mocked.conftest import (
+    REGION,
+    _make_config_port,
+    _make_logger,
+    _make_moto_aws_client,
+    make_run_instances_handler,
+)
+from tests.providers.aws.mocked.test_cli_onmoto import _make_patched_initialize, _run_orb_cli
+from tests.providers.aws.mocked.test_ec2fleet_price_types import (
+    _ec2_fleet_template,
+    _make_handler as _make_ec2_fleet_handler,
+    _make_request,
+)
+from tests.providers.aws.mocked.test_run_instances_gaps import _run_instances_template
+from tests.providers.aws.mocked.test_spot_fleet_gaps import (
+    _base_template,
+    _make_spot_fleet_handler,
+)
+from tests.shared.response_helpers import extract_request_id
+
+pytestmark = pytest.mark.moto
+
+TAG_KEY = "orb:resource-id"
+
+
+def _tag_values(resource_id: str) -> dict[str, str]:
+    tags = boto3.client("ec2", region_name=REGION).describe_tags(
+        Filters=[{"Name": "resource-id", "Values": [resource_id]}]
+    )["Tags"]
+    return {t["Key"]: t["Value"] for t in tags}
+
+
+def _deny_instance_tagging(real: Any) -> Any:
+    def create_tags(**kwargs: Any) -> Any:
+        if any(r.startswith(("i-", "sir-")) for r in kwargs["Resources"]):
+            raise ClientError(
+                {"Error": {"Code": "UnauthorizedOperation", "Message": "denied"}}, "CreateTags"
+            )
+        return real(**kwargs)
+
+    return create_tags
+
+
+@pytest.fixture
+def run_instances_handler(moto_aws):
+    return make_run_instances_handler(_make_moto_aws_client(), _make_logger(), _make_config_port())
+
+
+def test_ec2_fleet_is_tagged_with_its_own_id(moto_vpc_resources):
+    handler = _make_ec2_fleet_handler(moto_vpc_resources)
+    template = _ec2_fleet_template(
+        moto_vpc_resources["subnet_ids"][:1], moto_vpc_resources["sg_id"], fleet_type="maintain"
+    )
+
+    result = handler.acquire_hosts(_make_request(), template)
+
+    fleet_id = result["resource_ids"][0]
+    assert _tag_values(fleet_id)[TAG_KEY] == fleet_id
+    assert result["provider_data"]["tag_failure"] is None
+
+
+def test_spot_fleet_request_is_tagged_with_its_own_id(moto_vpc_resources):
+    handler = _make_spot_fleet_handler(_make_moto_aws_client(), _make_logger(), _make_config_port())
+    template = _base_template(moto_vpc_resources["subnet_ids"][0], moto_vpc_resources["sg_id"])
+
+    result = handler.acquire_hosts(_make_request(), template)
+
+    fleet_id = result["resource_ids"][0]
+    assert _tag_values(fleet_id)[TAG_KEY] == fleet_id
+    assert result["provider_data"]["tag_failure"] is None
+
+
+@pytest.mark.parametrize("price_type", ["ondemand", "spot"])
+def test_run_instances_are_tagged_with_the_reservation_id(
+    run_instances_handler, moto_vpc_resources, price_type
+):
+    template = _run_instances_template(
+        moto_vpc_resources["subnet_ids"][0], moto_vpc_resources["sg_id"], price_type=price_type
+    )
+
+    result = run_instances_handler.acquire_hosts(_make_request(), template)
+
+    reservation_id = result["resource_ids"][0]
+    assert result["instance_ids"]
+    for instance_id in result["instance_ids"]:
+        assert _tag_values(instance_id)[TAG_KEY] == reservation_id
+    assert result["provider_data"]["tag_failure"] is None
+
+
+@pytest.mark.parametrize("mode", ["warn", "fail"])
+def test_tagging_failure_keeps_the_launch_and_is_recorded(
+    run_instances_handler, moto_vpc_resources, mode
+):
+    handler = run_instances_handler
+    cast(
+        MagicMock, handler.config_port
+    ).get_provider_config.return_value.tagging.on_tag_failure = mode
+    template = _run_instances_template(
+        moto_vpc_resources["subnet_ids"][0], moto_vpc_resources["sg_id"]
+    )
+    ec2 = handler.aws_client.ec2_client
+
+    with patch.object(ec2, "create_tags", side_effect=_deny_instance_tagging(ec2.create_tags)):
+        result = handler.acquire_hosts(_make_request(), template)
+
+    assert result["success"] is True
+    assert result["instance_ids"]
+    assert result["resource_ids"][0].startswith("r-")
+    assert result["provider_data"]["tag_failure"] == {
+        "resource_ids": result["instance_ids"],
+        "error": "UnauthorizedOperation",
+    }
+
+
+def test_request_is_persisted_with_its_ids_when_tagging_fails(orb_config_dir, moto_aws):
+    from orb.bootstrap import Application
+
+    aws_client = _make_moto_aws_client()
+    initialize = _make_patched_initialize(aws_client, _make_logger())
+    ec2 = aws_client.ec2_client
+
+    def run(args: list[str]) -> dict:
+        with patch.object(Application, "initialize", initialize):
+            return _run_orb_cli(args)
+
+    with patch.object(ec2, "create_tags", side_effect=_deny_instance_tagging(ec2.create_tags)):
+        created = run(
+            ["machines", "request", "--template", "RunInstances-OnDemand", "--count", "1"]
+        )
+    request_id = extract_request_id(created)
+    assert request_id
+
+    status = run(["requests", "status", request_id])["requests"][0]
+    assert status["status"] == "complete"
+    assert status["machines"]
+    assert all(m["result"] == "succeed" for m in status["machines"])
+
+
+def _spy_tags(ec2: Any) -> Any:
+    return patch.object(ec2, "create_tags", wraps=ec2.create_tags)
+
+
+def _tagged(spy: Any) -> list[list[str]]:
+    return [call.kwargs["Resources"] for call in spy.call_args_list]
+
+
+def test_run_instances_spot_requests_are_tagged_with_the_reservation_id(
+    run_instances_handler, moto_vpc_resources
+):
+    template = _run_instances_template(
+        moto_vpc_resources["subnet_ids"][0], moto_vpc_resources["sg_id"], price_type="spot"
+    )
+    ec2 = run_instances_handler.aws_client.ec2_client
+    response = {
+        "ReservationId": "r-0123",
+        "Instances": [
+            {"InstanceId": "i-1", "SpotInstanceRequestId": "sir-1"},
+            {"InstanceId": "i-2", "SpotInstanceRequestId": "sir-2"},
+        ],
+    }
+
+    with patch.object(ec2, "run_instances", return_value=response), _spy_tags(ec2) as spy:
+        result = run_instances_handler.acquire_hosts(_make_request(), template)
+
+    assert result["success"] is True
+    assert _tagged(spy)[-1:] == [["i-1", "i-2", "sir-1", "sir-2"]]
+    assert spy.call_args.kwargs["Tags"] == [{"Key": TAG_KEY, "Value": "r-0123"}]
+
+
+def _instant_fleet_template(moto_vpc_resources: dict) -> AWSTemplate:
+    return _ec2_fleet_template(
+        moto_vpc_resources["subnet_ids"][:1], moto_vpc_resources["sg_id"], fleet_type="instant"
+    )
+
+
+def test_instant_fleet_instances_are_tagged_with_the_fleet_id(moto_vpc_resources):
+    handler = _make_ec2_fleet_handler(moto_vpc_resources)
+    ec2 = handler.aws_client.ec2_client
+    response = {"FleetId": "fleet-0123", "Instances": [{"InstanceIds": ["i-1", "i-2"]}]}
+
+    with patch.object(ec2, "create_fleet", return_value=response), _spy_tags(ec2) as spy:
+        result = handler.acquire_hosts(_make_request(), _instant_fleet_template(moto_vpc_resources))
+
+    assert result["success"] is True
+    assert _tagged(spy)[-1:] == [["fleet-0123", "i-1", "i-2"]]
+    assert spy.call_args.kwargs["Tags"] == [{"Key": TAG_KEY, "Value": "fleet-0123"}]
+
+
+def test_partially_failed_instant_fleet_still_tags_its_instances(moto_vpc_resources):
+    handler = _make_ec2_fleet_handler(moto_vpc_resources)
+    ec2 = handler.aws_client.ec2_client
+    response = {
+        "FleetId": "fleet-0123",
+        "Instances": [{"InstanceIds": ["i-1"]}],
+        "Errors": [{"ErrorCode": "InsufficientInstanceCapacity", "ErrorMessage": "none left"}],
+    }
+
+    with patch.object(ec2, "create_fleet", return_value=response), _spy_tags(ec2) as spy:
+        result = handler.acquire_hosts(_make_request(), _instant_fleet_template(moto_vpc_resources))
+
+    assert result["success"] is True
+    assert _tagged(spy)[-1:] == [["fleet-0123", "i-1"]]
+
+
+@pytest.mark.parametrize("mode", ["warn", "fail"])
+def test_failed_instant_fleet_is_tagged_and_keeps_its_own_error(moto_vpc_resources, mode):
+    handler = _make_ec2_fleet_handler(moto_vpc_resources)
+    cast(
+        MagicMock, handler.config_port
+    ).get_provider_config.return_value.tagging.on_tag_failure = mode
+    ec2 = handler.aws_client.ec2_client
+    response = {
+        "FleetId": "fleet-0123",
+        "Instances": [],
+        "Errors": [{"ErrorCode": "InsufficientInstanceCapacity", "ErrorMessage": "none left"}],
+    }
+    denied = ClientError({"Error": {"Code": "AccessDenied", "Message": "no"}}, "CreateTags")
+
+    with (
+        patch.object(ec2, "create_fleet", return_value=response),
+        patch.object(ec2, "create_tags", side_effect=denied) as create_tags,
+    ):
+        result = handler.acquire_hosts(_make_request(), _instant_fleet_template(moto_vpc_resources))
+
+    assert create_tags.call_count == 1
+    assert result["success"] is False
+    assert "InsufficientInstanceCapacity" in result["error_message"]
+    assert "AccessDenied" not in result["error_message"]
+
+
+def test_instant_fleet_tag_failure_is_recorded_with_the_fleet_ids(moto_vpc_resources):
+    handler = _make_ec2_fleet_handler(moto_vpc_resources)
+    ec2 = handler.aws_client.ec2_client
+    response = {"FleetId": "fleet-0123", "Instances": [{"InstanceIds": ["i-1"]}]}
+    denied = ClientError({"Error": {"Code": "AccessDenied", "Message": "no"}}, "CreateTags")
+
+    with (
+        patch.object(ec2, "create_fleet", return_value=response),
+        patch.object(ec2, "create_tags", side_effect=denied),
+    ):
+        result = handler.acquire_hosts(_make_request(), _instant_fleet_template(moto_vpc_resources))
+
+    assert result["success"] is True
+    assert result["resource_ids"] == ["fleet-0123"]
+    assert result["provider_data"]["tag_failure"] == {
+        "resource_ids": ["fleet-0123", "i-1"],
+        "error": "AccessDenied",
+    }
+
+
+def test_maintain_fleet_tags_only_the_fleet(moto_vpc_resources):
+    handler = _make_ec2_fleet_handler(moto_vpc_resources)
+    ec2 = handler.aws_client.ec2_client
+    template = _ec2_fleet_template(
+        moto_vpc_resources["subnet_ids"][:1], moto_vpc_resources["sg_id"], fleet_type="maintain"
+    )
+
+    with _spy_tags(ec2) as spy:
+        result = handler.acquire_hosts(_make_request(), template)
+
+    assert _tagged(spy)[-1:] == [result["resource_ids"]]
+
+
+def test_status_checks_never_tag(moto_vpc_resources):
+    handler = _make_ec2_fleet_handler(moto_vpc_resources)
+    ec2 = handler.aws_client.ec2_client
+    template = _ec2_fleet_template(
+        moto_vpc_resources["subnet_ids"][:1], moto_vpc_resources["sg_id"], fleet_type="maintain"
+    )
+    request = _make_request(
+        resource_ids=handler.acquire_hosts(_make_request(), template)["resource_ids"]
+    )
+
+    with patch.object(ec2, "create_tags") as create_tags:
+        handler.check_hosts_status(request)
+
+    create_tags.assert_not_called()
+
+
+def test_spot_fleet_status_checks_never_tag(moto_vpc_resources):
+    handler = _make_spot_fleet_handler(_make_moto_aws_client(), _make_logger(), _make_config_port())
+    template = _base_template(moto_vpc_resources["subnet_ids"][0], moto_vpc_resources["sg_id"])
+    fleet_ids = handler.acquire_hosts(_make_request(), template)["resource_ids"]
+    ec2 = handler.aws_client.ec2_client
+
+    with patch.object(ec2, "create_tags") as create_tags:
+        handler.check_hosts_status(_make_request(resource_ids=fleet_ids))
+
+    create_tags.assert_not_called()
