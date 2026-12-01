@@ -212,6 +212,20 @@ class SpotFleetReleaseManager(BaseFleetReleaseManager):
             observed = None
         self._warn_if_target_changed(fleet_id, new_target_capacity, observed)
 
+    def _raise_target_capacity(self, fleet_id: str, weight: int, extra: dict[str, Any]) -> None:
+        target, on_demand = self._read_target_capacities(
+            fleet_id, extra["target_capacity"], extra["on_demand_capacity"]
+        )
+        self._retry(
+            self._aws_client.ec2_client.modify_spot_fleet_request,
+            operation_type="critical",
+            operation_name="modify_spot_fleet_request",
+            SpotFleetRequestId=fleet_id,
+            TargetCapacity=target + weight,
+            OnDemandTargetCapacity=min(on_demand, target + weight),
+            ExcessCapacityTerminationPolicy="noTermination",
+        )
+
     def _read_target_capacities(
         self, fleet_id: str, fallback_target: int, fallback_on_demand: int
     ) -> tuple[int, int]:

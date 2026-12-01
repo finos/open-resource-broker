@@ -60,6 +60,7 @@ from orb.providers.aws.infrastructure.handlers.shared.delete_outcome import (
 from orb.providers.aws.infrastructure.handlers.shared.fleet_grouping_mixin import FleetGroupingMixin
 from orb.providers.aws.infrastructure.launch_template.manager import AWSLaunchTemplateManager
 from orb.providers.aws.utilities.aws_operations import AWSOperations
+from orb.providers.aws.utilities.partial_terminate import GroupOutcomes, PartialTerminateError
 
 
 @injectable
@@ -411,22 +412,20 @@ class ASGHandler(AWSHandler, FleetGroupingMixin):
                 self._logger.info(f"Grouped instances by ASG using AWS API: {asg_instance_groups}")
 
             # Process each ASG group separately
-            for asg_name, asg_data in asg_instance_groups.items():
-                if asg_name is not None:
-                    # Handle ASG instances using dedicated method (primary case)
-                    self._release_hosts_for_single_asg(
-                        asg_name, asg_data["instance_ids"], asg_data["asg_details"]
-                    )
-                else:
-                    # Handle non-ASG instances (fallback case)
-                    instance_ids = asg_data["instance_ids"]
-                    if instance_ids:
-                        self._logger.info(f"Terminating {len(instance_ids)} non-ASG instances")
-                        self.aws_ops.terminate_instances_with_fallback(
-                            instance_ids, self._request_adapter, "non-ASG instances"
-                        )
-                        self._logger.info("Terminated non-ASG instances: %s", instance_ids)
+            outcomes = GroupOutcomes()
+            outcomes.release_groups(
+                asg_instance_groups,
+                lambda name, d: self._release_hosts_for_single_asg(
+                    name, d["instance_ids"], d["asg_details"]
+                ),
+                lambda ids: self.aws_ops.terminate_instances_with_fallback(
+                    ids, self._request_adapter, "non-ASG instances"
+                ),
+            )
+            outcomes.finish(machine_ids)
 
+        except PartialTerminateError:
+            raise
         except Exception as e:
             self._logger.error("Failed to release ASG hosts: %s", str(e))
             raise AWSInfrastructureError(f"Failed to release ASG hosts: {e!s}")

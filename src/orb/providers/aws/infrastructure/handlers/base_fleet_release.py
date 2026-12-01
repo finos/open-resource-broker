@@ -51,7 +51,13 @@ from orb.providers.aws.infrastructure.handlers.shared.delete_outcome import (
     region_of,
     unwrap_aws_error,
 )
+from orb.providers.aws.infrastructure.handlers.shared.fleet_partial_terminate import (
+    empty_fleet_fallback,
+    restore_capacity,
+    terminate_members,
+)
 from orb.providers.aws.utilities.aws_operations import AWSOperations
+from orb.providers.aws.utilities.partial_terminate import PartialTerminateError
 
 
 class BaseFleetReleaseManager(ABC):
@@ -188,7 +194,11 @@ class BaseFleetReleaseManager(ABC):
                 if decision.requires_capacity_reduction:
                     self._reduce_capacity(fleet_id, capacity_input, extra, decision)
 
-                self._terminate_instances(fleet_id, instance_ids)
+                try:
+                    self._terminate_instances(fleet_id, instance_ids)
+                except PartialTerminateError as partial:
+                    restore_capacity(self, decision, fleet_id, fleet_details, partial, extra)
+                    raise
                 self._logger.info(
                     "Terminated %s %s instances: %s", fleet_label, fleet_id, instance_ids
                 )
@@ -275,7 +285,7 @@ class BaseFleetReleaseManager(ABC):
                     "and they could not be listed; they may still be running"
                 )
             if member_ids:
-                self._terminate_instances(fleet_id, member_ids)
+                terminate_members(self, fleet_id, member_ids, fleet_label)
                 self._logger.info(
                     "Terminated instances of %s %s left running: %s",
                     fleet_label,
@@ -348,21 +358,10 @@ class BaseFleetReleaseManager(ABC):
                     fleet_label,
                     fleet_id,
                 )
-        elif (
-            not should_teardown
-            and decision.has_fleet_record
-            and decision.requires_capacity_reduction
-        ):
-            # Maintain-type weighted-capacity fallback.
-            should_teardown = self._fleet_has_no_remaining_instances(fleet_id, set(instance_ids))
-            if should_teardown:
-                self._logger.info(
-                    "%s %s has no remaining active instances (weighted-capacity case); "
-                    "treating as full return",
-                    fleet_label,
-                    fleet_id,
-                )
-                self._zero_capacity_before_teardown(fleet_id)
+        elif not should_teardown and decision.has_fleet_record:
+            should_teardown = empty_fleet_fallback(
+                self, fleet_id, set(instance_ids), decision, fleet_label
+            )
 
         return should_teardown
 
