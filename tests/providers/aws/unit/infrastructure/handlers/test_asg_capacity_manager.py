@@ -324,7 +324,7 @@ def test_release_instances_logs_skipped_subset_and_terminates_rest():
     manager.release_instances("asg-1", ["i-1", "i-2"], {"DesiredCapacity": 2, "MinSize": 1})
 
     aws_client.autoscaling_client.terminate_instance_in_auto_scaling_group.assert_called_once_with(
-        InstanceId="i-1", ShouldDecrementDesiredCapacity=True
+        InstanceId="i-1", ShouldDecrementDesiredCapacity=True, preserve_client_error=True
     )
 
 

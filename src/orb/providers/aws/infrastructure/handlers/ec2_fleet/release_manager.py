@@ -265,6 +265,17 @@ class EC2FleetReleaseManager(BaseFleetReleaseManager):
             observed = None
         self._warn_if_target_changed(fleet_id, new_capacity, observed)
 
+    def _raise_target_capacity(self, fleet_id: str, weight: int, extra: dict[str, Any]) -> None:
+        current = self._read_target_capacity(fleet_id, extra["current_capacity"])
+        self._retry(
+            self._aws_client.ec2_client.modify_fleet,
+            operation_type="critical",
+            operation_name="modify_fleet",
+            FleetId=fleet_id,
+            TargetCapacitySpecification={"TotalTargetCapacity": current + weight},
+            ExcessCapacityTerminationPolicy="no-termination",
+        )
+
     def _describe_target_capacity(self, fleet_id: str) -> int:
         fleets = self._retry(
             self._aws_client.ec2_client.describe_fleets,

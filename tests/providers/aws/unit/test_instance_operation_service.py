@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from orb.providers.aws.services.instance_operation_service import AWSInstanceOperationService
+from orb.providers.aws.utilities.partial_terminate import PartialTerminateError
 from orb.providers.base.strategy.provider_strategy import ProviderOperation, ProviderOperationType
 
 pytestmark = pytest.mark.unit
@@ -132,6 +133,51 @@ class TestTerminateInstances:
         assert result.success
         assert result.data == {"success": True, "terminated_count": 2}
         assert result.metadata == {"method": "direct_client"}
+
+    def test_adapter_partial_maps_to_partial_result_without_direct_fallback(self):
+        svc = _make_service()
+        svc._provisioning_adapter.release_resources.side_effect = PartialTerminateError(
+            ["i-1"], ["i-2"]
+        )
+        result = svc.terminate_instances(
+            _op(
+                ProviderOperationType.TERMINATE_INSTANCES,
+                {"instance_ids": ["i-1", "i-2"], "provider_api": "RunInstances"},
+            )
+        )
+        assert not result.success
+        assert result.error_code == "TERMINATE_INSTANCES_PARTIAL"
+        assert result.metadata["method"] == "provisioning_adapter"
+        assert result.metadata["provider_data"] == {
+            "successful_instance_ids": ["i-1"],
+            "failed_instance_ids": ["i-2"],
+        }
+        svc._aws_client.ec2_client.terminate_instances.assert_not_called()
+
+    def test_adapter_partial_with_nothing_accepted_lists_the_full_request(self):
+        svc = _make_service()
+        svc._provisioning_adapter.release_resources.side_effect = PartialTerminateError(
+            [], ["i-1", "i-2"]
+        )
+        result = svc.terminate_instances(
+            _op(
+                ProviderOperationType.TERMINATE_INSTANCES,
+                {"instance_ids": ["i-1", "i-2"], "provider_api": "EC2Fleet"},
+            )
+        )
+        assert result.error_code == "TERMINATE_INSTANCES_PARTIAL"
+        assert result.metadata["provider_data"] == {
+            "successful_instance_ids": [],
+            "failed_instance_ids": ["i-1", "i-2"],
+        }
+
+    def test_adapter_success_counts_duplicate_ids_once(self):
+        svc = _make_service()
+        svc._provisioning_adapter.release_resources.return_value = None
+        result = svc.terminate_instances(
+            _op(ProviderOperationType.TERMINATE_INSTANCES, {"instance_ids": ["i-1", "i-1"]})
+        )
+        assert result.data["terminated_count"] == 1
 
     def test_returns_error_on_unexpected_exception(self):
         svc = _make_service()

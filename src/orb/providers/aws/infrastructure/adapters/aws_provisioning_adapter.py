@@ -24,6 +24,7 @@ from orb.providers.aws.exceptions.aws_exceptions import (
 )
 from orb.providers.aws.infrastructure.aws_client import AWSClient
 from orb.providers.aws.infrastructure.handlers.base_handler import AWSHandler
+from orb.providers.aws.utilities.partial_terminate import PartialTerminateError
 
 # Note: AWSProviderStrategy is intentionally not imported here (not even under
 # TYPE_CHECKING) to avoid circular dependency issues during DI resolution.
@@ -250,6 +251,8 @@ class AWSProvisioningAdapter(ResourceProvisioningPort):
                 machine_ids, resource_mapping=resource_mapping, request_id=request_id
             )  # type: ignore[call-arg]
 
+        except PartialTerminateError:
+            raise
         except Exception as e:
             self._logger.error(
                 "Failed to release resources using %s handler: %s", provider_api, str(e)

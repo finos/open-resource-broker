@@ -513,8 +513,8 @@ class TestPartialReturnCapacityReduction:
             modify_calls.append(kwargs)
             return {}
 
-        def _fake_terminate(**_kwargs: Any) -> dict:
-            return {"TerminatingInstances": []}
+        def _fake_terminate(**kwargs: Any) -> dict:
+            return {"TerminatingInstances": [{"InstanceId": i} for i in kwargs["InstanceIds"]]}
 
         fleet_details = resp["Fleets"][0]
         with (
