@@ -294,7 +294,7 @@ class Request(AggregateRoot):
         fields["version"] = self.version + 1
         return self._rebuild_preserving_events(fields)
 
-    def with_launch_template_info(self, template_id: str, version: str) -> "Request":
+    def with_template_reference(self, template_id: str, version: str) -> "Request":
         new_provider_data = {
             **self.provider_data,
             "launch_template_id": template_id,
