@@ -23,7 +23,7 @@ if TYPE_CHECKING:
     from orb.application.services.provider_registry_service import ProviderRegistryService
     from orb.domain.base.ports import ProviderSelectionPort
     from orb.domain.base.ports.configuration_port import ConfigurationPort
-    from orb.interface.health_command_handler import HealthCommandHandler
+    from orb.interface.health_command_handler import HealthHandlers
     from orb.interface.provider_config_handler import ProviderConfigHandler
     from orb.interface.response_formatting_service import ResponseFormattingService
 
@@ -76,7 +76,7 @@ def _exec_error(message: str, **extra: Any) -> InterfaceResponse:
     return InterfaceResponse(data={"success": False, "message": message, **extra}, exit_code=1)
 
 
-class SystemCommandHandlers:
+class SystemHandlers:
     """CLI handlers for ``orb system`` and the provider status, health and exec commands.
 
     The provider registry is a provider: ``system reload`` reaches it inside a
@@ -94,7 +94,7 @@ class SystemCommandHandlers:
         config_port: ConfigurationPort,
         selection_port: ProviderSelectionPort,
         registry_provider: Callable[[], ProviderRegistryService],
-        health_handler: HealthCommandHandler,
+        health_handler: HealthHandlers,
         provider_config_handler: ProviderConfigHandler,
     ) -> None:
         self._provider_health_orchestrator = provider_health_orchestrator

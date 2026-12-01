@@ -220,9 +220,9 @@ async def main() -> None:
         if args.resource == "init":
             from orb.cli.handler_wiring import register_init_handlers
             from orb.cli.registry import bind
-            from orb.interface.init_command_handler import InitCommandHandler
+            from orb.interface.init_command_handler import InitHandlers
 
-            handle_init = bind(InitCommandHandler, "handle", group=register_init_handlers)
+            handle_init = bind(InitHandlers, "handle", group=register_init_handlers)
             # Build the container before dispatch so a container that cannot be built
             # surfaces here, as it always did.
             get_container()

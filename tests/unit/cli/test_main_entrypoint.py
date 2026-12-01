@@ -299,9 +299,9 @@ class TestMainInitDispatch:
             _run(cli_main.main())
         assert exc_info.value.code == 0
         from orb.cli.handler_wiring import register_init_handlers
-        from orb.interface.init_command_handler import InitCommandHandler
+        from orb.interface.init_command_handler import InitHandlers
 
-        bind.assert_called_once_with(InitCommandHandler, "handle", group=register_init_handlers)
+        bind.assert_called_once_with(InitHandlers, "handle", group=register_init_handlers)
 
     def test_init_nonzero_exit_code_propagates(self, monkeypatch):
         args = _base_args(resource="init", action=None)

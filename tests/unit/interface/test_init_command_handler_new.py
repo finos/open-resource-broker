@@ -17,10 +17,10 @@ import orb.interface.init_command_handler as _mod
 import orb.interface.init_provider_helpers as _helpers
 from orb.domain.base.ports.console_port import ConsolePort
 from orb.domain.base.ports.provider_registry_port import ProviderRegistryPort
-from orb.interface.init_command_handler import InitCommandHandler
+from orb.interface.init_command_handler import InitHandlers
 from tests.utilities.cli_handlers import handler_method
 
-_handle_init = handler_method(InitCommandHandler, "handle")
+_handle_init = handler_method(InitHandlers, "handle")
 
 
 def _make_container(extra: dict | None = None) -> MagicMock:
@@ -508,13 +508,13 @@ class TestUnresolvableRegistry:
     """Init runs before any provider is configured, so a registry that cannot be built degrades."""
 
     @staticmethod
-    def _handler(console: MagicMock) -> InitCommandHandler:
+    def _handler(console: MagicMock) -> InitHandlers:
         from orb.interface.provider_resource_release import ProviderInitResourceReleaser
 
         def broken():
             raise RuntimeError("registry unavailable")
 
-        return InitCommandHandler(
+        return InitHandlers(
             console=console,
             registry_provider=broken,
             releaser=ProviderInitResourceReleaser(broken),

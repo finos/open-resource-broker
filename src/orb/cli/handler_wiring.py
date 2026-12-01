@@ -249,12 +249,12 @@ def _register_health_handler(container: Any) -> None:
     from orb.domain.base.ports.console_port import ConsolePort
     from orb.domain.base.ports.health_check_port import HealthCheckPort
     from orb.domain.template.repository import TemplateRepository
-    from orb.interface.health_command_handler import HealthCommandHandler
+    from orb.interface.health_command_handler import HealthHandlers
 
     _register(
         container,
-        HealthCommandHandler,
-        lambda c: HealthCommandHandler(
+        HealthHandlers,
+        lambda c: HealthHandlers(
             scheduler_provider=lambda: c.get(SchedulerPort),
             config_provider=lambda: c.get(ConfigurationPort),
             health_check_provider=lambda: c.get(HealthCheckPort),
@@ -307,17 +307,17 @@ def register_system_handlers(container: Any) -> None:
     from orb.application.services.provider_registry_service import ProviderRegistryService
     from orb.domain.base.ports import ProviderSelectionPort
     from orb.domain.base.ports.configuration_port import ConfigurationPort
-    from orb.interface.health_command_handler import HealthCommandHandler
+    from orb.interface.health_command_handler import HealthHandlers
     from orb.interface.provider_config_handler import ProviderConfigHandler
     from orb.interface.response_formatting_service import ResponseFormattingService
-    from orb.interface.system_command_handlers import SystemCommandHandlers
+    from orb.interface.system_command_handlers import SystemHandlers
 
     _register_health_handler(container)
     _register_provider_config_handler(container)
     _register(
         container,
-        SystemCommandHandlers,
-        lambda c: SystemCommandHandlers(
+        SystemHandlers,
+        lambda c: SystemHandlers(
             provider_health_orchestrator=c.get(GetProviderHealthOrchestrator),
             list_providers_orchestrator=c.get(ListProvidersOrchestrator),
             provider_config_orchestrator=c.get(GetProviderConfigOrchestrator),
@@ -327,7 +327,7 @@ def register_system_handlers(container: Any) -> None:
             config_port=c.get(ConfigurationPort),
             selection_port=c.get(ProviderSelectionPort),
             registry_provider=lambda: c.get(ProviderRegistryService),
-            health_handler=c.get(HealthCommandHandler),
+            health_handler=c.get(HealthHandlers),
             provider_config_handler=c.get(ProviderConfigHandler),
         ),
     )
@@ -338,14 +338,14 @@ def register_infrastructure_handlers(container: Any) -> None:
     from orb.application.services.provider_registry_service import ProviderRegistryService
     from orb.domain.base.ports.console_port import ConsolePort
     from orb.domain.base.ports.provider_discovery_port import ProviderDiscoveryPort
-    from orb.interface.infrastructure_command_handler import InfrastructureCommandHandler
+    from orb.interface.infrastructure_command_handler import InfrastructureHandlers
     from orb.interface.provider_resource_release import ProviderInitResourceReleaser
 
     _register_releaser(container)
     _register(
         container,
-        InfrastructureCommandHandler,
-        lambda c: InfrastructureCommandHandler(
+        InfrastructureHandlers,
+        lambda c: InfrastructureHandlers(
             discovery_provider=lambda: c.get(ProviderDiscoveryPort),
             console_provider=lambda: c.get(ConsolePort),
             registry_service=c.get(ProviderRegistryService),
@@ -358,14 +358,14 @@ def register_init_handlers(container: Any) -> None:
     """Register the ``orb init`` handler class."""
     from orb.domain.base.ports.console_port import ConsolePort
     from orb.domain.base.ports.provider_registry_port import ProviderRegistryPort
-    from orb.interface.init_command_handler import InitCommandHandler
+    from orb.interface.init_command_handler import InitHandlers
     from orb.interface.provider_resource_release import ProviderInitResourceReleaser
 
     _register_releaser(container)
     _register(
         container,
-        InitCommandHandler,
-        lambda c: InitCommandHandler(
+        InitHandlers,
+        lambda c: InitHandlers(
             console=c.get(ConsolePort),
             registry_provider=lambda: c.get(ProviderRegistryPort),
             releaser=c.get(ProviderInitResourceReleaser),

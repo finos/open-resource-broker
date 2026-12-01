@@ -21,10 +21,10 @@ from orb.domain.base.ports.health_check_port import HealthCheckPort
 
 def handle_health_check(args) -> dict[str, Any]:
     """Run the health check on a handler wired from ``args._container``."""
-    from orb.interface.health_command_handler import HealthCommandHandler
+    from orb.interface.health_command_handler import HealthHandlers
     from tests.utilities.cli_handlers import build_handler
 
-    return build_handler(HealthCommandHandler, args._container).handle_health_check(args)
+    return build_handler(HealthHandlers, args._container).handle_health_check(args)
 
 
 def _make_args(**kwargs) -> argparse.Namespace:

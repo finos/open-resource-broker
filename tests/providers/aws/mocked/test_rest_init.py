@@ -85,9 +85,9 @@ async def test_init_with_an_unregistered_provider_type_is_a_client_error(fastapi
 async def test_rest_and_cli_build_the_same_configuration(fastapi_app, init_dirs, tmp_path):  # noqa: F811
     from orb.cli.handler_wiring import register_init_handlers
     from orb.cli.registry import bind
-    from orb.interface.init_command_handler import InitCommandHandler
+    from orb.interface.init_command_handler import InitHandlers
 
-    handle_init = bind(InitCommandHandler, "handle", group=register_init_handlers)
+    handle_init = bind(InitHandlers, "handle", group=register_init_handlers)
 
     response = await _post_init(
         fastapi_app, {"provider_type": "aws", "options": {"aws_region": "eu-west-2"}}

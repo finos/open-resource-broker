@@ -45,11 +45,9 @@ class TestStubHandlers:
         from orb.application.dto.interface_response import InterfaceResponse
         from orb.application.services.provider_registry_service import ProviderRegistryService
         from orb.interface.response_formatting_service import ResponseFormattingService
-        from orb.interface.system_command_handlers import SystemCommandHandlers
+        from orb.interface.system_command_handlers import SystemHandlers
 
-        handle_reload_provider_config = handler_method(
-            SystemCommandHandlers, "reload_provider_config"
-        )
+        handle_reload_provider_config = handler_method(SystemHandlers, "reload_provider_config")
 
         mock_formatter = MagicMock(spec=ResponseFormattingService)
         mock_formatter.format_error.return_value = InterfaceResponse(
@@ -77,9 +75,9 @@ class TestHandleProviderHealth:
     @pytest.mark.asyncio
     async def test_dispatches_get_system_status_query(self):
         from orb.interface.response_formatting_service import ResponseFormattingService
-        from orb.interface.system_command_handlers import SystemCommandHandlers
+        from orb.interface.system_command_handlers import SystemHandlers
 
-        handle_provider_health = handler_method(SystemCommandHandlers, "provider_health")
+        handle_provider_health = handler_method(SystemHandlers, "provider_health")
 
         orchestrator = AsyncMock()
         orchestrator.execute = AsyncMock(
@@ -102,9 +100,9 @@ class TestHandleProviderConfig:
     @pytest.mark.asyncio
     async def test_dispatches_get_provider_config_query(self):
         from orb.interface.response_formatting_service import ResponseFormattingService
-        from orb.interface.system_command_handlers import SystemCommandHandlers
+        from orb.interface.system_command_handlers import SystemHandlers
 
-        handle_provider_config = handler_method(SystemCommandHandlers, "provider_config")
+        handle_provider_config = handler_method(SystemHandlers, "provider_config")
 
         orchestrator = AsyncMock()
         orchestrator.execute = AsyncMock(
@@ -127,9 +125,9 @@ class TestHandleProviderMetrics:
     @pytest.mark.asyncio
     async def test_dispatches_get_provider_metrics_query_with_provider_name(self):
         from orb.interface.response_formatting_service import ResponseFormattingService
-        from orb.interface.system_command_handlers import SystemCommandHandlers
+        from orb.interface.system_command_handlers import SystemHandlers
 
-        handle_provider_metrics = handler_method(SystemCommandHandlers, "provider_metrics")
+        handle_provider_metrics = handler_method(SystemHandlers, "provider_metrics")
 
         orchestrator = AsyncMock()
         orchestrator.execute = AsyncMock(
@@ -150,9 +148,9 @@ class TestHandleProviderMetrics:
 
     @pytest.mark.asyncio
     async def test_dispatches_with_no_provider_name(self):
-        from orb.interface.system_command_handlers import SystemCommandHandlers
+        from orb.interface.system_command_handlers import SystemHandlers
 
-        handle_provider_metrics = handler_method(SystemCommandHandlers, "provider_metrics")
+        handle_provider_metrics = handler_method(SystemHandlers, "provider_metrics")
 
         orchestrator = AsyncMock()
         orchestrator.execute = AsyncMock(return_value=MagicMock(metrics={}, message="ok"))
@@ -172,9 +170,9 @@ class TestHandleSystemStatus:
         from orb.application.dto.interface_response import InterfaceResponse
         from orb.application.queries.system import GetSystemStatusQuery
         from orb.interface.response_formatting_service import ResponseFormattingService
-        from orb.interface.system_command_handlers import SystemCommandHandlers
+        from orb.interface.system_command_handlers import SystemHandlers
 
-        handle_system_status = handler_method(SystemCommandHandlers, "system_status")
+        handle_system_status = handler_method(SystemHandlers, "system_status")
 
         container, query_bus = _mock_container_with_query_bus(query_return={"healthy": True})
         mock_formatter = MagicMock(spec=ResponseFormattingService)
@@ -200,9 +198,9 @@ class TestHandleSystemStatus:
         from orb.application.dto.interface_response import InterfaceResponse
         from orb.application.queries.system import GetSystemStatusQuery
         from orb.interface.response_formatting_service import ResponseFormattingService
-        from orb.interface.system_command_handlers import SystemCommandHandlers
+        from orb.interface.system_command_handlers import SystemHandlers
 
-        handle_system_status = handler_method(SystemCommandHandlers, "system_status")
+        handle_system_status = handler_method(SystemHandlers, "system_status")
 
         container, query_bus = _mock_container_with_query_bus(query_return={})
         mock_formatter = MagicMock(spec=ResponseFormattingService)
@@ -227,9 +225,9 @@ class TestHandleSystemStatus:
 class TestHandleListProviders:
     @pytest.mark.asyncio
     async def test_returns_providers_from_config_port(self):
-        from orb.interface.system_command_handlers import SystemCommandHandlers
+        from orb.interface.system_command_handlers import SystemHandlers
 
-        handle_list_providers = handler_method(SystemCommandHandlers, "list_providers")
+        handle_list_providers = handler_method(SystemHandlers, "list_providers")
 
         mock_result = MagicMock()
         mock_result.providers = [{"name": "aws-default", "type": "aws", "region": "us-east-1"}]
@@ -256,9 +254,9 @@ class TestHandleListProviders:
 
     @pytest.mark.asyncio
     async def test_no_provider_config_returns_empty_list(self):
-        from orb.interface.system_command_handlers import SystemCommandHandlers
+        from orb.interface.system_command_handlers import SystemHandlers
 
-        handle_list_providers = handler_method(SystemCommandHandlers, "list_providers")
+        handle_list_providers = handler_method(SystemHandlers, "list_providers")
 
         mock_result = MagicMock()
         mock_result.providers = []
@@ -284,9 +282,9 @@ class TestHandleListProviders:
 
     @pytest.mark.asyncio
     async def test_exception_raises(self):
-        from orb.interface.system_command_handlers import SystemCommandHandlers
+        from orb.interface.system_command_handlers import SystemHandlers
 
-        handle_list_providers = handler_method(SystemCommandHandlers, "list_providers")
+        handle_list_providers = handler_method(SystemHandlers, "list_providers")
 
         container = MagicMock()
         container.get.side_effect = RuntimeError("container exploded")
@@ -305,7 +303,7 @@ class TestHandleSystemHealth:
     @pytest.mark.asyncio
     async def test_returns_success_when_health_check_returns_0(self):
         from orb.application.dto.interface_response import InterfaceResponse
-        from orb.interface.system_command_handlers import SystemCommandHandlers
+        from orb.interface.system_command_handlers import SystemHandlers
         from tests.utilities.cli_handlers import make_handler
 
         health = MagicMock()
@@ -316,9 +314,7 @@ class TestHandleSystemHealth:
         }
         args = _ns()
 
-        result = await make_handler(SystemCommandHandlers, health_handler=health).system_health(
-            args
-        )
+        result = await make_handler(SystemHandlers, health_handler=health).system_health(args)
 
         health.handle_health_check.assert_called_once_with(args)
         assert isinstance(result, InterfaceResponse)
@@ -328,7 +324,7 @@ class TestHandleSystemHealth:
     @pytest.mark.asyncio
     async def test_returns_error_when_health_check_returns_nonzero(self):
         from orb.application.dto.interface_response import InterfaceResponse
-        from orb.interface.system_command_handlers import SystemCommandHandlers
+        from orb.interface.system_command_handlers import SystemHandlers
         from tests.utilities.cli_handlers import make_handler
 
         health = MagicMock()
@@ -338,9 +334,7 @@ class TestHandleSystemHealth:
             "checks": [],
         }
 
-        result = await make_handler(SystemCommandHandlers, health_handler=health).system_health(
-            _ns()
-        )
+        result = await make_handler(SystemHandlers, health_handler=health).system_health(_ns())
 
         assert isinstance(result, InterfaceResponse)
         assert result.data["success"] is False
@@ -357,9 +351,9 @@ class TestHandleSystemMetrics:
     @pytest.mark.asyncio
     async def test_returns_metrics_from_registry(self):
         """Returns a dict of metric_name→value scraped from REGISTRY."""
-        from orb.interface.system_command_handlers import SystemCommandHandlers
+        from orb.interface.system_command_handlers import SystemHandlers
 
-        handle_system_metrics = handler_method(SystemCommandHandlers, "system_metrics")
+        handle_system_metrics = handler_method(SystemHandlers, "system_metrics")
 
         # Feed a minimal Prometheus text response from REGISTRY.
         fake_text = (
@@ -378,9 +372,9 @@ class TestHandleSystemMetrics:
         """When prometheus_client raises ImportError, returns empty metrics dict."""
         import sys
 
-        from orb.interface.system_command_handlers import SystemCommandHandlers
+        from orb.interface.system_command_handlers import SystemHandlers
 
-        handle_system_metrics = handler_method(SystemCommandHandlers, "system_metrics")
+        handle_system_metrics = handler_method(SystemHandlers, "system_metrics")
 
         # Remove prometheus_client from sys.modules so the inline import fails.
         saved = {k: v for k, v in sys.modules.items() if k.startswith("prometheus_client")}
@@ -408,9 +402,9 @@ class TestHandleSystemMetrics:
     @pytest.mark.asyncio
     async def test_returns_error_dict_when_generate_latest_raises(self):
         """On unexpected error, returns empty metrics and sets error key."""
-        from orb.interface.system_command_handlers import SystemCommandHandlers
+        from orb.interface.system_command_handlers import SystemHandlers
 
-        handle_system_metrics = handler_method(SystemCommandHandlers, "system_metrics")
+        handle_system_metrics = handler_method(SystemHandlers, "system_metrics")
 
         with patch(
             "prometheus_client.generate_latest", side_effect=RuntimeError("registry broken")
@@ -431,14 +425,14 @@ class TestHandleSelectProviderStrategy:
     @pytest.mark.asyncio
     async def test_delegates_to_set_default(self):
         """select_provider_strategy delegates to the provider handler's set_default."""
-        from orb.interface.system_command_handlers import SystemCommandHandlers
+        from orb.interface.system_command_handlers import SystemHandlers
         from tests.utilities.cli_handlers import make_handler
 
         provider_handler = MagicMock()
         provider_handler.set_default = AsyncMock(
             return_value={"message": "Default provider set", "provider": "aws"}
         )
-        handler = make_handler(SystemCommandHandlers, provider_config_handler=provider_handler)
+        handler = make_handler(SystemHandlers, provider_config_handler=provider_handler)
 
         result = await handler.select_provider_strategy(_ns(provider_name="aws"))
 
@@ -447,14 +441,14 @@ class TestHandleSelectProviderStrategy:
 
     @pytest.mark.asyncio
     async def test_propagates_error_from_set_default(self):
-        from orb.interface.system_command_handlers import SystemCommandHandlers
+        from orb.interface.system_command_handlers import SystemHandlers
         from tests.utilities.cli_handlers import make_handler
 
         provider_handler = MagicMock()
         provider_handler.set_default = AsyncMock(
             return_value={"error": True, "message": "Provider 'bad' not found", "exit_code": 1}
         )
-        handler = make_handler(SystemCommandHandlers, provider_config_handler=provider_handler)
+        handler = make_handler(SystemHandlers, provider_config_handler=provider_handler)
 
         result = await handler.select_provider_strategy(_ns(provider_name="bad"))
 
@@ -467,7 +461,7 @@ class TestReloadWithUnresolvableRegistry:
     async def test_reports_a_failed_reload_instead_of_raising(self):
         from orb.application.dto.interface_response import InterfaceResponse
         from orb.interface.response_formatting_service import ResponseFormattingService
-        from orb.interface.system_command_handlers import SystemCommandHandlers
+        from orb.interface.system_command_handlers import SystemHandlers
         from tests.utilities.cli_handlers import make_handler
 
         def broken():
@@ -475,7 +469,7 @@ class TestReloadWithUnresolvableRegistry:
 
         formatter = MagicMock(spec=ResponseFormattingService)
         formatter.format_error.return_value = InterfaceResponse(data={"error": "x"}, exit_code=1)
-        handler = make_handler(SystemCommandHandlers, registry_provider=broken, formatter=formatter)
+        handler = make_handler(SystemHandlers, registry_provider=broken, formatter=formatter)
 
         result = await handler.reload_provider_config(_ns())
 

@@ -62,9 +62,9 @@ class TestCLIIntegration:
         )
 
         # Test async function-based handler
-        from orb.interface.system_command_handlers import SystemCommandHandlers
+        from orb.interface.system_command_handlers import SystemHandlers
 
-        handle_provider_config = handler_method(SystemCommandHandlers, "provider_config")
+        handle_provider_config = handler_method(SystemHandlers, "provider_config")
 
         # Handlers resolve the DI container from args._container.
         mock_command = Mock()
@@ -106,11 +106,9 @@ class TestCLIIntegration:
         mock_container.get.side_effect = container_get
 
         # Test async function-based handler
-        from orb.interface.system_command_handlers import SystemCommandHandlers
+        from orb.interface.system_command_handlers import SystemHandlers
 
-        handle_reload_provider_config = handler_method(
-            SystemCommandHandlers, "reload_provider_config"
-        )
+        handle_reload_provider_config = handler_method(SystemHandlers, "reload_provider_config")
 
         # Handlers resolve the DI container from args._container.
         mock_command = Mock()

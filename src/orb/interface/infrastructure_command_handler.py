@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from orb.interface.provider_resource_release import ProviderInitResourceReleaser
 
 
-class InfrastructureCommandHandler:
+class InfrastructureHandlers:
     """CLI handlers for ``orb infrastructure discover|show|validate``.
 
     The discovery port and console are providers: the helpers that use them

@@ -38,7 +38,7 @@ async def _probe_all(registry_service: Any, provider_names: list[str]) -> list[A
     )
 
 
-class HealthCommandHandler:
+class HealthHandlers:
     """Runs the ``system health`` checks.
 
     Every collaborator is a provider called at the point its check uses it, inside

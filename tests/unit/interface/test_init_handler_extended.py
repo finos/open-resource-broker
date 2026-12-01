@@ -9,10 +9,10 @@ import pytest
 
 import orb.interface.init_command_handler as _mod
 import orb.interface.init_provider_helpers as _helpers
-from orb.interface.init_command_handler import InitCommandHandler
+from orb.interface.init_command_handler import InitHandlers
 from tests.utilities.cli_handlers import handler_method
 
-_handle_init = handler_method(InitCommandHandler, "handle")
+_handle_init = handler_method(InitHandlers, "handle")
 
 # ---------------------------------------------------------------------------
 # helpers
