@@ -187,13 +187,16 @@ class CustomResourceSweep:
             # not a transient failure.  Say so once per kind, without a traceback.
             reason = "is not served by the cluster" if status == 404 else "may not be listed"
             key = f"{status}:{resource}"
-            log = self._logger.debug if key in self._warned else self._logger.warning
-            self._warned.add(key)
+            with self._stats_lock:
+                first = key not in self._warned
+                self._warned.add(key)
+                if status == 403:
+                    self._stats.last_error = f"list {resource} forbidden (namespace={ns_label})"
+            log = self._logger.warning if first else self._logger.debug
             log("Orphan GC: %s %s; skipping it (namespace=%s)", resource, reason, ns_label)
-            if status == 403:
-                self._stats.last_error = f"list {resource} forbidden (namespace={ns_label})"
             return
-        self._stats.last_error = f"list {resource} failed: {exc}"
+        with self._stats_lock:
+            self._stats.last_error = f"list {resource} failed: {exc}"
         self._logger.warning(
             "Orphan GC: list %s failed for namespace=%s: %s",
             resource,
@@ -233,7 +236,7 @@ class CustomResourceSweep:
                 return
             with self._stats_lock:
                 self._stats.delete_failures += 1
-            self._stats.last_error = f"delete {label}: {exc}"
+                self._stats.last_error = f"delete {label}: {exc}"
             self._logger.warning("Orphan custom resource delete failed: %s error=%s", label, exc)
             return
         with self._stats_lock:
