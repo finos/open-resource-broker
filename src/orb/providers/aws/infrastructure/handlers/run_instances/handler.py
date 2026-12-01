@@ -362,7 +362,7 @@ class RunInstancesHandler(AWSHandler):
             self.launch_template_manager,
         )
 
-    def check_hosts_status(self, request: Request) -> CheckHostsStatusResult:
+    def _check_hosts_status_internal(self, request: Request) -> CheckHostsStatusResult:
         """Check the status of instances created by RunInstances.
 
         Fulfilment semantics:
@@ -578,7 +578,7 @@ class RunInstancesHandler(AWSHandler):
                 f"Failed to find instances by resource IDs {resource_ids}: {e!s}"
             )
 
-    def release_hosts(
+    def _release_hosts_internal(
         self,
         machine_ids: list[str],
         resource_mapping: Optional[dict[str, tuple[Optional[str], int]]] = None,
@@ -655,15 +655,15 @@ class RunInstancesHandler(AWSHandler):
     _CANCEL_LOOKUP_RETRIES = 2
     _CANCEL_LOOKUP_DELAY_SECONDS = 1.0
 
-    def cancel_resource(self, resource_id: str, request_id: str) -> dict[str, Any]:
+    def _cancel_resource_internal(self, resource_id: str, request_id: str) -> dict[str, Any]:
         """Cancel a RunInstances reservation by terminating its instances.
 
-        See :meth:`cancel_resource_with_members`; this form knows only the
+        See :meth:`_cancel_resource_with_members_internal`; this form knows only the
         reservation id and finds the instances by lookup.
         """
-        return self.cancel_resource_with_members(resource_id, request_id, [])
+        return self._cancel_resource_with_members_internal(resource_id, request_id, [])
 
-    def cancel_resource_with_members(
+    def _cancel_resource_with_members_internal(
         self, resource_id: str, request_id: str, instance_ids: list[str]
     ) -> dict[str, Any]:
         """Cancel a RunInstances reservation by terminating its instances.

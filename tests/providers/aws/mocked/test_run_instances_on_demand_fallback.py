@@ -20,6 +20,7 @@ from botocore.exceptions import ClientError
 from orb.infrastructure.template.jinja_spec_renderer import JinjaSpecRenderer
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.infrastructure.handlers.run_instances.handler import RunInstancesHandler
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from orb.providers.aws.infrastructure.launch_template.manager import (
     AWSLaunchTemplateManager,
     LTInspection,
@@ -81,7 +82,9 @@ def _acquire(handler: RunInstancesHandler, template: AWSTemplate, spot_out: _Spo
     """The acquire result, or ``{"success": False}`` when the launch raised."""
     with patch.object(handler.aws_client.ec2_client, "run_instances", side_effect=spot_out):
         try:
-            return handler.acquire_hosts(_make_request(request_id="req-fallback"), template)
+            return handler_result_of(
+                handler.acquire_hosts(_make_request(request_id="req-fallback"), template)
+            )
         except Exception as exc:
             return {"success": False, "error": str(exc)}
 

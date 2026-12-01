@@ -677,7 +677,7 @@ class AWSProviderStrategy(PluginHandlerMixin, ProviderStrategy):
         provider-specific logic.
         """
         try:
-            from orb.domain.base.provider_fulfilment import ProviderFulfilment
+            from orb.providers.aws.infrastructure.handlers.shared import handler_outcomes
 
             resource_ids = operation.resource_ids or []
             provider_api: Any = operation.provider_api or "RunInstances"
@@ -727,9 +727,8 @@ class AWSProviderStrategy(PluginHandlerMixin, ProviderStrategy):
             # connections until the call completes.  For large requests (e.g. 100 instances)
             # this starvation causes all concurrent polls to fail with ConnectionError.
             # Offloading to a thread pool executor keeps the event loop responsive.
-            check_result = await asyncio.to_thread(handler.check_hosts_status, request)
-            instance_details = check_result.instances
-            fulfilment: ProviderFulfilment = check_result.fulfilment
+            outcome = await asyncio.to_thread(handler.check_hosts_status, request)
+            instance_details, fulfilment = handler_outcomes.status_payload(outcome)
 
             metadata: dict[str, Any] = {
                 "operation": "describe_resource_instances",

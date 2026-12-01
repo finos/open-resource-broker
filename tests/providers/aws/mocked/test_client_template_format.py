@@ -19,6 +19,7 @@ import boto3
 import pytest
 
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from tests.providers.aws.conftest import _make_config_port, _make_logger
 
 REGION = "eu-west-2"
@@ -394,7 +395,7 @@ class TestEC2FleetSpotWithLaunchTemplateId:
         )
 
         request = self._make_request(request_id="req-lt-spot-001", count=2)
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"] is True
         fleet_id = result["resource_ids"][0]
@@ -440,6 +441,6 @@ class TestEC2FleetSpotWithLaunchTemplateId:
         )
 
         request = self._make_request(request_id="req-lt-pd-001", count=1)
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["provider_data"]["resource_type"] == "ec2_fleet"

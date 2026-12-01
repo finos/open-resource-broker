@@ -23,6 +23,7 @@ from orb.providers.base.strategy import (
     ProviderOperationType,
     ProviderResult,
 )
+from tests.providers.aws.outcome_helpers import outcome_for_test
 
 
 def _make_strategy(**overrides) -> AWSProviderStrategy:
@@ -726,9 +727,11 @@ async def test_describe_resource_instances_falls_back_to_run_instances_handler()
     logger = MagicMock()
     strategy = _make_strategy(logger=logger)
     fallback_handler = MagicMock()
-    fallback_handler.check_hosts_status.return_value = CheckHostsStatusResult(
-        instances=[{"instance_id": "i-1", "status": "running"}],
-        fulfilment=ProviderFulfilment(state="fulfilled", message="all running"),
+    fallback_handler.check_hosts_status.return_value = outcome_for_test(
+        CheckHostsStatusResult(
+            instances=[{"instance_id": "i-1", "status": "running"}],
+            fulfilment=ProviderFulfilment(state="fulfilled", message="all running"),
+        )
     )
 
     def _get_handler(name):
@@ -795,8 +798,8 @@ async def test_describe_resource_instances_success_with_empty_instances():
     strategy = _make_strategy()
     handler = MagicMock()
     fulfilment = ProviderFulfilment(state="in_progress", message="still launching")
-    handler.check_hosts_status.return_value = CheckHostsStatusResult(
-        instances=[], fulfilment=fulfilment
+    handler.check_hosts_status.return_value = outcome_for_test(
+        CheckHostsStatusResult(instances=[], fulfilment=fulfilment)
     )
     strategy._handler_registry = MagicMock()
     strategy._handler_registry.get_handler.return_value = handler

@@ -28,6 +28,7 @@ from orb.infrastructure.storage.repositories.template_repository import (
 )
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.infrastructure.handlers.ec2_fleet.handler import EC2FleetHandler
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from orb.providers.aws.infrastructure.handlers.spot_fleet.handler import SpotFleetHandler
 from orb.providers.aws.infrastructure.launch_template.manager import (
     AWSLaunchTemplateManager,
@@ -174,7 +175,9 @@ class TestAdditionalEndToEnd:
         self.request_repository.save(self.request)
 
         # 3. Execute provisioning through handler
-        result = self.spot_fleet_handler.acquire_hosts(self.request, self.aws_template)
+        result = handler_result_of(
+            self.spot_fleet_handler.acquire_hosts(self.request, self.aws_template)
+        )
         assert result["success"] is True
         resource_id = result["resource_ids"][0]
 
@@ -234,7 +237,9 @@ class TestAdditionalEndToEnd:
         self.template_repository.save(self.aws_template)
 
         # 2. Execute provisioning through EC2 Fleet handler
-        result = self.ec2_fleet_handler.acquire_hosts(self.request, self.aws_template)
+        result = handler_result_of(
+            self.ec2_fleet_handler.acquire_hosts(self.request, self.aws_template)
+        )
         assert result["success"] is True
         resource_id = result["resource_ids"][0]
 
@@ -270,7 +275,9 @@ class TestAdditionalEndToEnd:
             "SpotFleetRequestId": "sfr-integration"
         }
 
-        result = self.spot_fleet_handler.acquire_hosts(self.request, self.aws_template)
+        result = handler_result_of(
+            self.spot_fleet_handler.acquire_hosts(self.request, self.aws_template)
+        )
 
         # Handler returns a dict result (success or failure)
         assert isinstance(result, dict)
@@ -306,7 +313,9 @@ class TestAdditionalEndToEnd:
         }
 
         # Execute provisioning
-        result = self.spot_fleet_handler.acquire_hosts(self.request, self.aws_template)
+        result = handler_result_of(
+            self.spot_fleet_handler.acquire_hosts(self.request, self.aws_template)
+        )
         assert result["success"] is True
         resource_id = result["resource_ids"][0]
 
@@ -387,7 +396,9 @@ class TestAdditionalEndToEnd:
             "SpotFleetRequestId": "sfr-config-test"
         }
 
-        result = self.spot_fleet_handler.acquire_hosts(self.request, self.aws_template)
+        result = handler_result_of(
+            self.spot_fleet_handler.acquire_hosts(self.request, self.aws_template)
+        )
 
         # Handler returns a dict result
         assert isinstance(result, dict)

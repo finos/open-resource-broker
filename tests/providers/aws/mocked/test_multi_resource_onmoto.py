@@ -19,6 +19,7 @@ from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.infrastructure.aws_client import AWSClient
 from orb.providers.aws.infrastructure.handlers.asg.handler import ASGHandler
 from orb.providers.aws.infrastructure.handlers.run_instances.handler import RunInstancesHandler
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from orb.providers.aws.infrastructure.launch_template.manager import AWSLaunchTemplateManager
 from orb.providers.aws.utilities.aws_operations import AWSOperations
 from tests.providers.aws.conftest import _make_config_port, _make_logger
@@ -226,8 +227,8 @@ class TestMultiRunInstancesBatchReturn:
         request_b = _make_request(request_id="multi-run-b", requested_count=1)
 
         # Act — acquire from each handler independently
-        result_a = handler_a.acquire_hosts(request_a, template_a)
-        result_b = handler_b.acquire_hosts(request_b, template_b)
+        result_a = handler_result_of(handler_a.acquire_hosts(request_a, template_a))
+        result_b = handler_result_of(handler_b.acquire_hosts(request_b, template_b))
 
         assert result_a["success"] is True
         assert result_b["success"] is True
@@ -280,7 +281,7 @@ class TestMultiASGBatchReturn:
             tags={"Handler": template_id},
         )
         request = _make_request(request_id=request_id, requested_count=count)
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
         assert result["success"] is True
         asg_name: str = result["resource_ids"][0]
 

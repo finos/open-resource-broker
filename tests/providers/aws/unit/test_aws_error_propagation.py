@@ -52,13 +52,13 @@ def _make_handler():
         def _acquire_hosts_internal(self, request, aws_template):
             pass  # type: ignore[return]
 
-        def check_hosts_status(self, request):
+        def _check_hosts_status_internal(self, request):
             pass  # type: ignore[return]
 
-        def release_hosts(self, machine_ids, resource_mapping=None, request_id=""):
+        def _release_hosts_internal(self, machine_ids, resource_mapping=None, request_id=""):
             pass
 
-        def cancel_resource(self, resource_id, request_id):
+        def _cancel_resource_internal(self, resource_id, request_id):
             pass  # type: ignore[return]
 
         @classmethod

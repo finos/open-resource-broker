@@ -5,8 +5,10 @@ from unittest.mock import MagicMock, Mock, patch
 import pytest
 
 from orb.providers.aws.configuration.config import AWSProviderConfig
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from orb.providers.aws.strategy.aws_provider_strategy import AWSProviderStrategy
 from orb.providers.base.strategy import ProviderOperation, ProviderOperationType
+from tests.providers.aws.outcome_helpers import outcome_for_test
 
 
 class TestProviderStrategyDryRun:
@@ -26,11 +28,13 @@ class TestProviderStrategyDryRun:
 
         # Mock the handler
         self.mock_handler = Mock()
-        self.mock_handler.acquire_hosts.return_value = {
-            "resource_ids": ["i-1234567890abcdef0"],
-            "instances": [],
-            "success": True,
-        }
+        self.mock_handler.acquire_hosts.return_value = outcome_for_test(
+            {
+                "resource_ids": ["i-1234567890abcdef0"],
+                "instances": [],
+                "success": True,
+            }
+        )
 
         # Mock handler registry to return our mock handler
         mock_handler_registry = Mock()
@@ -50,7 +54,7 @@ class TestProviderStrategyDryRun:
                 from orb.providers.base.strategy import ProviderResult
 
                 return ProviderResult.error_result("No handler found", "HANDLER_NOT_FOUND")
-            result = handler.acquire_hosts(None, None)
+            result = handler_result_of(handler.acquire_hosts(None, None))
             if isinstance(result, Exception):
                 raise result
             from orb.providers.base.strategy import ProviderResult

@@ -417,7 +417,7 @@ class EC2FleetHandler(AWSHandler, FleetGroupingMixin):
             lt_version=launch_template_version,
         )
 
-    def check_hosts_status(self, request: Request) -> CheckHostsStatusResult:
+    def _check_hosts_status_internal(self, request: Request) -> CheckHostsStatusResult:
         """Check the status of instances in the fleet.
 
         Fulfilment semantics (per fleet type):
@@ -709,7 +709,7 @@ class EC2FleetHandler(AWSHandler, FleetGroupingMixin):
             requested_count=requested_count,
         )
 
-    def release_hosts(
+    def _release_hosts_internal(
         self,
         machine_ids: list[str],
         resource_mapping: Optional[dict[str, tuple[Optional[str], int]]] = None,
@@ -889,7 +889,7 @@ class EC2FleetHandler(AWSHandler, FleetGroupingMixin):
         """Find the EC2 Fleet ID for a specific instance by querying active fleets."""
         return self._fleet_release_manager.find_fleet_for_instance(instance_id)
 
-    def cancel_resource(self, resource_id: str, request_id: str) -> dict[str, Any]:
+    def _cancel_resource_internal(self, resource_id: str, request_id: str) -> dict[str, Any]:
         """Cancel an EC2 Fleet by deleting it and terminating its instances.
 
         Args:

@@ -9,6 +9,7 @@ from botocore.exceptions import ClientError
 from orb.domain.base.provider_fulfilment import CheckHostsStatusResult
 from orb.providers.aws.exceptions.aws_exceptions import AWSInfrastructureError, AWSValidationError
 from orb.providers.aws.infrastructure.handlers.run_instances.handler import RunInstancesHandler
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from orb.providers.aws.infrastructure.launch_template.manager import (
     LTInspection,
     LTNetworkingState,
@@ -80,7 +81,7 @@ class TestRunInstancesHandlerCheckHostsStatus:
             with patch.object(
                 handler, "_format_instance_data", side_effect=lambda insts, rid, api_val: insts
             ):
-                result = handler.check_hosts_status(request)
+                result = handler_result_of(handler.check_hosts_status(request))
         assert isinstance(result, CheckHostsStatusResult)
 
     def test_check_hosts_status_all_running_fulfilled(self):
@@ -100,7 +101,7 @@ class TestRunInstancesHandlerCheckHostsStatus:
             with patch.object(
                 handler, "_format_instance_data", side_effect=lambda insts, rid, api_val: insts
             ):
-                result = handler.check_hosts_status(request)
+                result = handler_result_of(handler.check_hosts_status(request))
 
         assert len(result.instances) == 2
         assert result.fulfilment.state == "fulfilled"
@@ -123,7 +124,7 @@ class TestRunInstancesHandlerCheckHostsStatus:
             with patch.object(
                 handler, "_format_instance_data", side_effect=lambda insts, rid, api_val: insts
             ):
-                result = handler.check_hosts_status(request)
+                result = handler_result_of(handler.check_hosts_status(request))
 
         returned_ids = {r["instance_id"] for r in result.instances}
         assert returned_ids == set(instance_ids)
@@ -145,7 +146,7 @@ class TestRunInstancesHandlerCheckHostsStatus:
             with patch.object(
                 handler, "_format_instance_data", side_effect=lambda insts, rid, api_val: insts
             ):
-                result = handler.check_hosts_status(request)
+                result = handler_result_of(handler.check_hosts_status(request))
 
         assert len(result.instances) == 3
 
@@ -155,7 +156,7 @@ class TestRunInstancesHandlerCheckHostsStatus:
         request = _make_request(resource_ids=[], provider_data={}, metadata={})
 
         with patch.object(handler, "_get_instance_details") as mock_get:
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert isinstance(result, CheckHostsStatusResult)
         assert result.instances == []
@@ -194,7 +195,7 @@ class TestRunInstancesHandlerCheckHostsStatus:
             with patch.object(
                 handler, "_format_instance_data", side_effect=lambda insts, rid, api_val: insts
             ):
-                result = handler.check_hosts_status(request)
+                result = handler_result_of(handler.check_hosts_status(request))
 
         assert len(result.instances) == 2
 
@@ -215,7 +216,7 @@ class TestRunInstancesHandlerCheckHostsStatus:
             with patch.object(
                 handler, "_format_instance_data", side_effect=lambda insts, rid, api_val: insts
             ):
-                result = handler.check_hosts_status(request)
+                result = handler_result_of(handler.check_hosts_status(request))
 
         assert len(result.instances) == 4
 
@@ -236,7 +237,7 @@ class TestRunInstancesHandlerCheckHostsStatus:
             with patch.object(
                 handler, "_format_instance_data", side_effect=lambda insts, rid, api_val: insts
             ):
-                result = handler.check_hosts_status(request)
+                result = handler_result_of(handler.check_hosts_status(request))
 
         returned_ids = {r["instance_id"] for r in result.instances}
         assert returned_ids == set(instance_ids)
@@ -255,7 +256,7 @@ class TestRunInstancesHandlerCheckHostsStatus:
             with patch.object(
                 handler, "_format_instance_data", side_effect=lambda insts, rid, api_val: insts
             ):
-                result = handler.check_hosts_status(request)
+                result = handler_result_of(handler.check_hosts_status(request))
 
         assert len(result.instances) == 1
         assert result.instances[0]["instance_id"] == "i-strict1"
@@ -271,7 +272,7 @@ class TestRunInstancesHandlerCheckHostsStatus:
             fulfilment=ProviderFulfilment(state="in_progress", message="test"),
         )
         with patch.object(handler, "_find_instances_by_resource_ids", return_value=fallback_result):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert len(result.instances) == 1
         assert result.instances[0]["instance_id"] == "i-fb1"

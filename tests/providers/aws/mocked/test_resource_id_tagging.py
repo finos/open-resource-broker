@@ -10,6 +10,7 @@ import pytest
 from botocore.exceptions import ClientError
 
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from tests.providers.aws.mocked.conftest import (
     REGION,
     _make_config_port,
@@ -64,7 +65,7 @@ def test_ec2_fleet_is_tagged_with_its_own_id(moto_vpc_resources):
         moto_vpc_resources["subnet_ids"][:1], moto_vpc_resources["sg_id"], fleet_type="maintain"
     )
 
-    result = handler.acquire_hosts(_make_request(), template)
+    result = handler_result_of(handler.acquire_hosts(_make_request(), template))
 
     fleet_id = result["resource_ids"][0]
     assert _tag_values(fleet_id)[TAG_KEY] == fleet_id
@@ -75,7 +76,7 @@ def test_spot_fleet_request_is_tagged_with_its_own_id(moto_vpc_resources):
     handler = _make_spot_fleet_handler(_make_moto_aws_client(), _make_logger(), _make_config_port())
     template = _base_template(moto_vpc_resources["subnet_ids"][0], moto_vpc_resources["sg_id"])
 
-    result = handler.acquire_hosts(_make_request(), template)
+    result = handler_result_of(handler.acquire_hosts(_make_request(), template))
 
     fleet_id = result["resource_ids"][0]
     assert _tag_values(fleet_id)[TAG_KEY] == fleet_id
@@ -90,7 +91,7 @@ def test_run_instances_are_tagged_with_the_reservation_id(
         moto_vpc_resources["subnet_ids"][0], moto_vpc_resources["sg_id"], price_type=price_type
     )
 
-    result = run_instances_handler.acquire_hosts(_make_request(), template)
+    result = handler_result_of(run_instances_handler.acquire_hosts(_make_request(), template))
 
     reservation_id = result["resource_ids"][0]
     assert result["instance_ids"]
@@ -113,7 +114,7 @@ def test_tagging_failure_keeps_the_launch_and_is_recorded(
     ec2 = handler.aws_client.ec2_client
 
     with patch.object(ec2, "create_tags", side_effect=_deny_instance_tagging(ec2.create_tags)):
-        result = handler.acquire_hosts(_make_request(), template)
+        result = handler_result_of(handler.acquire_hosts(_make_request(), template))
 
     assert result["success"] is True
     assert result["instance_ids"]
@@ -172,7 +173,7 @@ def test_run_instances_spot_requests_are_tagged_with_the_reservation_id(
     }
 
     with patch.object(ec2, "run_instances", return_value=response), _spy_tags(ec2) as spy:
-        result = run_instances_handler.acquire_hosts(_make_request(), template)
+        result = handler_result_of(run_instances_handler.acquire_hosts(_make_request(), template))
 
     assert result["success"] is True
     assert _tagged(spy)[-1:] == [["i-1", "i-2", "sir-1", "sir-2"]]
@@ -191,7 +192,9 @@ def test_instant_fleet_instances_are_tagged_with_the_fleet_id(moto_vpc_resources
     response = {"FleetId": "fleet-0123", "Instances": [{"InstanceIds": ["i-1", "i-2"]}]}
 
     with patch.object(ec2, "create_fleet", return_value=response), _spy_tags(ec2) as spy:
-        result = handler.acquire_hosts(_make_request(), _instant_fleet_template(moto_vpc_resources))
+        result = handler_result_of(
+            handler.acquire_hosts(_make_request(), _instant_fleet_template(moto_vpc_resources))
+        )
 
     assert result["success"] is True
     assert _tagged(spy)[-1:] == [["fleet-0123", "i-1", "i-2"]]
@@ -208,7 +211,9 @@ def test_partially_failed_instant_fleet_still_tags_its_instances(moto_vpc_resour
     }
 
     with patch.object(ec2, "create_fleet", return_value=response), _spy_tags(ec2) as spy:
-        result = handler.acquire_hosts(_make_request(), _instant_fleet_template(moto_vpc_resources))
+        result = handler_result_of(
+            handler.acquire_hosts(_make_request(), _instant_fleet_template(moto_vpc_resources))
+        )
 
     assert result["success"] is True
     assert _tagged(spy)[-1:] == [["fleet-0123", "i-1"]]
@@ -232,7 +237,9 @@ def test_failed_instant_fleet_is_tagged_and_keeps_its_own_error(moto_vpc_resourc
         patch.object(ec2, "create_fleet", return_value=response),
         patch.object(ec2, "create_tags", side_effect=denied) as create_tags,
     ):
-        result = handler.acquire_hosts(_make_request(), _instant_fleet_template(moto_vpc_resources))
+        result = handler_result_of(
+            handler.acquire_hosts(_make_request(), _instant_fleet_template(moto_vpc_resources))
+        )
 
     assert create_tags.call_count == 1
     assert result["success"] is False
@@ -250,7 +257,9 @@ def test_instant_fleet_tag_failure_is_recorded_with_the_fleet_ids(moto_vpc_resou
         patch.object(ec2, "create_fleet", return_value=response),
         patch.object(ec2, "create_tags", side_effect=denied),
     ):
-        result = handler.acquire_hosts(_make_request(), _instant_fleet_template(moto_vpc_resources))
+        result = handler_result_of(
+            handler.acquire_hosts(_make_request(), _instant_fleet_template(moto_vpc_resources))
+        )
 
     assert result["success"] is True
     assert result["resource_ids"] == ["fleet-0123"]
@@ -268,7 +277,7 @@ def test_maintain_fleet_tags_only_the_fleet(moto_vpc_resources):
     )
 
     with _spy_tags(ec2) as spy:
-        result = handler.acquire_hosts(_make_request(), template)
+        result = handler_result_of(handler.acquire_hosts(_make_request(), template))
 
     assert _tagged(spy)[-1:] == [result["resource_ids"]]
 
@@ -280,7 +289,9 @@ def test_status_checks_never_tag(moto_vpc_resources):
         moto_vpc_resources["subnet_ids"][:1], moto_vpc_resources["sg_id"], fleet_type="maintain"
     )
     request = _make_request(
-        resource_ids=handler.acquire_hosts(_make_request(), template)["resource_ids"]
+        resource_ids=handler_result_of(handler.acquire_hosts(_make_request(), template))[
+            "resource_ids"
+        ]
     )
 
     with patch.object(ec2, "create_tags") as create_tags:
@@ -292,7 +303,7 @@ def test_status_checks_never_tag(moto_vpc_resources):
 def test_spot_fleet_status_checks_never_tag(moto_vpc_resources):
     handler = _make_spot_fleet_handler(_make_moto_aws_client(), _make_logger(), _make_config_port())
     template = _base_template(moto_vpc_resources["subnet_ids"][0], moto_vpc_resources["sg_id"])
-    fleet_ids = handler.acquire_hosts(_make_request(), template)["resource_ids"]
+    fleet_ids = handler_result_of(handler.acquire_hosts(_make_request(), template))["resource_ids"]
     ec2 = handler.aws_client.ec2_client
 
     with patch.object(ec2, "create_tags") as create_tags:

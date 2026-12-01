@@ -18,6 +18,7 @@ import pytest
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.infrastructure.aws_client import AWSClient
 from orb.providers.aws.infrastructure.aws_handler_factory import AWSHandlerFactory
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from orb.providers.aws.infrastructure.launch_template.manager import (
     AWSLaunchTemplateManager,
     LaunchTemplateResult,
@@ -307,7 +308,7 @@ class TestResourcePrefixConfig:
         )
         request = _make_request(request_id="req-prefix-asg-001", requested_count=1)
 
-        result = factory.create_handler("ASG").acquire_hosts(request, template)
+        result = handler_result_of(factory.create_handler("ASG").acquire_hosts(request, template))
 
         assert result["success"] is True
         asg_name = result["resource_ids"][0]
@@ -347,7 +348,7 @@ class TestResourcePrefixConfig:
         )
         request = _make_request(request_id="req-noprefix-asg-001", requested_count=1)
 
-        result = factory.create_handler("ASG").acquire_hosts(request, template)
+        result = handler_result_of(factory.create_handler("ASG").acquire_hosts(request, template))
 
         assert result["success"] is True
         asg_name = result["resource_ids"][0]
@@ -386,7 +387,9 @@ class TestResourcePrefixConfig:
         )
         request = _make_request(request_id="req-prefix-fleet-001", requested_count=1)
 
-        result = factory.create_handler("EC2Fleet").acquire_hosts(request, template)
+        result = handler_result_of(
+            factory.create_handler("EC2Fleet").acquire_hosts(request, template)
+        )
 
         assert result["success"] is True
         fleet_id = result["resource_ids"][0]

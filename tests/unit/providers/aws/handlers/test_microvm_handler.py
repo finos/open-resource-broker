@@ -7,6 +7,7 @@ import pytest
 
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.infrastructure.handlers.microvm.handler import MicroVMHandler
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 
 
 @pytest.fixture
@@ -77,7 +78,7 @@ class TestMicroVMHandlerAcquire:
         request.requested_count = 3
         request.request_id = "req-001"
 
-        result = handler.acquire_hosts(request, microvm_template)
+        result = handler_result_of(handler.acquire_hosts(request, microvm_template))
 
         assert result["success"] is True
         assert len(result["resource_ids"]) == 3
@@ -136,7 +137,7 @@ class TestMicroVMHandlerAcquire:
         request.requested_count = 3
         request.request_id = "req-003"
 
-        result = handler.acquire_hosts(request, microvm_template)
+        result = handler_result_of(handler.acquire_hosts(request, microvm_template))
 
         assert result["success"] is True
         assert len(result["resource_ids"]) == 2
@@ -170,7 +171,7 @@ class TestMicroVMHandlerCheckStatus:
         request.resource_ids = ["microvm-1", "microvm-2"]
         request.requested_count = 2
 
-        result = handler.check_hosts_status(request)
+        result = handler_result_of(handler.check_hosts_status(request))
 
         assert result.fulfilment.state == "fulfilled"
         assert len(result.instances) == 2
@@ -190,7 +191,7 @@ class TestMicroVMHandlerCheckStatus:
         request.resource_ids = ["microvm-1"]
         request.requested_count = 1
 
-        result = handler.check_hosts_status(request)
+        result = handler_result_of(handler.check_hosts_status(request))
 
         assert result.fulfilment.state == "in_progress"
         assert result.instances[0]["status"] == "pending"
@@ -209,7 +210,7 @@ class TestMicroVMHandlerCheckStatus:
         request.resource_ids = ["microvm-1"]
         request.requested_count = 1
 
-        result = handler.check_hosts_status(request)
+        result = handler_result_of(handler.check_hosts_status(request))
 
         assert result.fulfilment.state == "fulfilled"
         assert result.instances[0]["status"] == "running"
@@ -228,7 +229,7 @@ class TestMicroVMHandlerCheckStatus:
         request.resource_ids = ["microvm-1"]
         request.requested_count = 1
 
-        result = handler.check_hosts_status(request)
+        result = handler_result_of(handler.check_hosts_status(request))
 
         assert result.fulfilment.state == "fulfilled"
         assert result.instances[0]["status"] == "running"
@@ -245,7 +246,7 @@ class TestMicroVMHandlerCheckStatus:
         request.resource_ids = ["microvm-1"]
         request.requested_count = 1
 
-        result = handler.check_hosts_status(request)
+        result = handler_result_of(handler.check_hosts_status(request))
 
         assert result.fulfilment.state == "failed"
 
@@ -284,7 +285,7 @@ class TestMicroVMHandlerCancel:
         """Verify cancel terminates the MicroVM."""
         handler.aws_client.microvm_client.terminate_microvm.return_value = {}
 
-        result = handler.cancel_resource("microvm-abc", "req-001")
+        result = handler_result_of(handler.cancel_resource("microvm-abc", "req-001"))
 
         assert result["status"] == "success"
         handler.aws_client.microvm_client.terminate_microvm.assert_called_once_with(
@@ -295,7 +296,7 @@ class TestMicroVMHandlerCancel:
         """Verify cancel returns error dict on failure."""
         handler.aws_client.microvm_client.terminate_microvm.side_effect = Exception("boom")
 
-        result = handler.cancel_resource("microvm-abc", "req-001")
+        result = handler_result_of(handler.cancel_resource("microvm-abc", "req-001"))
 
         assert result["status"] == "error"
 
@@ -315,7 +316,7 @@ class TestMicroVMHandlerCheckStatusEdgeCases:
         request.provider_data = {"microvm_ids": ["microvm-1"]}
         request.requested_count = 1
 
-        result = handler.check_hosts_status(request)
+        result = handler_result_of(handler.check_hosts_status(request))
 
         assert result.fulfilment.state == "fulfilled"
         assert len(result.instances) == 1
@@ -327,7 +328,7 @@ class TestMicroVMHandlerCheckStatusEdgeCases:
         request.provider_data = {}
         request.requested_count = 1
 
-        result = handler.check_hosts_status(request)
+        result = handler_result_of(handler.check_hosts_status(request))
 
         assert result.fulfilment.state == "in_progress"
         assert result.instances == []
@@ -352,7 +353,7 @@ class TestMicroVMHandlerCheckStatusEdgeCases:
         request.resource_ids = ["microvm-1", "microvm-2"]
         request.requested_count = 2
 
-        result = handler.check_hosts_status(request)
+        result = handler_result_of(handler.check_hosts_status(request))
 
         assert len(result.instances) == 1
         assert result.fulfilment.state == "partial"
@@ -379,7 +380,7 @@ class TestMicroVMHandlerCheckStatusEdgeCases:
         request.resource_ids = ["microvm-1", "microvm-2"]
         request.requested_count = 2
 
-        result = handler.check_hosts_status(request)
+        result = handler_result_of(handler.check_hosts_status(request))
 
         assert result.fulfilment.state == "partial"
         assert result.fulfilment.final is True
@@ -398,7 +399,7 @@ class TestMicroVMHandlerCheckStatusEdgeCases:
         request.resource_ids = ["microvm-1", "microvm-2"]
         request.requested_count = 2
 
-        result = handler.check_hosts_status(request)
+        result = handler_result_of(handler.check_hosts_status(request))
 
         assert result.fulfilment.state == "fulfilled"
         assert result.fulfilment.failed_count == 0
@@ -413,7 +414,7 @@ class TestMicroVMHandlerCheckStatusEdgeCases:
         request.resource_ids = ["microvm-1", "microvm-2"]
         request.requested_count = 2
 
-        result = handler.check_hosts_status(request)
+        result = handler_result_of(handler.check_hosts_status(request))
 
         assert result.fulfilment.state == "failed"
         assert result.fulfilment.final is True
@@ -427,7 +428,7 @@ class TestMicroVMHandlerCheckStatusEdgeCases:
         request.resource_ids = ["microvm-1"]
         request.requested_count = 1
 
-        result = handler.check_hosts_status(request)
+        result = handler_result_of(handler.check_hosts_status(request))
 
         assert result.instances == []
         assert result.fulfilment.state == "in_progress"
@@ -612,7 +613,7 @@ class TestMicroVMHandlerValidation:
         request.requested_count = 1
         request.request_id = "req-001"
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
         assert result["success"] is True
 
 

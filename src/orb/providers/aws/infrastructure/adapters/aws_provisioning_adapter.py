@@ -9,6 +9,7 @@ import asyncio
 from typing import Any, Optional
 
 from orb.domain.base.exceptions import InfrastructureError
+from orb.domain.base.operation_outcome import Failed
 from orb.domain.base.ports import ConfigPathsPort, LoggingPort
 from orb.domain.request.aggregate import Request
 from orb.domain.template.template_aggregate import Template
@@ -23,6 +24,10 @@ from orb.providers.aws.exceptions.aws_exceptions import (
 )
 from orb.providers.aws.infrastructure.aws_client import AWSClient
 from orb.providers.aws.infrastructure.handlers.base_handler import AWSHandler
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import (
+    cancel_outcome_from_dict,
+    handler_result_of,
+)
 from orb.providers.aws.utilities.partial_terminate import PartialTerminateError
 
 # Note: AWSProviderStrategy is intentionally not imported here (not even under
@@ -131,7 +136,9 @@ class AWSProvisioningAdapter(ResourceProvisioningPort):
 
         try:
             # Acquire hosts using the handler — raises typed exception on failure
-            result: dict[str, Any] = handler.acquire_hosts(request, aws_template)
+            result: dict[str, Any] = handler_result_of(
+                handler.acquire_hosts(request, aws_template)  # type: ignore[arg-type]
+            )
 
             # Some handler paths swallow exceptions and return a failure dict
             # (``{"success": False, "error_message": ...}``) instead of raising.
@@ -291,14 +298,17 @@ class AWSProvisioningAdapter(ResourceProvisioningPort):
         outcomes: list[dict[str, Any]] = []
         for resource_id in resource_ids:
             try:
-                result = handler.cancel_resource_with_members(
+                cancelled = handler.cancel_resource_with_members(
                     resource_id, request_id, instance_ids or []
                 )
             except Exception as exc:
-                result = {"status": "error", "message": str(exc)}
-            if not isinstance(result, dict) or result.get("status") != "success":
+                cancelled = cancel_outcome_from_dict(
+                    resource_id, request_id, {"status": "error", "message": str(exc)}
+                )
+            result = handler_result_of(cancelled)
+            if isinstance(cancelled, Failed):
                 outcome = "failed"
-            elif result.get("already_gone") is True:
+            elif isinstance(result, dict) and result.get("already_gone") is True:
                 outcome = "already_gone"
             else:
                 outcome = "aborted"
