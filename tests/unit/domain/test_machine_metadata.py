@@ -216,6 +216,17 @@ class TestIPAddressRange:
         r = IPAddressRange(cidr="172.16.0.1/32")
         assert r.prefix_length == 32
 
+    @pytest.mark.parametrize(
+        "cidr",
+        ["٣.٣.٣.٣/8", "10.0.0.0/٨", "010.0.0.0/8", "1.2.3.00/8", "10.0.0.0/8\n"],
+    )
+    def test_non_ascii_digits_and_leading_zero_octets_raise(self, cidr):
+        with pytest.raises(ValidationError):
+            IPAddressRange(cidr=cidr)
+
+    def test_leading_zero_prefix_accepted(self):
+        assert IPAddressRange(cidr="10.0.0.0/08").prefix_length == 8
+
 
 # ---------------------------------------------------------------------------
 # MachineMetadata
