@@ -29,7 +29,7 @@ class ConfigurationPort(
         if cls.__module__.startswith("orb."):
             return
         warnings.warn(
-            "ConfigurationPort is deprecated and will be removed in a future minor release. "
+            "ConfigurationPort is deprecated and will be removed in ORB 1.13. "
             "Subclass or depend on ProviderConfigPort, ConfigSectionsPort, ConfigPathsPort, "
             "ConfigValuePort and ConfigLifecyclePort instead.",
             DeprecationWarning,
