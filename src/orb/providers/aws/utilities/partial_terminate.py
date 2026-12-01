@@ -10,6 +10,7 @@ from typing import Any, Callable, Iterable, Optional
 
 from orb.domain.base.ports import LoggingPort
 from orb.providers.aws.exceptions.aws_exceptions import AWSInfrastructureError
+from orb.providers.base.strategy import ProviderResult
 
 PARTIAL_ERROR_CODE = "TERMINATE_INSTANCES_PARTIAL"
 
@@ -37,6 +38,22 @@ class PartialTerminateError(Exception):
             f"for termination; not terminated: {', '.join(self.failed_ids)}"
             + (f" ({detail})" if detail else "")
         )
+
+
+def partial_error_result(method: str, successful: list[str], failed: list[str]) -> ProviderResult:
+    """Build the error result that names which instances EC2 did and did not stop."""
+    return ProviderResult.error_result(
+        f"EC2 terminated {len(successful)} of {len(successful) + len(failed)} requested "
+        f"instances; not terminated: {', '.join(failed)}",
+        PARTIAL_ERROR_CODE,
+        {
+            "method": method,
+            "provider_data": {
+                "successful_instance_ids": successful,
+                "failed_instance_ids": failed,
+            },
+        },
+    )
 
 
 def _item_id(item: Any) -> Optional[str]:

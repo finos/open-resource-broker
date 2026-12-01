@@ -9,8 +9,8 @@ from orb.providers.aws.infrastructure.adapters.machine_adapter import AWSMachine
 from orb.providers.aws.infrastructure.handlers.shared.delete_outcome import emit_alert, region_of
 from orb.providers.aws.resilience.call_executor import AWSCallExecutor
 from orb.providers.aws.utilities.partial_terminate import (
-    PARTIAL_ERROR_CODE,
     PartialTerminateError,
+    partial_error_result,
 )
 from orb.providers.aws.utilities.terminate_instances import (
     recently_launched_ids,
@@ -315,18 +315,8 @@ class AWSInstanceOperationService:
                 except PartialTerminateError as partial:
                     # Never fall back to a second direct terminate: the adapter already
                     # named the instances it did and did not stop.
-                    done = len(partial.successful_ids)
-                    return ProviderResult.error_result(
-                        f"EC2 terminated {done} of {done + len(partial.failed_ids)} requested "
-                        f"instances; not terminated: {', '.join(partial.failed_ids)}",
-                        PARTIAL_ERROR_CODE,
-                        {
-                            "method": "provisioning_adapter",
-                            "provider_data": {
-                                "successful_instance_ids": partial.successful_ids,
-                                "failed_instance_ids": partial.failed_ids,
-                            },
-                        },
+                    return partial_error_result(
+                        "provisioning_adapter", partial.successful_ids, partial.failed_ids
                     )
                 except Exception as e:
                     provider_api = operation.parameters.get("provider_api", "RunInstances")
@@ -366,18 +356,7 @@ class AWSInstanceOperationService:
             failed = [i for i in requested if i not in accepted]
 
             if failed:
-                return ProviderResult.error_result(
-                    f"EC2 terminated {len(terminated)} of {len(requested)} requested "
-                    f"instances; not terminated: {', '.join(failed)}",
-                    "TERMINATE_INSTANCES_PARTIAL",
-                    {
-                        "method": "direct_client",
-                        "provider_data": {
-                            "successful_instance_ids": terminated,
-                            "failed_instance_ids": failed,
-                        },
-                    },
-                )
+                return partial_error_result("direct_client", terminated, failed)
 
             return ProviderResult.success_result(
                 {"success": True, "terminated_count": len(terminated)},
