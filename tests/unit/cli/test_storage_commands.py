@@ -49,8 +49,7 @@ class TestStorageCommandHandlers:
             ResponseFormattingService: mock_formatter,
         }.get(t, MagicMock())
 
-        args._container = mock_container
-        result = await handle_list_storage_strategies(args)
+        result = await handle_list_storage_strategies(args, mock_container)
 
         assert isinstance(result, InterfaceResponse)
         assert "strategies" in result.data
@@ -81,8 +80,7 @@ class TestStorageCommandHandlers:
             ResponseFormattingService: mock_formatter,
         }.get(t, MagicMock())
 
-        args._container = mock_container
-        result = await handle_show_storage_config(args)
+        result = await handle_show_storage_config(args, mock_container)
 
         assert isinstance(result, InterfaceResponse)
 
@@ -109,8 +107,7 @@ class TestStorageCommandHandlers:
             mock_formatter if t is ResponseFormattingService else mock_query_bus
         )
 
-        args._container = mock_container
-        result = await handle_validate_storage_config(args)
+        result = await handle_validate_storage_config(args, mock_container)
 
         assert isinstance(result, InterfaceResponse)
 
@@ -136,8 +133,7 @@ class TestStorageCommandHandlers:
             mock_query_bus if t is not ResponseFormattingService else mock_formatter
         )
 
-        args._container = mock_container
-        result = await handle_test_storage(args)
+        result = await handle_test_storage(args, mock_container)
 
         assert isinstance(result, InterfaceResponse)
         assert result.exit_code == 0
@@ -163,8 +159,7 @@ class TestStorageCommandHandlers:
             mock_formatter if t is ResponseFormattingService else mock_query_bus
         )
 
-        args._container = mock_container
-        result = await handle_storage_health(args)
+        result = await handle_storage_health(args, mock_container)
 
         assert isinstance(result, InterfaceResponse)
 
@@ -189,8 +184,7 @@ class TestStorageCommandHandlers:
             mock_formatter if t is ResponseFormattingService else mock_query_bus
         )
 
-        args._container = mock_container
-        result = await handle_storage_metrics(args)
+        result = await handle_storage_metrics(args, mock_container)
 
         assert isinstance(result, InterfaceResponse)
 

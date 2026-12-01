@@ -127,7 +127,9 @@ async def test_start_prints_urls_in_every_mode(
         patch("orb.interface.server_daemon", daemon, create=True),
         patch("os.close"),
     ):
-        result = await helpers.handle_server_start(_args(foreground=foreground, **overrides))
+        result = await helpers.handle_server_start(
+            _args(foreground=foreground, **overrides), MagicMock()
+        )
 
     err = capsys.readouterr().err
     assert err.count("ORB API listening on ") == 1
@@ -153,7 +155,7 @@ async def test_start_failure_does_not_announce_urls(capsys) -> None:
         patch("orb.interface.server_daemon", daemon, create=True),
         pytest.raises(Exception),  # noqa: B017 - the error is wrapped by the interface decorator
     ):
-        await helpers.handle_server_start(_args())
+        await helpers.handle_server_start(_args(), MagicMock())
 
     assert "listening on" not in capsys.readouterr().err
 
@@ -171,7 +173,7 @@ async def test_status_reports_urls_when_running(_id, server, ui, overrides, expe
         patch(_RESOLVE_PATHS, return_value=("/tmp/p.pid", "/tmp/p.log", "/tmp")),
         patch("orb.interface.server_daemon", daemon, create=True),
     ):
-        result = await helpers.handle_server_status(_args(**overrides))
+        result = await helpers.handle_server_status(_args(**overrides), MagicMock())
 
     for key, value in expected.items():
         assert result[key] == value
@@ -190,7 +192,7 @@ async def test_status_omits_urls_when_not_running() -> None:
         patch(_RESOLVE_PATHS, return_value=("/tmp/p.pid", "/tmp/p.log", "/tmp")),
         patch("orb.interface.server_daemon", daemon, create=True),
     ):
-        result = await helpers.handle_server_status(_args())
+        result = await helpers.handle_server_status(_args(), MagicMock())
 
     assert "api_url" not in result
 
@@ -212,7 +214,7 @@ async def test_daemon_start_announces_only_after_success(outcome, capsys) -> Non
         patch("orb.interface.server_daemon", daemon, create=True),
     ):
         try:
-            result = await helpers.handle_server_start(_args())
+            result = await helpers.handle_server_start(_args(), MagicMock())
         except Exception:  # noqa: BLE001 - wrapped by the interface decorator
             result = {}
 

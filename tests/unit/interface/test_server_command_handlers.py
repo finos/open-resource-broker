@@ -92,7 +92,7 @@ class TestHandleServerStart:
         with patch("orb.interface.server_daemon", mock_daemon, create=True):
             from tests.utilities.server_handlers import handle_server_start
 
-            await handle_server_start(_args(foreground=False))
+            await handle_server_start(_args(foreground=False), MagicMock())
 
         mock_daemon.start.assert_called_once()
         call_kwargs = mock_daemon.start.call_args.kwargs
@@ -123,7 +123,7 @@ class TestHandleServerStart:
         ):
             from tests.utilities.server_handlers import handle_server_start
 
-            result = await handle_server_start(_args(foreground=True))
+            result = await handle_server_start(_args(foreground=True), MagicMock())
 
         # daemon_mod.start MUST NOT be called in foreground mode — that
         # would re-enter asyncio.run and crash silently with exit_code=1.
@@ -151,7 +151,7 @@ class TestHandleServerStart:
         with patch("orb.interface.server_daemon", mock_daemon, create=True):
             from tests.utilities.server_handlers import handle_server_start
 
-            result = await handle_server_start(_args())
+            result = await handle_server_start(_args(), MagicMock())
 
         assert result == {**expected, "api_url": "http://127.0.0.1:8000"}
 
@@ -177,7 +177,7 @@ class TestHandleServerStop:
         with patch("orb.interface.server_daemon", mock_daemon, create=True):
             from tests.utilities.server_handlers import handle_server_stop
 
-            await handle_server_stop(_args(timeout=60))
+            await handle_server_stop(_args(timeout=60), MagicMock())
 
         call_kwargs = mock_daemon.stop.call_args.kwargs
         # CLI-provided timeout wins over config
@@ -196,7 +196,7 @@ class TestHandleServerStop:
         with patch("orb.interface.server_daemon", mock_daemon, create=True):
             from tests.utilities.server_handlers import handle_server_stop
 
-            await handle_server_stop(_args(timeout=None))
+            await handle_server_stop(_args(timeout=None), MagicMock())
 
         call_kwargs = mock_daemon.stop.call_args.kwargs
         assert call_kwargs["timeout"] == 25.0
@@ -215,7 +215,7 @@ class TestHandleServerStop:
         with patch("orb.interface.server_daemon", mock_daemon, create=True):
             from tests.utilities.server_handlers import handle_server_stop
 
-            result = await handle_server_stop(_args())
+            result = await handle_server_stop(_args(), MagicMock())
 
         assert result == expected
 
@@ -241,7 +241,7 @@ class TestHandleServerStatus:
         with patch("orb.interface.server_daemon", mock_daemon, create=True):
             from tests.utilities.server_handlers import handle_server_status
 
-            await handle_server_status(_args())
+            await handle_server_status(_args(), MagicMock())
 
         call_kwargs = mock_daemon.status.call_args.kwargs
         assert call_kwargs["health_url"] == "http://127.0.0.1:8000/health"
@@ -268,7 +268,7 @@ class TestHandleServerStatus:
         with patch("orb.interface.server_daemon", mock_daemon, create=True):
             from tests.utilities.server_handlers import handle_server_status
 
-            await handle_server_status(_args())
+            await handle_server_status(_args(), MagicMock())
 
         call_kwargs = mock_daemon.status.call_args.kwargs
         assert call_kwargs["health_url"] == "http://127.0.0.1:8000/orb/health"
@@ -286,7 +286,7 @@ class TestHandleServerStatus:
         with patch("orb.interface.server_daemon", mock_daemon, create=True):
             from tests.utilities.server_handlers import handle_server_status
 
-            await handle_server_status(_args())
+            await handle_server_status(_args(), MagicMock())
 
         call_kwargs = mock_daemon.status.call_args.kwargs
         assert "127.0.0.1" in call_kwargs["health_url"]
@@ -305,7 +305,7 @@ class TestHandleServerStatus:
         with patch("orb.interface.server_daemon", mock_daemon, create=True):
             from tests.utilities.server_handlers import handle_server_status
 
-            result = await handle_server_status(_args())
+            result = await handle_server_status(_args(), MagicMock())
 
         assert result == expected
 
@@ -326,7 +326,7 @@ class TestHandleServerRestart:
         mock_start.return_value = {"pid": 99}
         from tests.utilities.server_handlers import handle_server_restart
 
-        result = await handle_server_restart(_args())
+        result = await handle_server_restart(_args(), MagicMock())
 
         mock_stop.assert_called_once()
         mock_start.assert_called_once()
@@ -341,7 +341,7 @@ class TestHandleServerRestart:
         args = _args(timeout=30)
         from tests.utilities.server_handlers import handle_server_restart
 
-        await handle_server_restart(args)
+        await handle_server_restart(args, MagicMock())
 
         assert mock_stop.call_args[0][0] is args
         assert mock_start.call_args[0][0] is args
@@ -382,7 +382,7 @@ class TestHandleServerReload:
                 with patch("http.client.HTTPConnection", return_value=mock_conn):
                     from tests.utilities.server_handlers import handle_server_reload
 
-                    result = await handle_server_reload(_args())
+                    result = await handle_server_reload(_args(), MagicMock())
 
         assert result["method"] == "loopback-ipc"
         assert result["status"] == 200
@@ -407,7 +407,7 @@ class TestHandleServerReload:
                 with patch("http.client.HTTPConnection", side_effect=OSError("refused")):
                     from tests.utilities.server_handlers import handle_server_reload
 
-                    result = await handle_server_reload(_args())
+                    result = await handle_server_reload(_args(), MagicMock())
 
         # ipc_error is always present on the fallback path
         assert "ipc_error" in result
@@ -439,7 +439,7 @@ class TestHandleServerReload:
                 ):
                     from tests.utilities.server_handlers import handle_server_reload
 
-                    result = await handle_server_reload(_args())
+                    result = await handle_server_reload(_args(), MagicMock())
 
         assert "ipc_error" in result
         mock_daemon.reload.assert_called_once()
@@ -476,7 +476,7 @@ class TestHandleServerReload:
                 with patch("http.client.HTTPConnection", return_value=mock_conn):
                     from tests.utilities.server_handlers import handle_server_reload
 
-                    await handle_server_reload(_args())
+                    await handle_server_reload(_args(), MagicMock())
 
         assert captured_headers.get("Authorization") == "Bearer my-secret-token"
 
@@ -512,7 +512,7 @@ class TestHandleServerReload:
                 with patch("http.client.HTTPConnection", return_value=mock_conn):
                     from tests.utilities.server_handlers import handle_server_reload
 
-                    await handle_server_reload(_args())
+                    await handle_server_reload(_args(), MagicMock())
 
         assert "Authorization" not in captured_headers
 
@@ -538,7 +538,7 @@ class TestHandleServerLogs:
         with patch("orb.interface.server_daemon", mock_daemon, create=True):
             from tests.utilities.server_handlers import handle_server_logs
 
-            result = await handle_server_logs(_args(lines=20))
+            result = await handle_server_logs(_args(lines=20), MagicMock())
 
         assert result["log_file"] == "/tmp/orb-server.log"
         assert result["tail"] == "line1\nline2\n"
@@ -557,7 +557,7 @@ class TestHandleServerLogs:
         with patch("orb.interface.server_daemon", mock_daemon, create=True):
             from tests.utilities.server_handlers import handle_server_logs
 
-            await handle_server_logs(_args(lines=None))
+            await handle_server_logs(_args(lines=None), MagicMock())
 
         call_kwargs = mock_daemon.tail_log.call_args.kwargs
         assert call_kwargs["lines"] == 50
@@ -589,8 +589,8 @@ class TestResolveConfigsRealDI:
     raise immediately and fail this test.
     """
 
-    def _make_args_with_real_container(self, **kwargs) -> argparse.Namespace:
-        """Build args whose _container has a real ConfigurationManager registered."""
+    def _make_args_with_real_container(self, **kwargs):
+        """Build args and a container with a real ConfigurationManager registered."""
         from orb.config.managers.configuration_manager import ConfigurationManager
         from orb.domain.base.ports.configuration_port import ConfigurationPort
         from orb.infrastructure.di.container import DIContainer
@@ -619,16 +619,15 @@ class TestResolveConfigsRealDI:
         }
         defaults.update(kwargs)
         ns = argparse.Namespace(**defaults)
-        ns._container = container
-        return ns
+        return ns, container
 
     def test_resolve_configs_returns_server_config_instance(self):
         """_resolve_configs must return a ServerConfig (not raise) when wired correctly."""
         from orb.config.schemas.server_schema import ServerConfig
         from tests.utilities.server_handlers import resolve_configs as _resolve_configs
 
-        args = self._make_args_with_real_container()
-        server_config, ui_config = _resolve_configs(args)
+        args, container = self._make_args_with_real_container()
+        server_config, ui_config = _resolve_configs(args, container)
 
         assert isinstance(server_config, ServerConfig), (
             f"Expected ServerConfig instance, got {type(server_config)!r}. "
@@ -641,8 +640,8 @@ class TestResolveConfigsRealDI:
         """ServerConfig loaded via real ConfigurationManager has valid typed fields."""
         from tests.utilities.server_handlers import resolve_configs as _resolve_configs
 
-        args = self._make_args_with_real_container()
-        server_config, _ = _resolve_configs(args)
+        args, container = self._make_args_with_real_container()
+        server_config, _ = _resolve_configs(args, container)
 
         # The result must be a proper ServerConfig with typed attributes, not a
         # raw dict, string, or MagicMock.  Exact default values depend on the
@@ -661,8 +660,8 @@ class TestResolveConfigsRealDI:
         """CLI args (host/port/workers) must override values from ServerConfig."""
         from tests.utilities.server_handlers import resolve_configs as _resolve_configs
 
-        args = self._make_args_with_real_container(host="0.0.0.0", port=9000, workers=4)
-        server_config, _ = _resolve_configs(args)
+        args, container = self._make_args_with_real_container(host="0.0.0.0", port=9000, workers=4)
+        server_config, _ = _resolve_configs(args, container)
 
         assert server_config.host == "0.0.0.0"
         assert server_config.port == 9000

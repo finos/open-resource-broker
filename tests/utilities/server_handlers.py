@@ -1,4 +1,4 @@
-"""Run ``ServerHandlers`` in tests over a container supplied through ``args._container``."""
+"""Run ``ServerHandlers`` in tests over a container supplied by the test."""
 
 from __future__ import annotations
 
@@ -22,12 +22,12 @@ def server_handlers(container: Any = None) -> ServerHandlers:
     return build_handler(ServerHandlers, container or MagicMock())
 
 
-def resolve_configs(args: Any) -> Any:
-    return server_handlers(getattr(args, "_container", None))._resolve_configs(args)
+def resolve_configs(args: Any, container: Any = None) -> Any:
+    return server_handlers(container)._resolve_configs(args)
 
 
-def build_runtime(args: Any) -> Any:
-    return server_handlers(getattr(args, "_container", None))._build_runtime(args)
+def build_runtime(args: Any, container: Any = None) -> Any:
+    return server_handlers(container)._build_runtime(args)
 
 
 async def initialize_application(container: Any) -> None:

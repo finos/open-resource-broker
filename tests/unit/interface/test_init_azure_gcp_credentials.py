@@ -695,7 +695,6 @@ def test_invalid_cli_value_is_reported_without_an_error_traceback(tmp_path, capl
     container.get.side_effect = lambda port: console if port.__name__ == "ConsolePort" else registry
     args = _azure_cli_args(
         azure_location="East US 2",
-        _container=container,
         config_dir=str(tmp_path / "config"),
         scripts_dir=None,
         force=True,

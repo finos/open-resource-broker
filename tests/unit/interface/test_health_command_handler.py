@@ -19,12 +19,12 @@ from orb.domain.base.ports.health_check_port import HealthCheckPort
 # ---------------------------------------------------------------------------
 
 
-def handle_health_check(args) -> dict[str, Any]:
-    """Run the health check on a handler wired from ``args._container``."""
+def handle_health_check(args, container) -> dict[str, Any]:
+    """Run the health check on a handler wired from ``container``."""
     from orb.interface.health_command_handler import HealthHandlers
     from tests.utilities.cli_handlers import build_handler
 
-    return build_handler(HealthHandlers, args._container).handle_health_check(args)
+    return build_handler(HealthHandlers, container).handle_health_check(args)
 
 
 def _make_args(**kwargs) -> argparse.Namespace:
@@ -121,9 +121,8 @@ class TestHandleHealthCheckHappyPath:
         }
 
         args = _make_args()
-        args._container = container
 
-        result = handle_health_check(args)
+        result = handle_health_check(args, container)
 
         assert isinstance(result, dict)
         assert "summary" in result
@@ -137,9 +136,8 @@ class TestHandleHealthCheckHappyPath:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         mocks["scheduler"].format_health_response.assert_called_once()
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
@@ -165,9 +163,8 @@ class TestHealthCheckPortBranches:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         db_check = next(c for c in checks_arg if c["name"] == "database")
@@ -185,9 +182,8 @@ class TestHealthCheckPortBranches:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         cache_check = next(c for c in checks_arg if c["name"] == "cache")
@@ -205,9 +201,8 @@ class TestHealthCheckPortBranches:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         sched_check = next(c for c in checks_arg if c["name"] == "scheduler")
@@ -223,9 +218,8 @@ class TestHealthCheckPortBranches:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         names = [c["name"] for c in checks_arg]
@@ -251,9 +245,8 @@ class TestConfigFileCheck:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         cfg_check = next(c for c in checks_arg if c["name"] == "config_file")
@@ -272,9 +265,8 @@ class TestConfigFileCheck:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         cfg_check = next(c for c in checks_arg if c["name"] == "config_file")
@@ -290,9 +282,8 @@ class TestConfigFileCheck:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         cfg_check = next(c for c in checks_arg if c["name"] == "config_file")
@@ -319,9 +310,8 @@ class TestTemplateChecks:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         tpl_check = next(c for c in checks_arg if c["name"] == "templates_file")
@@ -337,9 +327,8 @@ class TestTemplateChecks:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         tpl_check = next(c for c in checks_arg if c["name"] == "templates_file")
@@ -355,9 +344,8 @@ class TestTemplateChecks:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         tpl_check = next(c for c in checks_arg if c["name"] == "templates_file")
@@ -374,9 +362,8 @@ class TestTemplateChecks:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         loaded_check = next(c for c in checks_arg if c["name"] == "templates_loaded")
@@ -392,9 +379,8 @@ class TestTemplateChecks:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         loaded_check = next(c for c in checks_arg if c["name"] == "templates_loaded")
@@ -410,9 +396,8 @@ class TestTemplateChecks:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         loaded_check = next(c for c in checks_arg if c["name"] == "templates_loaded")
@@ -436,9 +421,8 @@ class TestProviderHealthCheck:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         ph = next(c for c in checks_arg if c["name"] == "provider_health")
@@ -458,9 +442,8 @@ class TestProviderHealthCheck:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         ph = next(c for c in checks_arg if c["name"] == "provider_health")
@@ -480,9 +463,8 @@ class TestProviderHealthCheck:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         ph = next(c for c in checks_arg if c["name"] == "provider_health")
@@ -502,9 +484,8 @@ class TestProviderHealthCheck:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         ph = next(c for c in checks_arg if c["name"] == "provider_health")
@@ -523,9 +504,8 @@ class TestProviderHealthCheck:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         ph = next(c for c in checks_arg if c["name"] == "provider_health")
@@ -544,9 +524,8 @@ class TestProviderHealthCheck:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         ph = next(c for c in checks_arg if c["name"] == "provider_health")
@@ -563,9 +542,8 @@ class TestProviderHealthCheck:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         ph = next(c for c in checks_arg if c["name"] == "provider_health")
@@ -589,9 +567,8 @@ class TestWorkAndLogsDirectoryChecks:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         wd = next(c for c in checks_arg if c["name"] == "work_directory")
@@ -607,9 +584,8 @@ class TestWorkAndLogsDirectoryChecks:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         wd = next(c for c in checks_arg if c["name"] == "work_directory")
@@ -625,9 +601,8 @@ class TestWorkAndLogsDirectoryChecks:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         wd = next(c for c in checks_arg if c["name"] == "work_directory")
@@ -643,9 +618,8 @@ class TestWorkAndLogsDirectoryChecks:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         ld = next(c for c in checks_arg if c["name"] == "logs_directory")
@@ -661,9 +635,8 @@ class TestWorkAndLogsDirectoryChecks:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         ld = next(c for c in checks_arg if c["name"] == "logs_directory")
@@ -679,9 +652,8 @@ class TestWorkAndLogsDirectoryChecks:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         ld = next(c for c in checks_arg if c["name"] == "logs_directory")
@@ -705,9 +677,8 @@ class TestHealthConsoleOutput:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         mocks["console"].info.assert_called()
 
@@ -721,9 +692,8 @@ class TestHealthConsoleOutput:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         # In HF mode the console.info/success/warning/error for individual checks
         # must NOT be called; only the top-level error path may call console.
@@ -753,9 +723,8 @@ class TestHealthConsoleOutput:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         mocks["console"].success.assert_called()
 
@@ -769,9 +738,8 @@ class TestHealthConsoleOutput:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         mocks["console"].warning.assert_called()
 
@@ -785,9 +753,8 @@ class TestHealthConsoleOutput:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         mocks["console"].error.assert_called()
 
@@ -810,9 +777,8 @@ class TestHealthCheckOuterException:
         )
 
         args = _make_args()
-        args._container = container
 
-        result = handle_health_check(args)
+        result = handle_health_check(args, container)
 
         assert result["success"] is False
         assert "message" in result
@@ -841,9 +807,8 @@ class TestNoProviderInternalsInResponses:
         )
 
         args = _make_args()
-        args._container = container
         with patch("orb.interface.health_command_handler.logger") as log:
-            result = handle_health_check(args)
+            result = handle_health_check(args, container)
 
         checks = mocks["scheduler"].format_health_response.call_args[0][0]
         console_calls = _all_text(mocks["console"].mock_calls)
@@ -866,8 +831,7 @@ class TestNoProviderInternalsInResponses:
         }
 
         args = _make_args()
-        args._container = container
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks = mocks["scheduler"].format_health_response.call_args[0][0]
         assert _RAW_ERROR not in _all_text(checks)
@@ -885,9 +849,8 @@ class TestNoProviderInternalsInResponses:
         container = MagicMock()
         container.get.side_effect = _get
         args = _make_args()
-        args._container = container
 
-        result = handle_health_check(args)
+        result = handle_health_check(args, container)
 
         assert result["success"] is False
         assert _RAW_ERROR not in _all_text(result)
@@ -915,10 +878,9 @@ class TestNoPathsInResponses:
         mocks["scheduler"].get_working_directory.return_value = str(tmp_path / "work-missing")
         mocks["scheduler"].get_logs_directory.return_value = str(present)
         args = _make_args()
-        args._container = container
 
         with patch("orb.interface.health_command_handler.logger") as log:
-            result = handle_health_check(args)
+            result = handle_health_check(args, container)
 
         checks = mocks["scheduler"].format_health_response.call_args[0][0]
         for surface in (
@@ -933,9 +895,8 @@ class TestNoPathsInResponses:
         container, mocks = _make_container()
         mocks["scheduler"].get_template_paths.return_value = [str(tmp_path / "a.json")]
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks = mocks["scheduler"].format_health_response.call_args[0][0]
         templates = next(c for c in checks if c["name"] == "templates_file")
@@ -976,11 +937,10 @@ class TestHungProviderBoundsTheCommand:
         )
         _set_providers(mocks, ["aws-a", "aws-b"])
         args = _make_args()
-        args._container = container
 
         started = time.monotonic()
         try:
-            handle_health_check(args)
+            handle_health_check(args, container)
             elapsed = time.monotonic() - started
         finally:
             release.set()
@@ -1010,9 +970,8 @@ class TestHealthChecksTheDeployment:
         mocks["config"].get_loaded_config_file.return_value = str(loaded)
         mocks["config"].get_config_file_path.return_value = None
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks = mocks["scheduler"].format_health_response.call_args[0][0]
         config_check = next(c for c in checks if c["name"] == "config_file")
@@ -1025,9 +984,8 @@ class TestHealthChecksTheDeployment:
         registry.probe_strategy_health = AsyncMock(return_value=_snapshot("healthy"))
         _set_providers(mocks, ["aws-default"])
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         probed = [c.args[0] for c in registry.probe_strategy_health.await_args_list]
         assert probed == ["aws-default"]
@@ -1070,9 +1028,8 @@ class TestUnresolvableCollaboratorDegradesOneCheck:
         container, mocks = _make_container()
         _unresolvable(container, port)
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks = mocks["scheduler"].format_health_response.call_args[0][0]
         by_name = {c["name"]: c["status"] for c in checks}
@@ -1084,9 +1041,8 @@ class TestUnresolvableCollaboratorDegradesOneCheck:
         container, mocks = _make_container()
         _unresolvable(container, port)
         args = _make_args()
-        args._container = container
 
-        result = handle_health_check(args)
+        result = handle_health_check(args, container)
 
         assert result["success"] is False
         mocks["console"].error.assert_called_once()

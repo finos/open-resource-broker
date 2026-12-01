@@ -36,4 +36,4 @@ async def test_execute_command_formats_via_the_scheduler_without_touching_args(
 
     assert result == ("formatted", 0)
     container.get.assert_called_once_with(SchedulerPort)
-    assert not hasattr(args, "_container")
+    assert "_container" not in vars(args)

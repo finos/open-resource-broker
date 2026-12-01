@@ -67,15 +67,14 @@ def _args(
         ProviderSelectionPort: port,
         ConfigurationPort: config_port,
     }.get(key, MagicMock())
-    args._container = container
-    return args, port
+    return args, port, container
 
 
 @pytest.mark.asyncio
 async def test_an_allowlisted_operation_is_dispatched_with_its_parameters():
-    args, port = _args(dry_run=True, param=["min_age_hours=6", "note=nightly"])
+    args, port, container = _args(dry_run=True, param=["min_age_hours=6", "note=nightly"])
 
-    response = await handle_execute_provider_operation(args)
+    response = await handle_execute_provider_operation(args, container)
 
     provider, operation = port.execute_operation.await_args.args
     assert provider == "aws-1"
@@ -87,13 +86,13 @@ async def test_an_allowlisted_operation_is_dispatched_with_its_parameters():
 
 @pytest.mark.asyncio
 async def test_the_operation_name_is_accepted_in_snake_case_and_json_params_merge():
-    args, port = _args(
+    args, port, container = _args(
         operation="cleanup_orphaned_resources",
         params='{"min_age_hours": 48}',
         param=["force=true"],
     )
 
-    await handle_execute_provider_operation(args)
+    await handle_execute_provider_operation(args, container)
 
     operation = port.execute_operation.await_args.args[1]
     assert operation.parameters == {"min_age_hours": 48, "force": True}
@@ -102,9 +101,9 @@ async def test_the_operation_name_is_accepted_in_snake_case_and_json_params_merg
 @pytest.mark.asyncio
 @pytest.mark.parametrize("requested", ["terminate-instances", "create-instances", "not-a-real-op"])
 async def test_an_operation_outside_the_allowlist_is_refused(requested):
-    args, port = _args(operation=requested)
+    args, port, container = _args(operation=requested)
 
-    response = await handle_execute_provider_operation(args)
+    response = await handle_execute_provider_operation(args, container)
 
     port.execute_operation.assert_not_awaited()
     assert response.exit_code == 1
@@ -114,9 +113,9 @@ async def test_an_operation_outside_the_allowlist_is_refused(requested):
 
 @pytest.mark.asyncio
 async def test_a_provider_without_the_operation_exits_one_and_lists_what_it_supports():
-    args, port = _args(operations=[OperationType.CREATE_INSTANCES])
+    args, port, container = _args(operations=[OperationType.CREATE_INSTANCES])
 
-    response = await handle_execute_provider_operation(args)
+    response = await handle_execute_provider_operation(args, container)
 
     port.execute_operation.assert_not_awaited()
     assert response.exit_code == 1
@@ -129,9 +128,9 @@ async def test_a_provider_without_the_operation_exits_one_and_lists_what_it_supp
 
 @pytest.mark.asyncio
 async def test_list_reports_the_operations_of_every_provider_instance():
-    args, port = _args(operation=None, list_operations=True)
+    args, port, container = _args(operation=None, list_operations=True)
 
-    response = await handle_execute_provider_operation(args)
+    response = await handle_execute_provider_operation(args, container)
 
     port.execute_operation.assert_not_awaited()
     assert response.exit_code == 0
@@ -147,9 +146,9 @@ async def test_list_reports_the_operations_of_every_provider_instance():
 
 @pytest.mark.asyncio
 async def test_list_for_one_provider_does_not_read_the_configuration():
-    args, port = _args(operation=None, list_operations=True, provider_name="aws-9")
+    args, port, container = _args(operation=None, list_operations=True, provider_name="aws-9")
 
-    response = await handle_execute_provider_operation(args)
+    response = await handle_execute_provider_operation(args, container)
 
     port.get_strategy_capabilities.assert_called_once_with("aws-9")
     assert response.data["providers"][0]["provider"] == "aws-9"
@@ -157,9 +156,9 @@ async def test_list_for_one_provider_does_not_read_the_configuration():
 
 @pytest.mark.asyncio
 async def test_a_missing_operation_is_an_error():
-    args, port = _args(operation=None)
+    args, port, container = _args(operation=None)
 
-    response = await handle_execute_provider_operation(args)
+    response = await handle_execute_provider_operation(args, container)
 
     assert response.exit_code == 1
     port.execute_operation.assert_not_awaited()
@@ -167,9 +166,9 @@ async def test_a_missing_operation_is_an_error():
 
 @pytest.mark.asyncio
 async def test_a_malformed_parameter_is_rejected_before_the_provider_is_called():
-    args, port = _args(param=["min_age_hours"])
+    args, port, container = _args(param=["min_age_hours"])
 
-    response = await handle_execute_provider_operation(args)
+    response = await handle_execute_provider_operation(args, container)
 
     assert response.exit_code == 1
     port.execute_operation.assert_not_awaited()
@@ -177,12 +176,12 @@ async def test_a_malformed_parameter_is_rejected_before_the_provider_is_called()
 
 @pytest.mark.asyncio
 async def test_a_failed_operation_exits_non_zero():
-    args, port = _args()
+    args, port, container = _args()
     port.execute_operation.return_value = SimpleNamespace(
         success=False, data=None, error_message="Launch template sweep aborted"
     )
 
-    response = await handle_execute_provider_operation(args)
+    response = await handle_execute_provider_operation(args, container)
 
     assert response.exit_code == 1
     assert "aborted" in response.data["message"]
@@ -190,7 +189,7 @@ async def test_a_failed_operation_exits_non_zero():
 
 @pytest.mark.asyncio
 async def test_a_partial_result_exits_non_zero_with_its_report():
-    args, port = _args()
+    args, port, container = _args()
     port.execute_operation.return_value = SimpleNamespace(
         success=False,
         data={
@@ -200,7 +199,7 @@ async def test_a_partial_result_exits_non_zero_with_its_report():
         error_message="Deleted 1 launch template(s); 1 could not be deleted",
     )
 
-    response = await handle_execute_provider_operation(args)
+    response = await handle_execute_provider_operation(args, container)
 
     assert response.exit_code == 1
     assert response.data["deleted"] == [{"launch_template_id": "lt-1"}]
@@ -209,9 +208,9 @@ async def test_a_partial_result_exits_non_zero_with_its_report():
 
 @pytest.mark.asyncio
 async def test_a_changing_run_with_several_providers_needs_an_explicit_name():
-    args, port = _args(active=("aws-1", "aws-2"))
+    args, port, container = _args(active=("aws-1", "aws-2"))
 
-    response = await handle_execute_provider_operation(args)
+    response = await handle_execute_provider_operation(args, container)
 
     assert response.exit_code == 1
     assert "--provider-name" in response.data["message"]
@@ -220,9 +219,9 @@ async def test_a_changing_run_with_several_providers_needs_an_explicit_name():
 
 @pytest.mark.asyncio
 async def test_a_dry_run_with_several_providers_may_use_the_default():
-    args, _ = _args(active=("aws-1", "aws-2"), dry_run=True)
+    args, _, container = _args(active=("aws-1", "aws-2"), dry_run=True)
 
-    response = await handle_execute_provider_operation(args)
+    response = await handle_execute_provider_operation(args, container)
 
     assert response.exit_code == 0
     assert response.data["provider"] == "aws-1"
@@ -230,10 +229,10 @@ async def test_a_dry_run_with_several_providers_may_use_the_default():
 
 @pytest.mark.asyncio
 async def test_an_explicit_name_with_several_providers_runs_and_is_echoed():
-    args, port = _args(active=("aws-1", "aws-2"), provider_name="aws-2")
+    args, port, container = _args(active=("aws-1", "aws-2"), provider_name="aws-2")
     port.select_active_provider.return_value = SimpleNamespace(provider_name="aws-2")
 
-    response = await handle_execute_provider_operation(args)
+    response = await handle_execute_provider_operation(args, container)
 
     assert response.exit_code == 0
     assert port.execute_operation.await_args.args[0] == "aws-2"
@@ -242,12 +241,12 @@ async def test_an_explicit_name_with_several_providers_runs_and_is_echoed():
 
 @pytest.mark.asyncio
 async def test_the_provider_scope_in_the_result_is_passed_through():
-    args, port = _args()
+    args, port, container = _args()
     port.execute_operation.return_value = SimpleNamespace(
         success=True, data={"region": "eu-west-2", "account_id": "123456789012"}, error_message=None
     )
 
-    response = await handle_execute_provider_operation(args)
+    response = await handle_execute_provider_operation(args, container)
 
     assert response.data["provider"] == "aws-1"
     assert response.data["region"] == "eu-west-2"
@@ -295,14 +294,14 @@ def test_providers_has_no_cleanup_launch_templates_subcommand():
 
 @pytest.mark.asyncio
 async def test_a_refusal_reason_reaches_the_cli_output():
-    args, port = _args()
+    args, port, container = _args()
     port.execute_operation.return_value = SimpleNamespace(
         success=False,
         data={"deleted": [], "refused": True, "message": "nothing was deleted: no prefix"},
         error_message="nothing was deleted: no prefix",
     )
 
-    response = await handle_execute_provider_operation(args)
+    response = await handle_execute_provider_operation(args, container)
 
     assert response.exit_code == 1
     assert response.data["message"] == "nothing was deleted: no prefix"

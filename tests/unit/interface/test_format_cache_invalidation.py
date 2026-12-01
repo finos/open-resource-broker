@@ -128,7 +128,6 @@ def test_server_scheduler_override_invalidates_before_the_formatter_is_resolved(
     container = _Container()
     container.services[ConfigurationManager].get_typed_with_defaults.side_effect = lambda t: t()
     args = argparse.Namespace(
-        _container=container,
         host=None,
         port=None,
         workers=None,
@@ -136,7 +135,7 @@ def test_server_scheduler_override_invalidates_before_the_formatter_is_resolved(
         scheduler="hostfactory",
     )
 
-    _resolve_configs(args)
+    _resolve_configs(args, container)
 
     assert container.log.index("override:hostfactory") < container.log.index("invalidate")
     assert "get:ResponseFormattingService" not in container.log

@@ -321,7 +321,7 @@ class TestMainInitDispatch:
 
         with pytest.raises(SystemExit):
             _run(cli_main.main())
-        assert getattr(args, "_container", None) is None
+        assert "_container" not in vars(args)
 
 
 # ---------------------------------------------------------------------------
@@ -465,7 +465,7 @@ class TestMainTemplatesGenerateDispatch:
         with pytest.raises(SystemExit):
             _run(cli_main.main())
         get_container_mock.assert_called_once_with()
-        assert not hasattr(args, "_container")
+        assert "_container" not in vars(args)
 
 
 # ---------------------------------------------------------------------------

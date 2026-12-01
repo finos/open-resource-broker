@@ -65,8 +65,7 @@ async def test_machines_start_specific_ids():
 
     handle_start_machines = handler_method(MachineHandlers, "start_machines")
 
-    args._container = mock_container
-    result = await handle_start_machines(args)
+    result = await handle_start_machines(args, mock_container)
 
     assert result.data["success"] is True
     assert "i-123" in result.data["started_machines"]
@@ -159,8 +158,7 @@ async def test_machines_start_all():
 
     handle_start_machines = handler_method(MachineHandlers, "start_machines")
 
-    args._container = mock_container
-    result = await handle_start_machines(args)
+    result = await handle_start_machines(args, mock_container)
 
     assert result.data["success"] is True
 
@@ -177,18 +175,18 @@ async def test_machines_start_validation_errors():
     args1 = argparse.Namespace()
     args1.machine_ids = []
     args1.all = False
-    args1._container = MagicMock()
+    args1_container = MagicMock()
 
-    result1 = await handle_start_machines(args1)
+    result1 = await handle_start_machines(args1, args1_container)
     assert result1.data["error"] == "No machines specified"
 
     # Test: both specific IDs and --all
     args2 = argparse.Namespace()
     args2.machine_ids = ["i-123"]
     args2.all = True
-    args2._container = MagicMock()
+    args2_container = MagicMock()
 
-    result2 = await handle_start_machines(args2)
+    result2 = await handle_start_machines(args2, args2_container)
     assert result2.data["error"] == "Cannot use --all with specific machine IDs"
 
 

@@ -94,8 +94,7 @@ class TestHandleInfrastructureDiscover:
         ):
             args = _ns(provider_name="aws-a")
 
-            args._container = mock_container
-            result = await handle_infrastructure_discover(args)
+            result = await handle_infrastructure_discover(args, mock_container)
 
         assert result["status"] == "success"
         assert "providers" in result
@@ -123,9 +122,9 @@ class TestHandleInfrastructureDiscover:
             mock_container.get.side_effect = lambda port: (
                 releaser if port is ProviderInitResourceReleaser else strategy
             )
-            args = _ns(provider_name=None, _container=mock_container)
-            await handle_infrastructure_discover(args)
-            await handle_infrastructure_validate(args)
+            args = _ns(provider_name=None)
+            await handle_infrastructure_discover(args, mock_container)
+            await handle_infrastructure_validate(args, mock_container)
 
         assert releaser.release.call_count == 2
         releaser.release.assert_called_with({"aws"})
@@ -148,8 +147,7 @@ class TestHandleInfrastructureDiscover:
         ):
             args = _ns(provider_name=None, all_providers=True)
 
-            args._container = mock_container
-            result = await handle_infrastructure_discover(args)
+            result = await handle_infrastructure_discover(args, mock_container)
 
         assert result["status"] == "success"
         assert len(result["providers"]) == 2
@@ -169,8 +167,7 @@ class TestHandleInfrastructureDiscover:
             return_value=tmp_path,
         ):
             args = _ns(provider_name="nonexistent")
-            args._container = mock_container
-            result = await handle_infrastructure_discover(args)
+            result = await handle_infrastructure_discover(args, mock_container)
 
         assert result["status"] == "error"
 
@@ -200,8 +197,7 @@ class TestHandleInfrastructureShow:
         ):
             args = _ns(provider_name="aws-a")
 
-            args._container = mock_container
-            result = await handle_infrastructure_show(args)
+            result = await handle_infrastructure_show(args, mock_container)
 
         assert result["status"] == "success"
 
@@ -223,8 +219,7 @@ class TestHandleInfrastructureShow:
         ):
             args = _ns(provider_name=None, all_providers=True)
 
-            args._container = mock_container
-            result = await handle_infrastructure_show(args)
+            result = await handle_infrastructure_show(args, mock_container)
 
         assert result["status"] == "success"
 
@@ -243,8 +238,7 @@ class TestHandleInfrastructureShow:
             return_value=tmp_path,
         ):
             args = _ns(provider_name="nonexistent")
-            args._container = mock_container
-            result = await handle_infrastructure_show(args)
+            result = await handle_infrastructure_show(args, mock_container)
 
         assert result["status"] == "error"
 
@@ -274,8 +268,7 @@ class TestHandleInfrastructureValidate:
         ):
             args = _ns(provider_name="aws-a")
 
-            args._container = mock_container
-            result = await handle_infrastructure_validate(args)
+            result = await handle_infrastructure_validate(args, mock_container)
 
         assert result["status"] == "success"
         assert "providers" in result
@@ -298,8 +291,7 @@ class TestHandleInfrastructureValidate:
         ):
             args = _ns(provider_name=None)
 
-            args._container = mock_container
-            result = await handle_infrastructure_validate(args)
+            result = await handle_infrastructure_validate(args, mock_container)
 
         assert result["status"] == "success"
         assert len(result["providers"]) == 2
@@ -319,8 +311,7 @@ class TestHandleInfrastructureValidate:
             return_value=tmp_path,
         ):
             args = _ns(provider_name="nonexistent")
-            args._container = mock_container
-            result = await handle_infrastructure_validate(args)
+            result = await handle_infrastructure_validate(args, mock_container)
 
         assert result["status"] == "error"
 

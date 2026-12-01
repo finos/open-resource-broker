@@ -166,7 +166,6 @@ def test_cli_health_command_leaks_nothing(
     container = MagicMock()
     container.get.side_effect = lambda t: services.get(t, MagicMock())
     args = MagicMock()
-    args._container = container
 
     result = build_handler(HealthHandlers, container).handle_health_check(args)
 

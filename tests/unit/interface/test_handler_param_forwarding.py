@@ -65,8 +65,7 @@ class TestHandleListMachinesForwardsParams:
 
         args = _make_args(status=None, provider=None, request_id=None, limit=5, offset=10)
 
-        args._container = container
-        asyncio.run(handle_list_machines(args))
+        asyncio.run(handle_list_machines(args, container))
 
         mock_orch.execute.assert_called_once()
         call_input: ListMachinesInput = mock_orch.execute.call_args[0][0]
@@ -99,8 +98,7 @@ class TestHandleListTemplatesForwardsParams:
             offset=10,
         )
 
-        args._container = container
-        asyncio.run(handle_list_templates(args))
+        asyncio.run(handle_list_templates(args, container))
 
         mock_orch.execute.assert_called_once()
         call_input: ListTemplatesInput = mock_orch.execute.call_args[0][0]
@@ -127,8 +125,7 @@ class TestHandleGetReturnRequestsForwardsParams:
 
         args = _make_args(status="pending", limit=5)
 
-        args._container = container
-        asyncio.run(handle_get_return_requests(args))
+        asyncio.run(handle_get_return_requests(args, container))
 
         mock_orch.execute.assert_called_once()
         call_input: ListReturnRequestsInput = mock_orch.execute.call_args[0][0]
@@ -153,8 +150,7 @@ class TestHandleProviderHealthForwardsParams:
 
         args = _make_args(provider_name="aws")
 
-        args._container = container
-        asyncio.run(handle_provider_health(args))
+        asyncio.run(handle_provider_health(args, container))
 
         mock_orch.execute.assert_called_once()
         call_input: GetProviderHealthInput = mock_orch.execute.call_args[0][0]
@@ -178,8 +174,7 @@ class TestHandleProviderMetricsForwardsParams:
 
         args = _make_args(provider=None, timeframe="1h")
 
-        args._container = container
-        asyncio.run(handle_provider_metrics(args))
+        asyncio.run(handle_provider_metrics(args, container))
 
         mock_orch.execute.assert_called_once()
         call_input: GetProviderMetricsInput = mock_orch.execute.call_args[0][0]
@@ -207,8 +202,7 @@ class TestHandleGetTemplateForwardsParams:
 
         args = _make_args(template_id="t1", flag_template_id=None, provider_name="aws")
 
-        args._container = container
-        asyncio.run(handle_get_template(args))
+        asyncio.run(handle_get_template(args, container))
 
         mock_orch.execute.assert_called_once()
         call_input: GetTemplateInput = mock_orch.execute.call_args[0][0]

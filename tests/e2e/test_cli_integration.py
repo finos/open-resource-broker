@@ -68,9 +68,8 @@ class TestCLIIntegration:
 
         # Handlers resolve the DI container from args._container.
         mock_command = Mock()
-        mock_command._container = mock_container
 
-        result = await handle_provider_config(mock_command)
+        result = await handle_provider_config(mock_command, mock_container)
 
         assert result.data["message"] == "Provider configuration retrieved successfully"
         assert result.data["config"] == expected_config
@@ -112,12 +111,11 @@ class TestCLIIntegration:
 
         # Handlers resolve the DI container from args._container.
         mock_command = Mock()
-        mock_command._container = mock_container
         mock_command.config_path = self.config_path
         mock_command.file = None
         mock_command.data = None
 
-        result = await handle_reload_provider_config(mock_command)
+        result = await handle_reload_provider_config(mock_command, mock_container)
 
         assert "provider configuration" in result.data["message"].lower()
 

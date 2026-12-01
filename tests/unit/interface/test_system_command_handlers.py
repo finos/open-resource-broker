@@ -60,7 +60,7 @@ class TestStubHandlers:
             mock_formatter if t is ResponseFormattingService else mock_registry
         )
 
-        result = await handle_reload_provider_config(_ns(_container=mock_container))
+        result = await handle_reload_provider_config(_ns(), mock_container)
 
         assert isinstance(result, InterfaceResponse)
 
@@ -89,7 +89,7 @@ class TestHandleProviderHealth:
             formatter if t is ResponseFormattingService else orchestrator
         )
 
-        result = await handle_provider_health(_ns(_container=container))
+        result = await handle_provider_health(_ns(), container)
 
         orchestrator.execute.assert_awaited_once()
         assert "health" in result.data
@@ -114,7 +114,7 @@ class TestHandleProviderConfig:
             formatter if t is ResponseFormattingService else orchestrator
         )
 
-        result = await handle_provider_config(_ns(_container=container))
+        result = await handle_provider_config(_ns(), container)
 
         orchestrator.execute.assert_awaited_once()
         assert "config" in result.data
@@ -139,7 +139,7 @@ class TestHandleProviderMetrics:
             formatter if t is ResponseFormattingService else orchestrator
         )
 
-        result = await handle_provider_metrics(_ns(provider_name="aws", _container=container))
+        result = await handle_provider_metrics(_ns(provider_name="aws"), container)
 
         orchestrator.execute.assert_awaited_once()
         call_input = orchestrator.execute.call_args[0][0]
@@ -157,7 +157,7 @@ class TestHandleProviderMetrics:
         container = MagicMock()
         container.get.return_value = orchestrator
 
-        await handle_provider_metrics(_ns(_container=container))
+        await handle_provider_metrics(_ns(), container)
 
         call_input = orchestrator.execute.call_args[0][0]
         assert call_input.provider_name is None
@@ -183,7 +183,7 @@ class TestHandleSystemStatus:
             query_bus if t.__name__ == "QueryBusPort" else mock_formatter
         )
 
-        result = await handle_system_status(_ns(verbose=True, _container=container))
+        result = await handle_system_status(_ns(verbose=True), container)
 
         query_bus.execute.assert_awaited_once()
         q = query_bus.execute.call_args[0][0]
@@ -209,7 +209,7 @@ class TestHandleSystemStatus:
             query_bus if t.__name__ == "QueryBusPort" else mock_formatter
         )
 
-        await handle_system_status(_ns(_container=container))
+        await handle_system_status(_ns(), container)
 
         q = query_bus.execute.call_args[0][0]
         assert isinstance(q, GetSystemStatusQuery)
@@ -246,7 +246,7 @@ class TestHandleListProviders:
             formatter if t is ResponseFormattingService else mock_orchestrator
         )
 
-        result = await handle_list_providers(_ns(_container=container))
+        result = await handle_list_providers(_ns(), container)
 
         assert result.data["count"] == 1
         assert result.data["providers"][0]["name"] == "aws-default"
@@ -275,7 +275,7 @@ class TestHandleListProviders:
             formatter if t is ResponseFormattingService else mock_orchestrator
         )
 
-        result = await handle_list_providers(_ns(_container=container))
+        result = await handle_list_providers(_ns(), container)
 
         assert result.data["count"] == 0
         assert result.data["providers"] == []
@@ -290,7 +290,7 @@ class TestHandleListProviders:
         container.get.side_effect = RuntimeError("container exploded")
 
         with pytest.raises(Exception, match="container exploded"):
-            await handle_list_providers(_ns(_container=container))
+            await handle_list_providers(_ns(), container)
 
 
 # ---------------------------------------------------------------------------
@@ -363,7 +363,7 @@ class TestHandleSystemMetrics:
         ).encode("utf-8")
 
         with patch("prometheus_client.generate_latest", return_value=fake_text):
-            result = await handle_system_metrics(_ns())
+            result = await handle_system_metrics(_ns(), MagicMock())
 
         assert result.data["metrics"].get("requests_total") == 5.0
 
@@ -392,7 +392,7 @@ class TestHandleSystemMetrics:
 
         try:
             with patch("builtins.__import__", side_effect=_block_prometheus):
-                result = await handle_system_metrics(_ns())
+                result = await handle_system_metrics(_ns(), MagicMock())
         finally:
             sys.modules.update(saved)
 
@@ -409,7 +409,7 @@ class TestHandleSystemMetrics:
         with patch(
             "prometheus_client.generate_latest", side_effect=RuntimeError("registry broken")
         ):
-            result = await handle_system_metrics(_ns())
+            result = await handle_system_metrics(_ns(), MagicMock())
 
         assert result.data["metrics"] == {}
         assert "error" in result.data

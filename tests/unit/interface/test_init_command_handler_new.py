@@ -52,7 +52,6 @@ class TestHandleInit:
 
         container = _make_container()
         args = Namespace(
-            _container=container,
             config_dir=str(config_dir),
             force=False,
             non_interactive=True,
@@ -60,7 +59,7 @@ class TestHandleInit:
             provider_type="aws",
             scheduler="default",
         )
-        result = await _handle_init(args)
+        result = await _handle_init(args, container)
 
         assert result == 1
         container.get(ConsolePort).error.assert_called()
@@ -82,7 +81,6 @@ class TestHandleInit:
         mock_scheduler_registry.get_extra_config_for_type.return_value = {}
 
         args = Namespace(
-            _container=container,
             config_dir=str(config_dir),
             force=True,
             non_interactive=True,
@@ -111,7 +109,7 @@ class TestHandleInit:
             patch.object(_mod, "_write_config_file"),
             patch.object(_mod, "_copy_scripts"),
         ):
-            result = await _handle_init(args)
+            result = await _handle_init(args, container)
 
         assert result == 0
 
@@ -121,7 +119,6 @@ class TestHandleInit:
 
         container = _make_container()
         args = Namespace(
-            _container=container,
             config_dir=str(config_dir),
             force=False,
             non_interactive=True,
@@ -131,7 +128,7 @@ class TestHandleInit:
         )
 
         with patch.object(_mod, "_get_default_config", side_effect=KeyboardInterrupt):
-            result = await _handle_init(args)
+            result = await _handle_init(args, container)
 
         assert result == 1
         container.get(ConsolePort).error.assert_called()
@@ -142,7 +139,6 @@ class TestHandleInit:
 
         container = _make_container()
         args = Namespace(
-            _container=container,
             config_dir=str(config_dir),
             force=False,
             non_interactive=True,
@@ -152,7 +148,7 @@ class TestHandleInit:
         )
 
         with patch.object(_mod, "_get_default_config", side_effect=RuntimeError("boom")):
-            result = await _handle_init(args)
+            result = await _handle_init(args, container)
 
         assert result == 1
 
@@ -162,7 +158,6 @@ class TestHandleInit:
 
         container = _make_container()
         args = Namespace(
-            _container=container,
             config_dir=str(config_dir),
             force=False,
             non_interactive=True,
@@ -191,7 +186,7 @@ class TestHandleInit:
             patch.object(_mod, "_write_config_file"),
             patch.object(_mod, "_copy_scripts"),
         ):
-            result = await _handle_init(args)
+            result = await _handle_init(args, container)
 
         assert result == 0
 
@@ -202,7 +197,6 @@ class TestHandleInit:
 
         container = _make_container()
         args = Namespace(
-            _container=container,
             config_dir=str(config_dir),
             force=False,
             non_interactive=True,
@@ -212,7 +206,7 @@ class TestHandleInit:
         )
 
         with patch.object(_mod, "_get_default_config", return_value=None):
-            result = await _handle_init(args)
+            result = await _handle_init(args, container)
 
         assert result == 1
 
@@ -221,7 +215,6 @@ class TestHandleInit:
         """When args.config_dir is None, platform dirs are used."""
         container = _make_container()
         args = Namespace(
-            _container=container,
             config_dir=None,
             force=False,
             non_interactive=True,
@@ -266,7 +259,7 @@ class TestHandleInit:
             patch.object(_mod, "_write_config_file"),
             patch.object(_mod, "_copy_scripts"),
         ):
-            result = await _handle_init(args)
+            result = await _handle_init(args, container)
 
         assert result == 0
 

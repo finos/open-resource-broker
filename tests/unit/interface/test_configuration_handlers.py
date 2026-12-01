@@ -39,8 +39,7 @@ class TestProviderConfigHandlers:
         )
 
         # handle_provider_config takes only args (no app parameter)
-        args._container = mock_container
-        result = await handle_provider_config(args)
+        result = await handle_provider_config(args, mock_container)
 
         assert isinstance(result, InterfaceResponse)
         assert result.data["config"] == {"provider": "aws"}
@@ -61,9 +60,9 @@ class TestProviderConfigHandlers:
             QueryBusPort: query_bus,
             ResponseFormattingService: formatter,
         }.get(t, Mock())
-        args = Namespace(resource="config", action="validate", verbose=True, _container=container)
+        args = Namespace(resource="config", action="validate", verbose=True)
 
-        result = await handle_validate_provider_config(args)
+        result = await handle_validate_provider_config(args, container)
 
         query_bus.execute.assert_awaited_once()
         assert query_bus.execute.await_args.args[0].verbose is True
@@ -96,8 +95,7 @@ class TestProviderConfigHandlers:
             mock_formatter if t is ResponseFormattingService else mock_registry
         )
 
-        args._container = mock_container
-        result = await handle_reload_provider_config(args)
+        result = await handle_reload_provider_config(args, mock_container)
 
         assert isinstance(result, InterfaceResponse)
 

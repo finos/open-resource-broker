@@ -811,6 +811,105 @@ def test_foreign_container_access_detector_sees_each_form(line: str) -> None:
     assert _foreign_container_accesses("self._container = c\n") == 0
 
 
+# Receivers that own a real ``_container`` attribute: the SDK, Application and test classes.
+_ALLOWED_CONTAINER_RECEIVER = re.compile(r"(self|sdk|handler|client\w*|app\d*)")
+
+
+def _test_container_accesses(source: str) -> int:
+    """Count test-side ways of passing a container through ``args``.
+
+    Covers attribute loads and stores, ``getattr/setattr/hasattr``, the ``_container=``
+    keyword of any call, and ``vars(x)["_container"]`` / ``x.__dict__["_container"]``.
+    """
+
+    def is_container_literal(node: ast.AST) -> bool:
+        return isinstance(node, ast.Constant) and node.value == "_container"
+
+    def allowed(receiver: ast.AST) -> bool:
+        return isinstance(receiver, ast.Name) and bool(
+            _ALLOWED_CONTAINER_RECEIVER.fullmatch(receiver.id)
+        )
+
+    count = 0
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Attribute) and node.attr == "_container":
+            count += not allowed(node.value)
+        elif isinstance(node, ast.keyword) and node.arg == "_container":
+            count += 1
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id in {"getattr", "setattr", "hasattr"}
+            and len(node.args) >= 2
+            and is_container_literal(node.args[1])
+        ):
+            count += not allowed(node.args[0])
+        elif isinstance(node, ast.Subscript) and is_container_literal(node.slice):
+            target = node.value
+            is_vars = (
+                isinstance(target, ast.Call)
+                and isinstance(target.func, ast.Name)
+                and target.func.id == "vars"
+            )
+            is_dict = isinstance(target, ast.Attribute) and target.attr == "__dict__"
+            count += is_vars or is_dict
+    return count
+
+
+@pytest.mark.unit
+@pytest.mark.architecture
+def test_no_test_sets_or_reads_args_container() -> None:
+    """Tests hand the container to the handler; they never ride it on the parsed arguments."""
+    tests_root = Path(__file__).resolve().parents[2]
+    offenders = {
+        str(f.relative_to(tests_root)): n
+        for f in collect_python_files(tests_root)
+        if (n := _test_container_accesses(f.read_text(encoding="utf-8")))
+    }
+    assert offenders == {}
+
+
+@pytest.mark.unit
+@pytest.mark.architecture
+@pytest.mark.parametrize(
+    "line",
+    [
+        "args._container = c",
+        "x = args._container",
+        "app_args._container = c",
+        "apply_args._container = c",
+        "getattr(args, '_container', None)",
+        "setattr(args, '_container', c)",
+        "hasattr(args, '_container')",
+        "Namespace(a=1, _container=c)",
+        "SimpleNamespace(_container=c)",
+        "MagicMock(_container=c)",
+        "vars(args)['_container']",
+        "args.__dict__['_container']",
+    ],
+)
+def test_test_container_detector_sees_each_form(line: str) -> None:
+    assert _test_container_accesses(line + "\n") == 1
+
+
+@pytest.mark.unit
+@pytest.mark.architecture
+@pytest.mark.parametrize(
+    "line",
+    [
+        "self._container = c",
+        "sdk._container",
+        "app1._container",
+        "client_a._container",
+        "handler._container",
+        "getattr(app, '_container')",
+        "'_container' not in vars(args)",
+    ],
+)
+def test_test_container_detector_allows_owners_of_the_attribute(line: str) -> None:
+    assert _test_container_accesses(line + "\n") == 0
+
+
 @pytest.mark.unit
 @pytest.mark.architecture
 def test_the_format_selection_wrapper_is_gone() -> None:

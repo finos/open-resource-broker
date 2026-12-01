@@ -72,9 +72,8 @@ class TestHandleInitAlreadyInitialized:
             provider_type="aws",
             scheduler="default",
         )
-        args._container = container
 
-        result = await _handle_init(args)
+        result = await _handle_init(args, container)
 
         assert result == 1
 
@@ -99,7 +98,6 @@ class TestHandleInitAlreadyInitialized:
             provider_type="aws",
             scheduler="default",
         )
-        args._container = container
 
         with patch.object(
             _mod,
@@ -128,7 +126,7 @@ class TestHandleInitAlreadyInitialized:
                                         "orb.interface.init_command_handler.CLISpecRegistry.get_or_none",
                                         return_value=None,
                                     ):
-                                        result = await _handle_init(args)
+                                        result = await _handle_init(args, container)
 
         assert result == 0
 
@@ -158,7 +156,6 @@ class TestHandleInitNonInteractive:
             provider_type="aws",
             scheduler="default",
         )
-        args._container = container
 
         with patch.object(
             _mod,
@@ -187,7 +184,7 @@ class TestHandleInitNonInteractive:
                                         "orb.interface.init_command_handler.CLISpecRegistry.get_or_none",
                                         return_value=None,
                                     ):
-                                        result = await _handle_init(args)
+                                        result = await _handle_init(args, container)
 
         assert result == 0
         assert (tmp_path / "config.json").exists()
@@ -204,10 +201,9 @@ class TestHandleInitNonInteractive:
             provider_type=None,
             scheduler="default",
         )
-        args._container = container
 
         with patch.object(_mod, "_get_available_providers", return_value=[]):
-            result = await _handle_init(args)
+            result = await _handle_init(args, container)
 
         assert result == 1
 
@@ -223,10 +219,9 @@ class TestHandleInitNonInteractive:
             provider_type="aws",
             scheduler="default",
         )
-        args._container = container
 
         with patch.object(_mod, "_get_available_providers", side_effect=KeyboardInterrupt):
-            result = await _handle_init(args)
+            result = await _handle_init(args, container)
 
         assert result == 1
 
@@ -242,10 +237,9 @@ class TestHandleInitNonInteractive:
             provider_type="aws",
             scheduler="default",
         )
-        args._container = container
 
         with patch.object(_mod, "_get_available_providers", side_effect=RuntimeError("unexpected")):
-            result = await _handle_init(args)
+            result = await _handle_init(args, container)
 
         assert result == 1
 

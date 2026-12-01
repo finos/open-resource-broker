@@ -151,10 +151,9 @@ class TestResolveConfigs:
 
         container, _, _ = self._make_container_with_cm(raises=RuntimeError("boom"))
         args = _args()
-        args._container = container
 
         with pytest.raises(ConfigurationError, match="ServerConfig could not be loaded"):
-            _resolve_configs(args)
+            _resolve_configs(args, container)
 
     def test_raises_configuration_error_when_server_config_is_none(self):
         from orb.domain.base.exceptions import ConfigurationError
@@ -164,10 +163,9 @@ class TestResolveConfigs:
         container, mock_cm, _ = self._make_container_with_cm(returns=MagicMock())
         mock_cm.get_typed_with_defaults.return_value = None
         args = _args()
-        args._container = container
 
         with pytest.raises(ConfigurationError, match="resolved to None"):
-            _resolve_configs(args)
+            _resolve_configs(args, container)
 
     def test_scheduler_override_calls_port_manager(self):
         from tests.utilities.server_handlers import resolve_configs as _resolve_configs
@@ -180,9 +178,8 @@ class TestResolveConfigs:
         mock_cm.get_typed_with_defaults.side_effect = [mock_server_config, Exception("no UIConfig")]
 
         args = _args(scheduler="hf")
-        args._container = container
 
-        _resolve_configs(args)
+        _resolve_configs(args, container)
 
         mock_port_manager.override_scheduler_strategy.assert_called_once_with("hf")
 
@@ -198,9 +195,8 @@ class TestResolveConfigs:
         ]
 
         args = _args()
-        args._container = container
 
-        server_config, ui_config = _resolve_configs(args)
+        server_config, ui_config = _resolve_configs(args, container)
 
         assert server_config is mock_server_config
         assert ui_config is None
@@ -225,9 +221,9 @@ class TestBuildRuntime:
         mock_resolve.return_value = (server_cfg, ui_cfg)
 
         args = _args(api_only=True)
-        args._container = MagicMock()
+        args_container = MagicMock()
 
-        runtime, _sc, _ui = _build_runtime(args)
+        runtime, _sc, _ui = _build_runtime(args, args_container)
 
         mock_run_api = AsyncMock(return_value={"exit_code": 0})
         mock_run_embedded = AsyncMock(return_value={"exit_code": 0})
@@ -259,9 +255,9 @@ class TestBuildRuntime:
         mock_resolve.return_value = (server_cfg, ui_cfg)
 
         args = _args(api_only=False)
-        args._container = MagicMock()
+        args_container = MagicMock()
 
-        runtime, _sc, _ui = _build_runtime(args)
+        runtime, _sc, _ui = _build_runtime(args, args_container)
 
         mock_run_embedded = AsyncMock(return_value={"exit_code": 0})
         mock_run_api = AsyncMock(return_value={"exit_code": 0})
@@ -293,9 +289,9 @@ class TestBuildRuntime:
         mock_resolve.return_value = (server_cfg, None)
 
         args = _args(api_only=False)
-        args._container = MagicMock()
+        args_container = MagicMock()
 
-        runtime, _sc, _ui = _build_runtime(args)
+        runtime, _sc, _ui = _build_runtime(args, args_container)
 
         mock_run_api = AsyncMock(return_value={"exit_code": 0})
 
@@ -559,7 +555,7 @@ class TestHandleServerReloadModePaths:
                 with patch("asyncio.to_thread", new=_fake_to_thread):
                     from tests.utilities.server_handlers import handle_server_reload
 
-                    await handle_server_reload(_args())
+                    await handle_server_reload(_args(), MagicMock())
 
         # Should have called loopback with /orb path
         assert len(captured_calls) == 1
@@ -594,7 +590,7 @@ class TestHandleServerReloadModePaths:
                 with patch("asyncio.to_thread", new=_fake_to_thread):
                     from tests.utilities.server_handlers import handle_server_reload
 
-                    await handle_server_reload(_args())
+                    await handle_server_reload(_args(), MagicMock())
 
         assert len(captured_calls) == 1
         assert captured_calls[0]["port"] == 4567
@@ -630,7 +626,7 @@ class TestHandleServerReloadModePaths:
                 with patch("asyncio.to_thread", new=_fake_to_thread):
                     from tests.utilities.server_handlers import handle_server_reload
 
-                    await handle_server_reload(_args())
+                    await handle_server_reload(_args(), MagicMock())
 
         assert captured_calls[0]["host"] == "127.0.0.1"
 
@@ -679,7 +675,7 @@ class TestHandleServerUiExport:
             "orb.interface.server_command_handlers._ui_resolve_static_dir", return_value=None
         ):
             with pytest.raises(ValidationError, match="bundle not found"):
-                await handle_server_ui_export(args)
+                await handle_server_ui_export(args, MagicMock())
 
     @pytest.mark.asyncio
     async def test_dest_is_file_raises_validation_error(self, tmp_path):
@@ -699,7 +695,7 @@ class TestHandleServerUiExport:
             return_value=fake_static,
         ):
             with pytest.raises(ValidationError, match="not a directory"):
-                await handle_server_ui_export(args)
+                await handle_server_ui_export(args, MagicMock())
 
     @pytest.mark.asyncio
     async def test_dest_non_empty_without_force_raises_validation_error(self, tmp_path):
@@ -720,7 +716,7 @@ class TestHandleServerUiExport:
             return_value=fake_static,
         ):
             with pytest.raises(ValidationError, match="not empty"):
-                await handle_server_ui_export(args)
+                await handle_server_ui_export(args, MagicMock())
 
     @pytest.mark.asyncio
     async def test_happy_path_copies_files(self, tmp_path):
@@ -738,7 +734,7 @@ class TestHandleServerUiExport:
             "orb.interface.server_command_handlers._ui_resolve_static_dir",
             return_value=fake_static,
         ):
-            result = await handle_server_ui_export(args)
+            result = await handle_server_ui_export(args, MagicMock())
 
         assert result["status"] == "ok"
         assert result["file_count"] >= 1
@@ -763,7 +759,7 @@ class TestHandleServerUiExport:
             "orb.interface.server_command_handlers._ui_resolve_static_dir",
             return_value=fake_static,
         ):
-            result = await handle_server_ui_export(args)
+            result = await handle_server_ui_export(args, MagicMock())
 
         assert result["status"] == "ok"
 
@@ -978,8 +974,8 @@ class TestStartupRecovery:
         server_cfg = _make_server_config()
         with patch(_RESOLVE_CONFIGS, return_value=(server_cfg, None)):
             args = _args(api_only=True)
-            args._container = MagicMock()
-            runtime, _sc, _ui = _build_runtime(args)
+            args_container = MagicMock()
+            runtime, _sc, _ui = _build_runtime(args, args_container)
 
         call_order: list[str] = []
 

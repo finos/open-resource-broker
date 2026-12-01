@@ -89,7 +89,7 @@ class TestHandleProviderAdd:
                 name=None,
                 discover=False,
             )
-            result = await handle_provider_add(args)
+            result = await handle_provider_add(args, MagicMock())
 
         assert result.get("error") is True and result.get("exit_code") == 1
 
@@ -123,9 +123,8 @@ class TestHandleProviderAdd:
                 aws_region="us-east-1",
                 name=None,
                 discover=False,
-                _container=container,
             )
-            result = await handle_provider_add(args)
+            result = await handle_provider_add(args, container)
 
         assert result.get("error") is True
         releaser.release.assert_called_once_with({"aws"})
@@ -149,7 +148,7 @@ class TestHandleProviderAdd:
                 name=None,
                 discover=False,
             )
-            result = await handle_provider_add(args)
+            result = await handle_provider_add(args, MagicMock())
 
         assert result.get("error") is True and result.get("exit_code") == 1
 
@@ -172,7 +171,7 @@ class TestHandleProviderAdd:
                 name=None,
                 discover=False,
             )
-            result = await handle_provider_add(args)
+            result = await handle_provider_add(args, MagicMock())
 
         assert result.get("error") is True and result.get("exit_code") == 1
 
@@ -201,7 +200,7 @@ class TestHandleProviderAdd:
                 name="aws-default",
                 discover=False,
             )
-            result = await handle_provider_add(args)
+            result = await handle_provider_add(args, MagicMock())
 
         assert result.get("error") is True and result.get("exit_code") == 1
 
@@ -232,8 +231,8 @@ class TestHandleProviderAdd:
             )
             from unittest.mock import MagicMock as _MC_add
 
-            args._container = _MC_add()
-            result = await handle_provider_add(args)
+            args_container = _MC_add()
+            result = await handle_provider_add(args, args_container)
 
         assert result.get("error") is not True
         saved = json.loads((tmp_path / "config.json").read_text())
@@ -265,7 +264,7 @@ class TestHandleProviderAdd:
                 name="aws-bad",
                 discover=False,
             )
-            result = await handle_provider_add(args)
+            result = await handle_provider_add(args, MagicMock())
 
         assert result.get("error") is True and result.get("exit_code") == 1
 
@@ -285,8 +284,8 @@ class TestHandleProviderAdd:
             args = _ns(aws_profile="default", aws_region="us-east-1", name=None, discover=False)
             from unittest.mock import MagicMock as _MC
 
-            args._container = _MC()
-            result = await handle_provider_add(args)
+            args_container = _MC()
+            result = await handle_provider_add(args, args_container)
 
         assert result.get("error") is True and result.get("exit_code") == 1
 
@@ -309,7 +308,7 @@ class TestHandleProviderRemove:
             "orb.interface.provider_config_handler.get_config_location",
             return_value=tmp_path,
         ):
-            result = await handle_provider_remove(_ns(provider_name="aws-default"))
+            result = await handle_provider_remove(_ns(provider_name="aws-default"), MagicMock())
 
         assert result.get("error") is True and result.get("exit_code") == 1
 
@@ -325,7 +324,7 @@ class TestHandleProviderRemove:
             "orb.interface.provider_config_handler.get_config_location",
             return_value=tmp_path,
         ):
-            result = await handle_provider_remove(_ns(provider_name="nonexistent"))
+            result = await handle_provider_remove(_ns(provider_name="nonexistent"), MagicMock())
 
         assert result.get("error") is True and result.get("exit_code") == 1
 
@@ -341,7 +340,7 @@ class TestHandleProviderRemove:
             "orb.interface.provider_config_handler.get_config_location",
             return_value=tmp_path,
         ):
-            result = await handle_provider_remove(_ns(provider_name="aws-default"))
+            result = await handle_provider_remove(_ns(provider_name="aws-default"), MagicMock())
 
         assert result.get("error") is True and result.get("exit_code") == 1
 
@@ -373,7 +372,7 @@ class TestHandleProviderRemove:
             "orb.interface.provider_config_handler.get_config_location",
             return_value=tmp_path,
         ):
-            result = await handle_provider_remove(_ns(provider_name="aws-a"))
+            result = await handle_provider_remove(_ns(provider_name="aws-a"), MagicMock())
 
         assert result.get("error") is not True
         saved = json.loads((tmp_path / "config.json").read_text())
@@ -404,8 +403,8 @@ class TestHandleProviderUpdate:
             args = _ns(provider_name="aws-default", aws_region=None, aws_profile=None)
             from unittest.mock import MagicMock as _MC
 
-            args._container = _MC()
-            result = await handle_provider_update(args)
+            args_container = _MC()
+            result = await handle_provider_update(args, args_container)
 
         assert result.get("error") is True and result.get("exit_code") == 1
 
@@ -424,8 +423,8 @@ class TestHandleProviderUpdate:
             args = _ns(provider_name="nonexistent", aws_region="eu-west-1", aws_profile=None)
             from unittest.mock import MagicMock as _MC
 
-            args._container = _MC()
-            result = await handle_provider_update(args)
+            args_container = _MC()
+            result = await handle_provider_update(args, args_container)
 
         assert result.get("error") is True and result.get("exit_code") == 1
 
@@ -450,8 +449,8 @@ class TestHandleProviderUpdate:
             args = _ns(provider_name="aws-default", aws_region="ap-southeast-1", aws_profile=None)
             from unittest.mock import MagicMock as _MC
 
-            args._container = _MC()
-            result = await handle_provider_update(args)
+            args_container = _MC()
+            result = await handle_provider_update(args, args_container)
 
         assert result.get("error") is not True
         saved = json.loads((tmp_path / "config.json").read_text())
@@ -478,7 +477,9 @@ class TestHandleProviderSetDefault:
             "orb.interface.provider_config_handler.get_config_location",
             return_value=tmp_path,
         ):
-            result = await handle_provider_set_default(_ns(provider_name="nonexistent"))
+            result = await handle_provider_set_default(
+                _ns(provider_name="nonexistent"), MagicMock()
+            )
 
         assert result.get("error") is True and result.get("exit_code") == 1
 
@@ -494,7 +495,9 @@ class TestHandleProviderSetDefault:
             "orb.interface.provider_config_handler.get_config_location",
             return_value=tmp_path,
         ):
-            result = await handle_provider_set_default(_ns(provider_name="aws-default"))
+            result = await handle_provider_set_default(
+                _ns(provider_name="aws-default"), MagicMock()
+            )
 
         assert result.get("error") is not True
         saved = json.loads((tmp_path / "config.json").read_text())
@@ -522,7 +525,7 @@ class TestHandleProviderGetDefault:
             "orb.interface.provider_config_handler.get_config_location",
             return_value=tmp_path,
         ):
-            result = await handle_provider_get_default(_ns())
+            result = await handle_provider_get_default(_ns(), MagicMock())
 
         assert result.get("error") is not True
 
@@ -538,7 +541,7 @@ class TestHandleProviderGetDefault:
             "orb.interface.provider_config_handler.get_config_location",
             return_value=tmp_path,
         ):
-            result = await handle_provider_get_default(_ns())
+            result = await handle_provider_get_default(_ns(), MagicMock())
 
         assert result.get("error") is not True
 
@@ -554,7 +557,7 @@ class TestHandleProviderGetDefault:
             "orb.interface.provider_config_handler.get_config_location",
             return_value=tmp_path,
         ):
-            result = await handle_provider_get_default(_ns())
+            result = await handle_provider_get_default(_ns(), MagicMock())
 
         assert result.get("error") is True and result.get("exit_code") == 1
 
@@ -596,8 +599,8 @@ class TestHandleProviderShow:
             return_value=tmp_path,
         ):
             _show_args = _ns(provider_name="aws-default")
-            _show_args._container = _make_show_container()
-            result = await handle_provider_show(_show_args)
+            _show_args_container = _make_show_container()
+            result = await handle_provider_show(_show_args, _show_args_container)
 
         assert exit_code(result) == 0
 
@@ -616,8 +619,7 @@ class TestHandleProviderShow:
             return_value=tmp_path,
         ):
             args = _ns(provider_name="aws-default")
-            args._container = container
-            await handle_provider_show(args)
+            await handle_provider_show(args, container)
 
         shown = formatter.format_provider_detail.call_args.args[0]
         assert shown["name"] == "aws-default"
@@ -637,8 +639,8 @@ class TestHandleProviderShow:
             return_value=tmp_path,
         ):
             _show_args2 = _ns(provider_name="nonexistent")
-            _show_args2._container = _make_show_container()
-            result = await handle_provider_show(_show_args2)
+            _show_args2_container = _make_show_container()
+            result = await handle_provider_show(_show_args2, _show_args2_container)
 
         assert exit_code(result) == 1
 
@@ -657,8 +659,8 @@ class TestHandleProviderShow:
             return_value=tmp_path,
         ):
             _show_args = _ns(provider_name=None)
-            _show_args._container = _make_show_container()
-            result = await handle_provider_show(_show_args)
+            _show_args_container = _make_show_container()
+            result = await handle_provider_show(_show_args, _show_args_container)
 
         assert exit_code(result) == 0
 
@@ -675,8 +677,8 @@ class TestHandleProviderShow:
             return_value=tmp_path,
         ):
             _show_args3 = _ns(provider_name=None)
-            _show_args3._container = _make_show_container()
-            result = await handle_provider_show(_show_args3)
+            _show_args3_container = _make_show_container()
+            result = await handle_provider_show(_show_args3, _show_args3_container)
 
         assert exit_code(result) == 1
 
@@ -714,8 +716,7 @@ class TestHandleProviderShowSupportedOperations:
             "orb.interface.provider_config_handler.get_config_location", return_value=tmp_path
         ):
             args = _ns(provider_name="aws-default")
-            args._container = container
-            result = await handle_provider_show(args)
+            result = await handle_provider_show(args, container)
 
         assert isinstance(result, InterfaceResponse)
         assert result.data["supported_operations"] == ["cleanup_orphaned_resources"]
