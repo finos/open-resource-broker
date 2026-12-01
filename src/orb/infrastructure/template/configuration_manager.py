@@ -16,22 +16,21 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Optional
 
-from pydantic import ValidationError as PydanticValidationError
-
 from orb.application.ports.scheduler_port import SchedulerPort
 from orb.config.managers.configuration_manager import ConfigurationManager
 from orb.domain.base.exceptions import (
     ConfigurationError,
     EntityNotFoundError,
-    ValidationError,
 )
 from orb.domain.base.ports.event_publisher_port import EventPublisherPort
 from orb.domain.base.ports.logging_port import LoggingPort
+from orb.domain.template.exceptions import TemplateValidationError
 from orb.domain.template.rejection import TemplateRejection
 from orb.infrastructure.di.injectable import injectable
 
 from .dtos import TemplateDTO
 from .factories import TemplateDTOFactory
+from .provider_rules import ProviderTemplateRules, rejection_reason
 from .services.template_storage_service import TemplateStorageService
 from .template_cache_service import TemplateCacheService, create_template_cache_service
 
@@ -47,22 +46,6 @@ class TemplateConfigurationError(ConfigurationError):
 
 class TemplateNotFoundError(EntityNotFoundError):
     """Exception raised when a template is not found."""
-
-
-class TemplateValidationError(ValidationError):
-    """Exception raised when template validation fails."""
-
-
-def _rejection_reason(error: Exception) -> str:
-    """One-line reason for a template conversion failure."""
-    if isinstance(error, PydanticValidationError):
-        parts = [
-            f"{'.'.join(str(p) for p in item['loc']) or 'template'}: {item['msg']}"
-            for item in error.errors()
-        ]
-        if parts:
-            return "; ".join(parts)
-    return str(error)
 
 
 @dataclass
@@ -225,9 +208,17 @@ class TemplateConfigurationManager:
         """
         all_templates = []
         rejections: dict[str, TemplateRejection] = {}
+        rules = ProviderTemplateRules(
+            getattr(self, "_registry", None), self.config_manager, self.logger
+        )
+        validators: dict[Any, Any] = {}
         for template_dict in template_dicts:
             try:
-                all_templates.append(self._convert_dict_to_template_dto(template_dict))
+                dto = self._convert_dict_to_template_dto(template_dict)
+                rule_errors = rules.load_errors(template_dict, validators)
+                if rule_errors:
+                    raise TemplateValidationError("; ".join(rule_errors))
+                all_templates.append(dto)
             except Exception as e:
                 template_id = (
                     template_dict.get("template_id") or template_dict.get("templateId")
@@ -242,7 +233,7 @@ class TemplateConfigurationManager:
                 if template_id:
                     rejections[str(template_id)] = TemplateRejection(
                         template_id=str(template_id),
-                        reason=_rejection_reason(e),
+                        reason=rejection_reason(e),
                         row=dict(template_dict),
                     )
         if record_rejections:

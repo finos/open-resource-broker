@@ -11,7 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -170,3 +170,121 @@ def test_example_rows_load(manager, build) -> None:
     rows = build()
     assert rows
     _assert_loads_clean(manager, rows)
+
+
+# Enforcement: a row that breaks its provider's rules is skipped with the reason.
+
+
+def _good_aws() -> dict[str, Any]:
+    return {**_aws_examples()[0], "template_id": "good-aws"}
+
+
+def _bad_rows() -> list[dict[str, Any]]:
+    aws = _aws_examples()[0]
+    azure = _azure_examples()[0]
+    gcp = _gcp_examples()[0]
+    return [
+        {**aws, "template_id": "bad-aws", "subnet_ids": ["bad"]},
+        {**aws, "template_id": "bad-aws-camel", "subnetIds": ["bad"], "subnet_ids": []},
+        {**azure, "template_id": "bad-azure", "location": "eastus", "region": "westus"},
+        {**gcp, "template_id": "bad-gcp", "provider_name": "gcp-1", "max_machines": 0},
+    ]
+
+
+def _reason(manager: TemplateConfigurationManager, template_id: str) -> str:
+    return manager._rejections[template_id].reason
+
+
+def test_rows_breaking_a_provider_rule_are_skipped_with_their_reason(manager) -> None:
+    loaded = manager._convert_template_dicts([_good_aws(), *_bad_rows()])
+    assert [t.template_id for t in loaded] == ["good-aws"]
+    assert set(manager._rejections) == {"bad-aws", "bad-aws-camel", "bad-azure", "bad-gcp"}
+    assert "Invalid AWS subnet ID format: bad" in _reason(manager, "bad-aws")
+    assert "Invalid AWS subnet ID format: bad" in _reason(manager, "bad-aws-camel")
+    assert "conflicting" in _reason(manager, "bad-azure")
+    assert "max_machines" in _reason(manager, "bad-gcp")
+
+
+def test_a_row_naming_no_provider_is_not_judged_by_the_single_instance(manager) -> None:
+    only_aws = SimpleNamespace(providers=INSTANCES[:1], get_active_providers=lambda: INSTANCES[:1])
+    manager.config_manager.get_provider_config.return_value = only_aws
+    row = {**_azure_examples()[0], "template_id": "unnamed"}
+    for key in ("provider_name", "provider_type"):
+        row.pop(key, None)
+    rules = ProviderTemplateRules(manager._registry, manager.config_manager, MagicMock())
+    assert rules.load_errors(row, {}) == []
+
+
+def test_sync_load_skips_a_bad_row(manager) -> None:
+    manager.scheduler_strategy.get_template_paths.return_value = ["templates.json"]
+    manager.scheduler_strategy.load_templates_from_path.side_effect = lambda *_: [
+        dict(r) for r in [_good_aws(), _bad_rows()[0]]
+    ]
+    assert [t.template_id for t in manager._load_templates_sync()] == ["good-aws"]
+
+
+@pytest.mark.asyncio
+async def test_provider_override_load_skips_a_bad_row_without_recording_it(manager) -> None:
+    manager.scheduler_strategy.get_template_paths.return_value = ["templates.json"]
+    manager.scheduler_strategy.load_templates_from_path.side_effect = lambda *_: [
+        dict(r) for r in [_good_aws(), _bad_rows()[0]]
+    ]
+    manager._filter_templates_by_active_providers = lambda rows, _o: rows  # type: ignore[method-assign]
+    loaded = await manager.load_templates(provider_override="aws-default")
+    assert [t.template_id for t in loaded] == ["good-aws"]
+    assert manager._rejections == {}
+
+
+def test_load_and_request_paths_use_one_validation_error_class() -> None:
+    from orb.domain.template import exceptions
+    from orb.infrastructure.template import configuration_manager
+
+    assert configuration_manager.TemplateValidationError is exceptions.TemplateValidationError
+
+
+@pytest.mark.asyncio
+async def test_show_reports_why_a_rejected_template_is_missing(manager) -> None:
+    """``orb templates show <id>`` prints the rule that rejected the template."""
+    from orb.application.dto.queries import GetTemplateQuery
+    from orb.application.queries.template_query_handlers import GetTemplateHandler
+    from orb.application.services.orchestration.get_template import GetTemplateOrchestrator
+    from orb.cli.response_formatter import create_cli_formatter
+    from orb.infrastructure.adapters.template_configuration_adapter import (
+        TemplateConfigurationAdapter,
+    )
+    from orb.infrastructure.template.factories import TemplateDTOFactory
+    from orb.interface.template_command_handlers import TemplateReadHandlers
+    from tests.utilities.cli_handlers import make_handler
+
+    manager.scheduler_strategy.get_template_paths.return_value = ["templates.json"]
+    manager.scheduler_strategy.load_templates_from_path.side_effect = lambda *_: [
+        dict(r) for r in [_good_aws(), _bad_rows()[0]]
+    ]
+    port = TemplateConfigurationAdapter(manager, MagicMock())
+    query_handler = GetTemplateHandler(
+        logger=MagicMock(),
+        error_handler=MagicMock(),
+        template_manager=port,
+        template_defaults_service=make_defaults_service(),
+        template_factory=manager.template_factory,
+        template_dto_factory=TemplateDTOFactory(),
+    )
+    query_bus = MagicMock()
+
+    async def dispatch(query: GetTemplateQuery) -> Any:
+        return await query_handler.execute_query(query)
+
+    query_bus.execute = dispatch
+    handlers = make_handler(
+        TemplateReadHandlers,
+        get_orchestrator=GetTemplateOrchestrator(MagicMock(), query_bus, MagicMock()),
+    )
+
+    with patch.object(manager, "_batch_resolve_images", AsyncMock(side_effect=lambda d: d)):
+        with pytest.raises(Exception) as raised:
+            await handlers.get_template(MagicMock(template_id="bad-aws", provider_name=None))
+
+    printed, exit_code = create_cli_formatter().format_error(raised.value, "json")
+    assert exit_code == 1
+    assert "template bad-aws is invalid" in printed
+    assert "Invalid AWS subnet ID format: bad" in printed
