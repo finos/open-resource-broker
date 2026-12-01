@@ -23,6 +23,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from orb.bootstrap.port_registrations import _build_format_selector
+from orb.interface.format_selection import FormatSelector
 from orb.sdk.client import ORBClient
 from orb.sdk.exceptions import NotFoundError, SDKError
 
@@ -67,9 +69,13 @@ def _wire_container(client, orchestrator, scheduler=None):
     """
     from orb.interface.response_formatting_service import ResponseFormattingService
 
+    selector = _build_format_selector(client._container)
+
     def _get(cls):
         if cls is ResponseFormattingService:
             return ResponseFormattingService(scheduler if scheduler is not None else MagicMock())
+        if cls is FormatSelector:
+            return selector
         return orchestrator
 
     assert client._container is not None

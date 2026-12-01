@@ -17,6 +17,8 @@ from tests.unit.architecture.conftest import SRC_ORB, collect_python_files
 
 # (class or function, parameter, provided type)
 EXPECTED_PROVIDERS: set[tuple[str, str, str]] = {
+    ("FormatSelector", "formatter_provider", "ResponseFormattingService"),
+    ("FormatSelector", "config_provider", "ConfigurationPort"),
     ("HealthHandlers", "scheduler_provider", "SchedulerPort"),
     ("HealthHandlers", "config_provider", "ConfigurationPort"),
     ("HealthHandlers", "health_check_provider", "HealthCheckPort"),

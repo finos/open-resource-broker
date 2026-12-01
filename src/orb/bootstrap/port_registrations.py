@@ -19,6 +19,19 @@ from orb.infrastructure.adapters.logging_adapter import LoggingAdapter
 from orb.infrastructure.template.configuration_manager import TemplateConfigurationManager
 
 
+def _build_format_selector(c):
+    from orb.domain.base.ports.configuration_port import ConfigurationPort
+    from orb.infrastructure.scheduler.factory import SchedulerStrategyFactory
+    from orb.interface.format_selection import FormatSelector
+    from orb.interface.response_formatting_service import ResponseFormattingService
+
+    return FormatSelector(
+        lambda: c.get(ResponseFormattingService),
+        lambda: c.get(ConfigurationPort),
+        lambda n: c.get(SchedulerStrategyFactory).create_strategy(n, c),
+    )
+
+
 def register_port_adapters(container):
     """Register all port adapters in the DI container."""
 
@@ -143,3 +156,7 @@ def register_port_adapters(container):
         ResponseFormattingService,
         lambda c: ResponseFormattingService(c.get(SchedulerPort)),
     )
+
+    from orb.interface.format_selection import FormatSelector
+
+    container.register_singleton(FormatSelector, _build_format_selector)
