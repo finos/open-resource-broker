@@ -513,3 +513,23 @@ def test_ci_passed_gate_handles_benchmark_results(benchmarks: str, expected: int
 @pytest.mark.skipif(shutil.which("jq") is None, reason="jq required")
 def test_ci_passed_gate_does_not_allow_other_skips() -> None:
     assert _run_gate({"config": "skipped", "benchmarks": "skipped"}) == 1
+
+
+# First releases without the published advisories for the TypeScript SDK's
+# transitive dependencies; compared as int tuples so 11.0.10 > 11.0.8.
+NPM_FLOORS = {"minimatch": (11, 0, 8), "cross-spawn": (7, 1, 0)}
+
+
+def _version_tuple(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("-")[0].split("."))
+
+
+@pytest.mark.parametrize("package", sorted(NPM_FLOORS))
+def test_typescript_sdk_lock_is_at_or_above_advisory_floor(package: str) -> None:
+    lock = json.loads((ROOT / "sdk/typescript/package-lock.json").read_text())
+    locked = lock["packages"][f"node_modules/{package}"]["version"]
+    assert _version_tuple(locked) >= NPM_FLOORS[package]
+
+
+def test_version_tuple_compares_numerically() -> None:
+    assert _version_tuple("11.0.10") > _version_tuple("11.0.8")
