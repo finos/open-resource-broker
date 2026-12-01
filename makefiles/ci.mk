@@ -162,9 +162,11 @@ ci-tests-performance:  ## Run performance tests only (matches ci.yml performance
 	@echo "Running performance tests..."
 	$(call run-tool,pytest,$(TESTS_PERFORMANCE) $(PYTEST_ARGS) $(PYTEST_COV_ARGS) --cov-report=xml:coverage-performance.xml --junitxml=junit-performance.xml)
 
-ci-benchmarks:  ## Run request benchmarks and write benchmark.json (report-only)
+BENCH_JSON ?= benchmark.json
+BENCH_K ?=
+ci-benchmarks:  ## Run request benchmarks, write BENCH_JSON; BENCH_K selects tests by -k expression
 	@echo "Running benchmarks..."
-	$(call run-tool,pytest,tests/performance/benchmarks --benchmark-only --benchmark-json=benchmark.json)
+	$(call run-tool,pytest,tests/performance/benchmarks --benchmark-only --benchmark-json=$(BENCH_JSON) $(if $(BENCH_K),-k "$(BENCH_K)"))
 
 # Per-provider matrix target. Pass PROVIDER=<name> to scope the run to a
 # single provider's test subtree (e.g. PROVIDER=aws → tests/providers/aws).

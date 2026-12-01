@@ -386,22 +386,28 @@ jobs:
         # Overwrite any prior partial report for this commit with the full merge.
         override_commit: ${{ github.event.pull_request.head.sha || github.sha }}
 
-  # Report-only: records request-aggregate timings as an artifact on pull
-  # requests. Deliberately absent from ci-passed `needs`, never blocks a merge.
+  # Fails a pull request when a request benchmark is more than 1.5x slower than
+  # the same benchmark run against the base commit. The base is re-run on the same
+  # runner, so there is no stored baseline to go stale. Skipped on push and
+  # merge_group (allowed in the ci-passed gate); a failure or timeout blocks.
   benchmarks:
-    name: Performance Benchmarks (report-only)
+    name: Performance Benchmarks
     if: github.event_name == 'pull_request'
     needs: [config]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    continue-on-error: true
+    timeout-minutes: 30
     permissions:
       contents: read
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Fetch base commit
+        run: git fetch --no-tags --depth=1 origin "$BASE_SHA"
 
       - name: Setup UV with cached environment
         uses: ./.github/actions/setup-uv-cached
@@ -411,15 +417,67 @@ jobs:
           group: test
           fail-on-cache-miss: false
 
-      - name: Run benchmarks
-        run: make ci-benchmarks
+      - name: Run benchmarks on the pull request
+        run: make ci-benchmarks BENCH_JSON=benchmark-head.json
 
-      - name: Upload benchmark report
+      - name: Run benchmarks on the base commit
+        id: base_run
+        continue-on-error: true
+        run: |
+          dev-tools/ci/swap_src_orb.sh "$BASE_SHA"
+          make ci-benchmarks BENCH_JSON=benchmark-base.json
+
+      - name: Restore pull request code
+        if: always()
+        run: dev-tools/ci/swap_src_orb.sh HEAD
+
+      - name: Compare with base
+        id: compare
+        env:
+          BASE_OUTCOME: ${{ steps.base_run.outcome }}
+        run: |
+          if [ "$BASE_OUTCOME" != "success" ]; then
+            rm -f benchmark-base.json
+          fi
+          status=0
+          python dev-tools/ci/compare_benchmarks.py benchmark-base.json benchmark-head.json --offenders-out offenders.txt || status=$?
+          if [ "$status" -eq 0 ]; then
+            exit 0
+          fi
+          if [ "$status" -ne 1 ]; then
+            exit "$status"
+          fi
+          echo "rerun=true" >> "$GITHUB_OUTPUT"
+          echo "k=$(paste -sd, offenders.txt | sed 's/,/ or /g')" >> "$GITHUB_OUTPUT"
+
+      # Confirm a slowdown by re-running only the tests that exceeded the ratio.
+      - name: Re-run slow tests on the pull request
+        if: steps.compare.outputs.rerun == 'true'
+        env:
+          SLOW_TESTS: ${{ steps.compare.outputs.k }}
+        run: make ci-benchmarks BENCH_JSON=rerun-head.json BENCH_K="$SLOW_TESTS"
+
+      - name: Re-run slow tests on the base commit
+        if: steps.compare.outputs.rerun == 'true'
+        env:
+          SLOW_TESTS: ${{ steps.compare.outputs.k }}
+        run: |
+          trap 'dev-tools/ci/swap_src_orb.sh HEAD' EXIT
+          dev-tools/ci/swap_src_orb.sh "$BASE_SHA"
+          make ci-benchmarks BENCH_JSON=rerun-base.json BENCH_K="$SLOW_TESTS"
+
+      - name: Fail on confirmed slowdown
+        if: steps.compare.outputs.rerun == 'true'
+        run: python dev-tools/ci/compare_benchmarks.py rerun-base.json rerun-head.json
+
+      - name: Upload benchmark reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
         with:
           name: benchmark-report
-          path: benchmark.json
+          path: |
+            benchmark-*.json
+            rerun-*.json
           if-no-files-found: ignore
 
   # Single stable required status check for branch protection.  Replaces listing
@@ -442,6 +500,7 @@ jobs:
       - build-and-package
       - coverage-combine
       - test-report
+      - benchmarks
     steps:
     # Inline gate instead of a third-party gating action: GitHub can report a
     # needed job's result as "abandoned" (no runner picked it up, e.g. under
@@ -453,9 +512,9 @@ jobs:
       env:
         NEEDED_JOBS: ${{ toJSON(needs) }}
         # Space-separated job names allowed to finish "skipped" without
-        # failing this gate. Empty today: every job listed in `needs:` above
-        # always runs regardless of upstream outcome.
-        ALLOWED_SKIPS: ""
+        # failing this gate. `benchmarks` runs on pull requests only; a failure
+        # or cancellation (including its timeout) still fails the gate.
+        ALLOWED_SKIPS: "benchmarks"
       run: |
         set -euo pipefail
 

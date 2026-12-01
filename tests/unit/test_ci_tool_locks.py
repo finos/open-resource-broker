@@ -8,6 +8,7 @@ its ``.in`` source.
 """
 
 import fnmatch
+import json
 import re
 import shutil
 import subprocess
@@ -465,14 +466,50 @@ def test_go_sdk_has_no_third_party_requires() -> None:
 
 
 @pytest.mark.unit
-def test_benchmark_job_is_report_only() -> None:
+def test_benchmark_job_gates_pull_requests() -> None:
     data = yaml.safe_load((GITHUB / "workflows" / "ci-tests.yml").read_text())
     job = data["jobs"]["benchmarks"]
-    assert "benchmarks" not in data["jobs"]["ci-passed"]["needs"]
+    assert "benchmarks" in data["jobs"]["ci-passed"]["needs"]
     assert job["if"] == "github.event_name == 'pull_request'"
-    assert job["continue-on-error"] is True
+    assert "continue-on-error" not in job
     assert job["permissions"] == {"contents": "read"}
-    assert "timeout-minutes" in job
+    assert job["timeout-minutes"] == 30
     checkout = job["steps"][0]
     assert re.fullmatch(r"actions/checkout@[0-9a-f]{40}", checkout["uses"])
     assert checkout["with"]["persist-credentials"] is False
+    restore = next(s for s in job["steps"] if s.get("name") == "Restore pull request code")
+    assert restore["if"] == "always()"
+    base_run = next(s for s in job["steps"] if s.get("id") == "base_run")
+    assert base_run["continue-on-error"] is True
+
+
+def _gate_step() -> dict:
+    data = yaml.safe_load((GITHUB / "workflows" / "ci-tests.yml").read_text())
+    return next(s for s in data["jobs"]["ci-passed"]["steps"] if "run" in s)
+
+
+def _run_gate(results: dict[str, str]) -> int:
+    step = _gate_step()
+    needed = {name: {"result": result} for name, result in results.items()}
+    env = {
+        "PATH": "/usr/bin:/bin",
+        "NEEDED_JOBS": json.dumps(needed),
+        "ALLOWED_SKIPS": step["env"]["ALLOWED_SKIPS"],
+    }
+    return subprocess.run(["bash", "-c", step["run"]], env=env, capture_output=True).returncode
+
+
+@pytest.mark.unit
+@pytest.mark.skipif(shutil.which("jq") is None, reason="jq required")
+@pytest.mark.parametrize(
+    ("benchmarks", "expected"),
+    [("success", 0), ("skipped", 0), ("failure", 1), ("cancelled", 1)],
+)
+def test_ci_passed_gate_handles_benchmark_results(benchmarks: str, expected: int) -> None:
+    assert _run_gate({"config": "success", "benchmarks": benchmarks}) == expected
+
+
+@pytest.mark.unit
+@pytest.mark.skipif(shutil.which("jq") is None, reason="jq required")
+def test_ci_passed_gate_does_not_allow_other_skips() -> None:
+    assert _run_gate({"config": "skipped", "benchmarks": "skipped"}) == 1

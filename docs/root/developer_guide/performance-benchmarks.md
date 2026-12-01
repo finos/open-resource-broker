@@ -9,10 +9,35 @@ Run them locally:
 make ci-benchmarks
 ```
 
-This writes `benchmark.json` in the repository root. On pull requests the
-`Performance Benchmarks (report-only)` job runs the same target and uploads the
-file as the `benchmark-report` artifact. The job never blocks a merge.
+This writes `benchmark.json` in the repository root. `BENCH_JSON=<file>` changes
+the output path and `BENCH_K="<expression>"` selects tests with a pytest `-k`
+expression.
 
-There is no committed baseline and no regression threshold yet: timings from
-different machines are not comparable. A baseline generated on CI runners and a
-comparison step can be added once enough CI reports exist.
+## Regression check on pull requests
+
+The `Performance Benchmarks` job runs on pull requests and is part of the
+`CI Passed` gate. It runs the benchmarks on the pull request, swaps `src/orb`
+for the version at the base commit, runs them again on the same runner, and
+compares the median of each test. A test more than 1.5 times slower than on the
+base fails the job.
+
+Only tracked code in `src/orb` is swapped. The editable-install metadata in
+`src/` is left alone, and the pull request code is restored afterwards.
+
+Behaviour to know about:
+
+- The base-commit rerun replaces a stored baseline. Both runs use the same
+  machine and load, so the baseline cannot go stale and there is no update step.
+- Nothing to update; to change the threshold, change `DEFAULT_RATIO` in
+  `dev-tools/ci/compare_benchmarks.py`.
+- A test slower than the ratio is re-run on both commits (only those tests)
+  before the job fails. A pull request with a real slowdown therefore costs the
+  two full runs plus two short reruns of the slow tests.
+- If the base commit cannot run the benchmarks (for example they use an API the
+  base does not have), the comparison is neutral: the job logs a `::warning::`,
+  writes the reason to the step summary and passes.
+- The job has a 30 minute timeout. A timeout counts as a failure and blocks the
+  gate.
+- On push and merge queue runs the job is skipped, which the gate allows.
+
+Reports are uploaded as the `benchmark-report` artifact.
