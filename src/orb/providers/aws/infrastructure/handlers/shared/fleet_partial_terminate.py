@@ -36,6 +36,7 @@ def restore_capacity(
         weight = mgr._extract_capacity_input(fleet_id, fleet_details, partial.failed_ids)[1][
             "weighted_capacity_to_return"
         ]
+        weight = min(weight, extra.get("capacity_reduced_by", weight))
         mgr._raise_target_capacity(fleet_id, weight, extra)
     except Exception as exc:
         emit_alert(
@@ -91,6 +92,19 @@ def empty_fleet_fallback(
 def _members_all_leaving(mgr: Any, fleet_id: str, excluded_ids: set[str]) -> bool:
     members = mgr._list_fleet_instance_ids(fleet_id)
     if members is None or not excluded_ids.intersection(members):
+        # Ambiguous listing: teardown is skipped, so a fleet that is really empty is
+        # left behind. Make that visible.
+        emit_alert(
+            mgr._logger,
+            "aws.fleet_teardown_skipped",
+            f"Skipped teardown of {mgr._fleet_label()} {fleet_id}: its member listing is "
+            f"ambiguous for the returned instances {sorted(excluded_ids)}; "
+            "the fleet may be left behind",
+            resource_type="fleet",
+            resource_id=fleet_id,
+            reason="ambiguous member listing",
+            level="warning",
+        )
         return False
     remaining = [i for i in members if i not in excluded_ids]
     if not remaining:

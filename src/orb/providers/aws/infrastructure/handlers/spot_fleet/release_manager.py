@@ -177,6 +177,8 @@ class SpotFleetReleaseManager(BaseFleetReleaseManager):
         fleet_type = extra["fleet_type"]
 
         new_target_capacity = max(0, target_capacity - weighted)
+        # The clamp at 0 can subtract less than the weight; a restore gives back only this.
+        extra["capacity_reduced_by"] = target_capacity - new_target_capacity
         new_on_demand_capacity = min(on_demand_capacity, new_target_capacity)
 
         self._logger.info(
