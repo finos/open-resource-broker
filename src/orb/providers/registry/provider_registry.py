@@ -766,7 +766,8 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
             if not isinstance(reg, ProviderRegistration):
                 continue
             try:
-                strategy_class = reg.strategy_class
+                # get_defaults_config is an optional hook some strategies define; it is not part of ProviderStrategy.
+                strategy_class: Any = reg.strategy_class
                 if strategy_class is None:
                     continue
                 defaults = strategy_class.get_defaults_config()
