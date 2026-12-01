@@ -142,10 +142,10 @@ class TestHandleProviderHealthForwardsParams:
         from orb.application.services.orchestration.get_provider_health import (
             GetProviderHealthOrchestrator,
         )
-        from orb.interface.system_command_handlers import SystemCommandHandlers
+        from orb.interface.system_command_handlers import SystemHandlers
         from tests.utilities.cli_handlers import handler_method
 
-        handle_provider_health = handler_method(SystemCommandHandlers, "provider_health")
+        handle_provider_health = handler_method(SystemHandlers, "provider_health")
 
         mock_orch = MagicMock(spec=GetProviderHealthOrchestrator)
         mock_orch.execute = AsyncMock(return_value=MagicMock(health={}, message="ok"))
@@ -167,10 +167,10 @@ class TestHandleProviderMetricsForwardsParams:
         from orb.application.services.orchestration.get_provider_metrics import (
             GetProviderMetricsOrchestrator,
         )
-        from orb.interface.system_command_handlers import SystemCommandHandlers
+        from orb.interface.system_command_handlers import SystemHandlers
         from tests.utilities.cli_handlers import handler_method
 
-        handle_provider_metrics = handler_method(SystemCommandHandlers, "provider_metrics")
+        handle_provider_metrics = handler_method(SystemHandlers, "provider_metrics")
 
         mock_orch = MagicMock(spec=GetProviderMetricsOrchestrator)
         mock_orch.execute = AsyncMock(return_value=MagicMock(metrics={}, message="ok"))

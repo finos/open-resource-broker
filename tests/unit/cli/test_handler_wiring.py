@@ -40,21 +40,21 @@ GROUPS: dict[Callable[[Any], None], list[tuple[str, str]]] = {
         ("orb.interface.storage_command_handlers", "StorageHandlers"),
     ],
     handler_wiring.register_system_handlers: [
-        ("orb.interface.health_command_handler", "HealthCommandHandler"),
+        ("orb.interface.health_command_handler", "HealthHandlers"),
         ("orb.interface.provider_config_handler", "ProviderConfigHandler"),
         ("orb.interface.provider_resource_release", "ProviderInitResourceReleaser"),
-        ("orb.interface.system_command_handlers", "SystemCommandHandlers"),
+        ("orb.interface.system_command_handlers", "SystemHandlers"),
     ],
     handler_wiring.register_provider_config_handlers: [
         ("orb.interface.provider_config_handler", "ProviderConfigHandler"),
         ("orb.interface.provider_resource_release", "ProviderInitResourceReleaser"),
     ],
     handler_wiring.register_infrastructure_handlers: [
-        ("orb.interface.infrastructure_command_handler", "InfrastructureCommandHandler"),
+        ("orb.interface.infrastructure_command_handler", "InfrastructureHandlers"),
         ("orb.interface.provider_resource_release", "ProviderInitResourceReleaser"),
     ],
     handler_wiring.register_init_handlers: [
-        ("orb.interface.init_command_handler", "InitCommandHandler"),
+        ("orb.interface.init_command_handler", "InitHandlers"),
         ("orb.interface.provider_resource_release", "ProviderInitResourceReleaser"),
     ],
 }
@@ -86,10 +86,10 @@ ORCHESTRATOR_PARAMETERS = [
     ("TemplateWriteHandlers", "_update_orchestrator", "update_template"),
     ("TemplateWriteHandlers", "_delete_orchestrator", "delete_template"),
     ("TemplateWriteHandlers", "_refresh_orchestrator", "refresh_templates"),
-    ("SystemCommandHandlers", "_provider_health_orchestrator", "get_provider_health"),
-    ("SystemCommandHandlers", "_list_providers_orchestrator", "list_providers"),
-    ("SystemCommandHandlers", "_provider_config_orchestrator", "get_provider_config"),
-    ("SystemCommandHandlers", "_provider_metrics_orchestrator", "get_provider_metrics"),
+    ("SystemHandlers", "_provider_health_orchestrator", "get_provider_health"),
+    ("SystemHandlers", "_list_providers_orchestrator", "list_providers"),
+    ("SystemHandlers", "_provider_config_orchestrator", "get_provider_config"),
+    ("SystemHandlers", "_provider_metrics_orchestrator", "get_provider_metrics"),
 ]
 
 
@@ -196,7 +196,7 @@ def test_lazy_providers_are_not_called_while_a_handler_is_built() -> None:
 # Handler class and the services it receives as providers: none may be resolved while it is built.
 LAZY_SERVICES = [
     (
-        "HealthCommandHandler",
+        "HealthHandlers",
         {
             "SchedulerPort",
             "ConfigurationPort",
@@ -206,14 +206,14 @@ LAZY_SERVICES = [
             "ConsolePort",
         },
     ),
-    ("InfrastructureCommandHandler", {"ProviderDiscoveryPort", "ConsolePort"}),
-    ("InitCommandHandler", {"ProviderRegistryPort"}),
+    ("InfrastructureHandlers", {"ProviderDiscoveryPort", "ConsolePort"}),
+    ("InitHandlers", {"ProviderRegistryPort"}),
     (
         "ProviderConfigHandler",
         {"ProviderSelectionPort", "ResponseFormattingService", "ProviderRegistryService"},
     ),
     ("ProviderInitResourceReleaser", {"ProviderRegistryPort"}),
-    ("SystemCommandHandlers", {"ProviderRegistryService"}),
+    ("SystemHandlers", {"ProviderRegistryService"}),
 ]
 
 
@@ -302,8 +302,8 @@ def test_the_init_early_path_loads_only_the_init_group() -> None:
         "import json, sys\n"
         "from orb.cli.handler_wiring import register_init_handlers\n"
         "from orb.cli.registry import bind\n"
-        "from orb.interface.init_command_handler import InitCommandHandler\n"
-        "bind(InitCommandHandler, 'handle', group=register_init_handlers)\n"
+        "from orb.interface.init_command_handler import InitHandlers\n"
+        "bind(InitHandlers, 'handle', group=register_init_handlers)\n"
         "from orb.infrastructure.di.container import DIContainer\n"
         "c = DIContainer()\n"
         "register_init_handlers(c)\n"

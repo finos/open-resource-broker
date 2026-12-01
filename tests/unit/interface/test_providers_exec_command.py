@@ -12,12 +12,10 @@ import pytest
 from orb.domain.base.operations import OperationType
 from orb.domain.base.ports import ProviderSelectionPort
 from orb.domain.base.ports.configuration_port import ConfigurationPort
-from orb.interface.system_command_handlers import SystemCommandHandlers
+from orb.interface.system_command_handlers import SystemHandlers
 from tests.utilities.cli_handlers import handler_method
 
-handle_execute_provider_operation = handler_method(
-    SystemCommandHandlers, "execute_provider_operation"
-)
+handle_execute_provider_operation = handler_method(SystemHandlers, "execute_provider_operation")
 
 pytestmark = pytest.mark.unit
 

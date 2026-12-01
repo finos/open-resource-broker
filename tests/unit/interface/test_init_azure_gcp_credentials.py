@@ -10,7 +10,7 @@ from requests.exceptions import HTTPError
 
 import orb.interface.init_command_handler as init_handler
 import orb.interface.init_provider_helpers as init_helpers
-from orb.interface.init_command_handler import InitCommandHandler
+from orb.interface.init_command_handler import InitHandlers
 from orb.providers.azure.configuration.config import AzureProviderConfig
 from orb.providers.azure.strategy.azure_provider_strategy import AzureProviderStrategy
 from orb.providers.gcp.configuration.config import GCPProviderConfig
@@ -228,7 +228,7 @@ def test_interactive_init_collects_azure_and_gcp_config(init_container, monkeypa
     answers = iter(values)
     monkeypatch.setattr("builtins.input", lambda _prompt: next(answers))
 
-    result = build_handler(InitCommandHandler, container)._interactive_setup()
+    result = build_handler(InitHandlers, container)._interactive_setup()
 
     config = result["providers"][0]["config"]
     if provider_type == "azure":
@@ -526,7 +526,7 @@ def test_interactive_init_selects_discovered_resources(init_container, monkeypat
         expected = {"project_id": "default-project", "region": "europe-west2"}
 
     monkeypatch.setattr("builtins.input", lambda _prompt: next(answers))
-    result = build_handler(InitCommandHandler, container)._interactive_setup()
+    result = build_handler(InitHandlers, container)._interactive_setup()
 
     assert result["providers"][0]["config"] == expected
 
@@ -554,7 +554,7 @@ def test_additional_azure_provider_uses_selected_identity_and_subscription(monke
     answers = iter(["", "managed-id", "", "1", "1", "1", "n"])
     monkeypatch.setattr("builtins.input", lambda _prompt: next(answers))
 
-    result = build_handler(InitCommandHandler, container)._configure_additional_provider()
+    result = build_handler(InitHandlers, container)._configure_additional_provider()
 
     assert result == {
         "type": "azure",
@@ -703,7 +703,7 @@ def test_invalid_cli_value_is_reported_without_an_error_traceback(tmp_path, capl
     )
 
     with caplog.at_level(logging.ERROR):
-        assert asyncio.run(build_handler(InitCommandHandler, container).handle(args)) == 1
+        assert asyncio.run(build_handler(InitHandlers, container).handle(args)) == 1
 
     assert not [record for record in caplog.records if record.levelno >= logging.ERROR]
     console.error.assert_called_once()

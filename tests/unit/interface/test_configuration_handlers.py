@@ -6,11 +6,11 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 from orb.interface.config_command_handlers import ConfigHandlers
-from orb.interface.system_command_handlers import SystemCommandHandlers
+from orb.interface.system_command_handlers import SystemHandlers
 from tests.utilities.cli_handlers import handler_method
 
-handle_provider_config = handler_method(SystemCommandHandlers, "provider_config")
-handle_reload_provider_config = handler_method(SystemCommandHandlers, "reload_provider_config")
+handle_provider_config = handler_method(SystemHandlers, "provider_config")
+handle_reload_provider_config = handler_method(SystemHandlers, "reload_provider_config")
 handle_validate_provider_config = handler_method(ConfigHandlers, "validate_provider_config")
 
 

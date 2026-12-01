@@ -249,7 +249,7 @@ def test_interactive_setup_raises_when_no_providers_registered():
     """_interactive_setup raises ValueError when provider registry returns no providers."""
     from unittest.mock import patch
 
-    from orb.interface.init_command_handler import InitCommandHandler
+    from orb.interface.init_command_handler import InitHandlers
     from tests.utilities.cli_handlers import build_handler
 
     with (
@@ -268,7 +268,7 @@ def test_interactive_setup_raises_when_no_providers_registered():
         try:
             from unittest.mock import MagicMock
 
-            build_handler(InitCommandHandler, MagicMock())._interactive_setup()
+            build_handler(InitHandlers, MagicMock())._interactive_setup()
             assert False, "Expected ValueError was not raised"
         except ValueError as exc:
             assert "No providers registered" in str(exc)

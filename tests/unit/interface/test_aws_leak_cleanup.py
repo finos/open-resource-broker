@@ -49,12 +49,12 @@ class TestInfrastructureCommandHandlerNoAWSLeaks:
         """When no config file exists the fallback dict must not include 'region'."""
         from unittest.mock import MagicMock, patch
 
-        from orb.interface.infrastructure_command_handler import InfrastructureCommandHandler
+        from orb.interface.infrastructure_command_handler import InfrastructureHandlers
         from tests.utilities.cli_handlers import make_handler
 
         mock_registry_service = MagicMock()
         mock_registry_service.get_registered_provider_types.return_value = ["mock"]
-        handler = make_handler(InfrastructureCommandHandler, registry_service=mock_registry_service)
+        handler = make_handler(InfrastructureHandlers, registry_service=mock_registry_service)
 
         mock_registry = MagicMock()
         mock_registry.get_registered_providers.return_value = ["mock"]

@@ -363,7 +363,7 @@ def _copy_scripts(scripts_dir: Path):
         logger.warning(f"Failed to copy scripts: {e}", exc_info=True)
 
 
-class InitCommandHandler:
+class InitHandlers:
     """CLI handler for ``orb init``.
 
     Init runs before any provider is configured, so the registry is a provider:

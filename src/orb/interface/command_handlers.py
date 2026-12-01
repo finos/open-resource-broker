@@ -6,7 +6,7 @@ This module provides a integrated interface to all command handlers organized by
 - Machine operations (MachineHandlers)
 - Config, storage and scheduler operations (ConfigHandlers, StorageHandlers,
   SchedulerHandlers)
-- System operations (SystemCommandHandlers)
+- System operations (SystemHandlers)
 """
 
 # Import base handler
@@ -17,7 +17,7 @@ from orb.interface.request_command_handlers import RequestWriteHandlers
 from orb.interface.request_query_handlers import RequestReadHandlers
 from orb.interface.scheduler_command_handlers import SchedulerHandlers
 from orb.interface.storage_command_handlers import StorageHandlers
-from orb.interface.system_command_handlers import SystemCommandHandlers
+from orb.interface.system_command_handlers import SystemHandlers
 
 # Import specialized handlers by category
 from orb.interface.template_command_handlers import (
@@ -43,5 +43,5 @@ __all__: list[str] = [
     "TemplateWriteHandlers",
     "TemplateReadHandlers",
     # System handlers (class-based)
-    "SystemCommandHandlers",
+    "SystemHandlers",
 ]

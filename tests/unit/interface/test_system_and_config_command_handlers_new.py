@@ -19,15 +19,15 @@ from orb.application.services.orchestration.dtos import (
     ListProvidersOutput,
 )
 from orb.interface.response_formatting_service import ResponseFormattingService
-from orb.interface.system_command_handlers import SystemCommandHandlers
+from orb.interface.system_command_handlers import SystemHandlers
 from tests.utilities.cli_handlers import handler_method
 
-handle_list_providers = handler_method(SystemCommandHandlers, "list_providers")
-handle_provider_config = handler_method(SystemCommandHandlers, "provider_config")
-handle_provider_health = handler_method(SystemCommandHandlers, "provider_health")
-handle_provider_metrics = handler_method(SystemCommandHandlers, "provider_metrics")
-handle_reload_provider_config = handler_method(SystemCommandHandlers, "reload_provider_config")
-handle_system_metrics = handler_method(SystemCommandHandlers, "system_metrics")
+handle_list_providers = handler_method(SystemHandlers, "list_providers")
+handle_provider_config = handler_method(SystemHandlers, "provider_config")
+handle_provider_health = handler_method(SystemHandlers, "provider_health")
+handle_provider_metrics = handler_method(SystemHandlers, "provider_metrics")
+handle_reload_provider_config = handler_method(SystemHandlers, "reload_provider_config")
+handle_system_metrics = handler_method(SystemHandlers, "system_metrics")
 
 
 def _make_formatter() -> MagicMock:

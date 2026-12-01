@@ -122,9 +122,9 @@ def build_registry() -> None:
 
     # --- init ---
     from orb.cli.handler_wiring import register_init_handlers
-    from orb.interface.init_command_handler import InitCommandHandler
+    from orb.interface.init_command_handler import InitHandlers
 
-    register("init", "*", bind(InitCommandHandler, "handle", group=register_init_handlers))
+    register("init", "*", bind(InitHandlers, "handle", group=register_init_handlers))
 
     # --- mcp ---
     # The MCP server needs the optional ``mcp`` extra. Skip registering its
@@ -152,10 +152,10 @@ def build_registry() -> None:
 
     # --- infrastructure ---
     from orb.cli.handler_wiring import register_infrastructure_handlers
-    from orb.interface.infrastructure_command_handler import InfrastructureCommandHandler
+    from orb.interface.infrastructure_command_handler import InfrastructureHandlers
 
     def _infrastructure(method: str) -> Handler:
-        return bind(InfrastructureCommandHandler, method, group=register_infrastructure_handlers)
+        return bind(InfrastructureHandlers, method, group=register_infrastructure_handlers)
 
     register("infrastructure", "discover", _infrastructure("discover"))
     register("infrastructure", "show", _infrastructure("show"))
@@ -167,13 +167,13 @@ def build_registry() -> None:
         register_system_handlers,
     )
     from orb.interface.provider_config_handler import ProviderConfigHandler
-    from orb.interface.system_command_handlers import SystemCommandHandlers
+    from orb.interface.system_command_handlers import SystemHandlers
 
     def _provider_config(method: str) -> Handler:
         return bind(ProviderConfigHandler, method, group=register_provider_config_handlers)
 
     def _system(method: str) -> Handler:
-        return bind(SystemCommandHandlers, method, group=register_system_handlers)
+        return bind(SystemHandlers, method, group=register_system_handlers)
 
     register("providers", "add", _provider_config("add"))
     register("providers", "remove", _provider_config("remove"))
