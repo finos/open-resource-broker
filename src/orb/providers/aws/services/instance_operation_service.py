@@ -334,15 +334,30 @@ class AWSInstanceOperationService:
                 ),
                 instance_ids,
             )
-            terminated_count = len(outcome["TerminatingInstances"]) + len(
+            # Only ids EC2 echoed back (or reported as already gone) count as terminated.
+            accepted = {i.get("InstanceId") for i in outcome["TerminatingInstances"]} | set(
                 outcome["already_terminated"]
             )
+            requested = list(dict.fromkeys(instance_ids))
+            terminated = [i for i in requested if i in accepted]
+            failed = [i for i in requested if i not in accepted]
+
+            if failed:
+                return ProviderResult.error_result(
+                    f"EC2 terminated {len(terminated)} of {len(requested)} requested "
+                    f"instances; not terminated: {', '.join(failed)}",
+                    "TERMINATE_INSTANCES_PARTIAL",
+                    {
+                        "method": "direct_client",
+                        "provider_data": {
+                            "successful_instance_ids": terminated,
+                            "failed_instance_ids": failed,
+                        },
+                    },
+                )
 
             return ProviderResult.success_result(
-                {
-                    "success": terminated_count == len(instance_ids),
-                    "terminated_count": terminated_count,
-                },
+                {"success": True, "terminated_count": len(terminated)},
                 {"method": "direct_client"},
             )
 
