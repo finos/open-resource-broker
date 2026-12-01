@@ -36,4 +36,4 @@ class KubernetesProviderApi(str, Enum):
 K8S_PROVIDER_APIS: tuple[str, ...] = tuple(api.value for api in KubernetesProviderApi)
 
 
-__all__: list[str] = ["K8S_PROVIDER_APIS", "KubernetesProviderApi"]
+__all__ = ["K8S_PROVIDER_APIS", "KubernetesProviderApi"]
