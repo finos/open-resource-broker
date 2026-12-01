@@ -162,6 +162,10 @@ ci-tests-performance:  ## Run performance tests only (matches ci.yml performance
 	@echo "Running performance tests..."
 	$(call run-tool,pytest,$(TESTS_PERFORMANCE) $(PYTEST_ARGS) $(PYTEST_COV_ARGS) --cov-report=xml:coverage-performance.xml --junitxml=junit-performance.xml)
 
+ci-benchmarks:  ## Run request benchmarks and write benchmark.json (report-only)
+	@echo "Running benchmarks..."
+	$(call run-tool,pytest,tests/performance/benchmarks --benchmark-only --benchmark-json=benchmark.json)
+
 # Per-provider matrix target. Pass PROVIDER=<name> to scope the run to a
 # single provider's test subtree (e.g. PROVIDER=aws → tests/providers/aws).
 # CI's per-provider matrix invokes this with PROVIDER set for each entry;

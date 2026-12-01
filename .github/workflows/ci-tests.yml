@@ -386,6 +386,42 @@ jobs:
         # Overwrite any prior partial report for this commit with the full merge.
         override_commit: ${{ github.event.pull_request.head.sha || github.sha }}
 
+  # Report-only: records request-aggregate timings as an artifact on pull
+  # requests. Deliberately absent from ci-passed `needs`, never blocks a merge.
+  benchmarks:
+    name: Performance Benchmarks (report-only)
+    if: github.event_name == 'pull_request'
+    needs: [config]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup UV with cached environment
+        uses: ./.github/actions/setup-uv-cached
+        with:
+          cache-key: ${{ format('deps-py{0}-test-base-{1}', needs.config.outputs.default-python-version, hashFiles('.project.yml', 'pyproject.toml', 'uv.lock')) }}
+          python-version: ${{ needs.config.outputs.default-python-version }}
+          group: test
+          fail-on-cache-miss: false
+
+      - name: Run benchmarks
+        run: make ci-benchmarks
+
+      - name: Upload benchmark report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: benchmark-report
+          path: benchmark.json
+          if-no-files-found: ignore
+
   # Single stable required status check for branch protection.  Replaces listing
   # every individual job name (which drifts silently when jobs are renamed).
   # Register "CI Passed" as the sole required check in branch protection.
