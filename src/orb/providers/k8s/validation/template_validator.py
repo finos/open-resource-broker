@@ -50,6 +50,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
+from pydantic import ValidationError as PydanticValidationError
+
 from orb.providers.k8s.utilities.dns_names import (
     DNS_1123_LABEL_REGEX as _DNS_1123_LABEL,
     DNS_1123_SUBDOMAIN_MAX_LEN as _DNS_1123_SUBDOMAIN_MAX_LEN,
@@ -207,6 +209,11 @@ class K8sTemplateValidator:
         errors: list[str] = []
         if isinstance(template, dict):
             errors.extend(self._check_dict_only_rules(template))
+            coercion = self._coercion_errors(template)
+            if coercion:
+                # The typed rules would read a half-built object and report
+                # fields that are present in the dict; report the real cause.
+                return K8sTemplateValidationResult(valid=False, errors=errors + coercion)
 
         template = self._as_k8s_template(template)
 
@@ -246,6 +253,22 @@ class K8sTemplateValidator:
             except (TypeError, ValueError):
                 errors.append(f"max_machines must be an integer; got {raw_max!r}")
         return errors
+
+    @staticmethod
+    def _coercion_errors(config: dict[str, Any]) -> list[str]:
+        """One ``field: message`` per field the typed K8sTemplate model rejects."""
+        from orb.providers.k8s.domain.template.k8s_template_aggregate import K8sTemplate
+
+        try:
+            K8sTemplate.model_validate(_config_dict_to_k8s_fields(config))
+        except PydanticValidationError as exc:
+            return [
+                f"{'.'.join(str(p) for p in item['loc']) or 'template'}: {item['msg']}"
+                for item in exc.errors()
+            ]
+        except Exception:
+            return []
+        return []
 
     @staticmethod
     def _as_k8s_template(template: Any) -> Any:
