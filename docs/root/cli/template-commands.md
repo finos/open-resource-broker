@@ -330,9 +330,10 @@ $ orb templates create --file invalid.json
 
 ### Templates Skipped at Load
 
-AWS, Azure and GCP templates are checked against their provider's rules when
-templates are loaded. A template that breaks a rule, such as a malformed subnet
-ID, is left out of `orb templates list`, and `orb templates show` states the
+AWS, Azure, GCP, Kubernetes and OCI templates are checked against their
+provider's rules when templates are loaded. A template that breaks a rule, such
+as a malformed subnet ID, a Kubernetes namespace that is not a valid DNS label
+or a Kubernetes resource quantity that cannot be parsed, is left out of `orb templates list`, and `orb templates show` states the
 rule it broke:
 
 ```bash

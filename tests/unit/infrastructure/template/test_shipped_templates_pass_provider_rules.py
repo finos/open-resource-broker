@@ -27,6 +27,8 @@ from orb.providers.aws.scheduler.hostfactory_field_mapping import AWSFieldMappin
 from orb.providers.azure.domain.template.azure_template_aggregate import AzureTemplate
 from orb.providers.gcp.configuration.template_extension import GCPTemplateExtensionConfig
 from orb.providers.gcp.domain.template.gcp_template_aggregate import GCPTemplate
+from orb.providers.k8s.domain.template.k8s_template_aggregate import K8sTemplate
+from orb.providers.oci.domain.template import OCITemplate
 from tests.providers.aws.template_defaults_support import make_defaults_service
 from tests.providers.contract.fresh_registry import freshly_registered_providers
 
@@ -60,8 +62,7 @@ def registry():
         yield populated
 
 
-@pytest.fixture
-def manager(registry):
+def _make_manager(registry, *extra_classes: tuple[str, type]) -> TemplateConfigurationManager:
     config_manager = MagicMock()
     config_manager.get_provider_config.return_value = SimpleNamespace(
         providers=INSTANCES, get_active_providers=lambda: INSTANCES
@@ -70,6 +71,8 @@ def manager(registry):
     factory.register_provider_template_class("aws", AWSTemplate)
     factory.register_provider_template_class("azure", AzureTemplate)
     factory.register_provider_template_class("gcp", GCPTemplate)
+    for provider_type, template_class in extra_classes:
+        factory.register_provider_template_class(provider_type, template_class)
     return TemplateConfigurationManager(
         config_manager=config_manager,
         scheduler_strategy=MagicMock(),
@@ -78,6 +81,18 @@ def manager(registry):
         template_factory=factory,
         registry=registry,
     )
+
+
+@pytest.fixture
+def manager(registry):
+    """Rules-only: the k8s and OCI template classes are not registered."""
+    return _make_manager(registry)
+
+
+@pytest.fixture
+def prod_manager(registry):
+    """As in a deployment: the k8s and OCI template classes are registered too."""
+    return _make_manager(registry, ("k8s", K8sTemplate), ("oci", OCITemplate))
 
 
 def _read_file(path: str, tmp_path: Path) -> list[dict[str, Any]]:
@@ -288,3 +303,155 @@ async def test_show_reports_why_a_rejected_template_is_missing(manager) -> None:
     assert exit_code == 1
     assert "template bad-aws is invalid" in printed
     assert "Invalid AWS subnet ID format: bad" in printed
+
+
+# k8s and OCI rows are judged by their provider's rules as well.
+
+K8S_FILE = "config/k8s_templates.json"
+OCI_FILE = "src/orb/providers/oci/config/oci_templates.json"
+
+
+def _read_file_as(path: str, provider_type: str, provider_name: str) -> list[dict[str, Any]]:
+    """Rows of a templates file as the active scheduler loads them for ``provider_type``."""
+    from orb.infrastructure.scheduler.default.default_strategy import DefaultSchedulerStrategy
+
+    if provider_type == "k8s":
+        strategy: Any = HostFactorySchedulerStrategy(
+            template_defaults_service=make_defaults_service()
+        )
+    else:
+        strategy = DefaultSchedulerStrategy(template_defaults_service=make_defaults_service())
+    strategy._logger = MagicMock()
+    with (
+        patch.object(FieldMappingRegistry, "get_or_none", return_value=None),
+        patch.object(strategy, "_get_active_provider_type", return_value=provider_type),
+        patch.object(strategy, "_get_provider_name", return_value=provider_name),
+    ):
+        return strategy.load_templates_from_path(str(ROOT / path))
+
+
+def _k8s_rows() -> list[dict[str, Any]]:
+    return _read_file_as(K8S_FILE, "k8s", "k8s-default")
+
+
+def _oci_rows() -> list[dict[str, Any]]:
+    return _read_file_as(OCI_FILE, "oci", "oci-default")
+
+
+def _k8s_examples() -> list[dict[str, Any]]:
+    from orb.providers.k8s.adapters.template_example_generator_adapter import (
+        KubernetesTemplateExampleGeneratorAdapter,
+    )
+
+    rows = KubernetesTemplateExampleGeneratorAdapter().generate_example_templates("k8s-default")
+    return [r.model_dump(mode="json", exclude_none=True) for r in rows]
+
+
+def _oci_examples() -> list[dict[str, Any]]:
+    from orb.providers.oci.adapters.template_example_generator_adapter import (
+        OCITemplateExampleGeneratorAdapter,
+    )
+
+    return [
+        dict(r)
+        for r in OCITemplateExampleGeneratorAdapter().generate_example_templates("oci-default")
+    ]
+
+
+@pytest.fixture
+def validator_spy(registry):
+    with patch.object(registry, "create_validator", wraps=registry.create_validator) as spy:
+        yield spy
+
+
+def _judged_by(spy: Any, provider_type: str) -> bool:
+    return any(c.args and c.args[0] == provider_type for c in spy.call_args_list)
+
+
+@pytest.mark.parametrize(
+    ("read", "provider_type", "count"), [(_k8s_rows, "k8s", 5), (_oci_rows, "oci", 25)]
+)
+def test_shipped_k8s_and_oci_files_load_every_row_judged_by_their_provider(
+    prod_manager, validator_spy, read, provider_type, count
+) -> None:
+    rows = read()
+    assert len(rows) == count
+    # Enforcement builds the provider's validator while loading; without it the rows load unjudged.
+    loaded = prod_manager._convert_template_dicts([dict(r) for r in rows])
+    assert _judged_by(validator_spy, provider_type)
+    assert prod_manager._rejections == {}
+    assert [t.template_id for t in loaded] == [_id(r) for r in rows]
+    rules = ProviderTemplateRules(prod_manager._registry, prod_manager.config_manager, MagicMock())
+    assert {rules.resolve_type(r, False) for r in rows} == {provider_type}
+    assert all(rules.errors(r, allow_single_instance=False) == [] for r in rows)
+
+
+def test_mapped_k8s_rows_carry_the_keys_the_validator_reads() -> None:
+    for row in _k8s_rows():
+        assert {"image_id", "machine_image", "max_instances", "max_machines", "max_number"} <= set(
+            row
+        )
+
+
+@pytest.mark.parametrize(
+    ("build", "provider_type"), [(_k8s_examples, "k8s"), (_oci_examples, "oci")]
+)
+def test_k8s_and_oci_example_rows_load(prod_manager, build, provider_type) -> None:
+    rows = build()
+    assert rows
+    rules = ProviderTemplateRules(prod_manager._registry, prod_manager.config_manager, MagicMock())
+    assert {rules.resolve_type(r, False) for r in rows} == {provider_type}
+    _assert_loads_clean(prod_manager, rows)
+
+
+def test_k8s_rows_breaking_a_rule_are_skipped_with_their_reason(prod_manager) -> None:
+    first = _k8s_rows()[0]
+    rows = [
+        {**first, "template_id": "bad-namespace", "namespace": "Bad_NS"},
+        {**first, "template_id": "bad-quantity", "resource_requests": {"cpu": "lots"}},
+    ]
+    assert prod_manager._convert_template_dicts(rows) == []
+    assert "DNS-1123" in _reason(prod_manager, "bad-namespace")
+    assert "invalid quantity" in _reason(prod_manager, "bad-quantity")
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        ({"capacity_type": "spot"}, "capacity_type: Input should be 'ondemand' or 'preemptible'"),
+        ({"ocpus": 0}, "ocpus: Input should be greater than 0"),
+        ({"memory_gbs": 0}, "memory_gbs: Input should be greater than 0"),
+        ({"boot_volume_gbs": 0}, "boot_volume_gbs: Input should be greater than 0"),
+    ],
+)
+def test_oci_rows_breaking_a_rule_are_skipped_with_their_reason(manager, change, reason) -> None:
+    """Rules-only: with the OCI class registered the model rejects these first."""
+    row = {**_oci_rows()[0], "template_id": "bad-oci", **change}
+    assert manager._convert_template_dicts([row]) == []
+    assert reason in _reason(manager, "bad-oci")
+
+
+def test_row_stamped_kubeswift_is_not_judged_by_the_k8s_validator(registry, validator_spy) -> None:
+    """The stamp wins over the k8s API.  The factory knows kubeswift, so only the rules decide."""
+    manager = _make_manager(
+        registry, ("k8s", K8sTemplate), ("oci", OCITemplate), ("kubeswift", K8sTemplate)
+    )
+    row = {**_k8s_rows()[0], "template_id": "swift", "provider_type": "kubeswift"}
+    row["namespace"] = "Bad_NS"
+    assert [t.template_id for t in manager._convert_template_dicts([row])] == ["swift"]
+    assert not _judged_by(validator_spy, "k8s")
+
+
+@pytest.mark.parametrize("broken", ["missing", "raises"])
+def test_missing_k8s_or_oci_validator_fails_open(prod_manager, manager, registry, broken) -> None:
+    """k8s on the deployed shape, OCI rules-only (the OCI model would reject first otherwise)."""
+    k8s = {**_k8s_rows()[0], "template_id": "bad-ns", "namespace": "Bad_NS"}
+    oci = {**_oci_rows()[0], "template_id": "bad-cap", "capacity_type": "spot"}
+    patched = (
+        patch.object(registry, "create_validator", return_value=None)
+        if broken == "missing"
+        else patch.object(registry, "create_validator", side_effect=RuntimeError("boom"))
+    )
+    with patched:
+        assert [t.template_id for t in prod_manager._convert_template_dicts([k8s])] == ["bad-ns"]
+        assert [t.template_id for t in manager._convert_template_dicts([oci])] == ["bad-cap"]
