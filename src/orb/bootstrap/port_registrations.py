@@ -2,7 +2,11 @@
 
 from orb.config.managers.configuration_manager import ConfigurationManager
 from orb.domain.base.ports import (
+    ConfigLifecyclePort,
+    ConfigPathsPort,
+    ConfigSectionsPort,
     ConfigurationPort,
+    ConfigValuePort,
     ContainerPort,
     ErrorHandlingPort,
     ProviderConfigPort,
@@ -55,9 +59,16 @@ def register_port_adapters(container):
 
     container.register_singleton(ConfigurationPort, create_configuration_adapter)
 
-    # Register focused ProviderConfigPort - reuse the same ConfigurationAdapter
-    # since ConfigurationPort extends ProviderConfigPort (DIP: depend on abstraction)
-    container.register_singleton(ProviderConfigPort, lambda c: c.get(ConfigurationPort))
+    # Register each focused port against the same ConfigurationAdapter singleton,
+    # since ConfigurationPort composes them (DIP: depend on abstraction)
+    for narrow_port in (
+        ProviderConfigPort,
+        ConfigSectionsPort,
+        ConfigPathsPort,
+        ConfigValuePort,
+        ConfigLifecyclePort,
+    ):
+        container.register_singleton(narrow_port, lambda c: c.get(ConfigurationPort))
 
     # Register UnitOfWorkFactory (abstract -> concrete mapping)
     def create_unit_of_work_factory(c):

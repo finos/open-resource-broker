@@ -18,7 +18,7 @@ from orb.application.services.template_snapshot import (
 )
 from orb.domain.base import UnitOfWorkFactory
 from orb.domain.base.exceptions import OperationNotSupportedError, ProviderNotReadyError
-from orb.domain.base.ports import ConfigurationPort, LoggingPort, ProviderSelectionPort
+from orb.domain.base.ports import LoggingPort, ProviderConfigPort, ProviderSelectionPort
 from orb.domain.request.value_objects import RequestId
 
 
@@ -66,7 +66,7 @@ class DeprovisioningOrchestrator:
         query_bus: QueryBusPort,
         provider_selection_port: ProviderSelectionPort,
         scheduler: SchedulerPort,
-        config_manager: ConfigurationPort,
+        config_manager: ProviderConfigPort,
     ) -> None:
         """Initialize the orchestrator.
 

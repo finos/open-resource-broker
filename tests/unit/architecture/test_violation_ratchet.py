@@ -479,6 +479,39 @@ def _count_stdlib_logger_files() -> int:
     return count
 
 
+# Modules that define or wire the composite stay on it by design.
+_CONFIGURATION_PORT_EXEMPT = {
+    "domain/base/ports/configuration_port.py",
+    "domain/base/ports/__init__.py",
+    "infrastructure/adapters/configuration_adapter.py",
+    "bootstrap/port_registrations.py",
+    "infrastructure/di/container.py",
+}
+
+
+def _count_configuration_port_consumers() -> int:
+    """Count modules that still depend on the deprecated ``ConfigurationPort`` composite.
+
+    Consumers move to the narrow ports (ProviderConfigPort, ConfigSectionsPort,
+    ConfigPathsPort, ConfigValuePort, ConfigLifecyclePort) as their needs allow.
+    """
+    count = 0
+    for f in collect_python_files(SRC_ORB):
+        if f.relative_to(SRC_ORB).as_posix() in _CONFIGURATION_PORT_EXEMPT:
+            continue
+        try:
+            tree = ast.parse(f.read_text(encoding="utf-8"))
+        except (SyntaxError, UnicodeDecodeError):
+            continue
+        if any(
+            (isinstance(n, ast.Name) and n.id == "ConfigurationPort")
+            or (isinstance(n, ast.alias) and n.name.split(".")[-1] == "ConfigurationPort")
+            for n in ast.walk(tree)
+        ):
+            count += 1
+    return count
+
+
 # ---------------------------------------------------------------------------
 # Ratchet tests
 # ---------------------------------------------------------------------------
@@ -500,6 +533,7 @@ _COUNTERS = {
     "interface_args_container_reads": _count_interface_args_container_reads,
     "reasonless_suppressions": _count_reasonless_suppressions,
     "tests_patching_module_under_test": _count_tests_patching_module_under_test,
+    "configuration_port_consumers": _count_configuration_port_consumers,
 }
 
 

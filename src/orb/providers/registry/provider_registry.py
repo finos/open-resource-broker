@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any, Callable, List, Optional
 _VALID_PROVIDER_TYPE_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 
 from orb.domain.base.exceptions import ConfigurationError
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports.provider_config_port import ProviderConfigPort
 from orb.domain.base.ports.provider_registry_port import ProviderRegistryPort
 from orb.domain.base.results import ProviderSelectionResult
 from orb.infrastructure.registry.base_registry import BaseRegistration, BaseRegistry, RegistryMode
@@ -31,7 +31,7 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
     Constructing ``ProviderRegistry()`` directly gives an independent registry.
     """
 
-    def __init__(self, config_port: Optional[ConfigurationPort] = None) -> None:
+    def __init__(self, config_port: Optional[ProviderConfigPort] = None) -> None:
         # Provider is MULTI_CHOICE - multiple provider strategies simultaneously
         super().__init__(mode=RegistryMode.MULTI_CHOICE)
         self._strategy_cache: dict[str, Any] = {}
@@ -678,7 +678,7 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
     # PROVIDER SELECTION — delegated to ProviderSelectionService
     # Selection policy (load-balancing, API-capability matching, etc.) now lives
     # in ProviderSelectionService (orb.infrastructure.services).  That service
-    # depends only on ProviderRegistryPort and ConfigurationPort — both are domain
+    # depends only on ProviderRegistryPort and ProviderConfigPort — both are domain
     # abstractions, so there is NO circular dependency.  The old "DO NOT MOVE"
     # comment was over-cautious: the concern was about moving to the *domain layer*,
     # not to a sibling infrastructure service.
