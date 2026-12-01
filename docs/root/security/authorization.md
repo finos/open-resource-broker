@@ -1,9 +1,10 @@
 # Authorization Claims
 
-ORB derives a caller's roles and permissions from the authenticated principal.
-Every authentication strategy populates the same two fields on its
-authentication result — `user_roles` and `permissions` — so that downstream
-authorization behaves identically regardless of how the caller authenticated.
+ORB decides access from the caller's role. The role is resolved from the
+`roles` claim (`_resolve_role` in `src/orb/api/dependencies.py`) and enforced
+by `require_role`. Every authentication strategy populates two fields on its
+authentication result, `user_roles` and `permissions`; only `user_roles`
+affects access decisions.
 
 ## Canonical claim names
 
@@ -12,15 +13,41 @@ claims are read from two canonical, optional claims in the token payload:
 
 | Claim | Type | Meaning |
 |-------|------|---------|
-| `roles` | array of strings | The principal's role names (e.g. `["operator"]`). |
-| `permissions` | array of strings | Explicitly-granted, two-segment permission strings (e.g. `["templates.read"]`). |
+| `roles` | array of strings | The principal's role names (e.g. `["operator"]`). Decides access. |
+| `permissions` | array of strings | Parsed and carried on the authentication result, but ignored for access decisions. |
 
 Both claims are optional. A missing claim is treated as an empty list.
 
-A JWT that carries `roles=["operator"]` yields `user_roles = ["operator"]`; a
-JWT that additionally carries `permissions=["templates.read"]` surfaces that
-list verbatim in `permissions`. Callers that cannot yet emit a `roles` claim
-may grant access by supplying an explicit `permissions` array instead.
+A JWT that carries `roles=["operator"]` yields `user_roles = ["operator"]`. A
+JWT that additionally carries `permissions=["templates.read"]` has that list
+stored on the authentication result and on the request state; it is not
+consulted for authorization. A token without a `roles` claim resolves to the
+lowest role (viewer), and the `permissions` claim does not change this.
+
+## How the role is resolved
+
+`_resolve_role` recognises four values, compared case-insensitively:
+
+| Claim value | Role |
+|-------------|------|
+| `admin`, `orb-admin` | admin |
+| `operator`, `orb-operator` | operator |
+| any other value, or no `roles` claim | viewer |
+
+The highest matching role wins. A value that is not recognised logs a warning
+and resolves to viewer.
+
+## Current behaviour
+
+- Endpoints that need a minimum role are gated by `require_role` in
+  `src/orb/api/dependencies.py`.
+- The `permissions` list returned by the `/me` route is derived from the
+  caller's role, not from the token claim. It is display-only. The UI
+  (`src/orb/ui/state.py`) uses it to show or hide actions; that is not
+  server-side enforcement.
+- The loopback admin token (`src/orb/api/loopback_admin.py`) resolves to the
+  admin role and sets `permissions` to `["*"]` on the request state. Nothing
+  reads that value for access decisions.
 
 ### Claim normalisation
 
@@ -40,11 +67,14 @@ otherwise make role/permission membership checks perform substring matching
 Provider-native strategies map their own identity model onto the same
 `user_roles` / `permissions` fields:
 
-- **AWS Cognito** maps `cognito:groups` to ORB roles, then derives permissions
-  from those roles.
-- **AWS IAM** derives roles from the server principal's ARN. Admin access is
+- **AWS Cognito** (`src/orb/providers/aws/auth/cognito_strategy.py`) maps
+  `cognito:groups` to ORB roles and builds a role-derived permission list that
+  is for display only.
+- **AWS IAM** (`src/orb/providers/aws/auth/iam_strategy.py`) derives roles
+  from the server principal's ARN. Admin access is
   granted only via an explicit, exact-match ARN allowlist
   (`provider_auth.iam.admin_arns`); no substring or name-pattern match is used
   when an allowlist is configured.
-- **Kubernetes** maps the authenticated ServiceAccount principal to ORB roles
-  via the operator-supplied service-account role mapping.
+- **Kubernetes** (`src/orb/providers/k8s/auth/kube_auth_strategy.py`) maps the
+  authenticated ServiceAccount principal to ORB roles via the operator-supplied
+  `sa_role_mapping`.
