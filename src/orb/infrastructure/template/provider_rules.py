@@ -12,7 +12,7 @@ from pydantic import ValidationError as PydanticValidationError
 from orb.domain.base.ports.logging_port import LoggingPort
 
 # Provider types whose rules a template must satisfy to load.
-_ENFORCED_AT_LOAD = frozenset({"aws", "azure", "gcp"})
+_ENFORCED_AT_LOAD = frozenset({"aws", "azure", "gcp", "k8s", "oci"})
 
 
 def rejection_reason(error: Exception) -> str:
