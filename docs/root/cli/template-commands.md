@@ -328,6 +328,24 @@ $ orb templates create --file invalid.json
 }
 ```
 
+### Templates Skipped at Load
+
+AWS, Azure and GCP templates are checked against their provider's rules when
+templates are loaded. A template that breaks a rule, such as a malformed subnet
+ID, is left out of `orb templates list`, and `orb templates show` states the
+rule it broke:
+
+```bash
+$ orb templates show my-template
+{
+  "error": true,
+  "message": "template my-template is invalid: Invalid AWS subnet ID format: bad",
+  "type": "TemplateValidationError"
+}
+```
+
+Correct the template and run `orb templates validate` to confirm it.
+
 ### File Access Issues
 
 ```bash
