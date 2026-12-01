@@ -34,7 +34,7 @@
     "src/orb/providers/aws/registration.py": 745,
     "src/orb/providers/aws/services/infrastructure_discovery_service.py": 626,
     "src/orb/providers/aws/storage/components/dynamodb_transaction_manager.py": 610,
-    "src/orb/providers/aws/strategy/aws_provider_strategy.py": 1224,
+    "src/orb/providers/aws/strategy/aws_provider_strategy.py": 1228,
     "src/orb/providers/aws/utilities/aws_operations.py": 620,
     "src/orb/providers/azure/domain/template/azure_template_aggregate.py": 753,
     "src/orb/providers/azure/infrastructure/azure_client.py": 673,

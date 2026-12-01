@@ -7,7 +7,7 @@ import dataclasses
 import json
 from typing import Any, Generic, Optional, TypeVar
 
-from orb.application.machine.dto import MachineDTO
+from orb.application.machine.dto import MachineDTO, MachineMetricsDTO
 from orb.domain.request.exceptions import RequestValidationError
 
 T = TypeVar("T")
@@ -234,6 +234,17 @@ class GetMachineInput:
 @dataclasses.dataclass(frozen=True)
 class GetMachineOutput:
     machine: Optional[MachineDTO]
+
+
+@dataclasses.dataclass(frozen=True)
+class GetMachineMetricsInput:
+    machine_id: str
+    range: str = "1h"
+
+
+@dataclasses.dataclass(frozen=True)
+class GetMachineMetricsOutput:
+    metrics: Optional[MachineMetricsDTO]
 
 
 @dataclasses.dataclass(frozen=True)

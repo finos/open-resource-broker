@@ -435,6 +435,10 @@ class AWSProviderStrategy(ProviderStrategy):
             return await asyncio.to_thread(
                 self._get_instance_service().get_machine_health, operation
             )
+        elif operation.operation_type == ProviderOperationType.GET_MACHINE_METRICS:
+            return await asyncio.to_thread(
+                self._get_instance_service().get_machine_metrics, operation
+            )
         elif operation.operation_type == ProviderOperationType.TAG_INSTANCES:
             return await self._tag_instances(operation)
         elif operation.operation_type == ProviderOperationType.CANCEL_PROVISIONING:

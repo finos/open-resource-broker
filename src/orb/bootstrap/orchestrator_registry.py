@@ -17,6 +17,9 @@ def register_orchestrators(container: DIContainer) -> None:
     from orb.application.services.orchestration.create_template import CreateTemplateOrchestrator
     from orb.application.services.orchestration.delete_template import DeleteTemplateOrchestrator
     from orb.application.services.orchestration.get_machine import GetMachineOrchestrator
+    from orb.application.services.orchestration.get_machine_metrics import (
+        GetMachineMetricsOrchestrator,
+    )
     from orb.application.services.orchestration.get_provider_config import (
         GetProviderConfigOrchestrator,
     )
@@ -144,6 +147,14 @@ def register_orchestrators(container: DIContainer) -> None:
             GetMachineOrchestrator,
             lambda c: GetMachineOrchestrator(
                 command_bus=c.get(CommandBus),
+                query_bus=c.get(QueryBus),
+                logger=c.get(LoggingPort),
+            ),
+        )
+    if not container.is_registered(GetMachineMetricsOrchestrator):
+        container.register_singleton(
+            GetMachineMetricsOrchestrator,
+            lambda c: GetMachineMetricsOrchestrator(
                 query_bus=c.get(QueryBus),
                 logger=c.get(LoggingPort),
             ),

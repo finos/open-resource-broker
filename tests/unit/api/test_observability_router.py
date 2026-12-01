@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock
 
 import pytest
 from fastapi import FastAPI
@@ -10,12 +10,13 @@ from fastapi.testclient import TestClient
 
 from orb.api.dependencies import (
     get_current_user,
-    get_machine_orchestrator,
+    get_machine_metrics_orchestrator,
     get_request_status_orchestrator,
 )
 from orb.api.routers.observability import router as observability_router
+from orb.application.machine.dto import MachineMetricsDTO
 from orb.application.services.orchestration.dtos import (
-    GetMachineOutput,
+    GetMachineMetricsOutput,
     GetRequestStatusOutput,
 )
 
@@ -52,9 +53,35 @@ def _make_app(*, role: str = "viewer") -> FastAPI:
     return app
 
 
-def _make_machine_orchestrator(machine=None):
+def _series(name: str, unit: str, points=None, reason=None):
+    points = points or []
+    return {
+        "name": name,
+        "unit": unit,
+        "points": points,
+        "available": bool(points),
+        "reason": None if points else (reason or "no_data"),
+    }
+
+
+def _metrics(machine_id: str = "m-abc", range_: str = "1h", source: str = "cloudwatch"):
+    pts = [{"ts": "2026-01-01T00:00:00+00:00", "value": 12.5}]
+    return MachineMetricsDTO(
+        machine_id=machine_id,
+        range=range_,
+        source=source,
+        series=[
+            _series("cpu_percent", "%", pts),
+            _series("memory_percent", "%", reason="no_agent"),
+            _series("network_in_bytes", "bytes", pts),
+            _series("network_out_bytes", "bytes", pts),
+        ],
+    )
+
+
+def _make_metrics_orchestrator(metrics=None):
     orc = AsyncMock()
-    orc.execute = AsyncMock(return_value=GetMachineOutput(machine=machine))
+    orc.execute = AsyncMock(return_value=GetMachineMetricsOutput(metrics=metrics))
     return orc
 
 
@@ -62,12 +89,6 @@ def _make_request_orchestrator(requests: list | None = None):
     orc = AsyncMock()
     orc.execute = AsyncMock(return_value=GetRequestStatusOutput(requests=requests or []))
     return orc
-
-
-def _fake_machine(machine_id: str = "m-abc"):
-    m = MagicMock()
-    m.machine_id = machine_id
-    return m
 
 
 # ---------------------------------------------------------------------------
@@ -110,73 +131,77 @@ class TestObservabilityAuthGuard:
 @pytest.mark.unit
 @pytest.mark.api
 class TestGetMachineMetrics:
-    def test_returns_200_for_known_machine(self):
+    @staticmethod
+    def _client(metrics, orc=None):
         app = _make_app()
-        app.dependency_overrides[get_machine_orchestrator] = lambda: _make_machine_orchestrator(
-            machine=_fake_machine("m-abc")
-        )
-        client = TestClient(app, raise_server_exceptions=False)
-        resp = client.get("/machines/m-abc/metrics")
-        assert resp.status_code == 200
+        orc = orc or _make_metrics_orchestrator(metrics)
+        app.dependency_overrides[get_machine_metrics_orchestrator] = lambda: orc
+        return TestClient(app, raise_server_exceptions=False), orc
 
-    def test_response_includes_series(self):
-        app = _make_app()
-        app.dependency_overrides[get_machine_orchestrator] = lambda: _make_machine_orchestrator(
-            machine=_fake_machine("m-abc")
-        )
-        client = TestClient(app, raise_server_exceptions=False)
+    def test_returns_200_for_known_machine(self):
+        client, _ = self._client(_metrics())
+        assert client.get("/machines/m-abc/metrics").status_code == 200
+
+    def test_response_includes_all_four_series(self):
+        client, _ = self._client(_metrics())
         body = client.get("/machines/m-abc/metrics").json()
-        assert "series" in body
-        assert isinstance(body["series"], list)
-        assert len(body["series"]) == 4
+        assert [s["name"] for s in body["series"]] == [
+            "cpu_percent",
+            "memory_percent",
+            "network_in_bytes",
+            "network_out_bytes",
+        ]
 
     def test_response_machine_id_matches(self):
-        app = _make_app()
-        app.dependency_overrides[get_machine_orchestrator] = lambda: _make_machine_orchestrator(
-            machine=_fake_machine("m-xyz")
-        )
-        client = TestClient(app, raise_server_exceptions=False)
-        body = client.get("/machines/m-xyz/metrics").json()
-        assert body["machine_id"] == "m-xyz"
+        client, _ = self._client(_metrics("m-xyz"))
+        assert client.get("/machines/m-xyz/metrics").json()["machine_id"] == "m-xyz"
 
     def test_unknown_range_normalises_to_1h(self):
         """An unrecognised ?range= value is silently normalised to '1h'."""
-        app = _make_app()
-        app.dependency_overrides[get_machine_orchestrator] = lambda: _make_machine_orchestrator(
-            machine=_fake_machine("m-1")
-        )
-        client = TestClient(app, raise_server_exceptions=False)
-        resp = client.get("/machines/m-1/metrics?range=forever")
-        assert resp.status_code == 200
-        assert resp.json()["range"] == "1h"
+        client, orc = self._client(_metrics())
+        client.get("/machines/m-1/metrics?range=forever")
+        assert orc.execute.await_args.args[0].range == "1h"
 
-    def test_valid_range_is_returned(self):
-        app = _make_app()
-        app.dependency_overrides[get_machine_orchestrator] = lambda: _make_machine_orchestrator(
-            machine=_fake_machine("m-1")
-        )
-        client = TestClient(app, raise_server_exceptions=False)
-        resp = client.get("/machines/m-1/metrics?range=7d")
-        assert resp.json()["range"] == "7d"
+    @pytest.mark.parametrize("rng", ["1h", "6h", "24h", "7d"])
+    def test_each_valid_range_reaches_the_orchestrator(self, rng):
+        client, orc = self._client(_metrics(range_=rng))
+        body = client.get(f"/machines/m-1/metrics?range={rng}").json()
+        assert orc.execute.await_args.args[0].range == rng
+        assert body["range"] == rng
 
     def test_unknown_machine_id_returns_404(self):
-        app = _make_app()
-        # Orchestrator returns machine=None → 404.
-        app.dependency_overrides[get_machine_orchestrator] = lambda: _make_machine_orchestrator(
-            machine=None
-        )
-        client = TestClient(app, raise_server_exceptions=False)
-        resp = client.get("/machines/unknown-id/metrics")
-        assert resp.status_code == 404
+        client, _ = self._client(None)
+        assert client.get("/machines/unknown-id/metrics").status_code == 404
 
-    def test_source_field_is_stub(self):
-        app = _make_app()
-        app.dependency_overrides[get_machine_orchestrator] = lambda: _make_machine_orchestrator(
-            machine=_fake_machine("m-1")
-        )
-        client = TestClient(app, raise_server_exceptions=False)
+    def test_source_is_cloudwatch_with_populated_series(self):
+        client, _ = self._client(_metrics())
+        body = client.get("/machines/m-1/metrics").json()
+        assert body["source"] == "cloudwatch"
+        by_name = {s["name"]: s for s in body["series"]}
+        for name in ("cpu_percent", "network_in_bytes", "network_out_bytes"):
+            assert by_name[name]["available"] is True
+            assert by_name[name]["points"] == [{"ts": "2026-01-01T00:00:00+00:00", "value": 12.5}]
+
+    def test_unavailable_series_is_empty_not_zero(self):
+        client, _ = self._client(_metrics())
+        mem = {s["name"]: s for s in client.get("/machines/m-1/metrics").json()["series"]}[
+            "memory_percent"
+        ]
+        assert mem["available"] is False
+        assert mem["points"] == []
+        assert mem["reason"] == "no_agent"
+
+    def test_unavailable_source_is_returned_with_200(self):
+        client, _ = self._client(_metrics(source="unavailable"))
         resp = client.get("/machines/m-1/metrics")
-        assert resp.json()["source"] == "stub"
+        assert resp.status_code == 200
+        assert resp.json()["source"] == "unavailable"
+
+    def test_openapi_description_no_longer_says_stub(self):
+        app = _make_app()
+        text = app.openapi()["paths"]["/machines/{machine_id}/metrics"]["get"]["description"]
+        assert "stub" not in text.lower()
+        assert "wired up" not in text.lower()
 
 
 # ---------------------------------------------------------------------------

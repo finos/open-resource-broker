@@ -198,6 +198,28 @@ It is **not** required when every template either pins a literal `ami-*` id, or 
 
 Without `ssm:GetParameter`, the AMI resolution step fails before any EC2 call, surfacing as an opaque resolution error rather than as a missing-IAM error. Either grant the permission or override `image_id` per template.
 
+## Machine metrics via CloudWatch (optional)
+
+`GET /api/v1/machines/{machine_id}/metrics` reads CPU, network and memory for a machine from CloudWatch. It needs:
+
+```
+cloudwatch:GetMetricData
+cloudwatch:ListMetrics
+```
+
+`cloudwatch:GetMetricData` is required. `cloudwatch:ListMetrics` is used only to find the dimension set the CloudWatch agent publishes memory under; without it the memory series is reported as unavailable with reason `permission` and the other series still work. Neither action supports resource-level permissions, so the resource is `*`.
+
+```json
+{
+  "Sid": "CloudWatchMachineMetrics",
+  "Effect": "Allow",
+  "Action": ["cloudwatch:GetMetricData", "cloudwatch:ListMetrics"],
+  "Resource": "*"
+}
+```
+
+Without `cloudwatch:GetMetricData` the endpoint still answers `200`; `source` is `unavailable` and every series carries reason `permission`. Provisioning is not affected. See [Machine metrics](monitoring.md#get-apiv1machinesmachine_idmetrics) for the data sources and cost.
+
 ## Failure behaviour
 
 | Flag | Config key | Values | Default | Effect |
