@@ -349,15 +349,32 @@ class TestResourceTag:
         with pytest.raises(ValidationError):
             ResourceTag(key="k", value="v" * 257)
 
-    def test_to_dict_uppercase_keys(self):
+    def test_to_dict_lowercase_keys(self):
         tag = ResourceTag(key="Env", value="prod")
-        d = tag.to_dict()
-        assert d == {"Key": "Env", "Value": "prod"}
+        assert tag.to_dict() == {"key": "Env", "value": "prod"}
 
-    def test_from_dict_uppercase_format(self):
-        tag = ResourceTag.from_dict({"Key": "App", "Value": "web"})
+    def test_from_dict_lowercase_format(self):
+        tag = ResourceTag.from_dict({"key": "App", "value": "web"})
         assert tag.key == "App"
         assert tag.value == "web"
+
+    def test_from_dict_round_trip(self):
+        tag = ResourceTag(key="a", value="b")
+        assert ResourceTag.from_dict(tag.to_dict()) == tag
+
+    @pytest.mark.parametrize(
+        "data",
+        [
+            {"Key": "a", "Value": "b"},
+            {"Key": "a", "value": "b"},
+            {"Env": "prod", "App": "x"},
+            {"key": "a"},
+            {"key": "a", "value": "b", "extra": "c"},
+        ],
+    )
+    def test_from_dict_rejects_other_shapes(self, data):
+        with pytest.raises(ValueError):
+            ResourceTag.from_dict(data)
 
     def test_get_default_tags_returns_list(self):
         tags = ResourceTag.get_default_tags()
