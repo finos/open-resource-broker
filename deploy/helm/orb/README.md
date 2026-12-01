@@ -48,7 +48,9 @@ oci://ghcr.io/finos/charts/orb --version <version> --set image.tag=<version>`).
 | `auth.enabled` | `false` | Enable authentication |
 | `auth.strategy` | `none` | `none` or `bearer_token` |
 | `auth.existingSecret` | `""` | Secret holding the JWT signing key (`bearer_token`) |
-| `rbac.create` | `true` | Create a Role/RoleBinding in each managed namespace |
+| `rbac.create` | `true` | Create the Roles/RoleBindings the chart needs (k8s provider namespaces, Lease) |
+| `leaderElection.enabled` | `false` | Run the request reconciler only on the Lease holder; mounts the ServiceAccount token. Does not allow `replicaCount` above 1 |
+| `leaderElection.leaseName` | `""` | Lease name; empty uses `<fullname>-reconciler` shortened to 63 characters |
 | `rbac.clusterScoped` | `false` | Also create ClusterRole/ClusterRoleBinding |
 
 ## Authentication
@@ -107,6 +109,21 @@ provider:
 This grants nodes `get/list/watch` cluster-wide. Review with your security team before applying in shared clusters.
 The chart refuses to render `namespaces: ["*"]` or `nodeWatchEnabled: true` without
 `rbac.clusterScoped: true`, unless `rbac.create` is false and you manage RBAC yourself.
+
+## Leader election
+
+`leaderElection.enabled: true` runs the request reconciler only on the replica that holds a
+`coordination.k8s.io` Lease. It is off by default and does not allow `replicaCount` above 1. Not
+gated: startup recovery of stuck requests, the per-request release timers and the Kubernetes
+provider's orphan collector run on every replica, and a paused former leader can still finish a
+write after another replica takes over.
+
+Enabling it mounts the ServiceAccount token into the pod for every provider and, when
+`rbac.create` is true, adds a Role in the release namespace with `get` and `update` on the one
+Lease and `create` on Leases. With `serviceAccount.create: false` the token belongs to the
+ServiceAccount named in `serviceAccount.name`, with all of its existing permissions. With
+`rbac.create: false` grant that ServiceAccount the same rule; until then every Lease call is
+refused, the reconciler does not run and ORB logs the missing rule at error level.
 
 ## Storage
 

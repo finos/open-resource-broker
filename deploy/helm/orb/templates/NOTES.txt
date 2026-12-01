@@ -10,3 +10,14 @@ Try it from your workstation:
 
 WARNING: storage.persistence.enabled is false. Requests and machines are lost when the pod restarts.
 {{- end }}
+{{- if .Values.leaderElection.enabled }}
+
+Leader election is on. The request reconciler runs only on the replica that holds the Lease
+{{ include "orb.leaseName" . }} in namespace {{ .Release.Namespace }}. It does not make replicaCount above 1 safe.
+{{- if not .Values.rbac.create }}
+rbac.create is false: grant the ServiceAccount {{ include "orb.serviceAccountName" . }} in namespace {{ .Release.Namespace }}:
+  get and update on leases.coordination.k8s.io named {{ include "orb.leaseName" . }}
+  create on leases.coordination.k8s.io
+Without them every Lease call is refused and the request reconciler never runs; the ORB log says so at error level.
+{{- end }}
+{{- end }}

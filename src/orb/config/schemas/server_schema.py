@@ -317,6 +317,51 @@ class DocsConfig(BaseModel):
     )
 
 
+_DNS_LABEL = r"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+
+
+class LeaderElectionConfig(BaseModel):
+    """Kubernetes Lease leader election for the background request reconciler.
+
+    Durations are whole seconds because the Lease API stores ``leaseDurationSeconds``
+    as an integer. A replica keeps the Lease only while it renews within
+    ``renew_deadline``, which must end before ``lease_duration`` so the old leader
+    stops before any other replica can take over.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = Field(False, description="Run the request reconciler only on the Lease holder")
+    lease_name: str = Field(
+        "orb-reconciler",
+        pattern=_DNS_LABEL,
+        description="Lease name; one name per ORB release in a namespace",
+    )
+    namespace: Optional[str] = Field(
+        None,
+        pattern=_DNS_LABEL,
+        description="Lease namespace (default: the pod's own namespace)",
+    )
+    identity: Optional[str] = Field(
+        None, min_length=1, description="Holder identity (default: the pod name)"
+    )
+    lease_duration: int = Field(
+        15, ge=1, description="Seconds a record is honoured after its last change"
+    )
+    renew_deadline: int = Field(
+        10, ge=1, description="Seconds a leader may fail to renew before stepping down"
+    )
+    retry_period: float = Field(2.0, gt=0, description="Seconds between election attempts")
+
+    @model_validator(mode="after")
+    def _check_ordering(self) -> "LeaderElectionConfig":
+        if not self.retry_period < self.renew_deadline < self.lease_duration:
+            raise ValueError(
+                "leader_election requires retry_period < renew_deadline < lease_duration"
+            )
+        return self
+
+
 class ServerConfig(BaseModel):
     """REST API server configuration."""
 
@@ -343,6 +388,11 @@ class ServerConfig(BaseModel):
     docs: DocsConfig = Field(
         default_factory=DocsConfig,  # type: ignore[call-arg]
         description="Documentation endpoint security settings",
+    )
+
+    leader_election: LeaderElectionConfig = Field(
+        default_factory=LeaderElectionConfig,  # type: ignore[call-arg]
+        description="Kubernetes Lease leader election for the request reconciler",
     )
 
     # Authentication and CORS

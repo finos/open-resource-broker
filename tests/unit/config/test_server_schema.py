@@ -391,3 +391,55 @@ def test_iam_auth_sub_config_admin_arns_accepts_full_arns():
     ]
     cfg = IAMAuthSubConfig(admin_arns=arns)  # type: ignore[call-arg]
     assert cfg.admin_arns == arns
+
+
+# ---------------------------------------------------------------------------
+# LeaderElectionConfig
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.unit
+def test_leader_election_is_off_by_default():
+    from orb.config.schemas.server_schema import ServerConfig
+
+    cfg = ServerConfig().leader_election  # type: ignore[call-arg]
+    assert cfg.enabled is False and cfg.lease_name == "orb-reconciler"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "timing",
+    [
+        {"lease_duration": 10, "renew_deadline": 10},
+        {"lease_duration": 10, "renew_deadline": 11},
+        {"renew_deadline": 10, "retry_period": 10},
+        {"renew_deadline": 10, "retry_period": 11},
+    ],
+)
+def test_leader_election_rejects_timings_that_allow_two_leaders(timing: dict):
+    from orb.config.schemas.server_schema import LeaderElectionConfig
+
+    with pytest.raises(ValidationError):
+        LeaderElectionConfig(**timing)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("name", ["Bad", "has_underscore", "-lead", "a" * 64, ""])
+def test_leader_election_rejects_names_that_are_not_dns_labels(name: str):
+    from orb.config.schemas.server_schema import LeaderElectionConfig
+
+    with pytest.raises(ValidationError):
+        LeaderElectionConfig(lease_name=name)
+    with pytest.raises(ValidationError):
+        LeaderElectionConfig(namespace=name)
+
+
+@pytest.mark.unit
+def test_leader_election_takes_whole_second_durations_and_no_unknown_keys():
+    from orb.config.schemas.server_schema import LeaderElectionConfig
+
+    with pytest.raises(ValidationError):
+        LeaderElectionConfig(lease_duration=15.5)
+    with pytest.raises(ValidationError):
+        LeaderElectionConfig(unknown=1)
+    assert LeaderElectionConfig(lease_name="a" * 63).lease_name == "a" * 63
