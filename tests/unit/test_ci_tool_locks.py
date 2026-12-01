@@ -463,3 +463,16 @@ def test_go_sdk_has_no_third_party_requires() -> None:
     go_mod = (ROOT / "sdk" / "go" / "go.mod").read_text()
     assert not re.search(r"^\s*require\b", go_mod, re.MULTILINE)
 
+
+@pytest.mark.unit
+def test_benchmark_job_is_report_only() -> None:
+    data = yaml.safe_load((GITHUB / "workflows" / "ci-tests.yml").read_text())
+    job = data["jobs"]["benchmarks"]
+    assert "benchmarks" not in data["jobs"]["ci-passed"]["needs"]
+    assert job["if"] == "github.event_name == 'pull_request'"
+    assert job["continue-on-error"] is True
+    assert job["permissions"] == {"contents": "read"}
+    assert "timeout-minutes" in job
+    checkout = job["steps"][0]
+    assert re.fullmatch(r"actions/checkout@[0-9a-f]{40}", checkout["uses"])
+    assert checkout["with"]["persist-credentials"] is False
