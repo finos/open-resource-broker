@@ -28,7 +28,7 @@ from orb.providers.aws.configuration.config import AWSProviderConfig
 from orb.providers.aws.exceptions.aws_exceptions import AWSError
 from orb.providers.aws.infrastructure.aws_client import AWSClient
 from orb.providers.aws.services.capability_service import AWSCapabilityService
-from orb.providers.aws.services.handler_registry import AWSHandlerRegistry
+from orb.providers.aws.services.handler_registry import AWSHandlerRegistry, PluginHandlerMixin
 from orb.providers.aws.services.health_check_service import AWSHealthCheckService
 from orb.providers.aws.services.infrastructure_discovery_service import (
     AWSInfrastructureDiscoveryService,
@@ -59,7 +59,7 @@ from orb.providers.base.strategy import (
 
 
 @injectable
-class AWSProviderStrategy(ProviderStrategy):
+class AWSProviderStrategy(PluginHandlerMixin, ProviderStrategy):
     """
     AWS implementation of the ProviderStrategy interface.
 
@@ -518,14 +518,12 @@ class AWSProviderStrategy(ProviderStrategy):
         if self._handler_registry is None:
             handler_factory = self._get_handler_factory()
             if handler_factory:
-                # Get provider defaults for handler registry
-                provider_defaults = self._get_provider_defaults()
-
                 self._handler_registry = AWSHandlerRegistry(
                     handler_factory=handler_factory,
                     provider_instance_config=self._provider_instance_config,
-                    provider_defaults=provider_defaults,
+                    provider_defaults=self._get_provider_defaults(),
                     logger=self._logger,
+                    extra_handler_classes=self._extra_handler_classes,
                 )
         return self._handler_registry  # type: ignore[return-value]  # returns AWSHandlerRegistry | None where the declared type is AWSHandlerRegistry
 
@@ -557,6 +555,7 @@ class AWSProviderStrategy(ProviderStrategy):
                 config=self._config_port,
                 config_sections_port=self._config_sections_port,
                 provider_name=self._provider_name,
+                extra_handler_classes=self._extra_handler_classes,
             )
         return None
 
