@@ -227,7 +227,9 @@ def test_a_row_naming_no_provider_is_not_judged_by_the_single_instance(manager) 
     for key in ("provider_name", "provider_type"):
         row.pop(key, None)
     rules = ProviderTemplateRules(manager._registry, manager.config_manager, MagicMock())
-    assert rules.load_errors(row, {}) == []
+    errors = rules.load_errors(row, {})
+    assert not any("conflicting" in e for e in errors)
+    assert all("which is not enabled" in e for e in errors)
 
 
 def test_sync_load_skips_a_bad_row(manager) -> None:

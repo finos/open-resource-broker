@@ -172,7 +172,7 @@ class ProviderTemplateRules:
         load's validator cache.
         """
         resolved = self.resolve_type(row, False)
-        if not resolved and file_type in _FILE_TYPES and not self._names_instance(row):
+        if not resolved and file_type in _FILE_TYPES and self._named_type(row) in (None, file_type):
             resolved = file_type
         return self.errors(
             row,
@@ -182,12 +182,27 @@ class ProviderTemplateRules:
             resolved_type=resolved,
         )
 
-    def _names_instance(self, row: dict[str, Any]) -> bool:
-        """Whether the row's provider name selects an enabled instance."""
+    def _named_type(self, row: dict[str, Any]) -> Optional[str]:
+        """Type of the enabled instance the row's provider name selects, if any."""
         name = row.get("providerName") or row.get("provider_name")
-        return bool(name) and any(
-            getattr(p, "name", None) == name for p in self._enabled_instances()
-        )
+        if not name:
+            return None
+        for p in self._enabled_instances():
+            if getattr(p, "name", None) == name:
+                return str(getattr(p, "type", "") or "") or None
+        return None
+
+    def _not_enabled_error(self, row: dict[str, Any], provider_type: str) -> Optional[str]:
+        """Error for an unstamped row whose API belongs to a provider that is not enabled."""
+        if provider_type in self.UNCHANGED_TYPES:
+            return None
+        instances = self._enabled_instances()
+        if not instances or any(getattr(p, "type", None) == provider_type for p in instances):
+            return None
+        if row.get("providerType") or row.get("provider_type"):
+            return None  # an explicit stamp keeps the warn-and-skip path
+        provider_api = row.get("providerApi") or row.get("provider_api")
+        return f"provider_api '{provider_api}' belongs to the '{provider_type}' provider, which is not enabled"
 
     def errors(
         self,
@@ -209,6 +224,10 @@ class ProviderTemplateRules:
         provider_type = resolved_type or self.resolve_type(row, allow_single_instance)
         if not provider_type or (only_types is not None and provider_type not in only_types):
             return []
+
+        missing = self._not_enabled_error(row, provider_type)
+        if missing:
+            return [missing]
 
         validated_row: Any = row
         if provider_type not in self.UNCHANGED_TYPES | self.AS_WRITTEN_TYPES:

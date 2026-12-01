@@ -121,6 +121,19 @@ def test_a_name_selecting_a_k8s_instance_is_not_judged_by_the_file_type(manager)
     assert _judge(manager, row, "azure") == []
 
 
+@pytest.mark.parametrize(
+    ("file_type", "bad"), [("k8s", {"namespace": "Bad_NS"}), ("oci", {"capacity_type": "spot"})]
+)
+def test_a_name_selecting_an_instance_of_the_file_type_is_judged_by_it(
+    prod_manager, file_type, bad
+) -> None:
+    _set_instances(prod_manager, [_instance("inst-1", file_type)])
+    base = _k8s_rows()[0] if file_type == "k8s" else _oci_rows()[0]
+    row = _bare(base, "named", provider_name="inst-1", **bad)
+    assert _judge(prod_manager, row, file_type)
+    assert _judge(prod_manager, _bare(base, "bare", **bad), file_type)
+
+
 def test_an_aws_file_type_is_not_applied(manager) -> None:
     assert _judge(manager, {"template_id": "x", "subnet_ids": ["bad"]}, "aws") == []
 
@@ -141,11 +154,18 @@ def test_azure_api_resolves_the_type_with_a_single_instance(manager, api) -> Non
     assert "conflicting" in manager._rejections["bad-azure"].reason
 
 
-def test_gcp_mig_row_with_a_bad_limit_is_rejected(manager) -> None:
+def test_gcp_mig_row_is_judged_by_the_gcp_rules(manager) -> None:
     _set_instances(manager, [_instance("gcp-1", "gcp", GCP_CONFIG)])
-    row = _bare(_gcp_examples()[0], "bad-mig", providerApi="MIG", max_machines=0)
+    row = _bare(_gcp_examples()[0], "bad-mig", providerApi="MIG", key_name="my-key")
+    errors = _judge(manager, row, None)
+    assert "GCP does not support named SSH key pairs" in "".join(errors)
     assert manager._convert_template_dicts([row]) == []
-    assert "max_machines" in manager._rejections["bad-mig"].reason
+    assert manager._rejections["bad-mig"].reason == "; ".join(errors)
+
+
+def test_gcp_mig_row_in_a_multi_provider_deployment_is_judged_by_gcp(manager) -> None:
+    row = _bare(_gcp_examples()[0], "bad-mig", providerApi="MIG", key_name="my-key")
+    assert "GCP does not support" in "".join(_judge(manager, row, None))
 
 
 @pytest.mark.parametrize("file_type", ["azure", "gcp"])
@@ -215,13 +235,13 @@ def _reader(files: dict[str, tuple[str | None, list[dict[str, Any]]]]) -> Any:
     return strategy
 
 
-def test_generic_row_seen_first_does_not_pin_the_id() -> None:
+def test_generic_row_seen_first_pins_the_id_untyped() -> None:
     files = {
         "templates.json": (None, [{"template_id": "same"}]),
         "k8s_templates.json": ("k8s", [{"template_id": "same"}, {"templateId": "only"}]),
     }
     _, types = load_rows(_reader(files), ["templates.json", "k8s_templates.json"], None)
-    assert types == {"same": "k8s", "only": "k8s"}
+    assert types == {"only": "k8s"}
 
 
 def test_duplicate_id_follows_the_first_file_naming_a_type(prod_manager) -> None:

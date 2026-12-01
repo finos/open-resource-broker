@@ -294,6 +294,19 @@ def test_unstamped_foreign_api_on_an_aws_only_deployment_is_unsupported(registry
     assert "Unsupported AWS provider API: Typo" in adapter.validate_template_config(row)
 
 
+@pytest.mark.parametrize(
+    ("api", "owner"),
+    [("VMSS", "azure"), ("VMSSUniform", "azure"), ("CycleCloud", "azure"), ("MIG", "gcp")],
+)
+def test_unstamped_foreign_api_on_an_aws_only_deployment_names_the_disabled_provider(
+    registry, api, owner
+) -> None:
+    adapter = _adapter(registry, [_instance("aws-1", "aws")])
+    row = {"templateId": "t", "providerApi": api, "imageId": "ami-0abc"}
+    expected = f"provider_api '{api}' belongs to the '{owner}' provider, which is not enabled"
+    assert expected in adapter.validate_template_config(row)
+
+
 def test_azure_api_is_judged_by_azure_even_when_the_row_names_an_aws_instance(registry) -> None:
     adapter = _adapter(registry, [_instance("aws-1", "aws"), _instance("azure-1", "azure")])
     errors = adapter.validate_template_config(_azure_row("VMSS", provider_name="aws-1"))

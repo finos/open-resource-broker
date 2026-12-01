@@ -197,15 +197,14 @@ class TemplateConfigurationManager:
         self,
         template_dicts: list[dict[str, Any]],
         record_rejections: bool = True,
-        file_types: dict[str, str] = {},
+        file_types: Optional[dict[str, str]] = None,
     ) -> list[TemplateDTO]:
         """Convert template dicts to DTOs, logging and skipping any that fail.
 
         Each skipped template is recorded as a ``TemplateRejection`` so lookups
         can report why it is missing. ``file_types`` maps a template id to the
-        provider type of the file it was read from. Only the load behind the cached active
-        templates replaces the recorded rejections; a provider-scoped load
-        leaves them alone.
+        provider type of its file. Only the load behind the cached active
+        templates replaces the recorded rejections.
         """
         all_templates = []
         rejections: dict[str, TemplateRejection] = {}
@@ -217,7 +216,8 @@ class TemplateConfigurationManager:
             try:
                 dto = self._convert_dict_to_template_dto(template_dict)
                 row_id = str(template_dict.get("template_id") or template_dict.get("templateId"))
-                rule_errors = rules.load_errors(template_dict, validators, file_types.get(row_id))
+                file_type = (file_types or {}).get(row_id)
+                rule_errors = rules.load_errors(template_dict, validators, file_type)
                 if rule_errors:
                     raise TemplateValidationError("; ".join(rule_errors))
                 all_templates.append(dto)
