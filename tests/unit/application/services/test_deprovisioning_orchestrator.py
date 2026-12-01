@@ -13,10 +13,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from orb.application.services.deprovisioning_orchestrator import (
-    DeprovisioningOrchestrator,
-    _reconcile_ids,
-)
+from orb.application.services.deprovisioning_orchestrator import DeprovisioningOrchestrator
 
 
 def _make_machine(machine_id: str, template_id: str = "tmpl-1", request_id: str = "req-1"):
@@ -386,44 +383,6 @@ def _provider_failure(**provider_data):
         error_message="provider error",
         metadata={"provider_data": provider_data},
     )
-
-
-@pytest.mark.unit
-class TestReconcileIds:
-    def test_id_in_both_lists_is_failed_only(self):
-        ok, failed = _reconcile_ids(["a", "b"], ["a", "b"], ["b"])
-        assert ok == ["a"]
-        assert failed == ["b"]
-
-    def test_foreign_ids_are_dropped(self):
-        ok, failed = _reconcile_ids(["a", "b"], ["a", "zzz"], ["b", "yyy"])
-        assert ok == ["a"]
-        assert failed == ["b"]
-
-    def test_duplicates_are_collapsed_in_requested_order(self):
-        ok, failed = _reconcile_ids(["a", "b", "c"], ["c", "a", "a", "c"], None)
-        assert ok == ["a", "c"]
-        assert failed == ["b"]
-
-    def test_failed_list_naming_only_foreign_ids_fails_everything(self):
-        ok, failed = _reconcile_ids(["a", "b"], None, ["foreign"])
-        assert ok == []
-        assert failed == ["a", "b"]
-
-    def test_failed_list_with_requested_id_infers_remaining_succeeded(self):
-        ok, failed = _reconcile_ids(["a", "b", "c"], None, ["b", "foreign"])
-        assert ok == ["a", "c"]
-        assert failed == ["b"]
-
-    def test_matching_is_exact(self):
-        ok, failed = _reconcile_ids(["i-ABC"], ["i-abc"], [])
-        assert ok == []
-        assert failed == ["i-ABC"]
-
-    def test_unreported_requested_ids_are_failed(self):
-        ok, failed = _reconcile_ids(["a", "b", "c"], ["a"], ["b"])
-        assert ok == ["a"]
-        assert failed == ["b", "c"]
 
 
 @pytest.mark.unit

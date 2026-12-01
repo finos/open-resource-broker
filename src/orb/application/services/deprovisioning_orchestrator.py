@@ -18,42 +18,29 @@ from orb.application.services.template_snapshot import (
 )
 from orb.domain.base import UnitOfWorkFactory
 from orb.domain.base.exceptions import OperationNotSupportedError, ProviderNotReadyError
+from orb.domain.base.operation_outcome_rules import (
+    TerminationDecision,
+    decide_termination,
+    decide_termination_exception,
+)
 from orb.domain.base.ports import ConfigurationPort, LoggingPort, ProviderSelectionPort
 from orb.domain.request.value_objects import RequestId
 
 
-def _reconcile_ids(
-    requested: list[str], reported_ok: list[str] | None, reported_failed: list[str] | None
-) -> tuple[list[str], list[str]]:
-    """Reconcile provider-reported instance IDs with the requested set.
-
-    Matching is exact string equality: ``machine_id.value`` is the contract and
-    providers must echo it verbatim. A provider that normalises IDs gets its
-    machines treated as failed, which is the safe direction.
-
-    Returns ``(succeeded, failed)`` where both are subsets of ``requested``,
-    de-duplicated, in requested order, and disjoint. An ID reported in both
-    lists is failed. Requested IDs that are reported in neither list are failed.
-    When only a failed list is reported, the remaining requested IDs are
-    inferred to have succeeded, provided the list names at least one requested ID.
-    """
-    requested_set = set(requested)
-    failed_reported = {iid for iid in (reported_failed or []) if iid in requested_set}
-
-    if reported_ok is not None:
-        ok_reported = {iid for iid in reported_ok if iid in requested_set}
-    elif failed_reported:
-        ok_reported = requested_set - failed_reported
-    else:
-        ok_reported = set()
-
-    unique_requested = list(dict.fromkeys(requested))
-    succeeded = [
-        iid for iid in unique_requested if iid in ok_reported and iid not in failed_reported
-    ]
-    succeeded_set = set(succeeded)
-    failed = [iid for iid in unique_requested if iid not in succeeded_set]
-    return succeeded, failed
+def _group_result(
+    decision: TerminationDecision, error_message: str | None = None
+) -> dict[str, Any]:
+    """Express a termination decision as the per-group result dict."""
+    result: dict[str, Any] = {
+        "success": decision.success,
+        "partial": decision.partial,
+        "terminated_instances": len(decision.successful_ids),
+        "successful_instance_ids": decision.successful_ids,
+        "failed_instance_ids": decision.failed_ids,
+    }
+    if not decision.success:
+        result["error_message"] = error_message
+    return result
 
 
 class DeprovisioningOrchestrator:
@@ -284,97 +271,47 @@ class DeprovisioningOrchestrator:
             # Execute via provider selection port
             result = await self._provider_selection_port.execute_operation(provider_name, operation)
 
-            if result.success:
+            decision = decide_termination(
+                instance_ids, result.success, result.error_message, result.metadata
+            )
+
+            if decision.success:
                 self.logger.info(
                     "Successfully terminated %d instances in resource %s",
                     len(instance_ids),
                     resource_id,
                 )
-                return {
-                    "success": True,
-                    "partial": False,
-                    "terminated_instances": len(instance_ids),
-                    "successful_instance_ids": list(instance_ids),
-                    "failed_instance_ids": [],
-                }
-            else:
-                metadata = getattr(result, "metadata", None)
-                provider_data: dict[str, Any] = {}
-                if isinstance(metadata, dict):
-                    raw_provider_data = metadata.get("provider_data")
-                    if isinstance(raw_provider_data, dict):
-                        provider_data = raw_provider_data
+                return _group_result(decision)
 
-                raw_successful = provider_data.get("successful_instance_ids")
-                raw_failed = provider_data.get("failed_instance_ids")
-                reported_ok = (
-                    [str(iid) for iid in raw_successful]
-                    if isinstance(raw_successful, (list, tuple))
-                    else None
-                )
-                reported_failed = (
-                    [str(iid) for iid in raw_failed]
-                    if isinstance(raw_failed, (list, tuple))
-                    else None
+            if decision.foreign_ids:
+                self.logger.warning(
+                    "Provider reported %d instance ID(s) not in the request for resource %s; ignored",
+                    len(decision.foreign_ids),
+                    resource_id,
                 )
 
-                successful_ids, failed_ids = _reconcile_ids(
-                    instance_ids, reported_ok, reported_failed
+            if decision.partial:
+                self.logger.warning(
+                    "Partial termination for resource %s: %d succeeded, %d failed: %s",
+                    resource_id,
+                    len(decision.successful_ids),
+                    len(decision.failed_ids),
+                    result.error_message,
+                )
+                return _group_result(decision, result.error_message)
+
+            if decision.assumed_all_failed:
+                self.logger.warning(
+                    "Provider reported failure for resource %s but no failed instances; "
+                    "treating all %d as failed",
+                    resource_id,
+                    len(instance_ids),
                 )
 
-                requested_set = set(instance_ids)
-                foreign = {
-                    iid
-                    for iid in [*(reported_ok or []), *(reported_failed or [])]
-                    if iid not in requested_set
-                }
-                if foreign:
-                    self.logger.warning(
-                        "Provider reported %d instance ID(s) not in the request for resource %s; ignored",
-                        len(foreign),
-                        resource_id,
-                    )
-
-                if successful_ids and failed_ids:
-                    self.logger.warning(
-                        "Partial termination for resource %s: %d succeeded, %d failed: %s",
-                        resource_id,
-                        len(successful_ids),
-                        len(failed_ids),
-                        result.error_message,
-                    )
-                    return {
-                        "success": False,
-                        "partial": True,
-                        "terminated_instances": len(successful_ids),
-                        "successful_instance_ids": successful_ids,
-                        "failed_instance_ids": failed_ids,
-                        "error_message": result.error_message,
-                    }
-
-                if not failed_ids:
-                    # The result says failure yet reports every machine as terminated.
-                    # Trust the failure: a machine is never marked terminated on a
-                    # result that says the operation failed.
-                    self.logger.warning(
-                        "Provider reported failure for resource %s but no failed instances; "
-                        "treating all %d as failed",
-                        resource_id,
-                        len(instance_ids),
-                    )
-                    failed_ids = list(dict.fromkeys(instance_ids))
-
-                self.logger.error(
-                    "Termination failed for resource %s: %s", resource_id, result.error_message
-                )
-                return {
-                    "success": False,
-                    "partial": False,
-                    "terminated_instances": 0,
-                    "successful_instance_ids": [],
-                    "failed_instance_ids": failed_ids,
-                    "error_message": result.error_message,
-                }
+            self.logger.error(
+                "Termination failed for resource %s: %s", resource_id, result.error_message
+            )
+            return _group_result(decision, result.error_message)
 
         except (ProviderNotReadyError, OperationNotSupportedError) as e:
             # Nothing was terminated: report every machine as failed so the
@@ -384,22 +321,18 @@ class DeprovisioningOrchestrator:
                 "Provider could not terminate resource group %s: %s", resource_id, e.message
             )
             return {
-                "success": False,
-                "partial": False,
-                "terminated_instances": 0,
-                "successful_instance_ids": [],
-                "failed_instance_ids": [machine.machine_id.value for machine in machines],
-                "error_message": e.message,
+                **_group_result(
+                    decide_termination_exception(
+                        [machine.machine_id.value for machine in machines]
+                    ),
+                    e.message,
+                ),
                 "retryable": isinstance(e, ProviderNotReadyError),
             }
 
         except Exception as e:
             self.logger.error("Failed to process resource group %s: %s", resource_id, e)
-            return {
-                "success": False,
-                "partial": False,
-                "terminated_instances": 0,
-                "successful_instance_ids": [],
-                "failed_instance_ids": [machine.machine_id.value for machine in machines],
-                "error_message": str(e),
-            }
+            return _group_result(
+                decide_termination_exception([machine.machine_id.value for machine in machines]),
+                str(e),
+            )

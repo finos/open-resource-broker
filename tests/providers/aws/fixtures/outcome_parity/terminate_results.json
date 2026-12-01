@@ -1,0 +1,198 @@
+{
+  "_note": "Synthetic. No AWS producer reports successful_instance_ids/failed_instance_ids; these rows pin the shared decision rule, not an AWS shape. The remaining rows follow the AWS terminate contract.",
+  "requested": [
+    "i-1",
+    "i-2"
+  ],
+  "partial": {
+    "result": {
+      "success": false,
+      "error_message": "partial",
+      "metadata": {
+        "provider_data": {
+          "successful_instance_ids": [
+            "i-1"
+          ],
+          "failed_instance_ids": [
+            "i-2"
+          ]
+        }
+      }
+    },
+    "expect": {
+      "successful_instance_ids": [
+        "i-1"
+      ],
+      "failed_instance_ids": [
+        "i-2"
+      ],
+      "partial": true
+    }
+  },
+  "only failed reported": {
+    "result": {
+      "success": false,
+      "error_message": "partial",
+      "metadata": {
+        "provider_data": {
+          "failed_instance_ids": [
+            "i-2"
+          ]
+        }
+      }
+    },
+    "expect": {
+      "successful_instance_ids": [
+        "i-1"
+      ],
+      "failed_instance_ids": [
+        "i-2"
+      ],
+      "partial": true
+    }
+  },
+  "nothing reported": {
+    "result": {
+      "success": false,
+      "error_message": "terminate failed",
+      "metadata": {}
+    },
+    "expect": {
+      "successful_instance_ids": [],
+      "failed_instance_ids": [
+        "i-1",
+        "i-2"
+      ],
+      "partial": false
+    }
+  },
+  "reported all ok but failure": {
+    "result": {
+      "success": false,
+      "error_message": "boom",
+      "metadata": {
+        "provider_data": {
+          "successful_instance_ids": [
+            "i-1",
+            "i-2"
+          ]
+        }
+      }
+    },
+    "expect": {
+      "successful_instance_ids": [],
+      "failed_instance_ids": [
+        "i-1",
+        "i-2"
+      ],
+      "partial": false
+    }
+  },
+  "foreign ids": {
+    "result": {
+      "success": false,
+      "error_message": "partial",
+      "metadata": {
+        "provider_data": {
+          "successful_instance_ids": [
+            "i-1",
+            "i-zzz"
+          ],
+          "failed_instance_ids": [
+            "i-2",
+            "i-yyy"
+          ]
+        }
+      }
+    },
+    "expect": {
+      "successful_instance_ids": [
+        "i-1"
+      ],
+      "failed_instance_ids": [
+        "i-2"
+      ],
+      "partial": true
+    }
+  },
+  "fleet adapter failure shape (no ids)": {
+    "result": {
+      "success": false,
+      "error_message": "Failed to terminate EC2Fleet resource: x",
+      "error_code": "TERMINATE_FLEET_ERROR",
+      "metadata": {}
+    },
+    "expect": {
+      "successful_instance_ids": [],
+      "failed_instance_ids": [
+        "i-1",
+        "i-2"
+      ],
+      "partial": false
+    }
+  },
+  "success": {
+    "result": {
+      "success": true,
+      "data": {
+        "success": true,
+        "terminated_count": 2
+      },
+      "metadata": {
+        "method": "direct_client"
+      }
+    },
+    "expect": {
+      "successful_instance_ids": [
+        "i-1",
+        "i-2"
+      ],
+      "failed_instance_ids": [],
+      "partial": false
+    }
+  },
+  "count mismatch (data.success false)": {
+    "result": {
+      "success": true,
+      "data": {
+        "success": false,
+        "terminated_count": 1
+      },
+      "metadata": {
+        "method": "direct_client"
+      }
+    },
+    "expect": {
+      "successful_instance_ids": [
+        "i-1",
+        "i-2"
+      ],
+      "failed_instance_ids": [],
+      "partial": false
+    }
+  },
+  "duplicate requested ids": {
+    "requested": [
+      "i-1",
+      "i-1"
+    ],
+    "result": {
+      "success": true,
+      "data": {
+        "success": true,
+        "terminated_count": 2
+      },
+      "metadata": {
+        "method": "direct_client"
+      }
+    },
+    "expect": {
+      "successful_instance_ids": [
+        "i-1",
+        "i-1"
+      ],
+      "failed_instance_ids": [],
+      "partial": false
+    }
+  }
+}
