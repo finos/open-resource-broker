@@ -36,6 +36,7 @@ class AWSHandlerFactory:
         config: Optional[ConfigurationPort] = None,
         native_spec_service: Optional["NativeSpecServiceProtocol"] = None,
         provider_name: Optional[str] = None,
+        extra_handler_classes: Optional[dict[str, type[AWSHandler]]] = None,
     ) -> None:
         """
         Initialize the factory.
@@ -49,6 +50,8 @@ class AWSHandlerFactory:
             provider_name: Exact instance name of the provider this factory serves.
                 Handlers use it to scope configuration lookups (e.g. fleet_role)
                 to the selected provider rather than the first match.
+            extra_handler_classes: Plugin handler classes keyed by provider_api,
+                shared by reference with the owning strategy (optional).
         """
         self._aws_client = aws_client
         self._logger = logger
@@ -56,6 +59,7 @@ class AWSHandlerFactory:
         self._provider_name = provider_name
         self._handlers: dict[str, AWSHandler] = {}
         self._handler_classes: dict[str, type[AWSHandler]] = {}
+        self._extra_handler_classes = {} if extra_handler_classes is None else extra_handler_classes
 
         # Resolve AWSNativeSpecService once at init time so the availability
         # check (and any warning) fires exactly once, not once per handler type.
@@ -133,20 +137,20 @@ class AWSHandlerFactory:
             self._logger.debug("Returning cached handler for type: %s", handler_type)
             return self._handlers[handler_type]
 
-        # Validate handler type
-        try:
-            ProviderApi(handler_type)
-        except ValueError:
-            self._logger.error("Invalid AWS handler type: %s", handler_type)
-            raise AWSValidationError(f"Invalid AWS handler type: {handler_type}")
+        handler_class = self._extra_handler_classes.get(handler_type)
+        if handler_class is None:
+            # Validate handler type
+            try:
+                ProviderApi(handler_type)
+            except ValueError:
+                self._logger.error("Invalid AWS handler type: %s", handler_type)
+                raise AWSValidationError(f"Invalid AWS handler type: {handler_type}")
 
-        # Check if we have a registered handler class for this type
-        if handler_type not in self._handler_classes:
-            self._logger.error("No handler class registered for type: %s", handler_type)
-            raise AWSValidationError(f"No handler class registered for type: {handler_type}")
-
-        # Create the handler directly with factory's AWS client
-        handler_class = self._handler_classes[handler_type]
+            # Check if we have a registered handler class for this type
+            if handler_type not in self._handler_classes:
+                self._logger.error("No handler class registered for type: %s", handler_type)
+                raise AWSValidationError(f"No handler class registered for type: {handler_type}")
+            handler_class = self._handler_classes[handler_type]
 
         from orb.providers.aws.infrastructure.adapters.machine_adapter import AWSMachineAdapter
         from orb.providers.aws.infrastructure.launch_template.manager import (
@@ -187,6 +191,10 @@ class AWSHandlerFactory:
 
         self._logger.debug("Created handler for type: %s", handler_type)
         return handler
+
+    def forget_handler(self, handler_type: str) -> None:
+        """Drop the cached handler instance for a type."""
+        self._handlers.pop(handler_type, None)
 
     def create_handler_for_template(self, template: Template) -> AWSHandler:
         """
