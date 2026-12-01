@@ -20,8 +20,12 @@ from orb.infrastructure.di.injectable import injectable
 
 if TYPE_CHECKING:
     from orb.domain.base.provider_fulfilment import CheckHostsStatusResult
-from orb.domain.base.ports import ErrorHandlingPort, LoggingPort
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import (
+    ConfigSectionsPort,
+    ErrorHandlingPort,
+    LoggingPort,
+    ProviderConfigPort,
+)
 from orb.domain.request.aggregate import Request
 from orb.domain.template.template_aggregate import Template
 from orb.infrastructure.resilience import CircuitBreakerOpenError, MaxRetriesExceededError
@@ -88,8 +92,9 @@ class AWSHandler(ProviderHandlerBase, ABC):
         machine_adapter=None,
         error_handler: Optional[ErrorHandlingPort] = None,
         aws_native_spec_service: Optional[Any] = None,
-        config_port: Optional[ConfigurationPort] = None,
+        config_port: Optional[ProviderConfigPort] = None,
         provider_name: Optional[str] = None,
+        config_sections_port: Optional[ConfigSectionsPort] = None,
     ) -> None:
         """
         Initialize AWS handler with standardized dependencies.
@@ -112,6 +117,7 @@ class AWSHandler(ProviderHandlerBase, ABC):
         self.error_handler = error_handler
         self.aws_native_spec_service = aws_native_spec_service
         self.config_port = config_port
+        self.config_sections_port = config_sections_port
         self._provider_name = provider_name
         self.max_retries = 3
         self.base_delay = 1  # seconds
@@ -129,7 +135,12 @@ class AWSHandler(ProviderHandlerBase, ABC):
 
         # Launch-template cleanup is its own concern — extracted to a service.
         self._lt_cleanup = LaunchTemplateCleanupService(
-            aws_client, config_port, logger, config_port_provider=lambda: self.config_port
+            aws_client,
+            config_port,
+            logger,
+            config_port_provider=lambda: self.config_port,
+            config_sections_port=config_sections_port,
+            config_sections_port_provider=lambda: self.config_sections_port,
         )
 
         # Setup required dependencies
@@ -839,12 +850,12 @@ class AWSHandler(ProviderHandlerBase, ABC):
         Returns:
             Merged list of {"Key": k, "Value": v} dicts ready for AWS API calls.
         """
-        if self.config_port is None:
+        if self.config_sections_port is None:
             raise AWSConfigurationError(
-                "config_port must be injected before calling _build_resource_tags"
+                "config_sections_port must be injected before calling _build_resource_tags"
             )
         return build_resource_tags(
-            config_port=self.config_port,
+            config_port=self.config_sections_port,
             request_id=request_id,
             template_id=str(template.template_id),
             resource_prefix_key=resource_prefix_key,

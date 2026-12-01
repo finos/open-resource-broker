@@ -23,6 +23,9 @@ class SlurmSchedulerStrategy(BaseSchedulerStrategy):
         logger: Any = None,
         provider_registry_service: Any = None,
         path_resolver: Any = None,
+        config_value_port: Any = None,
+        provider_config_port: Any = None,
+        config_paths_port: Any = None,
     ) -> None:
         """Initialize the instance."""
         self._template_defaults_service = template_defaults_service
@@ -31,6 +34,9 @@ class SlurmSchedulerStrategy(BaseSchedulerStrategy):
             logger=logger,
             provider_registry_service=provider_registry_service,
             path_resolver=path_resolver,
+            config_value_port=config_value_port,
+            provider_config_port=provider_config_port,
+            config_paths_port=config_paths_port,
         )
         self._field_mapper = SlurmFieldMapper()
         self._response_formatter = SlurmResponseFormatter()
@@ -429,10 +435,10 @@ class SlurmSchedulerStrategy(BaseSchedulerStrategy):
 
     def _get_partition_preferences(self) -> dict[str, dict[str, Any]]:
         """Read partition preferences from scheduler.slurm.partitions in config."""
-        if not self._config_manager:
+        if not self._config_value_port:
             return {}
         try:
-            scheduler_config = self._config_manager.get_configuration_value("scheduler", {})
+            scheduler_config = self._config_value_port.get_configuration_value("scheduler", {})
             if isinstance(scheduler_config, dict):
                 return scheduler_config.get("slurm", {}).get("partitions", {})
         except Exception as e:
@@ -485,9 +491,9 @@ class SlurmSchedulerStrategy(BaseSchedulerStrategy):
             return cli_path
 
         # 2. Config file
-        if self._config_manager:
+        if self._config_value_port:
             try:
-                scheduler_config = self._config_manager.get_configuration_value("scheduler", {})
+                scheduler_config = self._config_value_port.get_configuration_value("scheduler", {})
                 config_path = None
                 if isinstance(scheduler_config, dict):
                     config_path = scheduler_config.get("slurm", {}).get("config_path")

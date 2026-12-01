@@ -660,6 +660,7 @@ class TestCleanupReadsTheConfigPortWhenUsed:
     def test_a_port_injected_after_the_handler_was_built_is_used(self):
         handler = _real_retry_handler(ASGHandler)
         handler.config_port = None
+        handler.config_sections_port = None
         handler._lt_cleanup._config_port_provider = lambda: handler.config_port
         calls = []
         handler._lt_cleanup.delete_orb_launch_template = lambda *a: calls.append(a)  # type: ignore[method-assign]
@@ -668,5 +669,7 @@ class TestCleanupReadsTheConfigPortWhenUsed:
         assert calls == []  # no port yet: cleanup stays off
 
         handler.config_port = MagicMock()
+
+        handler.config_sections_port = MagicMock()
         handler._cleanup_on_zero_capacity("asg", "req-1")
         assert len(calls) == 1

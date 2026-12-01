@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, cast
 
 from orb.application.ports.scheduler_port import SchedulerPort
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigPathsPort, ProviderConfigPort
 from orb.domain.base.ports.console_port import ConsolePort
 from orb.domain.base.ports.health_check_port import HealthCheckPort
 from orb.infrastructure.logging.logger import get_logger
@@ -49,7 +49,8 @@ class HealthHandlers:
     def __init__(
         self,
         scheduler_provider: Callable[[], SchedulerPort],
-        config_provider: Callable[[], ConfigurationPort],
+        config_provider: Callable[[], ConfigPathsPort],
+        provider_config_provider: Callable[[], ProviderConfigPort],
         health_check_provider: Callable[[], HealthCheckPort],
         template_repository_provider: Callable[[], TemplateRepository],
         registry_provider: Callable[[], ProviderRegistryService],
@@ -57,6 +58,7 @@ class HealthHandlers:
     ) -> None:
         self._scheduler_provider = scheduler_provider
         self._config_provider = config_provider
+        self._provider_config_provider = provider_config_provider
         self._health_check_provider = health_check_provider
         self._template_repository_provider = template_repository_provider
         self._registry_provider = registry_provider
@@ -71,6 +73,7 @@ class HealthHandlers:
         try:
             scheduler_strategy = self._scheduler_provider()
             config_port = self._config_provider()
+            provider_config_port = self._provider_config_provider()
 
             checks = []
 
@@ -178,7 +181,7 @@ class HealthHandlers:
                 # The configured provider instances, as REST /providers/health
                 # probes; registered provider types without an instance are not
                 # something this deployment can be unhealthy on.
-                all_providers = [p.name for p in config_port.get_active_providers()]
+                all_providers = [p.name for p in provider_config_port.get_active_providers()]
 
                 if not all_providers:
                     checks.append(

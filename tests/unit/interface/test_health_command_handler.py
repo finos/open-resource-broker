@@ -10,6 +10,13 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from orb.application.ports.scheduler_port import SchedulerPort
+from orb.domain.base.ports import (
+    ConfigLifecyclePort,
+    ConfigPathsPort,
+    ConfigSectionsPort,
+    ConfigValuePort,
+    ProviderConfigPort,
+)
 from orb.domain.base.ports.configuration_port import ConfigurationPort
 from orb.domain.base.ports.console_port import ConsolePort
 from orb.domain.base.ports.health_check_port import HealthCheckPort
@@ -75,6 +82,11 @@ def _make_container(overrides: dict | None = None):
     dispatch: dict[Any, Any] = {
         SchedulerPort: mock_scheduler,
         ConfigurationPort: mock_config,
+        ProviderConfigPort: mock_config,
+        ConfigSectionsPort: mock_config,
+        ConfigPathsPort: mock_config,
+        ConfigValuePort: mock_config,
+        ConfigLifecyclePort: mock_config,
         HealthCheckPort: mock_health_port,
         ConsolePort: mock_console,
         TemplateRepository: mock_template_repo,
@@ -1036,7 +1048,7 @@ class TestUnresolvableCollaboratorDegradesOneCheck:
         assert by_name[check] == status
         assert {"config_file", "work_directory", "logs_directory"} <= set(by_name)
 
-    @pytest.mark.parametrize("port", [SchedulerPort, ConfigurationPort])
+    @pytest.mark.parametrize("port", [SchedulerPort, ConfigPathsPort, ProviderConfigPort])
     def test_a_missing_core_collaborator_fails_the_command_without_raising(self, port):
         container, mocks = _make_container()
         _unresolvable(container, port)

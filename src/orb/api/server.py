@@ -7,6 +7,8 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any, Optional
 
+from orb.domain.base.ports import ConfigValuePort
+
 try:
     from fastapi import FastAPI
     from fastapi.responses import JSONResponse
@@ -79,12 +81,11 @@ def _resolve_request_reconciler() -> Any:
 def _resolve_leader_strategies() -> list[Any]:
     """Return the active provider strategies, which start their own leader-only services."""
     try:
-        from orb.domain.base.ports.configuration_port import ConfigurationPort
         from orb.domain.base.ports.provider_registry_port import ProviderRegistryPort
         from orb.infrastructure.di.container import get_container
 
         container = get_container()
-        provider_config = container.get(ConfigurationPort).get_provider_config()
+        provider_config = container.get(ConfigValuePort).get_provider_config()
         if not provider_config:
             return []
         registry = container.get(ProviderRegistryPort)
@@ -324,10 +325,8 @@ def create_fastapi_app(server_config: Any) -> Any:
         from orb.infrastructure.di.container import get_container as _get_container
 
         try:
-            from orb.domain.base.ports.configuration_port import ConfigurationPort
-
             _otel_cfg: OtelConfig = (
-                _get_container().get(ConfigurationPort).get_typed(AppConfig).observability  # type: ignore[arg-type]  # ConfigurationPort.get_typed(key, expected_type) differs from the concrete get_typed(config_type) called here
+                _get_container().get(ConfigValuePort).get_typed(AppConfig).observability  # type: ignore[arg-type]  # ConfigValuePort.get_typed(key, expected_type) differs from the concrete get_typed(config_type) called here
             )
         except Exception:
             _otel_cfg = OtelConfig.model_validate({})

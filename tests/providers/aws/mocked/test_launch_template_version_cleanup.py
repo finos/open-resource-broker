@@ -55,7 +55,12 @@ def test_the_orb_version_is_found_from_the_released_instance_and_the_users_is_ke
     aws_client.ec2_client.delete_launch_template_versions = MagicMock(
         return_value={"UnsuccessfullyDeletedLaunchTemplateVersions": []}
     )
-    service = LaunchTemplateCleanupService(aws_client, _make_cleanup_config_port(), _make_logger())
+    service = LaunchTemplateCleanupService(
+        aws_client,
+        _make_cleanup_config_port(),
+        _make_logger(),
+        config_sections_port=_make_cleanup_config_port(),
+    )
 
     service.cleanup_on_zero_capacity("ec2_fleet", "req-moto-1", [instance])
 

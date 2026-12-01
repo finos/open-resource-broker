@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from orb.domain.base.clock import Clock
+from orb.domain.base.ports import ProviderConfigPort
 from orb.domain.base.ports.logging_port import LoggingPort
 from orb.domain.base.ports.provider_selection_port import ProviderSelectionPort
 from orb.infrastructure.di.buses import CommandBus, QueryBus
@@ -345,7 +346,6 @@ def register_orchestrators(container: DIContainer) -> None:
         DashboardSummaryOrchestrator,
     )
     from orb.domain.base import UnitOfWorkFactory
-    from orb.domain.base.ports.configuration_port import ConfigurationPort
     from orb.domain.base.ports.provider_registry_port import ProviderRegistryPort
 
     if not container.is_registered(CleanupDatabaseService):
@@ -353,7 +353,7 @@ def register_orchestrators(container: DIContainer) -> None:
             CleanupDatabaseService,
             lambda c: CleanupDatabaseService(
                 uow_factory=c.get(UnitOfWorkFactory),
-                configuration_port=c.get(ConfigurationPort),
+                configuration_port=c.get(ProviderConfigPort),
                 provider_registry=c.get(ProviderRegistryPort),
                 logger=c.get(LoggingPort),
             ),

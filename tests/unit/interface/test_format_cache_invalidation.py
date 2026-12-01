@@ -18,6 +18,13 @@ from orb.api.dependencies import CurrentUser, get_current_user
 from orb.api.routers.admin import router as admin_router
 from orb.bootstrap.port_registrations import _build_format_selector
 from orb.config.managers.configuration_manager import ConfigurationManager
+from orb.domain.base.ports import (
+    ConfigLifecyclePort,
+    ConfigPathsPort,
+    ConfigSectionsPort,
+    ConfigValuePort,
+    ProviderConfigPort,
+)
 from orb.domain.base.ports.configuration_port import ConfigurationPort
 from orb.infrastructure.scheduler.factory import SchedulerStrategyFactory
 from orb.infrastructure.scheduler.registry import get_scheduler_registry
@@ -38,6 +45,11 @@ class _Container:
         configured = ResponseFormattingService(self._strategy("default", 0))
         self.services = {
             ConfigurationPort: config,
+            ProviderConfigPort: config,
+            ConfigSectionsPort: config,
+            ConfigPathsPort: config,
+            ConfigValuePort: config,
+            ConfigLifecyclePort: config,
             ConfigurationManager: MagicMock(),
             SchedulerStrategyFactory: factory,
             ResponseFormattingService: configured,

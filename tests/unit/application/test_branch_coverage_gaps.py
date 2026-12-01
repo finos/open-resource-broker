@@ -681,6 +681,7 @@ class TestTemplateDefaultsServiceBranchCoverage:
 
         return TemplateDefaultsService(
             config_manager=config_manager,
+            config_sections_port=config_manager,
             logger=logger,
             extension_registry=extension_registry,
             template_factory=template_factory,
@@ -708,7 +709,9 @@ class TestTemplateDefaultsServiceBranchCoverage:
         mock_provider_config.providers = [provider_obj]
         config_manager.get_provider_config.return_value = mock_provider_config
 
-        svc = TemplateDefaultsService(config_manager=config_manager, logger=logger)
+        svc = TemplateDefaultsService(
+            config_manager=config_manager, config_sections_port=config_manager, logger=logger
+        )
         template = {
             "template_id": "tmpl-lt",
             "launch_template_id": "lt-12345",
@@ -733,7 +736,9 @@ class TestTemplateDefaultsServiceBranchCoverage:
         config_manager.get_provider_config.return_value = MagicMock(
             provider_defaults={}, providers=[]
         )
-        svc = TemplateDefaultsService(config_manager=config_manager, logger=MagicMock())
+        svc = TemplateDefaultsService(
+            config_manager=config_manager, config_sections_port=config_manager, logger=MagicMock()
+        )
 
         result = svc._get_global_template_defaults()
         assert result == {}
@@ -749,7 +754,9 @@ class TestTemplateDefaultsServiceBranchCoverage:
         config_manager = MagicMock()
         config_manager.get_template_config.return_value = {}
         config_manager.get_provider_config.side_effect = RuntimeError("provider error")
-        svc = TemplateDefaultsService(config_manager=config_manager, logger=MagicMock())
+        svc = TemplateDefaultsService(
+            config_manager=config_manager, config_sections_port=config_manager, logger=MagicMock()
+        )
 
         result = svc._get_provider_instance_defaults("aws-primary")
         assert result == {}
@@ -767,7 +774,9 @@ class TestTemplateDefaultsServiceBranchCoverage:
         mock_pc = MagicMock()
         mock_pc.providers = []  # no providers in list
         config_manager.get_provider_config.return_value = mock_pc
-        svc = TemplateDefaultsService(config_manager=config_manager, logger=MagicMock())
+        svc = TemplateDefaultsService(
+            config_manager=config_manager, config_sections_port=config_manager, logger=MagicMock()
+        )
 
         # extract_provider_type("aws-primary") should return "aws"
         with patch(
@@ -784,7 +793,9 @@ class TestTemplateDefaultsServiceBranchCoverage:
         config_manager = MagicMock()
         config_manager.get_template_config.return_value = {}
         config_manager.get_provider_config.side_effect = RuntimeError("err")
-        svc = TemplateDefaultsService(config_manager=config_manager, logger=MagicMock())
+        svc = TemplateDefaultsService(
+            config_manager=config_manager, config_sections_port=config_manager, logger=MagicMock()
+        )
 
         result = svc._get_provider_type("aws-primary")
         assert result is None
@@ -853,7 +864,9 @@ class TestTemplateDefaultsServiceBranchCoverage:
         mock_pc.providers = []
         mock_pc.provider_defaults = {}
         config_manager.get_provider_config.return_value = mock_pc
-        svc = TemplateDefaultsService(config_manager=config_manager, logger=MagicMock())
+        svc = TemplateDefaultsService(
+            config_manager=config_manager, config_sections_port=config_manager, logger=MagicMock()
+        )
 
         result = svc.resolve_provider_api_default({})
         assert result == "GlobalFleet"
@@ -881,6 +894,7 @@ class TestTemplateDefaultsServiceBranchCoverage:
         )
         svc = TemplateDefaultsService(
             config_manager=config_manager,
+            config_sections_port=config_manager,
             logger=MagicMock(),
             extension_registry=extension_registry,
         )
@@ -910,7 +924,9 @@ class TestTemplateDefaultsServiceBranchCoverage:
         config_manager.get_provider_config.return_value = MagicMock(
             provider_defaults={}, providers=[]
         )
-        svc = TemplateDefaultsService(config_manager=config_manager, logger=MagicMock())
+        svc = TemplateDefaultsService(
+            config_manager=config_manager, config_sections_port=config_manager, logger=MagicMock()
+        )
 
         with patch.object(
             svc, "resolve_template_with_extensions", side_effect=RuntimeError("factory err")

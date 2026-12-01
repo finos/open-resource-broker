@@ -24,7 +24,6 @@ from orb.infrastructure.template.configuration_manager import TemplateConfigurat
 
 
 def _build_format_selector(c):
-    from orb.domain.base.ports.configuration_port import ConfigurationPort
     from orb.infrastructure.scheduler.factory import SchedulerStrategyFactory
     from orb.interface.format_selection import FormatSelector
     from orb.interface.response_formatting_service import ResponseFormattingService
@@ -40,7 +39,7 @@ def _build_format_selector(c):
 
     return FormatSelector(
         lambda: c.get(ResponseFormattingService),
-        lambda: c.get(ConfigurationPort),
+        lambda: c.get(ConfigSectionsPort),
         lambda n: c.get(SchedulerStrategyFactory).create_strategy(n, c),
         invalidate,
     )

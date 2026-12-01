@@ -592,6 +592,10 @@ class TestResolveConfigsRealDI:
     def _make_args_with_real_container(self, **kwargs):
         """Build args and a container with a real ConfigurationManager registered."""
         from orb.config.managers.configuration_manager import ConfigurationManager
+        from orb.domain.base.ports import (
+            ConfigSectionsPort,
+            ConfigValuePort,
+        )
         from orb.domain.base.ports.configuration_port import ConfigurationPort
         from orb.infrastructure.di.container import DIContainer
 
@@ -603,6 +607,8 @@ class TestResolveConfigsRealDI:
         container = DIContainer()
         container.register_instance(ConfigurationManager, real_cm)
         container.register_instance(ConfigurationPort, real_cm)  # type: ignore[arg-type]
+        container.register_instance(ConfigSectionsPort, real_cm)  # type: ignore[arg-type]
+        container.register_instance(ConfigValuePort, real_cm)  # type: ignore[arg-type]
 
         defaults = {
             "foreground": False,

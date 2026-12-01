@@ -99,12 +99,15 @@ def _start_update_check(args: Any) -> Any:
     try:
         from orb import _package
         from orb.cli.update_check import start
-        from orb.domain.base.ports.configuration_port import ConfigurationPort
+        from orb.domain.base.ports import ConfigLifecyclePort
         from orb.domain.base.ports.logging_port import LoggingPort
 
         container = get_container()
         return start(
-            args, container.get(ConfigurationPort), _package.__version__, container.get(LoggingPort)
+            args,
+            container.get(ConfigLifecyclePort),
+            _package.__version__,
+            container.get(LoggingPort),
         )
     except Exception as e:
         get_logger(__name__).debug("Update check skipped: %s", type(e).__name__)
@@ -197,11 +200,11 @@ async def main() -> None:
         scheduler_override_active = False
         if hasattr(args, "scheduler") and args.scheduler:
             try:
-                from orb.domain.base.ports.configuration_port import ConfigurationPort
+                from orb.domain.base.ports import ConfigLifecyclePort
                 from orb.interface.format_selection import FormatSelector
 
                 container = get_container()
-                config = container.get(ConfigurationPort)
+                config = container.get(ConfigLifecyclePort)
                 config.override_scheduler_strategy(args.scheduler)
                 container.get(FormatSelector).invalidate()
                 scheduler_override_active = True
@@ -213,7 +216,7 @@ async def main() -> None:
         # DTOs: interface handlers read args.provider_name / args.provider_type
         # and pass them into the DTO, orchestrators forward them into
         # select_active_provider(provider_name=..., provider_type=...).  This is
-        # the single, thread-safe conduit — see ConfigurationPort (no override
+        # the single, thread-safe conduit — see ConfigLifecyclePort (no override
         # methods) and the orchestration DTOs.
 
         # Skip application initialization for init command
@@ -354,10 +357,10 @@ async def main() -> None:
             await _drain_events()
             if scheduler_override_active:
                 try:
-                    from orb.domain.base.ports.configuration_port import ConfigurationPort
+                    from orb.domain.base.ports import ConfigLifecyclePort
 
                     container = get_container()
-                    config = container.get(ConfigurationPort)
+                    config = container.get(ConfigLifecyclePort)
                     config.restore_scheduler_strategy()
                 except Exception as e:
                     logger.warning("Failed to restore scheduler strategy: %s", e, exc_info=True)

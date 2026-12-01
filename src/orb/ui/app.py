@@ -18,6 +18,7 @@ import os
 
 import reflex as rx
 
+from orb.domain.base.ports import ConfigPathsPort
 from orb.ui.api_http import warn_if_dashboard_unauthenticated
 from orb.ui.pages.config import config_page
 from orb.ui.pages.dashboard import dashboard_page
@@ -68,14 +69,13 @@ def _initialize_orb_application_sync() -> bool:
     import asyncio
 
     from orb.bootstrap import Application
-    from orb.domain.base.ports.configuration_port import ConfigurationPort
     from orb.infrastructure.di.container import get_container
     from orb.infrastructure.logging.logger import get_logger
 
     logger = get_logger(__name__)
     try:
         container = get_container()
-        config_manager = container.get(ConfigurationPort)
+        config_manager = container.get(ConfigPathsPort)
         app_instance = Application(
             config_path=getattr(config_manager, "config_file", None),
             skip_validation=True,

@@ -8,6 +8,13 @@ import pytest
 
 from orb.bootstrap.port_registrations import _build_format_selector
 from orb.domain.base.exceptions import ApplicationError
+from orb.domain.base.ports import (
+    ConfigLifecyclePort,
+    ConfigPathsPort,
+    ConfigSectionsPort,
+    ConfigValuePort,
+    ProviderConfigPort,
+)
 from orb.domain.base.ports.configuration_port import ConfigurationPort
 from orb.domain.request.exceptions import RequestValidationError
 from orb.infrastructure.di.container import DIContainer
@@ -40,6 +47,11 @@ class _Container:
         self.factory = factory or SchedulerStrategyFactory()
         self.services = {
             ConfigurationPort: self.config,
+            ProviderConfigPort: self.config,
+            ConfigSectionsPort: self.config,
+            ConfigPathsPort: self.config,
+            ConfigValuePort: self.config,
+            ConfigLifecyclePort: self.config,
             ResponseFormattingService: self.formatter,
             SchedulerStrategyFactory: self.factory,
         }
@@ -72,7 +84,7 @@ def test_selector_resolves_nothing_at_construction():
     container.get(FormatSelector)
     FormatSelector(
         lambda: container.get(ResponseFormattingService),
-        lambda: container.get(ConfigurationPort),
+        lambda: container.get(ConfigSectionsPort),
         lambda n: container.get(SchedulerStrategyFactory).create_strategy(n, container),
         lambda: container.get(SchedulerStrategyFactory).invalidate(),
     )
@@ -104,7 +116,11 @@ def test_invalidate_calls_the_injected_callable_once():
 
 
 def test_selector_reads_state_changed_after_construction(registry):
-    counts = {ResponseFormattingService: 0, ConfigurationPort: 0, SchedulerStrategyFactory: 0}
+    counts = {
+        ResponseFormattingService: 0,
+        ConfigSectionsPort: 0,
+        SchedulerStrategyFactory: 0,
+    }
     config = {"name": "a"}
     first = ResponseFormattingService(_strategy("a"))
     second = ResponseFormattingService(_strategy("b"))
@@ -124,7 +140,7 @@ def test_selector_reads_state_changed_after_construction(registry):
     container.register_singleton(
         ResponseFormattingService, counted(ResponseFormattingService, lambda: current["formatter"])
     )
-    container.register_singleton(ConfigurationPort, counted(ConfigurationPort, config_port))
+    container.register_singleton(ConfigSectionsPort, counted(ConfigSectionsPort, config_port))
     container.register_singleton(
         SchedulerStrategyFactory, counted(SchedulerStrategyFactory, SchedulerStrategyFactory)
     )
@@ -143,7 +159,7 @@ def test_selector_reads_state_changed_after_construction(registry):
     assert selector.select("b") is second
     assert counts == {
         ResponseFormattingService: 1,
-        ConfigurationPort: 1,
+        ConfigSectionsPort: 1,
         SchedulerStrategyFactory: 0,
     }
 

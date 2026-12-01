@@ -17,6 +17,13 @@ from orb.api.server import create_fastapi_app
 from orb.application.services.orchestration.dtos import ListMachinesOutput
 from orb.bootstrap.port_registrations import _build_format_selector
 from orb.config.schemas.server_schema import AuthConfig, CORSConfig, ServerConfig
+from orb.domain.base.ports import (
+    ConfigLifecyclePort,
+    ConfigPathsPort,
+    ConfigSectionsPort,
+    ConfigValuePort,
+    ProviderConfigPort,
+)
 from orb.domain.base.ports.configuration_port import ConfigurationPort
 from orb.infrastructure.scheduler.factory import SchedulerStrategyFactory
 from orb.infrastructure.scheduler.registry import get_scheduler_registry
@@ -60,6 +67,11 @@ class _Container:
         self._services = {
             ResponseFormattingService: self.configured,
             ConfigurationPort: config,
+            ProviderConfigPort: config,
+            ConfigSectionsPort: config,
+            ConfigPathsPort: config,
+            ConfigValuePort: config,
+            ConfigLifecyclePort: config,
             SchedulerStrategyFactory: SchedulerStrategyFactory(),
         }
         self._services[FormatSelector] = _build_format_selector(self)

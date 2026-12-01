@@ -59,7 +59,12 @@ def _mask_config_dict(config: dict) -> dict:
 from botocore import __version__ as botocore_version
 from botocore.exceptions import ClientError
 
-from orb.domain.base.ports import ConfigurationPort, LoggingPort
+from orb.domain.base.ports import (
+    ConfigSectionsPort,
+    ConfigValuePort,
+    LoggingPort,
+    ProviderConfigPort,
+)
 from orb.infrastructure.di.injectable import injectable
 from orb.infrastructure.utilities.network_utils import TimeoutConfig
 from orb.providers.aws.exceptions.aws_exceptions import (
@@ -88,23 +93,30 @@ class AWSClient:
 
     def __init__(
         self,
-        config: ConfigurationPort,
+        config: ProviderConfigPort,
         logger: LoggingPort,
         provider_name: Optional[str] = None,
         active_provider_name_resolver: Optional[Any] = None,
+        *,
+        config_sections_port: ConfigSectionsPort,
+        config_value_port: ConfigValuePort,
     ) -> None:
         """
         Initialize AWS client wrapper with optional metrics collection.
 
         Args:
-            config: Configuration port for accessing configuration
+            config: Provider configuration port
             logger: Logger for logging messages
             provider_name: Specific provider instance name (for multi-provider support)
             active_provider_name_resolver: Optional callable returning the active provider
                 instance name. Replaces the service-locator pattern: when provider_name
                 is None this callable is invoked instead of get_container().
+            config_sections_port: Sections port for the metrics configuration
+            config_value_port: Value port for typed configuration lookups
         """
         self._config_manager = config
+        self._config_sections_port = config_sections_port
+        self._config_value_port = config_value_port
         self._logger = logger
         self._provider_name = provider_name
         self._active_provider_name_resolver = active_provider_name_resolver
@@ -382,7 +394,7 @@ class AWSClient:
 
         # Fallback: try legacy AWSProviderConfig approach
         try:
-            aws_provider_config = self._config_manager.get_typed(AWSProviderConfig)  # type: ignore[call-arg]  # ConfigurationPort.get_typed(key, expected_type) differs from the concrete get_typed(config_type) called here
+            aws_provider_config = self._config_value_port.get_typed(AWSProviderConfig)  # type: ignore[call-arg]  # ConfigValuePort.get_typed(key, expected_type) differs from the concrete get_typed(config_type) called here
             self._aws_config = aws_provider_config
             return aws_provider_config
         except Exception as e:
@@ -410,7 +422,7 @@ class AWSClient:
         try:
             from orb.config import PerformanceConfig
 
-            perf_config = self._config_manager.get_typed(PerformanceConfig)  # type: ignore[call-arg]  # ConfigurationPort.get_typed(key, expected_type) differs from the concrete get_typed(config_type) called here
+            perf_config = self._config_value_port.get_typed(PerformanceConfig)  # type: ignore[call-arg]  # ConfigValuePort.get_typed(key, expected_type) differs from the concrete get_typed(config_type) called here
             if perf_config:
                 self._logger.debug("Loaded performance configuration from ConfigurationManager")
                 return {
@@ -538,7 +550,7 @@ class AWSClient:
     def _get_aws_metrics_config(self) -> dict:
         """Return the provider_metrics sub-section of the metrics config."""
         try:
-            metrics_config = self._config_manager.get_metrics_config()
+            metrics_config = self._config_sections_port.get_metrics_config()
             if isinstance(metrics_config, dict):
                 return metrics_config.get("provider_metrics", {})
         except Exception as e:
@@ -599,7 +611,7 @@ class AWSClient:
                         self._logger,
                         handler_type=service,
                         provider_name=self._provider_name,
-                        config_port=self._config_manager,
+                        config_port=self._config_value_port,
                         attempts_provider=self.retry_attempts,
                     )
                     self._call_executors[service] = executor

@@ -31,6 +31,13 @@ from orb.application.services.orchestration.get_provider_config import (
     GetProviderConfigOrchestrator,
 )
 from orb.application.services.orchestration.list_machines import ListMachinesOrchestrator
+from orb.domain.base.ports import (
+    ConfigLifecyclePort,
+    ConfigPathsPort,
+    ConfigSectionsPort,
+    ConfigValuePort,
+    ProviderConfigPort,
+)
 from orb.interface.catalog import OPERATION_CATALOG, Interface
 from orb.interface.mcp.catalog_server import (
     _MCP_TOOL_MIN_ROLE,
@@ -470,6 +477,11 @@ async def test_call_tool_format_argument_selects_another_format_and_rejects_unkn
             ListMachinesOrchestrator: orchestrator,
             ResponseFormattingService: configured,
             ConfigurationPort: config,
+            ProviderConfigPort: config,
+            ConfigSectionsPort: config,
+            ConfigPathsPort: config,
+            ConfigValuePort: config,
+            ConfigLifecyclePort: config,
             SchedulerStrategyFactory: factory,
         }
     )

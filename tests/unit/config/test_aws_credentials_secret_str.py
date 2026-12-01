@@ -288,6 +288,8 @@ class TestAWSSessionFactoryCredentials:
 
             AWSClient(
                 config=config_mock,
+                config_sections_port=config_mock,
+                config_value_port=config_mock,
                 logger=logger_mock,
                 provider_name=None,
                 active_provider_name_resolver=None,

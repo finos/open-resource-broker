@@ -103,6 +103,7 @@ def _make_run_instances_handler(aws_client: Any, logger: Any, config_port: Any) 
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
 
 

@@ -1,7 +1,7 @@
 """Focused port for provider configuration reads.
 
 ISP-compliant interface: clients that only need provider config
-should depend on this rather than the full ConfigurationPort.
+should depend on this rather than the full composite.
 """
 
 from abc import ABC, abstractmethod

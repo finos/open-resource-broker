@@ -21,8 +21,7 @@ if TYPE_CHECKING:
     )
     from orb.application.services.orchestration.list_providers import ListProvidersOrchestrator
     from orb.application.services.provider_registry_service import ProviderRegistryService
-    from orb.domain.base.ports import ProviderSelectionPort
-    from orb.domain.base.ports.configuration_port import ConfigurationPort
+    from orb.domain.base.ports import ProviderConfigPort, ProviderSelectionPort
     from orb.interface.health_command_handler import HealthHandlers
     from orb.interface.provider_config_handler import ProviderConfigHandler
     from orb.interface.response_formatting_service import ResponseFormattingService
@@ -91,7 +90,7 @@ class SystemHandlers:
         provider_metrics_orchestrator: GetProviderMetricsOrchestrator,
         query_bus: QueryBusPort,
         formatter: ResponseFormattingService,
-        config_port: ConfigurationPort,
+        config_port: ProviderConfigPort,
         selection_port: ProviderSelectionPort,
         registry_provider: Callable[[], ProviderRegistryService],
         health_handler: HealthHandlers,

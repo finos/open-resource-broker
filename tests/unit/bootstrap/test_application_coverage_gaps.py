@@ -12,6 +12,14 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from orb.domain.base.ports import (
+    ConfigLifecyclePort,
+    ConfigPathsPort,
+    ConfigSectionsPort,
+    ConfigValuePort,
+    ProviderConfigPort,
+)
+
 _DRY_RUN_MODULE = importlib.import_module("orb.infrastructure.mocking.dry_run_context")
 
 
@@ -105,7 +113,14 @@ def _wire_container(config_manager, provider_registry, *, lazy: bool):
     from orb.domain.base.ports.provider_registry_port import ProviderRegistryPort
 
     def _get(port):
-        if port is ConfigurationPort:
+        if port in (
+            ConfigurationPort,
+            ConfigValuePort,
+            ProviderConfigPort,
+            ConfigSectionsPort,
+            ConfigPathsPort,
+            ConfigLifecyclePort,
+        ):
             return config_manager
         if port is ProviderRegistryPort:
             return provider_registry
@@ -201,6 +216,7 @@ class TestRegisterConfiguredProviders:
 
         app = Application(skip_validation=True)
         app._config_manager = MagicMock()
+        app._provider_config_port = app._config_manager
         app._provider_registry = MagicMock()
         return app
 
@@ -380,6 +396,7 @@ class TestStartDaemonServicesOuterException:
         app = Application(skip_validation=True)
         app._initialized = True
         app._config_manager = MagicMock()
+        app._provider_config_port = app._config_manager
         app._config_manager.get_provider_config.side_effect = RuntimeError("boom")
 
         result = _run(app.start_daemon_services())

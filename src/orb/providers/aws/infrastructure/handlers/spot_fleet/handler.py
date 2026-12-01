@@ -29,8 +29,7 @@ Note:
 import uuid
 from typing import Any, Optional
 
-from orb.domain.base.ports import LoggingPort
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigSectionsPort, LoggingPort, ProviderConfigPort
 from orb.domain.base.provider_fulfilment import CheckHostsStatusResult, ProviderFulfilment
 from orb.domain.request.aggregate import Request
 from orb.domain.template.template_aggregate import Template
@@ -82,8 +81,9 @@ class SpotFleetHandler(AWSHandler, FleetGroupingMixin):
         request_adapter: RequestAdapterPort = None,  # type: ignore[assignment]  # default None does not match the annotation RequestAdapterPort
         machine_adapter: Optional[AWSMachineAdapter] = None,
         aws_native_spec_service=None,
-        config_port: Optional[ConfigurationPort] = None,
+        config_port: Optional[ProviderConfigPort] = None,
         provider_name: Optional[str] = None,
+        config_sections_port: Optional[ConfigSectionsPort] = None,
         spot_fleet_validator: Optional[SpotFleetValidator] = None,
         config_builder: Optional[SpotFleetConfigBuilder] = None,
         release_manager: Optional[SpotFleetReleaseManager] = None,
@@ -114,12 +114,13 @@ class SpotFleetHandler(AWSHandler, FleetGroupingMixin):
             aws_native_spec_service=aws_native_spec_service,
             config_port=config_port,
             provider_name=provider_name,
+            config_sections_port=config_sections_port,
         )
         self._spot_fleet_validator = spot_fleet_validator or SpotFleetValidator(
             aws_client, logger, aws_ops
         )
         self._config_builder = config_builder or SpotFleetConfigBuilder(
-            aws_native_spec_service, config_port, logger
+            aws_native_spec_service, config_sections_port, logger
         )
         self._release_manager = release_manager or SpotFleetReleaseManager(
             aws_client,

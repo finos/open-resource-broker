@@ -25,7 +25,12 @@ def _manager() -> AWSLaunchTemplateManager:
     aws_client.get_selected_aws_provider_config.return_value = None
     config_port = Mock()
     config_port.get_resource_prefix.return_value = ""
-    return AWSLaunchTemplateManager(aws_client=aws_client, logger=Mock(), config_port=config_port)
+    return AWSLaunchTemplateManager(
+        aws_client=aws_client,
+        logger=Mock(),
+        config_port=config_port,
+        config_sections_port=config_port,
+    )
 
 
 def _template(**overrides) -> AWSTemplate:

@@ -15,7 +15,14 @@ from orb.application.ports.scheduler_port import SchedulerPort
 from orb.cli import registry
 from orb.domain.base import UnitOfWorkFactory
 from orb.domain.base.exceptions import DomainException
-from orb.domain.base.ports import ProviderSelectionPort
+from orb.domain.base.ports import (
+    ConfigLifecyclePort,
+    ConfigPathsPort,
+    ConfigSectionsPort,
+    ConfigValuePort,
+    ProviderConfigPort,
+    ProviderSelectionPort,
+)
 from orb.domain.base.ports.configuration_port import ConfigurationPort
 from orb.domain.base.ports.console_port import ConsolePort
 from orb.infrastructure.di.container import DIContainer
@@ -281,6 +288,11 @@ def fake_container(populated_registry: None) -> Iterator[tuple[DIContainer, dict
     container.register_instance(UnitOfWorkFactory, MagicMock(spec=UnitOfWorkFactory))
     container.register_instance(ConsolePort, MagicMock(spec=ConsolePort))
     container.register_instance(ConfigurationPort, MagicMock(spec=ConfigurationPort))
+    container.register_instance(ProviderConfigPort, MagicMock(spec=ProviderConfigPort))
+    container.register_instance(ConfigSectionsPort, MagicMock(spec=ConfigSectionsPort))
+    container.register_instance(ConfigPathsPort, MagicMock(spec=ConfigPathsPort))
+    container.register_instance(ConfigValuePort, MagicMock(spec=ConfigValuePort))
+    container.register_instance(ConfigLifecyclePort, MagicMock(spec=ConfigLifecyclePort))
     container.register_instance(ProviderSelectionPort, MagicMock(spec=ProviderSelectionPort))
     container.register_instance(ResponseFormattingService, _formatter())
     with patch("orb.infrastructure.di.container.get_container", return_value=container):

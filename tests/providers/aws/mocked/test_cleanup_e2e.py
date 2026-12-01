@@ -160,7 +160,9 @@ def _make_factory(aws_client: AWSClient, logger: Any, config_port: Any) -> AWSHa
     lt_manager = _make_tagged_lt_manager(aws_client, logger)
     aws_ops = AWSOperations(aws_client, logger, config_port)
 
-    factory = AWSHandlerFactory(aws_client=aws_client, logger=logger, config=config_port)
+    factory = AWSHandlerFactory(
+        aws_client=aws_client, logger=logger, config=config_port, config_sections_port=config_port
+    )
 
     factory._handlers[ProviderApi.ASG.value] = ASGHandler(
         aws_client=aws_client,
@@ -168,6 +170,7 @@ def _make_factory(aws_client: AWSClient, logger: Any, config_port: Any) -> AWSHa
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
     factory._handlers[ProviderApi.EC2_FLEET.value] = EC2FleetHandler(
         aws_client=aws_client,
@@ -175,6 +178,7 @@ def _make_factory(aws_client: AWSClient, logger: Any, config_port: Any) -> AWSHa
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
     factory._handlers[ProviderApi.RUN_INSTANCES.value] = RunInstancesHandler(
         aws_client=aws_client,
@@ -182,6 +186,7 @@ def _make_factory(aws_client: AWSClient, logger: Any, config_port: Any) -> AWSHa
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
 
     spot_handler = SpotFleetHandler(
@@ -190,6 +195,7 @@ def _make_factory(aws_client: AWSClient, logger: Any, config_port: Any) -> AWSHa
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
     # Strip instance TagSpecifications that moto rejects, and ensure AllocationStrategy present
     original_build = spot_handler._config_builder.build
@@ -798,6 +804,7 @@ def test_external_lt_not_deleted_on_cancel(aws_client, subnet_id, sg_id, ec2):
             aws_client=aws_client_obj,
             logger=logger,
             config_port=config_port,
+            config_sections_port=config_port,
         )
 
         from orb.providers.aws.infrastructure.handlers.run_instances.handler import (
@@ -812,6 +819,7 @@ def test_external_lt_not_deleted_on_cancel(aws_client, subnet_id, sg_id, ec2):
             aws_ops=aws_ops,
             launch_template_manager=real_lt_manager,
             config_port=config_port,
+            config_sections_port=config_port,
         )
 
         req_id = "cleanup-ext-lt-001"

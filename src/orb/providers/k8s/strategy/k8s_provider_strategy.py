@@ -25,8 +25,7 @@ import time
 from typing import TYPE_CHECKING, Any, Callable, ClassVar, Iterable, Mapping, Optional, Sequence
 
 from orb.domain.base.operation_outcome import OperationOutcome
-from orb.domain.base.ports import LoggingPort
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigSectionsPort, LoggingPort, ProviderConfigPort
 from orb.infrastructure.di.injectable import injectable
 from orb.infrastructure.logging.logger import get_logger
 from orb.providers.base.strategy import (
@@ -223,7 +222,7 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
         logger: LoggingPort,
         provider_name: Optional[str] = None,
         provider_instance_config: Optional[Any] = None,
-        config_port: Optional[ConfigurationPort] = None,
+        config_port: Optional[ProviderConfigPort] = None,
         console: Optional[Any] = None,
         kubernetes_client: Optional[K8sClient] = None,
         handler_overrides: Optional[dict[str, K8sHandlerBase]] = None,
@@ -237,6 +236,7 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
         events_watcher: Optional[K8sEventsWatcher] = None,
         node_events_cache: Optional[K8sNodeEventsCache] = None,
         native_spec_service: Optional[Any] = None,
+        config_sections_port: Optional[ConfigSectionsPort] = None,
     ) -> None:
         if not isinstance(config, self._CONFIG_CLASS):
             raise ValueError(f"{type(self).__name__} requires {self._CONFIG_CLASS.__name__}")
@@ -248,6 +248,7 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
         self._provider_instance_config = provider_instance_config
         self._provider_name = provider_name
         self._config_port = config_port
+        self._config_sections_port = config_sections_port
         self._kubernetes_client: Optional[K8sClient] = kubernetes_client
         # ``known_request_ids`` is the storage closure the strategy hands
         # to the reconciler + orphan GC.  When the caller does not supply
@@ -300,7 +301,7 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
         self._native_spec_resolver = K8sNativeSpecResolver(
             config=self._k8s_config,
             logger=self._logger,
-            config_port=self._config_port,
+            config_port=self._config_sections_port,
             injected_native_spec_service=native_spec_service,
         )
         # Infrastructure discovery service — constructed lazily by
@@ -1242,7 +1243,7 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
 
         Delegates to :class:`K8sNativeSpecResolver` which owns the
         config-port / injected-service gating.  Returns ``None`` when the
-        provider config opts out, when no ``ConfigurationPort`` is wired,
+        provider config opts out, when no ``ProviderConfigPort`` is wired,
         or when no ``native_spec_service`` was passed at construction time.
         """
         return self._native_spec_resolver.resolve()

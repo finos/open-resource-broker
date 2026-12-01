@@ -16,8 +16,7 @@ from typing import Any, Callable, Iterable, Optional
 
 from botocore.exceptions import ClientError
 
-from orb.domain.base.ports import LoggingPort
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigSectionsPort, LoggingPort, ProviderConfigPort
 from orb.providers.aws.configuration.cleanup_config import CleanupConfig
 from orb.providers.aws.infrastructure.aws_client import AWSClient
 
@@ -30,25 +29,30 @@ class LaunchTemplateCleanupService:
 
     Args:
         aws_client: AWS client used to describe and delete EC2 launch templates.
-        config_port: Configuration port for reading cleanup settings.  When
+        config_port: Provider configuration port for reading cleanup settings.  When
             ``None`` the service behaves as if cleanup is disabled.
+        config_sections_port: Sections port for the launch template name prefix.
         logger: Logging port used to emit debug / info / warning messages.
     """
 
     def __init__(
         self,
         aws_client: AWSClient,
-        config_port: Optional[ConfigurationPort],
+        config_port: Optional[ProviderConfigPort],
         logger: LoggingPort,
-        config_port_provider: Optional[Callable[[], Optional[ConfigurationPort]]] = None,
+        config_port_provider: Optional[Callable[[], Optional[ProviderConfigPort]]] = None,
+        config_sections_port: Optional[ConfigSectionsPort] = None,
+        config_sections_port_provider: Optional[Callable[[], Optional[ConfigSectionsPort]]] = None,
     ) -> None:
         self._aws_client = aws_client
         self._fixed_config_port = config_port
         self._config_port_provider = config_port_provider
+        self._fixed_config_sections_port = config_sections_port
+        self._config_sections_port_provider = config_sections_port_provider
         self._logger = logger
 
     @property
-    def _config_port(self) -> Optional[ConfigurationPort]:
+    def _config_port(self) -> Optional[ProviderConfigPort]:
         """The configuration port, read when used.
 
         A handler's port can be injected after the handler is built, so a snapshot
@@ -60,9 +64,21 @@ class LaunchTemplateCleanupService:
         return self._fixed_config_port
 
     @_config_port.setter
-    def _config_port(self, value: Optional[ConfigurationPort]) -> None:
+    def _config_port(self, value: Optional[ProviderConfigPort]) -> None:
         self._fixed_config_port = value
         self._config_port_provider = None
+
+    @property
+    def _config_sections_port(self) -> Optional[ConfigSectionsPort]:
+        """The sections port, read when used (see ``_config_port``)."""
+        if self._config_sections_port_provider is not None:
+            return self._config_sections_port_provider()
+        return self._fixed_config_sections_port
+
+    @_config_sections_port.setter
+    def _config_sections_port(self, value: Optional[ConfigSectionsPort]) -> None:
+        self._fixed_config_sections_port = value
+        self._config_sections_port_provider = None
 
     # ------------------------------------------------------------------
     # Public API
@@ -199,10 +215,10 @@ class LaunchTemplateCleanupService:
 
     def _launch_template_prefix(self) -> Optional[str]:
         """Return the configured launch template name prefix, or None if unavailable."""
-        if self._config_port is None:
+        if self._config_sections_port is None:
             return None
         try:
-            prefix = self._config_port.get_resource_prefix("launch_template")
+            prefix = self._config_sections_port.get_resource_prefix("launch_template")
         except Exception as e:
             self._logger.warning("Could not read launch template name prefix: %s", e)
             return None

@@ -1,7 +1,7 @@
 """Infrastructure service registrations for dependency injection."""
 
 from orb.config.managers.configuration_manager import ConfigurationManager
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigSectionsPort, ProviderConfigPort
 from orb.domain.base.ports.logging_port import LoggingPort
 from orb.domain.machine.repository import MachineRepository
 from orb.domain.request.repository import RequestRepository
@@ -43,7 +43,7 @@ def _register_fulfilment_state_machine(container: DIContainer) -> None:
         container.register_instance(Clock, SystemClock())
 
     def create_fulfilment_state_machine(c: DIContainer) -> FulfilmentStateMachine:
-        config_port = c.get(ConfigurationPort)
+        config_port = c.get(ConfigSectionsPort)
         request_config = config_port.get_request_config()
         grace_period = int(request_config.get("default_timeout", 3600))
         logger = c.get(LoggingPort)
@@ -83,7 +83,8 @@ def _register_template_services(container: DIContainer):
             c.get(LoggingPort).debug("Template factory unavailable for defaults service: %s", exc)
 
         return TemplateDefaultsService(
-            config_manager=c.get(ConfigurationPort),
+            config_manager=c.get(ProviderConfigPort),
+            config_sections_port=c.get(ConfigSectionsPort),
             logger=c.get(LoggingPort),
             template_factory=template_factory,
             extension_registry=TemplateExtensionRegistryAdapter(),
@@ -115,7 +116,8 @@ def _register_template_services(container: DIContainer):
         )
 
         return TemplateGenerationService(
-            config_manager=c.get(ConfigurationPort),
+            config_manager=c.get(ProviderConfigPort),
+            config_sections_port=c.get(ConfigSectionsPort),
             scheduler_strategy=c.get(SchedulerPort),
             logger=c.get(LoggingPort),
             provider_registry_service=c.get(ProviderRegistryService),
@@ -250,10 +252,9 @@ def _register_provisioning_orchestration_service(container: DIContainer) -> None
     )
     from orb.domain.base import UnitOfWorkFactory
     from orb.domain.base.ports import (
-        ConfigurationPort,
+        ConfigSectionsPort,
         EventPublisherPort,
         LoggingPort,
-        ProviderConfigPort,
         ProviderSelectionPort,
     )
     from orb.domain.request.fulfilment_state_machine import FulfilmentStateMachine
@@ -268,7 +269,7 @@ def _register_provisioning_orchestration_service(container: DIContainer) -> None
             scheduler=c.get(SchedulerPort),
             provider_selection_port=c.get(ProviderSelectionPort),
             provider_config_port=c.get(ProviderConfigPort),
-            config_port=c.get(ConfigurationPort),
+            config_port=c.get(ConfigSectionsPort),
             circuit_breaker_factory=CircuitBreakerStrategy,
             state_machine=c.get(FulfilmentStateMachine),
             event_publisher=c.get(EventPublisherPort),
@@ -317,7 +318,7 @@ def _register_request_reconciler(container: DIContainer) -> None:
             uow_factory=c.get(UnitOfWorkFactory),
             machine_sync_service=c.get(MachineSyncService),
             status_service=c.get(RequestStatusService),
-            config_port=c.get(ConfigurationPort),
+            config_port=c.get(ConfigSectionsPort),
             circuit_breaker_factory=CircuitBreakerStrategy,
             logger=c.get(LoggingPort),
             deadline_release=c.get_optional(DeadlineReleaseService),

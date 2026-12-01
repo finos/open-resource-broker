@@ -489,11 +489,38 @@ _CONFIGURATION_PORT_EXEMPT = {
 }
 
 
+def _references_configuration_port(tree: ast.AST) -> bool:
+    """Whether a module names ``ConfigurationPort`` outside its docstrings.
+
+    A name, attribute, import alias or string annotation equal to ``ConfigurationPort``
+    counts; a docstring that merely mentions it does not.
+    """
+    docstrings = {
+        id(node.body[0].value)
+        for node in ast.walk(tree)
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+        and node.body
+        and isinstance(node.body[0], ast.Expr)
+        and isinstance(node.body[0].value, ast.Constant)
+    }
+    return any(
+        (isinstance(n, ast.Name) and n.id == "ConfigurationPort")
+        or (isinstance(n, ast.Attribute) and n.attr == "ConfigurationPort")
+        or (isinstance(n, ast.alias) and n.name.split(".")[-1] == "ConfigurationPort")
+        or (
+            isinstance(n, ast.Constant)
+            and n.value == "ConfigurationPort"
+            and id(n) not in docstrings
+        )
+        for n in ast.walk(tree)
+    )
+
+
 def _count_configuration_port_consumers() -> int:
     """Count modules that still depend on the deprecated ``ConfigurationPort`` composite.
 
-    Consumers move to the narrow ports (ProviderConfigPort, ConfigSectionsPort,
-    ConfigPathsPort, ConfigValuePort, ConfigLifecyclePort) as their needs allow.
+    Consumers depend on the narrow ports (ProviderConfigPort, ConfigSectionsPort,
+    ConfigPathsPort, ConfigValuePort, ConfigLifecyclePort) for what they call.
     """
     count = 0
     for f in collect_python_files(SRC_ORB):
@@ -503,13 +530,7 @@ def _count_configuration_port_consumers() -> int:
             tree = ast.parse(f.read_text(encoding="utf-8"))
         except (SyntaxError, UnicodeDecodeError):
             continue
-        if any(
-            (isinstance(n, ast.Name) and n.id == "ConfigurationPort")
-            or (isinstance(n, ast.Attribute) and n.attr == "ConfigurationPort")
-            or (isinstance(n, ast.alias) and n.name.split(".")[-1] == "ConfigurationPort")
-            or (isinstance(n, ast.Constant) and n.value == "ConfigurationPort")
-            for n in ast.walk(tree)
-        ):
+        if _references_configuration_port(tree):
             count += 1
     return count
 
@@ -1098,3 +1119,23 @@ def test_run_embedded_foreground_has_no_unknown_mode_fallback() -> None:
     source = (SRC_ORB / "interface" / "server_runtime.py").read_text(encoding="utf-8")
     assert "Unknown UI mode" not in source
     assert source.count("run_api_foreground(") == 1  # the definition only
+
+
+@pytest.mark.unit
+@pytest.mark.architecture
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ('"""ConfigurationPort"""\nx = 1\n', False),
+        ('"""Uses the ConfigurationPort for reads."""\nx = 1\n', False),
+        ('class A:\n    """ConfigurationPort"""\n', False),
+        ('def f():\n    """ConfigurationPort"""\n', False),
+        ('def f(x: "ConfigurationPort"): ...\n', True),
+        ("from orb.domain.base.ports import ConfigurationPort\n", True),
+        ("x = ports.ConfigurationPort\n", True),
+        ("def f(c):\n    return c.get(ConfigurationPort)\n", True),
+        ("x = 1\n", False),
+    ],
+)
+def test_configuration_port_reference_detector(source: str, expected: bool) -> None:
+    assert _references_configuration_port(ast.parse(source)) is expected

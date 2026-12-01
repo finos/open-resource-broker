@@ -12,6 +12,7 @@ class TestBootstrapIntegration:
 
     def _make_mock_container(self, mock_config_manager, mock_registry=None):
         """Create a mock DI container that returns mock_config_manager for ConfigurationPort."""
+        from orb.domain.base.ports import ConfigValuePort, ProviderConfigPort
         from orb.domain.base.ports.configuration_port import ConfigurationPort
         from orb.domain.base.ports.provider_registry_port import ProviderRegistryPort
 
@@ -19,7 +20,7 @@ class TestBootstrapIntegration:
         mock_container.is_lazy_loading_enabled.return_value = False
 
         def _container_get(service_type):
-            if service_type is ConfigurationPort:
+            if service_type in (ConfigurationPort, ConfigValuePort, ProviderConfigPort):
                 return mock_config_manager
             if service_type is ProviderRegistryPort and mock_registry is not None:
                 return mock_registry

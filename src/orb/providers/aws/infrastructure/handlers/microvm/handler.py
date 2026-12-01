@@ -14,8 +14,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any, Optional
 from uuid import uuid4
 
-from orb.domain.base.ports import LoggingPort
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigSectionsPort, LoggingPort, ProviderConfigPort
 from orb.domain.base.provider_fulfilment import CheckHostsStatusResult, ProviderFulfilment
 from orb.domain.request.aggregate import Request
 from orb.domain.template.template_aggregate import Template
@@ -68,8 +67,9 @@ class MicroVMHandler(AWSHandler):
         request_adapter: Optional[RequestAdapterPort] = None,
         machine_adapter: Optional[AWSMachineAdapter] = None,
         aws_native_spec_service=None,
-        config_port: Optional[ConfigurationPort] = None,
+        config_port: Optional[ProviderConfigPort] = None,
         provider_name: Optional[str] = None,
+        config_sections_port: Optional[ConfigSectionsPort] = None,
     ) -> None:
         super().__init__(
             aws_client,
@@ -81,6 +81,7 @@ class MicroVMHandler(AWSHandler):
             aws_native_spec_service=aws_native_spec_service,
             config_port=config_port,
             provider_name=provider_name,
+            config_sections_port=config_sections_port,
         )
 
     def _validate_prerequisites(self, template: AWSTemplate) -> None:

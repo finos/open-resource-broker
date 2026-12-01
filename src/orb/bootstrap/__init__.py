@@ -13,6 +13,7 @@ from typing import Any, Optional
 # This must happen before any call to get_container().
 from orb.bootstrap.services import register_all_services
 from orb.bootstrap.telemetry import shutdown_telemetry
+from orb.domain.base.ports import ConfigValuePort, ProviderConfigPort
 from orb.infrastructure.di.container import set_container_factory
 
 set_container_factory(register_all_services)
@@ -51,6 +52,7 @@ class Application:
         # Defer heavy initialization until first use
         self._container: Any = None
         self._config_manager: Any = None
+        self._provider_config_port: Any = None
         self.provider_type = None
         self._dry_run_context = None
 
@@ -84,9 +86,8 @@ class Application:
             if not self._container:
                 raise RuntimeError("Application not initialized - call initialize() first")
 
-            from orb.domain.base.ports.configuration_port import ConfigurationPort
-
-            self._config_manager = self._container.get(ConfigurationPort)
+            self._config_manager = self._container.get(ConfigValuePort)
+            self._provider_config_port = self._container.get(ProviderConfigPort)
 
             # Extract provider type from config
             provider_config = self._config_manager.get("provider", {"type": "mock"})
@@ -112,7 +113,7 @@ class Application:
             self.logger.info("Initializing application with provider: %s", self.provider_type)
 
             # Log provider configuration information
-            self._log_provider_configuration(self._config_manager)
+            self._log_provider_configuration(self._provider_config_port)
 
             # Setup logging
             app_config = self._config_manager.get_typed(AppConfig)
@@ -168,7 +169,7 @@ class Application:
     def _register_configured_providers(self) -> None:
         """Register providers from configuration with registry."""
         try:
-            provider_config = self._config_manager.get_provider_config()
+            provider_config = self._provider_config_port.get_provider_config()
             if provider_config:
                 for provider_instance in provider_config.get_active_providers():
                     if not self._provider_registry.is_provider_instance_registered(
@@ -201,7 +202,7 @@ class Application:
             )
             return False
         try:
-            provider_config = self._config_manager.get_provider_config()
+            provider_config = self._provider_config_port.get_provider_config()
             if not provider_config:
                 return True
             ok = True

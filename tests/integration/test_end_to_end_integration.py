@@ -81,6 +81,7 @@ class TestAdditionalEndToEnd:
             aws_client=self.mock_aws_client,
             logger=self.mock_logger,
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Create handlers
@@ -91,6 +92,7 @@ class TestAdditionalEndToEnd:
             launch_template_manager=self.launch_template_manager,
             request_adapter=self.mock_request_adapter,
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         self.ec2_fleet_handler = EC2FleetHandler(
@@ -100,6 +102,7 @@ class TestAdditionalEndToEnd:
             launch_template_manager=self.launch_template_manager,
             request_adapter=self.mock_request_adapter,
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Sample AWS template

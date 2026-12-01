@@ -43,7 +43,8 @@ from orb.domain.base.pagination import (
     paginate_in_memory,
 )
 from orb.domain.base.ports import ErrorHandlingPort, EventPublisherPort, LoggingPort
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports.config_sections_port import ConfigSectionsPort
+from orb.domain.base.ports.config_value_port import ConfigValuePort
 from orb.domain.request.fulfilment_state_machine import FulfilmentStateMachine
 from orb.domain.services.generic_filter_service import GenericFilterService
 
@@ -500,7 +501,7 @@ class SyncAndListReturnRequestsHandler(
     response is assembled. See ADR-0001.
     """
 
-    _config: ConfigurationPort | None = None
+    _config: ConfigSectionsPort | None = None
 
     def __init__(
         self,
@@ -509,7 +510,7 @@ class SyncAndListReturnRequestsHandler(
         error_handler: ErrorHandlingPort,
         generic_filter_service: GenericFilterService,
         machine_sync_service: MachineSyncService,
-        config: ConfigurationPort | None = None,
+        config: ConfigSectionsPort | None = None,
         event_publisher: Optional[EventPublisherPort] = None,
     ) -> None:
         super().__init__(logger, error_handler)
@@ -729,7 +730,8 @@ class SyncAndListActiveRequestsHandler(
     """
 
     _DEFAULT_SYNC_TIMEOUT: float = 30.0
-    _config: ConfigurationPort | None = None
+    _config: ConfigValuePort | None = None
+    _config_sections_port: ConfigSectionsPort | None = None
     _deadline_release: Optional[DeadlineReleaseService] = None
 
     def __init__(
@@ -740,9 +742,10 @@ class SyncAndListActiveRequestsHandler(
         generic_filter_service: GenericFilterService,
         machine_sync_service: MachineSyncService,
         state_machine: FulfilmentStateMachine,
-        config: ConfigurationPort | None = None,
+        config: ConfigValuePort | None = None,
         event_publisher: Optional[EventPublisherPort] = None,
         deadline_release: Optional[DeadlineReleaseService] = None,
+        config_sections_port: ConfigSectionsPort | None = None,
     ) -> None:
         super().__init__(logger, error_handler)
         self.uow_factory = uow_factory
@@ -760,8 +763,9 @@ class SyncAndListActiveRequestsHandler(
         self._dto_factory = RequestDTOFactory()
         self._sync_timeout: float = self._resolve_sync_timeout(config)
         self._config = config
+        self._config_sections_port = config_sections_port
 
-    def _resolve_sync_timeout(self, config: ConfigurationPort | None) -> float:
+    def _resolve_sync_timeout(self, config: ConfigValuePort | None) -> float:
         """Read sync_timeout_seconds from performance config, falling back to default."""
         if config is None:
             return self._DEFAULT_SYNC_TIMEOUT
@@ -816,7 +820,9 @@ class SyncAndListActiveRequestsHandler(
             # List views read stored state first: a request the background
             # reconcile loop (or an earlier read) refreshed recently is served
             # as stored instead of calling the provider again.
-            _staleness_window = RequestSyncSettings.from_config(self._config).list_staleness_window
+            _staleness_window = RequestSyncSettings.from_config(
+                self._config_sections_port
+            ).list_staleness_window
 
             async def _sync_one(request):
                 if request.awaiting_resources:

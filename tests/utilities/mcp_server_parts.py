@@ -7,7 +7,7 @@ from typing import Any
 from unittest.mock import Mock
 
 from orb.cli.handler_wiring import orchestrators_for
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigSectionsPort
 from orb.infrastructure.scheduler.factory import SchedulerStrategyFactory
 from orb.interface.format_selection import FormatSelector
 from orb.interface.response_formatting_service import ResponseFormattingService
@@ -27,7 +27,7 @@ def server_parts(
     """The ``(orchestrators, format_selector_provider)`` pair ``build_server`` takes."""
     selector = FormatSelector(
         lambda: services.get(ResponseFormattingService),
-        lambda: services.get(ConfigurationPort),
+        lambda: services.get(ConfigSectionsPort),
         lambda name: services.get(SchedulerStrategyFactory).create_strategy(name, services),
         lambda: None,
     )

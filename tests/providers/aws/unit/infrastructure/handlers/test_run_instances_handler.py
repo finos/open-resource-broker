@@ -477,7 +477,8 @@ def _make_request_for_params(request_id="req-1", count=1):
 def _handler_with_config_port():
     handler = _make_handler()
     handler.config_port = MagicMock()
-    handler.config_port.get_resource_prefix.return_value = "orb-"
+    handler.config_sections_port = MagicMock()
+    handler.config_sections_port.get_resource_prefix.return_value = "orb-"
     return handler
 
 
@@ -820,7 +821,9 @@ class TestDeleteOverrideVersion:
             ]
         }
         ec2.delete_launch_template_versions.return_value = {}
-        service = LaunchTemplateCleanupService(aws_client, MagicMock(), MagicMock())
+        service = LaunchTemplateCleanupService(
+            aws_client, MagicMock(), MagicMock(), config_sections_port=MagicMock()
+        )
         service.get_cleanup_config = lambda: CleanupConfig(  # type: ignore[method-assign]
             enabled=enabled
         )

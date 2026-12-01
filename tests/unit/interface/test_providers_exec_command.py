@@ -10,7 +10,14 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from orb.domain.base.operations import OperationType
-from orb.domain.base.ports import ProviderSelectionPort
+from orb.domain.base.ports import (
+    ConfigLifecyclePort,
+    ConfigPathsPort,
+    ConfigSectionsPort,
+    ConfigValuePort,
+    ProviderConfigPort,
+    ProviderSelectionPort,
+)
 from orb.domain.base.ports.configuration_port import ConfigurationPort
 from orb.interface.system_command_handlers import SystemHandlers
 from tests.utilities.cli_handlers import handler_method
@@ -66,6 +73,11 @@ def _args(
     container.get.side_effect = lambda key: {
         ProviderSelectionPort: port,
         ConfigurationPort: config_port,
+        ProviderConfigPort: config_port,
+        ConfigSectionsPort: config_port,
+        ConfigPathsPort: config_port,
+        ConfigValuePort: config_port,
+        ConfigLifecyclePort: config_port,
     }.get(key, MagicMock())
     return args, port, container
 

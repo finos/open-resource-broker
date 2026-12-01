@@ -7,6 +7,13 @@ import pytest
 from orb.application.services.orchestration.dtos import ListMachinesOutput
 from orb.application.services.orchestration.list_machines import ListMachinesOrchestrator
 from orb.bootstrap.port_registrations import _build_format_selector
+from orb.domain.base.ports import (
+    ConfigLifecyclePort,
+    ConfigPathsPort,
+    ConfigSectionsPort,
+    ConfigValuePort,
+    ProviderConfigPort,
+)
 from orb.domain.base.ports.configuration_port import ConfigurationPort
 from orb.infrastructure.scheduler.factory import SchedulerStrategyFactory
 from orb.infrastructure.scheduler.registry import get_scheduler_registry
@@ -36,6 +43,11 @@ def client():
         ListMachinesOrchestrator: orchestrator,
         ResponseFormattingService: ResponseFormattingService(configured),
         ConfigurationPort: config,
+        ProviderConfigPort: config,
+        ConfigSectionsPort: config,
+        ConfigPathsPort: config,
+        ConfigValuePort: config,
+        ConfigLifecyclePort: config,
         SchedulerStrategyFactory: factory,
     }
     container = MagicMock()

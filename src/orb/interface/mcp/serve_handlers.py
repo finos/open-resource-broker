@@ -13,7 +13,7 @@ from orb.infrastructure.logging.logger import get_logger
 
 if TYPE_CHECKING:
     from orb.bootstrap import Application
-    from orb.domain.base.ports.configuration_port import ConfigurationPort
+    from orb.domain.base.ports import ConfigValuePort
     from orb.interface.format_selection import FormatSelector
 
 
@@ -29,7 +29,7 @@ class McpServeHandlers:
         self,
         *,
         application_factory: Callable[[], Application],
-        config_provider: Callable[[], ConfigurationPort],
+        config_provider: Callable[[], ConfigValuePort],
         format_selector_provider: Callable[[], FormatSelector],
         orchestrators: Mapping[str, Callable[[], Any]],
     ) -> None:

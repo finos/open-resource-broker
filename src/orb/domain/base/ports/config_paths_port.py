@@ -30,7 +30,7 @@ class ConfigPathsPort(ABC):
     def get_config_file_path(self) -> str:
         """Get the config file path."""
 
-    def resolve_file(self, path: str) -> str:
+    def resolve_file(self, path: str, filename: str = "", explicit_path: str | None = None) -> str:
         """Resolve a file path relative to configuration."""
         return path
 

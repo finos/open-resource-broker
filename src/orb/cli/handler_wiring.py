@@ -15,6 +15,13 @@ from __future__ import annotations
 
 from typing import Any, Callable, TypeVar
 
+from orb.domain.base.ports import (
+    ConfigLifecyclePort,
+    ConfigPathsPort,
+    ConfigValuePort,
+    ProviderConfigPort,
+)
+
 T = TypeVar("T")
 
 
@@ -245,7 +252,6 @@ def _register_health_handler(container: Any) -> None:
     """Register the health check handler; every collaborator is resolved at its check."""
     from orb.application.ports.scheduler_port import SchedulerPort
     from orb.application.services.provider_registry_service import ProviderRegistryService
-    from orb.domain.base.ports.configuration_port import ConfigurationPort
     from orb.domain.base.ports.console_port import ConsolePort
     from orb.domain.base.ports.health_check_port import HealthCheckPort
     from orb.domain.template.repository import TemplateRepository
@@ -256,7 +262,8 @@ def _register_health_handler(container: Any) -> None:
         HealthHandlers,
         lambda c: HealthHandlers(
             scheduler_provider=lambda: c.get(SchedulerPort),
-            config_provider=lambda: c.get(ConfigurationPort),
+            config_provider=lambda: c.get(ConfigPathsPort),
+            provider_config_provider=lambda: c.get(ProviderConfigPort),
             health_check_provider=lambda: c.get(HealthCheckPort),
             template_repository_provider=lambda: c.get(TemplateRepository),
             registry_provider=lambda: c.get(ProviderRegistryService),
@@ -306,7 +313,6 @@ def register_system_handlers(container: Any) -> None:
     from orb.application.services.orchestration.list_providers import ListProvidersOrchestrator
     from orb.application.services.provider_registry_service import ProviderRegistryService
     from orb.domain.base.ports import ProviderSelectionPort
-    from orb.domain.base.ports.configuration_port import ConfigurationPort
     from orb.interface.health_command_handler import HealthHandlers
     from orb.interface.provider_config_handler import ProviderConfigHandler
     from orb.interface.response_formatting_service import ResponseFormattingService
@@ -324,7 +330,7 @@ def register_system_handlers(container: Any) -> None:
             provider_metrics_orchestrator=c.get(GetProviderMetricsOrchestrator),
             query_bus=c.get(QueryBusPort),
             formatter=c.get(ResponseFormattingService),
-            config_port=c.get(ConfigurationPort),
+            config_port=c.get(ProviderConfigPort),
             selection_port=c.get(ProviderSelectionPort),
             registry_provider=lambda: c.get(ProviderRegistryService),
             health_handler=c.get(HealthHandlers),
@@ -380,7 +386,6 @@ def register_server_handlers(container: Any) -> None:
         ProvisioningOrchestrationService,
     )
     from orb.config.managers.configuration_manager import ConfigurationManager
-    from orb.domain.base.ports.configuration_port import ConfigurationPort
     from orb.interface.format_selection import FormatSelector
     from orb.interface.server_command_handlers import ServerHandlers
 
@@ -392,7 +397,7 @@ def register_server_handlers(container: Any) -> None:
 
         return ServerHandlers(
             config_manager_provider=lambda: c.get(ConfigurationManager),
-            config_provider=lambda: c.get(ConfigurationPort),
+            config_provider=lambda: c.get(ConfigLifecyclePort),
             format_selector_provider=lambda: c.get(FormatSelector),
             recovery_provider=lambda: c.get(ProvisioningOrchestrationService),
             release_provider=lambda: c.get_optional(DeadlineReleaseService),
@@ -418,7 +423,6 @@ def orchestrators_for(container: Any) -> dict[str, Callable[[], Any]]:
 
 def register_mcp_handlers(container: Any) -> None:
     """Register the ``orb mcp serve`` handler class; every collaborator is resolved at its call."""
-    from orb.domain.base.ports.configuration_port import ConfigurationPort
     from orb.interface.format_selection import FormatSelector
     from orb.interface.mcp.serve_handlers import McpServeHandlers
 
@@ -430,7 +434,7 @@ def register_mcp_handlers(container: Any) -> None:
 
         return McpServeHandlers(
             application_factory=application_factory,
-            config_provider=lambda: c.get(ConfigurationPort),
+            config_provider=lambda: c.get(ConfigValuePort),
             format_selector_provider=lambda: c.get(FormatSelector),
             orchestrators=orchestrators_for(c),
         )

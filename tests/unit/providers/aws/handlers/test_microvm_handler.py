@@ -31,6 +31,7 @@ def handler(mock_aws_client, mock_logger):
         aws_ops=MagicMock(),
         launch_template_manager=MagicMock(),
         config_port=MagicMock(),
+        config_sections_port=MagicMock(),
     )
 
 

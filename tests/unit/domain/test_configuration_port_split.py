@@ -1,7 +1,9 @@
 """ConfigurationPort is a deprecated composite of five narrow ports."""
 
+import ast
 import inspect
 import warnings
+from pathlib import Path
 
 import pytest
 
@@ -240,3 +242,109 @@ def test_in_tree_subclass_is_silent() -> None:
         exec("class _Inside(ConfigurationPort):\n    pass\n", namespace)  # noqa: S102
         # the real in-tree adapter is defined at import time under an orb.* module
         assert ConfigurationAdapter.__module__.startswith("orb.")
+
+
+def _module_trees() -> dict[str, "ast.Module"]:
+    src = Path(__file__).resolve().parents[3] / "src" / "orb"
+    trees = {}
+    for path in src.rglob("*.py"):
+        trees[path.relative_to(src).as_posix()] = ast.parse(path.read_text(encoding="utf-8"))
+    return trees
+
+
+@pytest.mark.unit
+def test_no_module_outside_the_wiring_depends_on_the_composite() -> None:
+    from tests.unit.architecture.test_violation_ratchet import (
+        _CONFIGURATION_PORT_EXEMPT,
+        _references_configuration_port,
+    )
+
+    offenders = [
+        name
+        for name, tree in _module_trees().items()
+        if name not in _CONFIGURATION_PORT_EXEMPT and _references_configuration_port(tree)
+    ]
+    assert offenders == []
+
+
+@pytest.mark.unit
+def test_every_narrow_port_a_module_names_resolves_to_the_one_adapter() -> None:
+    """Ports are collected from the source, so a port a module needs cannot be missed."""
+    from unittest.mock import MagicMock
+
+    from orb.bootstrap.port_registrations import register_port_adapters
+    from orb.infrastructure.di.container import DIContainer
+
+    narrow_names = {port.__name__ for port in NARROW_PORTS}
+    named = {
+        node.id
+        for name, tree in _module_trees().items()
+        if not name.startswith("domain/base/ports/")
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Name) and node.id in narrow_names
+    }
+    assert named == narrow_names
+
+    container = DIContainer()
+    register_port_adapters(container)
+    adapter = MagicMock(spec=ConfigurationPort)
+    container.register_singleton(ConfigurationPort, lambda c: adapter)
+    for port in NARROW_PORTS:
+        if port.__name__ in named:
+            assert container.get(port) is adapter
+
+
+class _Sections(ConfigSectionsPort):
+    """A configuration source that offers only the sections slice."""
+
+    def __init__(self) -> None:
+        self.requested = 0
+
+    def get_request_config(self) -> dict:
+        self.requested += 1
+        return {"reconcile_enabled": True, "reconcile_interval_seconds": 5}
+
+    def get_naming_config(self) -> dict:
+        return {"patterns": {}}
+
+    def get_template_config(self) -> dict:
+        return {}
+
+    def get_storage_config(self) -> dict:
+        return {}
+
+    def get_package_info(self) -> dict:
+        return {"name": "narrow"}
+
+    def get_events_config(self) -> dict:
+        return {}
+
+    def get_logging_config(self) -> dict:
+        return {}
+
+    def get_metrics_config(self) -> dict:
+        return {}
+
+    def get_native_spec_config(self) -> dict:
+        return {}
+
+    def get_resource_prefix(self, resource_type: str) -> str:
+        return f"{resource_type}-"
+
+    def get_scheduler_strategy(self) -> str:
+        return "default"
+
+    def get_storage_strategy(self) -> str:
+        return "json"
+
+
+@pytest.mark.unit
+def test_sections_only_consumers_run_on_the_sections_port() -> None:
+    from orb.application.services.request_reconciler import RequestSyncSettings
+    from orb.domain.base.configuration_service import DomainConfigurationService
+
+    sections = _Sections()
+
+    assert RequestSyncSettings.from_config(sections).enabled is True
+    assert sections.requested == 1
+    assert isinstance(DomainConfigurationService(sections).get_request_id_pattern(), str)

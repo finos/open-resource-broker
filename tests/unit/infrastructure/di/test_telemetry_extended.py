@@ -47,11 +47,15 @@ def _make_container_with_otel(otel_config: OtelConfig) -> DIContainer:
     mock_app_config = MagicMock()
     mock_app_config.observability = otel_config
 
+    from orb.domain.base.ports import (
+        ConfigValuePort,
+    )
     from orb.domain.base.ports.configuration_port import ConfigurationPort
 
     mock_config_port = MagicMock(spec=ConfigurationPort)
     mock_config_port.get_typed.return_value = mock_app_config
     container.register_instance(ConfigurationPort, mock_config_port)
+    container.register_instance(ConfigValuePort, mock_config_port)
 
     return container
 

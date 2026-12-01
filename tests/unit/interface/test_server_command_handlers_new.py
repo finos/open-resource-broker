@@ -134,11 +134,11 @@ class TestResolveConfigs:
 
         def get_side_effect(t):
             from orb.config.managers.configuration_manager import ConfigurationManager
-            from orb.domain.base.ports.configuration_port import ConfigurationPort
+            from orb.domain.base.ports import ConfigLifecyclePort
 
             if t is ConfigurationManager:
                 return mock_cm
-            if t is ConfigurationPort:
+            if t is ConfigLifecyclePort:
                 return mock_port_manager
             return MagicMock()
 

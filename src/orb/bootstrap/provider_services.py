@@ -1,5 +1,6 @@
 """Provider service registrations for dependency injection."""
 
+from orb.domain.base.ports import ProviderConfigPort
 from orb.infrastructure.di.container import DIContainer
 from orb.infrastructure.logging.logger import get_logger
 
@@ -27,11 +28,10 @@ def _register_application_services(container: DIContainer) -> None:
     from orb.providers.registry import get_provider_registry
 
     def _create_provider_registry(c):
-        from orb.domain.base.ports.configuration_port import ConfigurationPort
         from orb.infrastructure.services.provider_selection_service import ProviderSelectionService
 
         registry = get_provider_registry()
-        config_port = c.get(ConfigurationPort)
+        config_port = c.get(ProviderConfigPort)
         registry._config_port = config_port
         # Wire the selection service so the registry delegates to it rather than
         # constructing a bare instance lazily (ensures the same config_port is used).
@@ -55,11 +55,10 @@ def _register_application_services(container: DIContainer) -> None:
         from orb.application.services.provider_registry_service import ProviderRegistryService
         from orb.domain.base import UnitOfWorkFactory
         from orb.domain.base.clock import Clock
-        from orb.domain.base.ports.configuration_port import ConfigurationPort
 
         command_bus = c.get(CommandBus)
         uow_factory = c.get(UnitOfWorkFactory)
-        config_port = c.get(ConfigurationPort)
+        config_port = c.get(ProviderConfigPort)
         logger = c.get(LoggingPort)
         provider_registry_service = c.get(ProviderRegistryService)
         return MachineSyncService(

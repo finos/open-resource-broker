@@ -205,7 +205,8 @@ LAZY_SERVICES = [
         "HealthHandlers",
         {
             "SchedulerPort",
-            "ConfigurationPort",
+            "ConfigPathsPort",
+            "ProviderConfigPort",
             "HealthCheckPort",
             "TemplateRepository",
             "ProviderRegistryService",
@@ -224,7 +225,7 @@ LAZY_SERVICES = [
         "ServerHandlers",
         {
             "ConfigurationManager",
-            "ConfigurationPort",
+            "ConfigLifecyclePort",
             "FormatSelector",
             "ProvisioningOrchestrationService",
             "DeadlineReleaseService",
@@ -232,7 +233,7 @@ LAZY_SERVICES = [
     ),
     (
         "McpServeHandlers",
-        {"ConfigurationPort", "FormatSelector"}
+        {"ConfigValuePort", "FormatSelector"}
         | {
             entry.orchestrator.__name__
             for entry in OPERATION_CATALOG.values()

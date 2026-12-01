@@ -12,7 +12,7 @@ from collections.abc import Callable
 
 from orb.application.ports.scheduler_port import SchedulerPort
 from orb.domain.base.exceptions import ApplicationError
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigSectionsPort
 from orb.domain.request.exceptions import RequestValidationError
 from orb.infrastructure.scheduler.registry import get_scheduler_registry
 from orb.interface.response_formatting_service import ResponseFormattingService
@@ -29,7 +29,7 @@ class FormatSelector:
     def __init__(
         self,
         formatter_provider: Callable[[], ResponseFormattingService],
-        config_provider: Callable[[], ConfigurationPort],
+        config_provider: Callable[[], ConfigSectionsPort],
         build_strategy: Callable[[str], SchedulerPort],
         invalidate: Callable[[], None],
     ) -> None:

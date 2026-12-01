@@ -31,8 +31,7 @@ from typing import Any, Iterable, Optional
 
 from botocore.exceptions import ClientError
 
-from orb.domain.base.ports import LoggingPort
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigSectionsPort, LoggingPort, ProviderConfigPort
 from orb.domain.base.provider_fulfilment import CheckHostsStatusResult, ProviderFulfilment
 from orb.domain.request.aggregate import Request
 from orb.domain.template.template_aggregate import Template
@@ -76,8 +75,9 @@ class ASGHandler(AWSHandler, FleetGroupingMixin):
         request_adapter: Optional[RequestAdapterPort] = None,
         machine_adapter: Optional[AWSMachineAdapter] = None,
         aws_native_spec_service=None,
-        config_port: Optional[ConfigurationPort] = None,
+        config_port: Optional[ProviderConfigPort] = None,
         provider_name: Optional[str] = None,
+        config_sections_port: Optional[ConfigSectionsPort] = None,
     ) -> None:
         """
         Initialize the ASG handler with integrated dependencies.
@@ -100,8 +100,11 @@ class ASGHandler(AWSHandler, FleetGroupingMixin):
             aws_native_spec_service=aws_native_spec_service,
             config_port=config_port,
             provider_name=provider_name,
+            config_sections_port=config_sections_port,
         )
-        self._config_builder = ASGConfigBuilder(aws_native_spec_service, config_port, logger)
+        self._config_builder = ASGConfigBuilder(
+            aws_native_spec_service, config_sections_port, logger
+        )
         self._capacity_manager = ASGCapacityManager(
             aws_client=aws_client,
             aws_ops=aws_ops,
@@ -135,8 +138,8 @@ class ASGHandler(AWSHandler, FleetGroupingMixin):
         found = self._REQUEST_ID_IN_NAME.search(asg_name)
         if found:
             return found.group(0)
-        if self.config_port is not None:
-            prefix = self.config_port.get_resource_prefix("asg")
+        if self.config_sections_port is not None:
+            prefix = self.config_sections_port.get_resource_prefix("asg")
             if prefix and asg_name.startswith(prefix):
                 return asg_name[len(prefix) :]
         return asg_name
@@ -189,9 +192,11 @@ class ASGHandler(AWSHandler, FleetGroupingMixin):
         )
 
         # Generate ASG name
-        if self.config_port is None:
-            raise AWSConfigurationError("config_port must be injected before calling _create_asg")
-        asg_name = f"{self.config_port.get_resource_prefix('asg')}{request.request_id}"
+        if self.config_sections_port is None:
+            raise AWSConfigurationError(
+                "config_sections_port must be injected before calling _create_asg"
+            )
+        asg_name = f"{self.config_sections_port.get_resource_prefix('asg')}{request.request_id}"
 
         # Create ASG configuration
         asg_config = self._config_builder.build(

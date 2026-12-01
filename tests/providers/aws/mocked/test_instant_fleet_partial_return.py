@@ -98,7 +98,9 @@ def _manager(ec2: Any) -> tuple[EC2FleetReleaseManager, Any]:
     config_port = MagicMock()
     config_port.get_provider_config.return_value = None
     config_port.get_resource_prefix.return_value = ""
-    cleanup = LaunchTemplateCleanupService(aws_client, config_port, logger)
+    cleanup = LaunchTemplateCleanupService(
+        aws_client, config_port, logger, config_sections_port=config_port
+    )
     manager = EC2FleetReleaseManager(
         aws_client=aws_client,
         aws_ops=aws_ops,

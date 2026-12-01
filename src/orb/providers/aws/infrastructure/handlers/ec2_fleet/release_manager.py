@@ -7,8 +7,7 @@ terminating instances, and deleting fleets when capacity reaches zero.
 
 from typing import Any, Callable, Iterable, Optional
 
-from orb.domain.base.ports import LoggingPort
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import LoggingPort, ProviderConfigPort
 from orb.infrastructure.adapters.ports.request_adapter_port import RequestAdapterPort
 from orb.providers.aws.infrastructure.aws_client import AWSClient
 from orb.providers.aws.infrastructure.handlers.base_fleet_release import BaseFleetReleaseManager
@@ -47,7 +46,7 @@ class EC2FleetReleaseManager(BaseFleetReleaseManager):
         aws_client: AWSClient,
         aws_ops: AWSOperations,
         request_adapter: Optional[RequestAdapterPort],
-        config_port: Optional[ConfigurationPort],
+        config_port: Optional[ProviderConfigPort],
         logger: LoggingPort,
         retry_fn: Callable[..., Any],
         paginate_fn: Callable[..., Any],

@@ -13,7 +13,7 @@ from orb.domain.base import UnitOfWorkFactory
 from orb.domain.base.diagnostic import DiagnosticCategory, FulfilmentDiagnostic
 from orb.domain.base.exceptions import ConcurrencyError, EntityNotFoundError
 from orb.domain.base.ports import (
-    ConfigurationPort,
+    ConfigSectionsPort,
     ErrorHandlingPort,
     EventPublisherPort,
     LoggingPort,
@@ -29,7 +29,7 @@ from orb.domain.request.request_types import RequestStatus
 _DEFAULT_CONCURRENCY_MAX_RETRIES = 3
 
 
-def _resolve_concurrency_max_retries(config_port: ConfigurationPort) -> int:
+def _resolve_concurrency_max_retries(config_port: ConfigSectionsPort) -> int:
     """Read the optimistic-concurrency retry limit from configuration.
 
     Mirrors the provisioning orchestration service's config access
@@ -111,7 +111,7 @@ class UpdateRequestStatusHandler(BaseCommandHandler[UpdateRequestStatusCommand, 
         event_publisher: EventPublisherPort,
         error_handler: ErrorHandlingPort,
         state_machine: FulfilmentStateMachine,
-        config_port: ConfigurationPort,
+        config_port: ConfigSectionsPort,
     ) -> None:
         super().__init__(logger, event_publisher, error_handler)
         self.uow_factory = uow_factory
@@ -214,7 +214,7 @@ class CancelRequestHandler(BaseCommandHandler[CancelRequestCommand, None]):
         event_publisher: EventPublisherPort,
         error_handler: ErrorHandlingPort,
         state_machine: FulfilmentStateMachine,
-        config_port: ConfigurationPort,
+        config_port: ConfigSectionsPort,
     ) -> None:
         super().__init__(logger, event_publisher, error_handler)
         self.uow_factory = uow_factory
@@ -323,7 +323,7 @@ class CompleteRequestHandler(BaseCommandHandler[CompleteRequestCommand, None]): 
         event_publisher: EventPublisherPort,
         error_handler: ErrorHandlingPort,
         state_machine: FulfilmentStateMachine,
-        config_port: ConfigurationPort,
+        config_port: ConfigSectionsPort,
     ) -> None:
         super().__init__(logger, event_publisher, error_handler)
         self._request_repository = request_repository

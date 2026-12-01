@@ -519,7 +519,8 @@ class TestAlertContent:
         handler: Any = ASGHandler(MagicMock(), MagicMock(), MagicMock(), MagicMock())
         handler._retry_with_backoff = _direct_retry
         handler.config_port = MagicMock()
-        handler.config_port.get_resource_prefix.return_value = "orb-asg-"
+        handler.config_sections_port = MagicMock()
+        handler.config_sections_port.get_resource_prefix.return_value = "orb-asg-"
         asg = handler.aws_client.autoscaling_client
         asg.delete_auto_scaling_group.side_effect = _client_error("ResourceInUse")
         asg.describe_auto_scaling_groups.return_value = {

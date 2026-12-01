@@ -10,7 +10,7 @@ from orb.providers.aws.infrastructure.handlers.shared.base_context_mixin import 
 class TestableContextMixin(BaseContextMixin):
     """Testable implementation of BaseContextMixin."""
 
-    config_port = None
+    config_sections_port = None
 
 
 class TestBaseContextMixin:
@@ -56,7 +56,7 @@ class TestBaseContextMixin:
         """Test package name retrieval with config port."""
         mock_config_port = Mock()
         mock_config_port.get_package_info.return_value = {"name": "custom-package-name"}
-        self.mixin.config_port = mock_config_port
+        self.mixin.config_sections_port = mock_config_port
 
         result = self.mixin._get_package_name()
 
@@ -66,7 +66,7 @@ class TestBaseContextMixin:
     def test_get_package_name_fallback(self):
         """Test package name retrieval fallback."""
         # No config port
-        self.mixin.config_port = None
+        self.mixin.config_sections_port = None
 
         result = self.mixin._get_package_name()
 
@@ -76,7 +76,7 @@ class TestBaseContextMixin:
         """Test package name retrieval with exception fallback."""
         mock_config_port = Mock()
         mock_config_port.get_package_info.side_effect = Exception("Config error")
-        self.mixin.config_port = mock_config_port
+        self.mixin.config_sections_port = mock_config_port
 
         result = self.mixin._get_package_name()
 

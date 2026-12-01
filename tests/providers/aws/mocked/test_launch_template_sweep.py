@@ -48,7 +48,10 @@ def _template(
 
 def _service(aws_client) -> AWSLaunchTemplateSweepService:
     return AWSLaunchTemplateSweepService(
-        aws_client, _make_logger(), _make_cleanup_config_port(PREFIX)
+        aws_client,
+        _make_logger(),
+        _make_cleanup_config_port(PREFIX),
+        provider_config_port=_make_cleanup_config_port(PREFIX),
     )
 
 
@@ -156,7 +159,9 @@ def test_a_disabled_cleanup_configuration_deletes_nothing(ec2, aws_client):
     config_port.get_provider_config.return_value.provider_defaults = {
         "aws": ProviderDefaults(cleanup=CleanupConfig(enabled=False).model_dump())
     }
-    service = AWSLaunchTemplateSweepService(aws_client, _make_logger(), config_port)
+    service = AWSLaunchTemplateSweepService(
+        aws_client, _make_logger(), config_port, provider_config_port=config_port
+    )
 
     report = service.sweep(dry_run=False, min_age=timedelta(0))
 
@@ -300,7 +305,9 @@ def test_a_name_must_match_the_request_and_template_tags_exactly(ec2, aws_client
 
 def test_without_a_config_port_nothing_is_deleted(ec2, aws_client):
     orphan = _template(ec2, "tpl", "req-1")
-    service = AWSLaunchTemplateSweepService(aws_client, _make_logger(), None)
+    service = AWSLaunchTemplateSweepService(
+        aws_client, _make_logger(), None, provider_config_port=None
+    )
 
     report = service.sweep(dry_run=False, min_age=timedelta(0))
 
@@ -326,7 +333,10 @@ def test_an_empty_resource_prefix_still_matches_the_exact_generated_name(ec2, aw
     )["LaunchTemplate"]["LaunchTemplateId"]
     customer = _template(ec2, "my-user-template", "req-2", orb_named=False)
     service = AWSLaunchTemplateSweepService(
-        aws_client, _make_logger(), _make_cleanup_config_port("")
+        aws_client,
+        _make_logger(),
+        _make_cleanup_config_port(""),
+        provider_config_port=_make_cleanup_config_port(""),
     )
 
     report = service.sweep(dry_run=False, min_age=timedelta(0))
@@ -343,7 +353,9 @@ async def test_the_refusal_reason_is_in_the_result(ec2, aws_client):
     from orb.domain.base.operations import Operation, OperationType
 
     orphan = _template(ec2, "tpl", "req-1")
-    service = AWSLaunchTemplateSweepService(aws_client, _make_logger(), None)
+    service = AWSLaunchTemplateSweepService(
+        aws_client, _make_logger(), None, provider_config_port=None
+    )
 
     result = await service.cleanup_orphaned_templates(
         Operation(OperationType.CLEANUP_ORPHANED_RESOURCES, {"dry_run": False})
@@ -443,7 +455,9 @@ async def test_disabled_cleanup_is_not_reported_as_success(ec2, aws_client):
     config_port.get_provider_config.return_value.provider_defaults = {
         "aws": ProviderDefaults(cleanup=CleanupConfig(enabled=False).model_dump())
     }
-    service = AWSLaunchTemplateSweepService(aws_client, _make_logger(), config_port)
+    service = AWSLaunchTemplateSweepService(
+        aws_client, _make_logger(), config_port, provider_config_port=config_port
+    )
 
     result = await service.cleanup_orphaned_templates(
         Operation(OperationType.CLEANUP_ORPHANED_RESOURCES, {"dry_run": False})

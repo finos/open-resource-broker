@@ -23,7 +23,7 @@ import re
 from collections.abc import Iterable
 from typing import Any, Optional
 
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigValuePort
 from orb.domain.base.ports.logging_port import LoggingPort
 from orb.domain.base.ports.template_adapter_port import TemplateAdapterPort
 from orb.domain.template.template_aggregate import Template
@@ -279,7 +279,7 @@ class K8sTemplateAdapter(TemplateAdapterPort):
 def create_k8s_template_adapter(
     kubernetes_client: K8sClient,
     logger: LoggingPort,
-    config: ConfigurationPort,
+    config: ConfigValuePort,
 ) -> K8sTemplateAdapter:
     """Construct a :class:`K8sTemplateAdapter` with its template-config manager.
 

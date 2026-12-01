@@ -71,7 +71,7 @@ def build_resource_tags(
     the standard ORB system tags into a single merged list.
 
     Args:
-        config_port:        ConfigurationPort used to resolve the resource prefix.
+        config_port:        Sections port used to resolve the resource prefix.
         request_id:         The ORB request UUID (string).
         template_id:        The ORB template UUID (string).
         resource_prefix_key: Key passed to ``config_port.get_resource_prefix``

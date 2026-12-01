@@ -18,7 +18,7 @@ from orb.application.ports.template_dto_port import TemplateDTOPort
 from orb.application.services.orchestration.dtos import Paginated
 from orb.domain.base.exceptions import EntityNotFoundError
 from orb.domain.base.ports import (
-    ConfigurationPort,
+    ConfigValuePort,
     ErrorHandlingPort,
     LoggingPort,
     TemplateConfigurationPort,
@@ -360,7 +360,7 @@ class GetConfigurationHandler(BaseQueryHandler[GetConfigurationQuery, dict[str, 
     def __init__(
         self,
         logger: LoggingPort,
-        config_manager: ConfigurationPort,
+        config_manager: ConfigValuePort,
         error_handler: ErrorHandlingPort,
     ) -> None:
         """Initialize get configuration handler."""

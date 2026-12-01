@@ -3,7 +3,8 @@
 from orb.application.ports.scheduler_port import SchedulerPort
 from orb.config.managers.configuration_manager import ConfigurationManager
 from orb.domain.base.ports import (
-    ConfigurationPort,
+    ConfigSectionsPort,
+    ConfigValuePort,
     EventPublisherPort,
     LoggingPort,
     ProviderDiscoveryPort,
@@ -176,7 +177,7 @@ def register_core_services(container: DIContainer) -> None:
         from orb.domain.base.ports.spec_rendering_port import SpecRenderingPort
 
         return NativeSpecService(
-            config_port=c.get(ConfigurationPort),
+            config_port=c.get(ConfigSectionsPort),
             spec_renderer=c.get(SpecRenderingPort),
             logger=c.get(LoggingPort),
         )
@@ -195,7 +196,7 @@ def _create_scheduler_strategy(container: "DIContainer") -> SchedulerPort:
     from orb.infrastructure.scheduler.factory import SchedulerStrategyFactory
 
     factory = container.get(SchedulerStrategyFactory)
-    config = container.get(ConfigurationPort)
+    config = container.get(ConfigSectionsPort)
     scheduler_type = config.get_scheduler_strategy()
     return factory.create_strategy(scheduler_type, container)
 
@@ -205,9 +206,8 @@ def _create_storage_strategy(container: "DIContainer") -> StoragePort:
     from orb.infrastructure.storage.factory import StorageStrategyFactory
 
     factory = container.get(StorageStrategyFactory)
-    config = container.get(ConfigurationPort)
-    storage_type = config.get_storage_strategy()
-    return factory.create_strategy(storage_type, config)
+    storage_type = container.get(ConfigSectionsPort).get_storage_strategy()
+    return factory.create_strategy(storage_type, container.get(ConfigValuePort))
 
 
 def _create_provider_strategy(container: "DIContainer") -> ProviderDiscoveryPort:

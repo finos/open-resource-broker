@@ -11,6 +11,13 @@ import pytest
 
 from orb.bootstrap import Application
 from orb.config.manager import ConfigurationManager
+from orb.domain.base.ports import (
+    ConfigLifecyclePort,
+    ConfigPathsPort,
+    ConfigSectionsPort,
+    ConfigValuePort,
+    ProviderConfigPort,
+)
 from orb.infrastructure.di.buses import CommandBus, QueryBus
 
 
@@ -34,7 +41,14 @@ def _make_mock_container(mock_config_manager=None):
     mock_container.is_lazy_loading_enabled.return_value = False
 
     def _container_get(service_type):
-        if service_type is ConfigurationPort:
+        if service_type in (
+            ConfigurationPort,
+            ConfigValuePort,
+            ProviderConfigPort,
+            ConfigSectionsPort,
+            ConfigPathsPort,
+            ConfigLifecyclePort,
+        ):
             return mock_config_manager
         if service_type is QueryBus:
             return mock_query_bus

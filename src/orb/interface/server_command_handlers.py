@@ -26,7 +26,7 @@ if TYPE_CHECKING:
         ProvisioningOrchestrationService,
     )
     from orb.config.managers.configuration_manager import ConfigurationManager
-    from orb.domain.base.ports.configuration_port import ConfigurationPort
+    from orb.domain.base.ports import ConfigLifecyclePort
     from orb.interface.format_selection import FormatSelector
 
 
@@ -86,7 +86,7 @@ class ServerHandlers:
         self,
         *,
         config_manager_provider: Callable[[], ConfigurationManager],
-        config_provider: Callable[[], ConfigurationPort],
+        config_provider: Callable[[], ConfigLifecyclePort],
         format_selector_provider: Callable[[], FormatSelector],
         recovery_provider: Callable[[], ProvisioningOrchestrationService],
         release_provider: Callable[[], DeadlineReleaseService | None],
@@ -108,7 +108,7 @@ class ServerHandlers:
         # Resolve the concrete ConfigurationManager for typed config loads — its
         # get_typed_with_defaults(config_type) takes a single positional argument
         # (the type to hydrate), which is the correct call signature.
-        # ConfigurationPort.get_typed_with_defaults has a different signature
+        # ConfigLifecyclePort.get_typed_with_defaults has a different signature
         # (key, expected_type, default) and must NOT be used for typed schema loads.
         cm = self._config_manager_provider()
 
@@ -144,9 +144,9 @@ class ServerHandlers:
             server_config.log_level = log_level
         if scheduler:
             # override_scheduler_strategy lives on both ConfigurationManager and
-            # ConfigurationPort; use the port so the override propagates through the
+            # ConfigLifecyclePort; use the port so the override propagates through the
             # same object the rest of the application resolves when it asks for
-            # ConfigurationPort. The selector is resolved after the override.
+            # ConfigLifecyclePort. The selector is resolved after the override.
             self._config_provider().override_scheduler_strategy(scheduler)
             self._format_selector_provider().invalidate()
 

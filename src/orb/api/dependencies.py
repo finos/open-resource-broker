@@ -38,7 +38,7 @@ from orb.application.services.orchestration.update_template import UpdateTemplat
 from orb.application.services.orchestration.validate_template import ValidateTemplateOrchestrator
 from orb.application.services.template_generation_service import TemplateGenerationService
 from orb.config.schemas.server_schema import ServerConfig
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigValuePort
 from orb.domain.request.exceptions import RequestValidationError
 from orb.infrastructure.di.buses import CommandBus, QueryBus
 from orb.infrastructure.di.container import get_container
@@ -78,9 +78,9 @@ def get_scheduler_strategy() -> SchedulerPort:
     return get_di_container().get(SchedulerPort)
 
 
-def get_config_manager() -> ConfigurationPort:
-    """Get ConfigurationPort from DI container."""
-    return get_di_container().get(ConfigurationPort)
+def get_config_manager() -> ConfigValuePort:
+    """Get ConfigValuePort from DI container."""
+    return get_di_container().get(ConfigValuePort)
 
 
 def get_server_config() -> ServerConfig:
@@ -424,9 +424,9 @@ def check_destructive_admin_allowed(request: Request) -> None:
 
     # Guards 1 & 2: config flag + environment.
     try:
-        from orb.domain.base.ports.configuration_port import ConfigurationPort
+        from orb.domain.base.ports import ConfigValuePort
 
-        config_port = container.get(ConfigurationPort)
+        config_port = container.get(ConfigValuePort)
         allow_destructive: bool = bool(
             config_port.get_configuration_value("allow_destructive_admin", False)
         )

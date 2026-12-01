@@ -17,6 +17,13 @@ from orb.application.services.provisioning_orchestration_service import (
 from orb.bootstrap.port_registrations import _build_format_selector
 from orb.cli import handler_wiring
 from orb.config.managers.configuration_manager import ConfigurationManager
+from orb.domain.base.ports import (
+    ConfigLifecyclePort,
+    ConfigPathsPort,
+    ConfigSectionsPort,
+    ConfigValuePort,
+    ProviderConfigPort,
+)
 from orb.domain.base.ports.configuration_port import ConfigurationPort
 from orb.infrastructure.scheduler.factory import SchedulerStrategyFactory
 from orb.interface.format_selection import FormatSelector
@@ -41,6 +48,11 @@ class _Container:
         self.services: dict[Any, Any] = {
             ConfigurationManager: self.cm,
             ConfigurationPort: self.config,
+            ProviderConfigPort: self.config,
+            ConfigSectionsPort: self.config,
+            ConfigPathsPort: self.config,
+            ConfigValuePort: self.config,
+            ConfigLifecyclePort: self.config,
             SchedulerStrategyFactory: self.factory,
             ProvisioningOrchestrationService: MagicMock(),
             DeadlineReleaseService: None,
@@ -127,7 +139,7 @@ def test_scheduler_override_orders_manager_override_then_selector_invalidate() -
 
     assert container.log == [
         "ConfigurationManager",
-        "ConfigurationPort",
+        "ConfigLifecyclePort",
         "override:hostfactory",
         "FormatSelector",
         "SchedulerStrategyFactory",

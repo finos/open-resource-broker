@@ -50,6 +50,7 @@ def _make_service(
         aws_client=mock_ec2_client,
         config_port=config_port,
         logger=mock_logger,
+        config_sections_port=config_port,
     )
     return svc, mock_ec2, mock_logger
 
@@ -398,6 +399,7 @@ class TestDeleteOrbLaunchTemplate:
             aws_client=mock_ec2_client,
             config_port=mock_config_port,
             logger=mock_logger,
+            config_sections_port=mock_config_port,
         )
 
         # Must not raise

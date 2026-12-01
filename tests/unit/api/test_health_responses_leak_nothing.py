@@ -20,6 +20,13 @@ from orb.api.dependencies import get_health_check_port
 from orb.api.server import create_fastapi_app
 from orb.application.ports.scheduler_port import SchedulerPort
 from orb.config.schemas.server_schema import AuthConfig, ServerConfig
+from orb.domain.base.ports import (
+    ConfigLifecyclePort,
+    ConfigPathsPort,
+    ConfigSectionsPort,
+    ConfigValuePort,
+    ProviderConfigPort,
+)
 from orb.domain.base.ports.configuration_port import ConfigurationPort
 from orb.domain.base.ports.console_port import ConsolePort
 from orb.domain.base.ports.health_check_port import HealthCheckPort
@@ -160,6 +167,11 @@ def test_cli_health_command_leaks_nothing(
     services: dict[Any, Any] = {
         SchedulerPort: scheduler,
         ConfigurationPort: config,
+        ProviderConfigPort: config,
+        ConfigSectionsPort: config,
+        ConfigPathsPort: config,
+        ConfigValuePort: config,
+        ConfigLifecyclePort: config,
         HealthCheckPort: health,
         ConsolePort: console,
     }

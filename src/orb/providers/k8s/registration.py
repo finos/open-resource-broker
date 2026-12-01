@@ -114,7 +114,7 @@ def create_k8s_strategy(
 
     Accepts a :class:`K8sProviderConfig`, a ``ProviderInstanceConfig``,
     or a raw config dict.  The DI container is consulted opportunistically
-    for ``ConfigurationPort`` and ``ConsolePort`` — failures are logged at
+    for ``ProviderConfigPort`` and ``ConsolePort`` — failures are logged at
     debug level and the strategy is constructed without them.
 
     Args:
@@ -184,11 +184,13 @@ def create_k8s_strategy(
         logger = LoggingAdapter()
 
         config_port = None
+        config_sections_port = None
         try:
-            from orb.domain.base.ports.configuration_port import ConfigurationPort
+            from orb.domain.base.ports import ConfigSectionsPort, ProviderConfigPort
             from orb.infrastructure.di.container import get_container
 
-            config_port = get_container().get(ConfigurationPort)
+            config_port = get_container().get(ProviderConfigPort)
+            config_sections_port = get_container().get(ConfigSectionsPort)
         except Exception as exc:
             logger.debug("Could not get config port from DI container: %s", exc)
 
@@ -226,6 +228,7 @@ def create_k8s_strategy(
             config_port=config_port,
             console=console_port,
             native_spec_service=native_spec_service,
+            config_sections_port=config_sections_port,
         )
 
         if not strategy.initialize():
@@ -749,7 +752,7 @@ def register_k8s_services_with_di(container) -> None:
     logger.debug("Kubernetes Template Adapter registered with DI container")
 
     with suppress(ImportError):
-        from orb.domain.base.ports.configuration_port import ConfigurationPort
+        from orb.domain.base.ports import ConfigSectionsPort
         from orb.providers.k8s.infrastructure.services.k8s_native_spec_service import (
             K8sNativeSpecService,
         )
@@ -762,7 +765,7 @@ def register_k8s_services_with_di(container) -> None:
 
             return K8sNativeSpecService(
                 native_spec_service=_container.get(NativeSpecPort),
-                config_port=_container.get(ConfigurationPort),
+                config_port=_container.get(ConfigSectionsPort),
             )
 
         container.register_singleton(K8sNativeSpecService, _create_k8s_native_spec_service)

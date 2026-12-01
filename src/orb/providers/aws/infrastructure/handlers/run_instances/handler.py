@@ -34,8 +34,12 @@ from typing import Any, Optional
 
 from botocore.exceptions import ClientError
 
-from orb.domain.base.ports import ErrorHandlingPort, LoggingPort
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import (
+    ConfigSectionsPort,
+    ErrorHandlingPort,
+    LoggingPort,
+    ProviderConfigPort,
+)
 from orb.domain.base.provider_fulfilment import CheckHostsStatusResult, ProviderFulfilment
 from orb.domain.request.aggregate import Request
 from orb.domain.template.template_aggregate import Template
@@ -91,8 +95,9 @@ class RunInstancesHandler(AWSHandler, BaseContextMixin):
         machine_adapter: Optional[AWSMachineAdapter] = None,
         error_handler: ErrorHandlingPort = None,  # type: ignore[assignment]  # default None does not match the annotation ErrorHandlingPort
         aws_native_spec_service=None,
-        config_port: Optional[ConfigurationPort] = None,
+        config_port: Optional[ProviderConfigPort] = None,
         provider_name: Optional[str] = None,
+        config_sections_port: Optional[ConfigSectionsPort] = None,
     ) -> None:
         """
         Initialize RunInstances handler with integrated dependencies.
@@ -117,6 +122,7 @@ class RunInstancesHandler(AWSHandler, BaseContextMixin):
             aws_native_spec_service=aws_native_spec_service,
             config_port=config_port,
             provider_name=provider_name,
+            config_sections_port=config_sections_port,
         )
 
     @handle_infrastructure_exceptions(context="run_instances_creation")
@@ -353,13 +359,13 @@ class RunInstancesHandler(AWSHandler, BaseContextMixin):
     ) -> dict[str, Any]:
         """Prepare RunInstances-specific context."""
 
-        if self.config_port is None:
+        if self.config_sections_port is None:
             raise AWSConfigurationError(
-                "config_port must be injected before calling _prepare_runinstances_specific_context"
+                "config_sections_port must be injected before calling _prepare_runinstances_specific_context"
             )
         return {
             # RunInstances-specific values
-            "instance_name": f"{self.config_port.get_resource_prefix('instance')}{request.request_id}",
+            "instance_name": f"{self.config_sections_port.get_resource_prefix('instance')}{request.request_id}",
             # Pricing configuration
             "default_capacity_type": self._get_default_capacity_type(template.price_type),
             # A spot launch also creates a spot-instances-request that carries the tags.
@@ -485,15 +491,15 @@ class RunInstancesHandler(AWSHandler, BaseContextMixin):
                 }
 
         # Add additional tags for instances (beyond launch template)
-        if self.config_port is None:
+        if self.config_sections_port is None:
             raise AWSConfigurationError(
-                "config_port must be injected before calling _build_run_instances_params"
+                "config_sections_port must be injected before calling _build_run_instances_params"
             )
         instance_tags = merge_tags(
             [
                 {
                     "Key": "Name",
-                    "Value": f"{self.config_port.get_resource_prefix('instance')}{request.request_id}",
+                    "Value": f"{self.config_sections_port.get_resource_prefix('instance')}{request.request_id}",
                 },
                 *(
                     [{"Key": k, "Value": v} for k, v in aws_template.tags.items()]
