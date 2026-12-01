@@ -440,15 +440,21 @@ jobs:
             rm -f benchmark-base.json
           fi
           status=0
-          python dev-tools/ci/compare_benchmarks.py benchmark-base.json benchmark-head.json --offenders-out offenders.txt || status=$?
+          python dev-tools/ci/compare_benchmarks.py benchmark-base.json benchmark-head.json --offenders-out offenders.txt --k-out slow-k.txt || status=$?
           if [ "$status" -eq 0 ]; then
             exit 0
           fi
           if [ "$status" -ne 1 ]; then
             exit "$status"
           fi
+          # A regression without a selection would rerun the whole suite; fail instead.
+          if [ ! -s slow-k.txt ]; then
+            echo "::error::regression reported but no slow tests were written"
+            exit 1
+          fi
+          # The expression holds only test function names and " or ", so it needs no escaping.
           echo "rerun=true" >> "$GITHUB_OUTPUT"
-          echo "k=$(paste -sd, offenders.txt | sed 's/,/ or /g')" >> "$GITHUB_OUTPUT"
+          echo "k=$(cat slow-k.txt)" >> "$GITHUB_OUTPUT"
 
       # Confirm a slowdown by re-running only the tests that exceeded the ratio.
       - name: Re-run slow tests on the pull request

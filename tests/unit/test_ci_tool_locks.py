@@ -483,6 +483,15 @@ def test_benchmark_job_gates_pull_requests() -> None:
     assert base_run["continue-on-error"] is True
 
 
+def test_benchmark_rerun_selection_is_written_by_the_comparison() -> None:
+    data = yaml.safe_load((GITHUB / "workflows" / "ci-tests.yml").read_text())
+    compare = next(s for s in data["jobs"]["benchmarks"]["steps"] if s.get("id") == "compare")
+    script = compare["run"]
+    assert "--k-out slow-k.txt" in script
+    assert "paste" not in script and "sed " not in script
+    assert "[ ! -s slow-k.txt ]" in script
+
+
 def _gate_step() -> dict:
     data = yaml.safe_load((GITHUB / "workflows" / "ci-tests.yml").read_text())
     return next(s for s in data["jobs"]["ci-passed"]["steps"] if "run" in s)

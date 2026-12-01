@@ -29,13 +29,20 @@ Behaviour to know about:
 - The base-commit rerun replaces a stored baseline. Both runs use the same
   machine and load, so the baseline cannot go stale and there is no update step.
 - Nothing to update; to change the threshold, change `DEFAULT_RATIO` in
-  `dev-tools/ci/compare_benchmarks.py`.
+  `dev-tools/ci/compare_benchmarks.py`. The threshold is 1.5 times the base
+  median.
+- Tests whose base median is under 50 microseconds are not compared: on a
+  shared runner their ratio is noise. To change that floor, change
+  `DEFAULT_FLOOR` in the same file.
 - A test slower than the ratio is re-run on both commits (only those tests)
   before the job fails. A pull request with a real slowdown therefore costs the
   two full runs plus two short reruns of the slow tests.
 - If the base commit cannot run the benchmarks (for example they use an API the
-  base does not have), the comparison is neutral: the job logs a `::warning::`,
+  base does not have), or its report is empty or unreadable, the comparison is
+  neutral: the job logs a `::warning::`,
   writes the reason to the step summary and passes.
+- A head report that is missing, empty or unreadable fails the job; it is not
+  treated as a slowdown.
 - The job has a 30 minute timeout. A timeout counts as a failure and blocks the
   gate.
 - On push and merge queue runs the job is skipped, which the gate allows.
