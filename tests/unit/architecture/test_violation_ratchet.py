@@ -505,7 +505,9 @@ def _count_configuration_port_consumers() -> int:
             continue
         if any(
             (isinstance(n, ast.Name) and n.id == "ConfigurationPort")
+            or (isinstance(n, ast.Attribute) and n.attr == "ConfigurationPort")
             or (isinstance(n, ast.alias) and n.name.split(".")[-1] == "ConfigurationPort")
+            or (isinstance(n, ast.Constant) and n.value == "ConfigurationPort")
             for n in ast.walk(tree)
         ):
             count += 1

@@ -87,9 +87,105 @@ def test_adapter_satisfies_each_narrow_port(port: type) -> None:
     assert issubclass(ConfigurationAdapter, port)
 
 
+class _OnlyProviderConfig(ProviderConfigPort):
+    """Implements nothing beyond ProviderConfigPort's two abstract reads."""
+
+    def __init__(self, provider_config: object = None) -> None:
+        self.provider_config = provider_config
+        self.instance_lookups: list[str] = []
+
+    def get_provider_config(self) -> object:
+        return self.provider_config
+
+    def get_provider_instance_config(self, provider_name: str) -> object:
+        self.instance_lookups.append(provider_name)
+        return None
+
+
 @pytest.mark.unit
 def test_active_providers_default_on_provider_port() -> None:
-    assert ProviderConfigPort.get_active_providers.__qualname__.startswith("ProviderConfigPort")
+    assert "get_active_providers" not in ProviderConfigPort.__abstractmethods__
+    assert _OnlyProviderConfig().get_active_providers() == []
+
+
+@pytest.mark.unit
+def test_stub_has_no_composite_only_surface() -> None:
+    stub = _OnlyProviderConfig()
+    assert not isinstance(stub, ConfigurationPort)
+    assert not hasattr(stub, "get_configuration_value")
+
+
+@pytest.mark.unit
+def test_provider_selection_service_works_on_provider_port_only() -> None:
+    from unittest.mock import MagicMock
+
+    from orb.infrastructure.services.provider_selection_service import ProviderSelectionService
+
+    instance = MagicMock()
+    instance.name = "aws1"
+    instance.type = "aws"
+    instance.enabled = True
+    provider_config = MagicMock()
+    provider_config.get_active_providers.return_value = [instance]
+
+    service = ProviderSelectionService(
+        registry=MagicMock(), config_port=_OnlyProviderConfig(provider_config)
+    )
+
+    assert service.select_active_provider().provider_name == "aws1"
+
+
+@pytest.mark.unit
+def test_machine_sync_service_works_on_provider_port_only() -> None:
+    import asyncio
+    from unittest.mock import AsyncMock, MagicMock
+
+    from orb.application.services.machine_sync_service import MachineSyncService
+
+    stub = _OnlyProviderConfig()
+    logger = MagicMock()
+    registry_service = MagicMock()
+    registry_service.execute_operation = AsyncMock(
+        return_value=MagicMock(success=True, data={"instances": []}, metadata={})
+    )
+    request = MagicMock()
+    request.provider_name = "aws1"
+    request.request_type.value = "acquire"
+    service = MachineSyncService(
+        command_bus=MagicMock(),
+        uow_factory=MagicMock(),
+        config_port=stub,
+        logger=logger,
+        provider_registry_service=registry_service,
+    )
+
+    machines, _ = asyncio.run(service._execute_provider_fetch(request, [], MagicMock(), {}))
+
+    assert stub.instance_lookups == ["aws1"]
+    assert list(machines) == []
+    logger.error.assert_not_called()
+
+
+@pytest.mark.unit
+def test_provider_registry_works_on_provider_port_only() -> None:
+    from unittest.mock import MagicMock, patch
+
+    from orb.providers.registry.provider_registry import ProviderRegistry
+
+    instance = MagicMock()
+    instance.name = "aws1"
+    provider_config = MagicMock()
+    provider_config.get_active_providers.return_value = [instance]
+    registry = ProviderRegistry(config_port=_OnlyProviderConfig(provider_config))
+    sentinel = object()
+
+    with (
+        patch.object(registry, "is_provider_instance_registered", return_value=True),
+        patch.object(registry, "create_strategy_by_instance", return_value=sentinel) as create,
+    ):
+        assert registry.get_or_create_strategy("aws1") is sentinel  # pyright: ignore[reportAttributeAccessIssue]
+
+    create.assert_called_once_with("aws1", instance)
 
 
 @pytest.mark.unit
@@ -120,7 +216,9 @@ def test_required_ports_still_validate_with_aliases() -> None:
 
 @pytest.mark.unit
 def test_subclass_outside_orb_warns_at_class_statement() -> None:
-    with pytest.warns(DeprecationWarning, match="ConfigurationPort is deprecated") as caught:
+    with pytest.warns(
+        DeprecationWarning, match="ConfigurationPort is deprecated and will be removed in ORB 1.13"
+    ) as caught:
         # class statement is the next line: the warning must point here
         line = inspect.currentframe().f_lineno + 2  # type: ignore[union-attr]
 
