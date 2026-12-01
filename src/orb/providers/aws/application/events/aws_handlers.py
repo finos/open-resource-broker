@@ -10,7 +10,7 @@ _logger = get_logger(__name__)
 
 def _get_field(event: DomainEvent, name: str, default: Any = None) -> Any:
     """Extract a named field from a domain event's attributes or metadata."""
-    value = getattr(event, name, None)
+    value = getattr(event, name, None)  # getattr: dynamic attribute name
     if value is not None:
         return value
     return event.metadata.get(name, default)
@@ -32,7 +32,7 @@ def handle_aws_client_operation(event: DomainEvent) -> None:
     message = " | ".join(message_parts)
 
     log_level = "info" if success else "warning"
-    getattr(_logger, log_level)(message)
+    getattr(_logger, log_level)(message)  # getattr: dynamic attribute name
 
 
 def handle_aws_rate_limit(event: DomainEvent) -> None:

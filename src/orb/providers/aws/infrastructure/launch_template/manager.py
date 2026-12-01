@@ -308,7 +308,7 @@ class AWSLaunchTemplateManager:
             )
 
     def _has_overrides(self, aws_template: AWSTemplate) -> bool:
-        """Return True if any override field is non-None on the template."""
+        """Return True if any override field is set on the template."""  # getattr: dynamic name
         return any(getattr(aws_template, field, None) is not None for field in _OVERRIDE_FIELDS)
 
     def inspect_launch_template(self, launch_template_id: str, version: str) -> LTInspection:
@@ -398,7 +398,7 @@ class AWSLaunchTemplateManager:
                 "Name": self._extract_instance_profile_name(aws_template.machine_role)
             }
 
-        ebs_optimized = getattr(aws_template, "ebs_optimized", None)
+        ebs_optimized = getattr(aws_template, "ebs_optimized", None)  # getattr: undeclared field
         if ebs_optimized is not None:
             lt_data["EbsOptimized"] = ebs_optimized
 
@@ -491,7 +491,7 @@ class AWSLaunchTemplateManager:
         Tag-step failures are not caught here; they follow the
         tagging.on_tag_failure contract via _tag_resource_safe.
         """
-        override_fields = [
+        override_fields = [  # getattr: undeclared field
             f for f in _OVERRIDE_FIELDS if getattr(aws_template, f, None) is not None
         ]
         self._logger.info(
@@ -646,7 +646,7 @@ class AWSLaunchTemplateManager:
             )
         instance_name = f"{self.config_port.get_resource_prefix('instance')}{request.request_id}"
 
-        return {
+        return {  # getattr: undeclared field
             # Basic values
             "image_id": template.machine_image,
             "instance_type": (
@@ -828,7 +828,7 @@ class AWSLaunchTemplateManager:
             launch_template_data["IamInstanceProfile"] = {"Name": instance_profile_name}
 
         # Add EBS optimization if specified (check if attribute exists)
-        ebs_optimized = getattr(aws_template, "ebs_optimized", None)
+        ebs_optimized = getattr(aws_template, "ebs_optimized", None)  # getattr: undeclared field
         if ebs_optimized is not None:
             launch_template_data["EbsOptimized"] = ebs_optimized
 

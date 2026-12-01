@@ -234,7 +234,7 @@ class ASGHandler(AWSHandler, FleetGroupingMixin):
         # Add ASG tags
         self._tag_asg(asg_name, aws_template, str(request.request_id))
 
-        # Enable instance protection if specified
+        # getattr: undeclared on AWSTemplate; enable instance protection if specified
         if getattr(aws_template, "instance_protection", None):
             self._enable_instance_protection(asg_name)  # type: ignore[attr-defined]
 

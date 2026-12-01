@@ -416,7 +416,7 @@ def register_aws_provider_instance(provider_instance, logger=None) -> bool:
     except Exception as e:
         # Extract the config snippet that was attempted so operators can diagnose
         # the failure without grepping code.
-        config_data = getattr(provider_instance, "config", None) or {}
+        config_data = getattr(provider_instance, "config", None) or {}  # getattr: untyped instance
         if logger:
             logger.error(
                 "Failed to register AWS provider instance '%s': %s  "

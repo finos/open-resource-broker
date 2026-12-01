@@ -265,7 +265,7 @@ class ASGConfigBuilder(BaseConfigBuilder):
             resource_id=asg_name,
         )
 
-        return {
+        return {  # getattr: undeclared on AWSTemplate
             "request_id": str(request.request_id),
             "requested_count": request.requested_count,
             "desired_capacity": request.requested_count,
