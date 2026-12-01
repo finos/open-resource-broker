@@ -105,12 +105,17 @@ async def strategy_terminate(
     return await stub_strategy(result).return_machines(ids, make_request())
 
 
-def assert_create_parity(orchestrator: ProvisioningResult, outcome: OperationOutcome) -> None:
-    """Completed/Accepted compare exactly; Failed compares type, recoverable and id sets.
+TIMEOUT_PREFIX = "Dispatch timed out"
 
-    The error STRING is excluded for exception-derived failures: the orchestrator
-    prefixes ('Provisioning failed: ...') where acquire reports str(exc). Rows that
-    fail through create_failure compare the string, since both callers call it.
+
+def assert_create_parity(orchestrator: ProvisioningResult, outcome: OperationOutcome) -> None:
+    """Completed/Accepted compare exactly; Failed compares type, recoverable, error and ids.
+
+    Both callers apply one exception mapping, so the error string is compared exactly.
+    The one exception is the timeout row: the orchestrator appends its dispatch timeout
+    ("Dispatch timed out after 10s") and acquire has none ("Dispatch timed out"), so those
+    two compare as prefixes. The carve-out applies only when the expected string is a
+    timeout string.
     """
     expected = orchestrator.outcome
     if isinstance(expected, (Completed, Accepted)):
@@ -119,6 +124,10 @@ def assert_create_parity(orchestrator: ProvisioningResult, outcome: OperationOut
     assert isinstance(expected, Failed)
     assert isinstance(outcome, Failed)
     assert outcome.recoverable == expected.recoverable
+    if expected.error.startswith(TIMEOUT_PREFIX):
+        assert outcome.error.startswith(TIMEOUT_PREFIX)
+    else:
+        assert outcome.error == expected.error
     assert orchestrator.resource_ids == []
     assert set(outcome.metadata.get("resource_ids", [])) == set()
     assert set(outcome.metadata.get("instance_ids", [])) == set()

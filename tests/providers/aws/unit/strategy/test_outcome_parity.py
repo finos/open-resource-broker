@@ -52,10 +52,7 @@ class TestCreateParity:
 
         assert type(outcome).__name__ == CREATE_ROWS[row]["expect"]
         assert_create_parity(orchestrator, outcome)
-        if isinstance(outcome, Failed):
-            # Same function on both sides, so the string is compared exactly.
-            assert outcome.error == orchestrator.outcome.error  # type: ignore[union-attr]
-        else:
+        if not isinstance(outcome, Failed):
             json.dumps(outcome.metadata)
 
     @pytest.mark.asyncio
@@ -65,28 +62,12 @@ class TestCreateParity:
         outcome = await strategy_create(result)
 
         assert_create_parity(orchestrator, outcome)
-        # The error strings differ by design and are asserted separately.
         assert isinstance(orchestrator.outcome, Failed)
         assert orchestrator.outcome.error.startswith("Provisioning failed: ")
         assert isinstance(outcome, Failed)
+        assert outcome.error.startswith("Provisioning failed: ")
         assert "NoneType" in outcome.error
         assert outcome.metadata == {}
-
-    @pytest.mark.asyncio
-    @pytest.mark.parametrize(
-        ("exc", "orchestrator_recoverable"),
-        [(TimeoutError("slow"), True), (ProviderNotReadyError("aws"), True)],
-    )
-    async def test_exception_mapping_is_not_shared(self, exc, orchestrator_recoverable):
-        """Create exceptions are mapped by the orchestrator only (tracked follow-up)."""
-        orchestrator = await orchestrator_create(exc)
-        outcome = await strategy_create(exc)
-
-        assert isinstance(orchestrator.outcome, Failed)
-        assert orchestrator.outcome.recoverable is orchestrator_recoverable
-        assert isinstance(outcome, Failed)
-        assert outcome.recoverable is False
-        assert outcome.error == str(exc)
 
     @pytest.mark.asyncio
     async def test_failure_after_create_carries_the_created_ids(self):
@@ -105,7 +86,7 @@ class TestCreateParity:
             outcome = await stub_strategy(result).acquire(make_request(), {"x": 1})
 
         assert outcome == Failed(
-            error="derivation failed",
+            error="Provisioning failed: derivation failed",
             recoverable=False,
             metadata={"resource_ids": ["sfr-1"], "instance_ids": ["i-1", "i-2"]},
         )

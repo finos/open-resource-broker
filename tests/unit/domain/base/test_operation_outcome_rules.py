@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import ast
+import asyncio
+import importlib
 import json
 from pathlib import Path
 from typing import Any
@@ -10,8 +12,16 @@ from typing import Any
 import pytest
 
 from orb.domain.base import operation_outcome_rules as rules
+from orb.domain.base.exceptions import (
+    DomainException,
+    OperationNotSupportedError,
+    ProviderNotReadyError,
+    QuotaError,
+    QuotaExceededError,
+)
 from orb.domain.base.operation_outcome import Accepted, Completed, Failed
 from orb.domain.base.operation_outcome_rules import (
+    create_exception_failure,
     create_failure,
     create_outcome,
     decide_termination,
@@ -263,3 +273,94 @@ class TestReconcileIds:
         ok, failed = reconcile_ids(["a", "b", "c"], ["a"], ["b"])
         assert ok == ["a"]
         assert failed == ["b", "c"]
+
+
+class TestCreateExceptionFailure:
+    @pytest.mark.parametrize(
+        ("exc", "error", "recoverable"),
+        [
+            (TimeoutError("x"), "Dispatch timed out", True),
+            (asyncio.TimeoutError(), "Dispatch timed out", True),
+            (
+                ProviderNotReadyError("aws"),
+                "Provider not ready: Provider 'aws' is not ready",
+                True,
+            ),
+            (
+                OperationNotSupportedError("aws", "create"),
+                "Operation not supported: Provider 'aws' does not support operation 'create'",
+                False,
+            ),
+            (QuotaError("vcpu limit"), "Quota exceeded: vcpu limit", False),
+            (QuotaExceededError("fleet limit"), "Quota exceeded: fleet limit", False),
+            (RuntimeError("kaput"), "Provisioning failed: kaput", False),
+            (ValueError(), "Provisioning failed: ", False),
+        ],
+    )
+    def test_mapping(self, exc, error, recoverable):
+        assert create_exception_failure(exc) == Failed(error=error, recoverable=recoverable)
+
+    @pytest.mark.parametrize(
+        ("seconds", "text"), [(None, "Dispatch timed out"), (12.4, "Dispatch timed out after 12s")]
+    )
+    def test_timeout_text_uses_the_limit_only_when_given(self, seconds, text):
+        assert create_exception_failure(TimeoutError(), seconds).error == text
+
+    def test_metadata_is_kept_and_copied(self):
+        meta = {"resource_ids": ["f-1"]}
+        failure = create_exception_failure(RuntimeError("x"), metadata=meta)
+        assert failure.metadata == meta
+        assert failure.metadata is not meta
+
+    def test_the_rule_does_not_import_application_layer_types(self):
+        assert "CircuitBreakerOpenError" not in Path(rules.__file__).read_text()
+
+
+_PROVIDER_EXCEPTION_MODULES = [
+    "orb.domain.machine.exceptions",
+    "orb.domain.request.exceptions",
+    "orb.domain.template.exceptions",
+    "orb.domain.exceptions.image_resolution_error",
+    "orb.providers.base.exceptions",
+    "orb.providers.aws.exceptions",
+    "orb.providers.azure.exceptions",
+    "orb.providers.gcp.exceptions",
+    "orb.providers.k8s.exceptions",
+]
+
+
+def _domain_exception_classes() -> list[type[DomainException]]:
+    for module in _PROVIDER_EXCEPTION_MODULES:
+        try:
+            importlib.import_module(module)
+        except ImportError:
+            continue  # optional provider extra not installed
+    found: dict[type, None] = {}
+    stack: list[type] = [DomainException]
+    while stack:
+        for sub in stack.pop().__subclasses__():
+            if sub not in found:
+                found[sub] = None
+                stack.append(sub)
+    return list(found)
+
+
+class TestExceptionTextGuard:
+    """The rule reads ``e.message`` for not-ready and unsupported, and ``f"{e}"`` otherwise.
+
+    Both orchestrator and strategy used these forms before the rule existed; they stay
+    interchangeable only while no DomainException subclass overrides ``__str__``.
+    """
+
+    def test_no_domain_exception_subclass_overrides_str(self):
+        classes = _domain_exception_classes()
+        assert QuotaExceededError in classes
+        overriding = [c.__qualname__ for c in classes if c.__str__ is not BaseException.__str__]
+        assert overriding == []
+
+    @pytest.mark.parametrize(
+        "exc",
+        [ProviderNotReadyError("aws", "create"), OperationNotSupportedError("aws", "create")],
+    )
+    def test_str_equals_message(self, exc):
+        assert str(exc) == exc.message

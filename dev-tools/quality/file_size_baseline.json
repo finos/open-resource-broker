@@ -3,7 +3,7 @@
     "src/orb/api/routers/requests.py": 621,
     "src/orb/application/commands/request_creation_handlers.py": 834,
     "src/orb/application/queries/request_query_handlers.py": 1037,
-    "src/orb/application/services/provisioning_orchestration_service.py": 981,
+    "src/orb/application/services/provisioning_orchestration_service.py": 955,
     "src/orb/application/services/template_defaults_service.py": 943,
     "src/orb/config/loader.py": 625,
     "src/orb/config/managers/configuration_manager.py": 653,
