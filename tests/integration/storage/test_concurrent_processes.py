@@ -160,7 +160,7 @@ def test_concurrent_read_modify_write_loses_no_update(backend, tmp_path):
         parent_uow.requests.save(request)
     request_id = str(request.request_id)
 
-    retries = _run_workers(name, tmp_path, env, "counter", request_id)
+    retries = _run_workers(name, tmp_path, env, "counter", request_id, str(PROCESSES))
 
     final = parent_uow.requests.find_by_id(request_id)
     assert final is not None
@@ -168,6 +168,5 @@ def test_concurrent_read_modify_write_loses_no_update(backend, tmp_path):
     assert set(final.resource_ids) == expected_ids
     # Every successful write moved the stored version by exactly one
     assert final.version == PROCESSES * PER_PROCESS
-    if name == "dynamodb":
-        # The serialised endpoint must still let the workers collide
-        assert retries > 0
+    # All workers read the same version before any saves, so all but one must conflict
+    assert retries >= PROCESSES - 1

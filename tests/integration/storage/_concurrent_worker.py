@@ -1,11 +1,14 @@
 """Worker for the cross-process storage tests; run as ``python -I _concurrent_worker.py ...``.
 
-Usage: backend workdir mode prefix count barrier [request_id]
+Usage: backend workdir mode prefix count barrier [request_id processes]
 
 Modes:
   distinct  create ``count`` new requests, one unit of work each
   counter   append ``count`` resource ids to the existing request ``request_id``,
-            reloading and retrying when another process wrote first
+            reloading and retrying when another process wrote first. The first
+            update of every worker waits, after its read and before its save, until
+            all ``processes`` workers have read, so they all hold the same version
+            and every worker but one must hit a conflict
 
 Prints a JSON object with the number of conflicts that were retried.
 """
@@ -57,6 +60,16 @@ def wait_for(barrier: str) -> None:
         time.sleep(0.005)
 
 
+def rendezvous(workdir: str, prefix: str, processes: int) -> None:
+    """Wait until every worker has read the record, so all hold the same version."""
+    (Path(workdir) / f"ready-{prefix}").touch()
+    deadline = time.monotonic() + 120
+    while len(list(Path(workdir).glob("ready-*"))) < processes:
+        if time.monotonic() > deadline:
+            raise SystemExit("rendezvous timeout")
+        time.sleep(0.005)
+
+
 def main() -> None:
     backend, workdir, mode, prefix, count, barrier = sys.argv[1:7]
     uow = make_uow(backend, workdir)
@@ -79,12 +92,15 @@ def main() -> None:
                 out.write(f"{request.request_id}\n")
     else:
         request_id = sys.argv[7]
+        processes = int(sys.argv[8])
         for n in range(int(count)):
             for _attempt in range(1000):
                 try:
                     with uow:
                         loaded = uow.requests.find_by_id(request_id)
                         assert loaded is not None
+                        if n == 0 and _attempt == 0:
+                            rendezvous(workdir, prefix, processes)
                         uow.requests.save(loaded.add_resource_id(f"{prefix}-{n}"))
                     break
                 except ConcurrencyError:
