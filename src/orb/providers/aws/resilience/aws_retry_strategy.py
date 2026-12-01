@@ -76,7 +76,8 @@ class AWSRetryStrategy(RetryStrategy):
             return False
 
         # Never retry permanent IAM/auth denials — duck-type the botocore ClientError shape.
-        response = getattr(exception, "response", None)  # getattr: response only on API errors
+        # getattr: botocore ClientError carries response; other exceptions do not
+        response = getattr(exception, "response", None)
         if isinstance(response, dict):
             error_code = response.get("Error", {}).get("Code", "")
             if error_code in _NON_RETRYABLE_ERROR_CODES:

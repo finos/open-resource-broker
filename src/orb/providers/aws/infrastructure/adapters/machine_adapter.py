@@ -480,7 +480,7 @@ class AWSMachineAdapter:
                 }
                 return health_checks
             except AWSError as e:
-                error_code = getattr(e, "error_code", "")  # getattr: exception may lack error_code
+                error_code = e.error_code
                 if error_code == "InvalidInstanceID.NotFound":
                     self._logger.error("Instance not found: %s", machine.machine_id)
                     raise EC2InstanceNotFoundError(str(machine.machine_id))
@@ -582,7 +582,7 @@ class AWSMachineAdapter:
                 self._logger.warning("Rate limit exceeded checking instance existence: %s", str(e))
                 raise AWSError(f"Rate limit exceeded checking instance existence: {e!s}")
             except AWSError as e:
-                error_code = getattr(e, "error_code", "")  # getattr: exception may lack error_code
+                error_code = e.error_code
                 if error_code == "InvalidInstanceID.NotFound":
                     self._logger.error("Instance not found during cleanup: %s", machine.machine_id)
                     raise EC2InstanceNotFoundError(str(machine.machine_id))
@@ -778,7 +778,7 @@ class AWSMachineAdapter:
                 self._logger.warning("Rate limit exceeded getting machine details: %s", str(e))
                 raise AWSError(f"Rate limit exceeded getting machine details: {e!s}")
             except AWSError as e:
-                error_code = getattr(e, "error_code", "")  # getattr: exception may lack error_code
+                error_code = e.error_code
                 if error_code == "InvalidInstanceID.NotFound":
                     self._logger.error("Instance not found: %s", machine.machine_id)
                     raise EC2InstanceNotFoundError(str(machine.machine_id))

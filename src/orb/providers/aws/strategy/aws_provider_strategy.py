@@ -902,10 +902,9 @@ class AWSProviderStrategy(ProviderStrategy):
         Returns:
             Dict with ``region`` and ``profile`` keys.
         """
-        return {  # getattr: argparse Namespace extras
-            "profile": getattr(args, "aws_profile", None) or None,
-            "region": getattr(args, "aws_region", None) or cls.get_default_region(),
-        }
+        profile = getattr(args, "aws_profile", None)  # getattr: argparse extras
+        region = getattr(args, "aws_region", None)  # getattr: argparse extras
+        return {"profile": profile or None, "region": region or cls.get_default_region()}
 
     @classmethod
     def get_resource_id_pattern(cls) -> Optional[str]:
@@ -924,11 +923,11 @@ class AWSProviderStrategy(ProviderStrategy):
     def get_cli_infrastructure_defaults(cls, args: Any) -> dict[str, Any]:
         """Extract AWS-specific infrastructure defaults from parsed CLI args."""
         result: dict[str, Any] = {}
-        if getattr(args, "subnet_ids", None):  # getattr: argparse Namespace extras
+        if getattr(args, "subnet_ids", None):  # getattr: argparse extras
             result["subnet_ids"] = [s.strip() for s in args.subnet_ids.split(",")]
-        if getattr(args, "security_group_ids", None):
+        if getattr(args, "security_group_ids", None):  # getattr: argparse extras
             result["security_group_ids"] = [s.strip() for s in args.security_group_ids.split(",")]
-        if getattr(args, "fleet_role", None):
+        if getattr(args, "fleet_role", None):  # getattr: argparse extras
             result["fleet_role"] = args.fleet_role
         return result
 

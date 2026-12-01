@@ -266,9 +266,8 @@ class SpotFleetHandler(AWSHandler, FleetGroupingMixin):
         # Preferred path: look up the exact provider instance by name.
         if self._provider_name:
             instance = self.config_port.get_provider_instance_config(self._provider_name)
-            if instance is not None:  # getattr: config port returns Any
-                return (getattr(instance, "config", None) or {}).get("fleet_role")
-            return None
+            config = getattr(instance, "config", None) or {}  # getattr: config port returns Any
+            return config.get("fleet_role")
 
         # No provider name available (single-provider deployment): only trust a
         # lone provider entry so we never silently pick another provider's role.

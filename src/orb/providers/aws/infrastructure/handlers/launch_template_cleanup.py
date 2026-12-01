@@ -125,7 +125,8 @@ class LaunchTemplateCleanupService:
         if not cleanup.enabled:
             return
 
-        if not getattr(cleanup.resources, resource_type, True):  # getattr: dynamic field name
+        # getattr: resource_type is a runtime field name
+        if not getattr(cleanup.resources, resource_type, True):
             return
 
         (delete_template or self.delete_orb_launch_template)(request_id, exclude_instance_ids)

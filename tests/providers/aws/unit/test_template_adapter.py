@@ -43,7 +43,6 @@ def _make_template(
     subnet_ids=None,
     security_group_ids=None,
     fleet_type=None,
-    spot_price=None,
     provider_api=None,
     abis=None,
 ):
@@ -54,7 +53,6 @@ def _make_template(
     tmpl.subnet_ids = subnet_ids if subnet_ids is not None else ["subnet-0abc12345def67890"]
     tmpl.security_group_ids = security_group_ids if security_group_ids is not None else []
     tmpl.fleet_type = fleet_type
-    tmpl.spot_price = spot_price
     tmpl.provider_api = provider_api
     tmpl.abis_instance_requirements = abis
     return tmpl
@@ -222,7 +220,7 @@ class TestValidateFieldValues:
 
 
 # ---------------------------------------------------------------------------
-# _validate_aws_configurations (fleet_type / spot_price)
+# _validate_aws_configurations (fleet_type)
 # ---------------------------------------------------------------------------
 
 
@@ -246,18 +244,6 @@ class TestValidateAwsConfigurations:
         errors = adapter._validate_aws_configurations(tmpl)
         assert any("Invalid fleet type" in e for e in errors)
 
-    def test_valid_spot_price_no_error(self):
-        adapter = _make_adapter()
-        tmpl = _make_template(spot_price="0.05")
-        errors = adapter._validate_aws_configurations(tmpl)
-        assert errors == []
-
-    def test_invalid_spot_price_returns_error(self):
-        adapter = _make_adapter()
-        tmpl = _make_template(spot_price="not-a-price")
-        errors = adapter._validate_aws_configurations(tmpl)
-        assert any("Invalid spot price" in e for e in errors)
-
 
 # ---------------------------------------------------------------------------
 # _determine_provider_api
@@ -270,11 +256,6 @@ class TestDetermineProviderApi:
         adapter = _make_adapter()
         tmpl = _make_template()
         assert adapter._determine_provider_api(tmpl) == "EC2Fleet"
-
-    def test_spot_price_returns_spot_fleet(self):
-        adapter = _make_adapter()
-        tmpl = _make_template(spot_price="0.10")
-        assert adapter._determine_provider_api(tmpl) == "SpotFleet"
 
     def test_fleet_type_request_returns_spot_fleet(self):
         adapter = _make_adapter()

@@ -100,7 +100,9 @@ class HandlersConfig(BaseModel):
         for name in HandlerCapabilityConfig.model_fields:
             legacy_set = name in self.model_fields_set
             capability_set = name in self.capabilities.model_fields_set
-            legacy = getattr(self, name)  # getattr: dynamic field name
+            # getattr: field names come from HandlerCapabilityConfig.model_fields
+            legacy = getattr(self, name)
+            # getattr: field names come from HandlerCapabilityConfig.model_fields
             capability = getattr(self.capabilities, name)
             if legacy == capability:
                 continue

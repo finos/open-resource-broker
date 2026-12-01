@@ -161,7 +161,7 @@ class AWSProvisioningAdapter(ResourceProvisioningPort):
 
     def _resolve_template_image(self, template: Template) -> Template:
         """Resolve SSM parameter paths in template.machine_image to real AMI IDs."""
-        # getattr: core Template lacks AWS fields
+        # getattr: core Template does not declare launch_template_id
         if getattr(template, "launch_template_id", None):
             return template
         image_id = template.machine_image
