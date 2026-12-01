@@ -176,7 +176,9 @@ async def test_server_initialize_application_calls_start_daemon_services() -> No
     with (
         patch("orb.bootstrap.Application", return_value=fake_app),
     ):
-        from orb.interface.server_command_handlers import _initialize_application  # noqa: PLC0415
+        from tests.utilities.server_handlers import (
+            initialize_application as _initialize_application,  # noqa: PLC0415
+        )
 
         await _initialize_application(fake_container)
 

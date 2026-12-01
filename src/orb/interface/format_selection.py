@@ -33,10 +33,16 @@ class FormatSelector:
         formatter_provider: Callable[[], ResponseFormattingService],
         config_provider: Callable[[], ConfigurationPort],
         build_strategy: Callable[[str], SchedulerPort],
+        invalidate: Callable[[], None],
     ) -> None:
         self._formatter_provider = formatter_provider
         self._config_provider = config_provider
         self._build_strategy = build_strategy
+        self._invalidate = invalidate
+
+    def invalidate(self) -> None:
+        """Drop cached format strategies after the scheduler or provider configuration changed."""
+        self._invalidate()
 
     def select(self, name: str | None) -> ResponseFormattingService:
         """Return the formatter for the format ``name``, or the configured one if unset.
@@ -70,9 +76,6 @@ def select_formatter(container: Any, name: str | None) -> ResponseFormattingServ
         lambda: container.get(ResponseFormattingService),
         lambda: container.get(ConfigurationPort),
         lambda n: container.get(SchedulerStrategyFactory).create_strategy(n, container),
+        # select-only wrapper, never invalidates; deleted with select_formatter
+        lambda: None,
     ).select(name)
-
-
-def invalidate_formats(container: Any) -> None:
-    """Drop cached format strategies after the scheduler or provider configuration changed."""
-    container.get(SchedulerStrategyFactory).invalidate()

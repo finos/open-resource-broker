@@ -57,6 +57,9 @@ GROUPS: dict[Callable[[Any], None], list[tuple[str, str]]] = {
         ("orb.interface.init_command_handler", "InitHandlers"),
         ("orb.interface.provider_resource_release", "ProviderInitResourceReleaser"),
     ],
+    handler_wiring.register_server_handlers: [
+        ("orb.interface.server_command_handlers", "ServerHandlers"),
+    ],
 }
 
 HANDLER_CLASSES = [
@@ -214,6 +217,16 @@ LAZY_SERVICES = [
     ),
     ("ProviderInitResourceReleaser", {"ProviderRegistryPort"}),
     ("SystemHandlers", {"ProviderRegistryService"}),
+    (
+        "ServerHandlers",
+        {
+            "ConfigurationManager",
+            "ConfigurationPort",
+            "FormatSelector",
+            "ProvisioningOrchestrationService",
+            "DeadlineReleaseService",
+        },
+    ),
 ]
 
 

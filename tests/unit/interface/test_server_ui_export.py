@@ -32,7 +32,7 @@ async def test_export_copies_bundle_to_dest(tmp_path: Path) -> None:
 
     dest = tmp_path / "export"
 
-    from orb.interface.server_command_handlers import handle_server_ui_export
+    from tests.utilities.server_handlers import handle_server_ui_export
 
     with patch("orb.interface.server_command_handlers._ui_resolve_static_dir", return_value=source):
         result = await handle_server_ui_export(_args(str(dest)))
@@ -55,7 +55,7 @@ async def test_export_overwrites_non_empty_dest_with_force(tmp_path: Path) -> No
     dest.mkdir()
     (dest / "stale.txt").write_text("old content")
 
-    from orb.interface.server_command_handlers import handle_server_ui_export
+    from tests.utilities.server_handlers import handle_server_ui_export
 
     with patch("orb.interface.server_command_handlers._ui_resolve_static_dir", return_value=source):
         result = await handle_server_ui_export(_args(str(dest), force=True))
@@ -73,7 +73,7 @@ async def test_export_overwrites_non_empty_dest_with_force(tmp_path: Path) -> No
 @pytest.mark.asyncio
 async def test_export_raises_when_bundle_missing() -> None:
     """Handler raises ValidationError (non-zero exit) when the bundle is absent."""
-    from orb.interface.server_command_handlers import handle_server_ui_export
+    from tests.utilities.server_handlers import handle_server_ui_export
 
     with patch("orb.interface.server_command_handlers._ui_resolve_static_dir", return_value=None):
         with pytest.raises(ValidationError) as exc_info:
@@ -94,7 +94,7 @@ async def test_export_raises_when_dest_non_empty_without_force(tmp_path: Path) -
     dest.mkdir()
     (dest / "stale.txt").write_text("old content")
 
-    from orb.interface.server_command_handlers import handle_server_ui_export
+    from tests.utilities.server_handlers import handle_server_ui_export
 
     with patch("orb.interface.server_command_handlers._ui_resolve_static_dir", return_value=source):
         with pytest.raises(ValidationError) as exc_info:
@@ -120,7 +120,7 @@ async def test_export_raises_when_dest_is_a_file(tmp_path: Path) -> None:
     dest_file = tmp_path / "not-a-dir.txt"
     dest_file.write_text("i am a file")
 
-    from orb.interface.server_command_handlers import handle_server_ui_export
+    from tests.utilities.server_handlers import handle_server_ui_export
 
     with patch("orb.interface.server_command_handlers._ui_resolve_static_dir", return_value=source):
         with pytest.raises(ValidationError) as exc_info:
@@ -200,7 +200,7 @@ async def test_bundle_missing_yields_nonzero_exit_via_router(tmp_path: Path) -> 
     ):
         # Wire lookup to the real handler so the exception actually comes from
         # handle_server_ui_export (not a random mock).
-        from orb.interface.server_command_handlers import handle_server_ui_export
+        from tests.utilities.server_handlers import handle_server_ui_export
 
         mock_lookup.return_value = handle_server_ui_export
 
@@ -243,7 +243,7 @@ async def test_non_empty_dest_yields_nonzero_exit_via_router(tmp_path: Path) -> 
         patch("orb.cli.registry.build_registry"),
         patch("orb.cli.registry.lookup") as mock_lookup,
     ):
-        from orb.interface.server_command_handlers import handle_server_ui_export
+        from tests.utilities.server_handlers import handle_server_ui_export
 
         mock_lookup.return_value = handle_server_ui_export
 
