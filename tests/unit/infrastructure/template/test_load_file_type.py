@@ -259,7 +259,7 @@ async def test_async_and_sync_loads_both_skip(prod_manager) -> None:
     strategy = _reader({"k8s_templates.json": ("k8s", [bad])})
     strategy.get_template_paths.return_value = ["k8s_templates.json"]
     prod_manager.scheduler_strategy = strategy
-    prod_manager._batch_resolve_images = lambda rows: _done(rows)  # type: ignore[method-assign]
+    prod_manager._batch_resolve_images = _done  # type: ignore[method-assign]
     prod_manager._filter_templates_by_active_providers = lambda rows, _o: rows  # type: ignore[method-assign]
     assert await prod_manager._load_templates_from_scheduler() == []
     assert "bare-k8s" in prod_manager._rejections

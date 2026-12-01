@@ -366,7 +366,7 @@ class K8sProviderConfig(BaseSettings, BaseProviderConfig):  # type: ignore[misc]
     )
     default_tolerations: Optional[list[TolerationDict]] = Field(
         None,
-        description="Default ``tolerations`` for every managed pod; ``operator`` is Exists or Equal.",
+        description="Default ``tolerations``; ``operator`` is Exists or Equal, ``value`` a string.",
     )
     default_image_pull_secret: Optional[str] = Field(
         None, description="Default image pull secret name applied to every managed pod."
