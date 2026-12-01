@@ -1227,16 +1227,29 @@ async def test_resolve_image_does_not_block_concurrent_coroutines(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_acquire_returns_accepted_on_success():
+async def test_acquire_returns_accepted_when_handler_asks_for_polling():
     strategy = _make_strategy()
     strategy.execute_operation = AsyncMock(
-        return_value=ProviderResult.success_result({"resource_ids": ["i-1", "i-2"]}, {"foo": "bar"})
+        return_value=ProviderResult.success_result(
+            {"resource_ids": ["i-1", "i-2"]}, {"foo": "bar", "requires_async_polling": True}
+        )
     )
     request = _make_request(metadata={"dry_run": False})
     outcome = await strategy.acquire(request)
     assert isinstance(outcome, Accepted)
     assert outcome.pending_resource_ids == ["i-1", "i-2"]
-    assert outcome.metadata == {"foo": "bar"}
+    assert outcome.metadata["foo"] == "bar"
+
+
+@pytest.mark.asyncio
+async def test_acquire_returns_completed_when_handler_result_is_final():
+    strategy = _make_strategy()
+    strategy.execute_operation = AsyncMock(
+        return_value=ProviderResult.success_result({"resource_ids": ["sfr-1"]}, {"foo": "bar"})
+    )
+    outcome = await strategy.acquire(_make_request(metadata={"dry_run": False}))
+    assert isinstance(outcome, Completed)
+    assert outcome.resource_ids == ["sfr-1"]
 
 
 @pytest.mark.asyncio

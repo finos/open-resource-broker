@@ -28,6 +28,7 @@ from orb.domain.base.operation_outcome import (
     OperationOutcome,
     RequiresFollowUp,
 )
+from orb.domain.base.operation_outcome_rules import create_failure, create_outcome
 from orb.domain.base.ports import ConfigurationPort, LoggingPort, ProviderConfigPort
 from orb.domain.base.results import ProviderSelectionResult
 from orb.domain.request.aggregate import Request
@@ -834,49 +835,14 @@ class ProvisioningOrchestrationService:
                 resource_ids = result.data.get("resource_ids", [])
                 instances = result.data.get("instances", [])
 
-                # Handler provider_data is now flat-merged into result.metadata
-                # by the instance-operation service. Read fulfillment signals
-                # from the top-level metadata. Falls back to result.data's
-                # provider_data sub-key for handlers that have not yet been
-                # migrated to the flat shape (e.g. legacy code paths).
-                metadata_dict: dict[str, Any] = dict(result.metadata or {})
-                legacy_pd = result.data.get("provider_data") or {}
-                if isinstance(legacy_pd, dict):
-                    for k, v in legacy_pd.items():
-                        metadata_dict.setdefault(k, v)
-
-                # ``requires_async_polling`` — True means the caller must
-                # continue polling the provider before the request is settled.
-                # Defaults to False so handlers that do not set the key (e.g.
-                # non-AWS providers) behave as synchronous/complete by default.
-                requires_async_polling = bool(metadata_dict.get("requires_async_polling", False))
-                has_capacity_error = bool(metadata_dict.get("capacity_constrained", False))
-
-                merged_provider_data: dict[str, Any] = dict(metadata_dict)
-                if result.routing_info:
-                    merged_provider_data.update(result.routing_info)
-                # Surface the capacity-constrained signal on the outcome
-                # metadata so status handlers + telemetry can distinguish
-                # "still pending" (provider just hasn't reported yet) from
-                # "stuck pending" (provider returned a capacity error).
-                # Provider handlers set the flag; consumers read it.
-                merged_provider_data["capacity_constrained"] = has_capacity_error
-
-                # requires_async_polling=False means the provider has finished
-                # provisioning and the result is final — emit Completed.
-                # True means instances exist but the provider may deliver more;
-                # emit Accepted so the polling loop owns the final transition.
-                if not requires_async_polling:
-                    outcome: OperationOutcome = Completed(
-                        resource_ids=resource_ids,
-                        metadata=merged_provider_data,
-                    )
-                else:
-                    outcome = Accepted(
-                        request_id=str(request.request_id),
-                        pending_resource_ids=resource_ids,
-                        metadata=merged_provider_data,
-                    )
+                outcome = create_outcome(
+                    str(request.request_id),
+                    resource_ids,
+                    result.metadata,
+                    result.data.get("provider_data"),
+                    result.routing_info,
+                )
+                merged_provider_data = outcome.metadata
 
                 self._record_provider_success(selection_result.provider_name)
                 return ProvisioningResult(
@@ -897,10 +863,7 @@ class ProvisioningOrchestrationService:
                     instances=[],
                     provider_data=result.metadata or {},
                     error_message=result.error_message,
-                    outcome=Failed(
-                        error=result.error_message or "Provider returned failure",
-                        recoverable=False,
-                    ),
+                    outcome=create_failure(result.error_message),
                 )
 
         except CircuitBreakerOpenError:

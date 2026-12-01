@@ -70,3 +70,21 @@ def moto_reservation_id_filter():
     """Answer the ``reservation-id`` filter that moto does not implement."""
     with emulate_reservation_id_filter():
         yield
+
+
+@pytest.fixture
+def moto_strategy(orb_config_dir, moto_aws):
+    """The DI-wired AWSProviderStrategy with moto-backed handlers."""
+    from tests.providers.aws.mocked.outcome_moto_helpers import build_moto_strategy
+    from tests.providers.aws.mocked.test_cqrs_control_loop import _register_provider_instances
+
+    _register_provider_instances()
+    return build_moto_strategy()
+
+
+@pytest.fixture
+def no_visibility_wait(monkeypatch):
+    """Neutralise the recent-launch wait through the hook the unit tests use."""
+    from orb.providers.aws.services import instance_operation_service
+
+    monkeypatch.setattr(instance_operation_service, "wait_until_visible", lambda _ec2, ids: None)
