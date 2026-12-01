@@ -104,6 +104,33 @@ class TestDataMapping:
         assert series["cpu_percent"]["points"] == []
 
 
+class TestStaleData:
+    @staticmethod
+    def _series(newest_age_seconds):
+        cw = MagicMock()
+        cw.list_metrics.return_value = {"Metrics": []}
+        ts = datetime.now(timezone.utc) - timedelta(seconds=newest_age_seconds)
+        cw.get_metric_data.return_value = {
+            "MetricDataResults": [{"Id": "m0", "Timestamps": [ts], "Values": [42.0]}]
+        }
+        return _service(cw).get_machine_metrics(_op(period=300)).data["series"]["cpu_percent"]
+
+    def test_fresh_series_is_live(self):
+        s = self._series(600)
+        assert s["reason"] is None and len(s["points"]) == 1
+
+    def test_stale_series_is_unavailable_with_reason(self):
+        assert self._series(1200) == {"points": [], "reason": "stale"}
+
+    def test_empty_series_is_no_data(self):
+        assert _service(TestCache._cw()).get_machine_metrics(_op()).data["series"][
+            "cpu_percent"
+        ] == {
+            "points": [],
+            "reason": "no_data",
+        }
+
+
 class TestMemoryFromCloudWatchAgent:
     def test_no_agent_reports_memory_unavailable(self, cw):
         _put(cw, "AWS/EC2", "CPUUtilization", _iid(), [5.0])
@@ -173,10 +200,8 @@ class TestFailureModes:
     def test_pagination_follows_next_token(self):
         cw = MagicMock()
         cw.list_metrics.return_value = {"Metrics": []}
-        t1, t2 = (
-            datetime(2026, 1, 1, tzinfo=timezone.utc),
-            datetime(2026, 1, 1, 0, 5, tzinfo=timezone.utc),
-        )
+        t2 = datetime.now(timezone.utc) - timedelta(minutes=5)
+        t1 = t2 - timedelta(minutes=5)
         cw.get_metric_data.side_effect = [
             {
                 "MetricDataResults": [{"Id": "m0", "Timestamps": [t2], "Values": [2.0]}],
@@ -227,6 +252,14 @@ class TestCache:
     def test_failures_are_not_cached(self):
         cw = self._cw()
         cw.get_metric_data.side_effect = _client_error("AccessDenied")
+        svc = _service(cw)
+        svc.get_machine_metrics(_op())
+        svc.get_machine_metrics(_op())
+        assert cw.get_metric_data.call_count == 2
+
+    def test_memory_lookup_failure_is_not_cached(self):
+        cw = self._cw()
+        cw.list_metrics.side_effect = _client_error("Throttling")
         svc = _service(cw)
         svc.get_machine_metrics(_op())
         svc.get_machine_metrics(_op())

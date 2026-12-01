@@ -18,6 +18,8 @@ if TYPE_CHECKING:
 
 _CACHE_TTL_SECONDS = 30.0
 _CACHE_MAX_ENTRIES = 256
+# A series whose newest datapoint is older than this many periods is delayed, not live.
+_STALE_PERIODS = 3
 _PERMISSION_CODES = {"AccessDenied", "AccessDeniedException", "UnauthorizedOperation"}
 _THROTTLE_CODES = {"Throttling", "ThrottlingException", "RequestLimitExceeded"}
 
@@ -68,8 +70,8 @@ class AWSMachineMetricsService:
 
         cached = self._cache_get(key)
         if cached is None:
-            cached = self._query(instance_id, window, period)
-            if cached["source"] == "cloudwatch":
+            cached, cacheable = self._query(instance_id, window, period)
+            if cacheable:
                 self._cache_put(key, cached)
         return ProviderResult.success_result(cached, {"operation": "get_machine_metrics"})
 
@@ -97,11 +99,12 @@ class AWSMachineMetricsService:
             while len(self._cache) > _CACHE_MAX_ENTRIES:
                 self._cache.popitem(last=False)
 
-    def _query(self, instance_id: str, window: int, period: int) -> dict[str, Any]:
+    def _query(self, instance_id: str, window: int, period: int) -> tuple[dict[str, Any], bool]:
         cw = self._cloudwatch()
         series: dict[str, dict[str, Any]] = {}
         base_dim = [{"Name": "InstanceId", "Value": instance_id}]
 
+        memory_failed = False
         specs: dict[str, tuple[str, str, str, list[dict[str, str]]]] = {
             name: (ns, metric, stat, base_dim) for name, (ns, metric, stat) in _EC2_SERIES.items()
         }
@@ -109,6 +112,7 @@ class AWSMachineMetricsService:
             memory_dims = self._memory_dimensions(cw, instance_id)
         except Exception as exc:
             series[_MEMORY_SERIES] = {"points": [], "reason": _reason_for(exc)}
+            memory_failed = True
             self._logger.warning("CloudWatch ListMetrics failed for memory: %s", _reason_for(exc))
             memory_dims = None
         else:
@@ -158,12 +162,17 @@ class AWSMachineMetricsService:
             self._logger.warning("CloudWatch GetMetricData failed: %s", reason)
             for name in (*_EC2_SERIES, _MEMORY_SERIES):
                 series[name] = {"points": [], "reason": reason}
-            return {"source": "unavailable", "reason": reason, "series": series}
+            return {"source": "unavailable", "reason": reason, "series": series}, False
 
+        stale_before = end - _STALE_PERIODS * period
         for name, values in collected.items():
+            if values and max(values).timestamp() < stale_before:
+                series[name] = {"points": [], "reason": "stale"}
+                continue
             points = [{"ts": ts.isoformat(), "value": float(v)} for ts, v in sorted(values.items())]
             series[name] = {"points": points, "reason": None if points else "no_data"}
-        return {"source": "cloudwatch", "series": series}
+        # A transient ListMetrics failure must not be pinned in the cache.
+        return {"source": "cloudwatch", "series": series}, not memory_failed
 
     @staticmethod
     def _memory_dimensions(cw: Any, instance_id: str) -> Optional[list[dict[str, str]]]:
