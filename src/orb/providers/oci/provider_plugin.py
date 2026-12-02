@@ -37,6 +37,7 @@ class OCIPlugin(ProviderPlugin):
         return "OCICompute"
 
     def template_row_migration(self) -> Any:
+        """Preserve saved launch options when provider defaults are applied."""
         from orb.providers.oci.configuration.instance_options import (
             preserve_launch_controls_overrides,
         )
