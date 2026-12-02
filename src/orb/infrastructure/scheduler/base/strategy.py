@@ -45,12 +45,13 @@ class BaseSchedulerStrategy(SchedulerPort, ABC):
 
         The logger is resolved once here, so a strategy built without one still logs.
         """
-        if logger is None:
+        resolved: Any = logger
+        if resolved is None:
             from orb.infrastructure.logging.logger import get_logger
 
-            logger = get_logger(type(self).__module__)
+            resolved = get_logger(type(self).__module__)
         self._config_manager = config_port
-        self._logger = logger
+        self._logger = resolved
         self._provider_registry_service = provider_registry_service
         self._path_resolver = path_resolver
 

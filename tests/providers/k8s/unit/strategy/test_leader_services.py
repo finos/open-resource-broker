@@ -28,8 +28,10 @@ def _gc() -> MagicMock:
 async def test_without_election_daemon_start_runs_both_services() -> None:
     strategy = _strategy()
     with (
-        patch.object(strategy, "_run_startup_reconciler", new=AsyncMock()) as reconcile,
-        patch.object(strategy, "_maybe_start_orphan_gc") as gc,
+        patch.object(
+            strategy._reconciliation_lifecycle, "run_startup_reconciler", new=AsyncMock()
+        ) as reconcile,
+        patch.object(strategy._reconciliation_lifecycle, "maybe_start_orphan_gc") as gc,
         patch.object(strategy, "_maybe_start_watch_manager"),
         patch.object(strategy, "_maybe_start_node_watcher"),
         patch.object(strategy, "_maybe_start_events_watcher"),
@@ -45,8 +47,10 @@ async def test_with_election_daemon_start_leaves_both_services_to_the_leader() -
     strategy = _strategy()
     strategy.configure_leader_gating(True)
     with (
-        patch.object(strategy, "_run_startup_reconciler", new=AsyncMock()) as reconcile,
-        patch.object(strategy, "_maybe_start_orphan_gc") as gc,
+        patch.object(
+            strategy._reconciliation_lifecycle, "run_startup_reconciler", new=AsyncMock()
+        ) as reconcile,
+        patch.object(strategy._reconciliation_lifecycle, "maybe_start_orphan_gc") as gc,
         patch.object(strategy, "_maybe_start_watch_manager") as watch,
         patch.object(strategy, "_maybe_start_node_watcher"),
         patch.object(strategy, "_maybe_start_events_watcher"),
@@ -65,8 +69,10 @@ async def test_flapping_leadership_starts_gc_each_gain_and_reconciles_once() -> 
     gc = _gc()
     strategy._orphan_gc = gc
     with (
-        patch.object(strategy, "_run_startup_reconciler", new=AsyncMock()) as reconcile,
-        patch.object(strategy, "_maybe_start_orphan_gc") as start_gc,
+        patch.object(
+            strategy._reconciliation_lifecycle, "run_startup_reconciler", new=AsyncMock()
+        ) as reconcile,
+        patch.object(strategy._reconciliation_lifecycle, "maybe_start_orphan_gc") as start_gc,
     ):
         for _ in range(3):
             strategy.start_leader_services()
@@ -95,8 +101,8 @@ async def test_stop_cancels_a_reconciler_that_is_still_running() -> None:
             raise
 
     with (
-        patch.object(strategy, "_run_startup_reconciler", new=slow),
-        patch.object(strategy, "_maybe_start_orphan_gc"),
+        patch.object(strategy._reconciliation_lifecycle, "run_startup_reconciler", new=slow),
+        patch.object(strategy._reconciliation_lifecycle, "maybe_start_orphan_gc"),
     ):
         strategy.start_leader_services()
         await started.wait()
@@ -115,7 +121,7 @@ async def test_stop_does_not_block_the_event_loop_while_the_gc_winds_down() -> N
 
     gc.stop = slow_stop
     strategy._orphan_gc = gc
-    strategy._leader_services_running = True
+    strategy._reconciliation_lifecycle._leader_services_running = True
     ticks = 0
 
     async def heartbeat() -> None:

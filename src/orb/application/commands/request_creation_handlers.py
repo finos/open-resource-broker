@@ -22,6 +22,11 @@ from orb.application.services.provisioning_writes import (
     retry_on_concurrency,
     save_provisioning_state,
 )
+from orb.application.services.return_machine_writes import (
+    clear_return_request_ids,
+    mark_machines_shutting_down,
+    persist_return_request,
+)
 from orb.application.services.template_overrides import apply_template_overrides
 from orb.domain.base import UnitOfWorkFactory
 from orb.domain.base.configuration_service import DomainConfigurationService
@@ -501,54 +506,9 @@ class CreateReturnRequestHandler(BaseCommandHandler[CreateReturnRequestCommand, 
         new return request — all within a single UoW transaction to eliminate the
         race window between these three previously separate transactions.
         """
-        with self.uow_factory.create_unit_of_work() as uow:
-
-            def release_stuck_return(machine_id: str) -> None:
-                machine = uow.machines.get_by_id(machine_id)
-                if not machine:
-                    return
-
-                # Cancel any stuck return request if force_return is set
-                if machine.return_request_id and force_return:
-                    stuck_request = uow.requests.get_by_id(
-                        RequestId(value=machine.return_request_id)
-                    )
-                    if stuck_request:
-                        try:
-                            cancelled = stuck_request.cancel("Superseded by new return request")
-                            uow.requests.save(cancelled)
-                            self.logger.info(
-                                "Cancelled stuck return request %s for machine %s",
-                                machine.return_request_id,
-                                machine_id,
-                            )
-                        except Exception as e:
-                            self.logger.warning(
-                                "Could not cancel stuck return request %s: %s",
-                                machine.return_request_id,
-                                e,
-                            )
-                    # Clear return_request_id so the new request can claim the machine
-                    machine = machine.model_copy(update={"return_request_id": None})
-                    uow.machines.save(machine)
-
-            def claim_machine(machine_id: str) -> None:
-                machine = uow.machines.get_by_id(machine_id)
-                if machine:
-                    uow.machines.save(
-                        machine.model_copy(update={"return_request_id": str(request.request_id)})
-                    )
-
-            for machine_id in machine_ids:
-                retry_on_concurrency(lambda machine_id=machine_id: release_stuck_return(machine_id))
-
-            # Persist the new return request. The id is new, so a retry would
-            # collide with its own first write: this save is not retried.
-            events = uow.requests.save(request)
-
-            # CRITICAL: Update machine records with the new return_request_id
-            for machine_id in machine_ids:
-                retry_on_concurrency(lambda machine_id=machine_id: claim_machine(machine_id))
+        events = persist_return_request(
+            self.uow_factory, self.logger, machine_ids, request, force_return
+        )
 
         # Publish only after the unit of work has committed.
         for event in events or []:
@@ -704,21 +664,7 @@ class CreateReturnRequestHandler(BaseCommandHandler[CreateReturnRequestCommand, 
 
         Machines already in a terminal state keep it.
         """
-        from orb.domain.machine.machine_status import MachineStatus
-
-        with self.uow_factory.create_unit_of_work() as uow:
-
-            def mark_shutting_down(machine_id: str) -> None:
-                machine = uow.machines.get_by_id(machine_id)
-                if machine and not machine.status.is_terminal:
-                    uow.machines.save(
-                        machine.update_status(
-                            MachineStatus.SHUTTING_DOWN, "Termination in progress"
-                        )
-                    )
-
-            for machine_id in machine_ids:
-                retry_on_concurrency(lambda machine_id=machine_id: mark_shutting_down(machine_id))
+        mark_machines_shutting_down(self.uow_factory, machine_ids)
 
     def _clear_return_request_id(
         self, machine_ids: list[str], request_id: str | None = None
@@ -729,18 +675,7 @@ class CreateReturnRequestHandler(BaseCommandHandler[CreateReturnRequestCommand, 
         terminate (or were skipped) must have their return_request_id cleared
         so a subsequent retry return request is accepted without force_return.
         """
-        with self.uow_factory.create_unit_of_work() as uow:
-
-            def clear(machine_id: str) -> None:
-                machine = uow.machines.get_by_id(machine_id)
-                if machine and (
-                    request_id is None
-                    or getattr(machine, "return_request_id", None) in (None, request_id)
-                ):
-                    uow.machines.save(machine.model_copy(update={"return_request_id": None}))
-
-            for machine_id in machine_ids:
-                retry_on_concurrency(lambda machine_id=machine_id: clear(machine_id))
+        clear_return_request_ids(self.uow_factory, machine_ids, request_id)
 
     async def _update_request_status(
         self, request: Request, status: RequestStatus, message: str

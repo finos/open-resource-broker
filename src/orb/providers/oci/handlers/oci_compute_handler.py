@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import re
 import shutil
@@ -988,11 +989,5 @@ class OCIComputeHandler:
 
         return await run_blocking_operation(
             self.get_instance_status,
-            ProviderOperation(
-                operation_type=operation.operation_type,
-                parameters={**params, "instance_ids": resource_ids},
-                context=operation.context,
-                request=operation.request,
-                template=operation.template,
-            ),
+            dataclasses.replace(operation, parameters={**params, "instance_ids": resource_ids}),
         )

@@ -823,9 +823,7 @@ class MachinesState(AppState):
                 # API error during background poll — keep polling; drawer will retry on next tick
                 from orb.infrastructure.logging.logger import get_logger
 
-                get_logger(__name__).debug(
-                    "Drawer refresh failed; the next poll retries", exc_info=True
-                )
+                get_logger(__name__).debug("Drawer refresh failed", exc_info=True)
             async with self:
                 status = str((self.selected_machine or {}).get("status") or "").lower()
             if status in ("terminated", "failed"):
