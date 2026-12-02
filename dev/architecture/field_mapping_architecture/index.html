@@ -16,7 +16,7 @@
         <link rel="prev" href="../daemon-mode/">
       
       
-        <link rel="next" href="../metrics_report/">
+        <link rel="next" href="../canonical-machine-fields/">
       
       
         
@@ -1912,6 +1912,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../canonical-machine-fields/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Canonical Machine Field Specification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -6905,6 +6933,8 @@
 
 <h1 id="field-mapping-architecture">Field Mapping Architecture<a class="headerlink" href="#field-mapping-architecture" title="Permanent link">&para;</a></h1>
 <h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
+<p>For the proposed neutral field vocabulary across schedulers and providers, see <a href="../canonical-machine-fields/">Canonical Machine Field Specification</a>.</p>
+<p>The code samples below are illustrative. The registry in the code today is <code>HostFactoryFieldMappings</code> and the per-provider <code>FieldMappingPort</code> adapters registered in <code>FieldMappingRegistry</code>.</p>
 <p>This document describes the scheduler-aware field mapping architecture implemented to handle the mapping between HostFactory template fields and internal domain model fields, with provider-specific extensions.</p>
 <h2 id="problem-statement">Problem Statement<a class="headerlink" href="#problem-statement" title="Permanent link">&para;</a></h2>
 <p>The original implementation had several issues:
@@ -6914,7 +6944,7 @@
 4. <strong>Inconsistent Field Names</strong>: Different layers used different field naming conventions</p>
 <h2 id="solution-architecture">Solution Architecture<a class="headerlink" href="#solution-architecture" title="Permanent link">&para;</a></h2>
 <h3 id="1-scheduler-aware-field-mapping-registry">1. Scheduler-Aware Field Mapping Registry<a class="headerlink" href="#1-scheduler-aware-field-mapping-registry" title="Permanent link">&para;</a></h3>
-<p><strong>Location</strong>: <code>src/infrastructure/scheduler/field_mappings.py</code></p>
+<p><strong>Location</strong>: <code>src/orb/infrastructure/scheduler/hostfactory/field_mappings.py</code></p>
 <p>The <code>SchedulerProviderFieldMappings</code> class provides a centralized registry for mapping scheduler-specific field names to internal domain model fields, with provider-aware conditional mapping.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">SchedulerProviderFieldMappings</span><span class="p">:</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n">MAPPINGS</span> <span class="o">=</span> <span class="p">{</span>
@@ -6939,7 +6969,7 @@
 - <strong>Provider-Specific Fields</strong>: Only mapped when the provider is active (e.g., <code>vmTypesOnDemand</code> for AWS)
 - <strong>Extensible</strong>: Easy to add new schedulers and providers</p>
 <h3 id="2-improved-scheduler-strategy">2. Improved Scheduler Strategy<a class="headerlink" href="#2-improved-scheduler-strategy" title="Permanent link">&para;</a></h3>
-<p><strong>Location</strong>: <code>src/infrastructure/scheduler/strategies/symphony_hostfactory.py</code></p>
+<p><strong>Location</strong>: <code>src/orb/infrastructure/scheduler/hostfactory/field_mapper.py</code></p>
 <p>The scheduler strategy now uses the field mapping registry to perform provider-aware field mapping:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">_map_template_fields</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">template</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>    <span class="c1"># Get active provider type</span>
@@ -6962,7 +6992,7 @@
 <a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a>    <span class="k">return</span> <span class="n">mapped</span>
 </code></pre></div>
 <h3 id="3-field-transformation-utilities">3. Field Transformation Utilities<a class="headerlink" href="#3-field-transformation-utilities" title="Permanent link">&para;</a></h3>
-<p><strong>Location</strong>: <code>src/infrastructure/scheduler/field_mappings.py</code></p>
+<p><strong>Location</strong>: <code>src/orb/infrastructure/scheduler/hostfactory/field_mappings.py</code></p>
 <p>The <code>FieldTransformationUtils</code> class handles complex field transformations:</p>
 <ul>
 <li><strong>Subnet ID Transformation</strong>: Converts single subnet to list format</li>
@@ -6970,7 +7000,7 @@
 <li><strong>Instance Type Consistency</strong>: Ensures <code>instance_type</code> is set when <code>instance_types</code> is provided</li>
 </ul>
 <h3 id="4-fixed-awstemplate-field-inheritance">4. Fixed AWSTemplate Field Inheritance<a class="headerlink" href="#4-fixed-awstemplate-field-inheritance" title="Permanent link">&para;</a></h3>
-<p><strong>Location</strong>: <code>src/providers/aws/domain/template/aggregate.py</code></p>
+<p><strong>Location</strong>: <code>src/orb/providers/aws/domain/template/aws_template_aggregate.py</code></p>
 <p>The AWSTemplate now properly inherits fields from CoreTemplate:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">AWSTemplate</span><span class="p">(</span><span class="n">CoreTemplate</span><span class="p">):</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>    <span class="c1"># AWS-specific extensions only</span>
@@ -6984,9 +7014,9 @@
 </code></pre></div>
 <h3 id="5-updated-aws-handlers">5. Updated AWS Handlers<a class="headerlink" href="#5-updated-aws-handlers" title="Permanent link">&para;</a></h3>
 <p><strong>Locations</strong>: 
-- <code>src/providers/aws/infrastructure/handlers/run_instances_handler.py</code>
-- <code>src/providers/aws/infrastructure/handlers/spot_fleet_handler.py</code>
-- <code>src/providers/aws/infrastructure/handlers/ec2_fleet_handler.py</code></p>
+- <code>src/orb/providers/aws/infrastructure/handlers/run_instances/handler.py</code>
+- <code>src/orb/providers/aws/infrastructure/handlers/spot_fleet/handler.py</code>
+- <code>src/orb/providers/aws/infrastructure/handlers/ec2_fleet/handler.py</code></p>
 <p>All handlers now use the correct inherited field names:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1"># Before (causing errors)</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="k">if</span> <span class="n">aws_template</span><span class="o">.</span><span class="n">vm_type</span><span class="p">:</span>  <span class="c1"># Field doesn&#39;t exist!</span>

@@ -1510,6 +1510,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../architecture/canonical-machine-fields/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Canonical Machine Field Specification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../architecture/metrics_report/" class="md-nav__link">
         
   
@@ -5222,7 +5250,29 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Canonical claim names">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-the-role-is-resolved" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How the role is resolved
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#current-behaviour" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Current behaviour
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Current behaviour">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -6200,7 +6250,29 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Canonical claim names">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-the-role-is-resolved" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How the role is resolved
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#current-behaviour" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Current behaviour
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Current behaviour">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -6251,10 +6323,11 @@
 
 
 <h1 id="authorization-claims">Authorization Claims<a class="headerlink" href="#authorization-claims" title="Permanent link">&para;</a></h1>
-<p>ORB derives a caller's roles and permissions from the authenticated principal.
-Every authentication strategy populates the same two fields on its
-authentication result — <code>user_roles</code> and <code>permissions</code> — so that downstream
-authorization behaves identically regardless of how the caller authenticated.</p>
+<p>ORB decides access from the caller's role. The role is resolved from the
+<code>roles</code> claim (<code>_resolve_role</code> in <code>src/orb/api/dependencies.py</code>) and enforced
+by <code>require_role</code>. Every authentication strategy populates two fields on its
+authentication result, <code>user_roles</code> and <code>permissions</code>; only <code>user_roles</code>
+affects access decisions.</p>
 <h2 id="canonical-claim-names">Canonical claim names<a class="headerlink" href="#canonical-claim-names" title="Permanent link">&para;</a></h2>
 <p>For token-based strategies (bearer JWT, enhanced bearer JWT), authorization
 claims are read from two canonical, optional claims in the token payload:</p>
@@ -6270,20 +6343,60 @@ claims are read from two canonical, optional claims in the token payload:</p>
 <tr>
 <td><code>roles</code></td>
 <td>array of strings</td>
-<td>The principal's role names (e.g. <code>["operator"]</code>).</td>
+<td>The principal's role names (e.g. <code>["operator"]</code>). Decides access.</td>
 </tr>
 <tr>
 <td><code>permissions</code></td>
 <td>array of strings</td>
-<td>Explicitly-granted, two-segment permission strings (e.g. <code>["templates.read"]</code>).</td>
+<td>Parsed and carried on the authentication result, but ignored for access decisions.</td>
 </tr>
 </tbody>
 </table>
 <p>Both claims are optional. A missing claim is treated as an empty list.</p>
-<p>A JWT that carries <code>roles=["operator"]</code> yields <code>user_roles = ["operator"]</code>; a
-JWT that additionally carries <code>permissions=["templates.read"]</code> surfaces that
-list verbatim in <code>permissions</code>. Callers that cannot yet emit a <code>roles</code> claim
-may grant access by supplying an explicit <code>permissions</code> array instead.</p>
+<p>A JWT that carries <code>roles=["operator"]</code> yields <code>user_roles = ["operator"]</code>. A
+JWT that additionally carries <code>permissions=["templates.read"]</code> has that list
+stored on the authentication result and on the request state; it is not
+consulted for authorization. A token without a <code>roles</code> claim resolves to the
+lowest role (viewer), and the <code>permissions</code> claim does not change this.</p>
+<h2 id="how-the-role-is-resolved">How the role is resolved<a class="headerlink" href="#how-the-role-is-resolved" title="Permanent link">&para;</a></h2>
+<p><code>_resolve_role</code> recognises four values, compared case-insensitively:</p>
+<table>
+<thead>
+<tr>
+<th>Claim value</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>admin</code>, <code>orb-admin</code></td>
+<td>admin</td>
+</tr>
+<tr>
+<td><code>operator</code>, <code>orb-operator</code></td>
+<td>operator</td>
+</tr>
+<tr>
+<td>any other value, or no <code>roles</code> claim</td>
+<td>viewer</td>
+</tr>
+</tbody>
+</table>
+<p>The highest matching role wins. A value that is not recognised logs a warning
+and resolves to viewer.</p>
+<h2 id="current-behaviour">Current behaviour<a class="headerlink" href="#current-behaviour" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Endpoints that need a minimum role are gated by <code>require_role</code> in
+  <code>src/orb/api/dependencies.py</code>.</li>
+<li>The <code>permissions</code> list returned by the <code>/me</code> route is
+  informational and derived from the role. Authorization is decided by the
+  role (<code>require_role</code>), not by this list. It is not taken from the token
+  claim. The UI (<code>src/orb/ui/state.py</code>) uses it to show or hide actions; that
+  is not server-side enforcement.</li>
+<li>The loopback admin token (<code>src/orb/api/loopback_admin.py</code>) resolves to the
+  admin role and sets <code>permissions</code> to <code>["*"]</code> on the request state. Nothing
+  reads that value for access decisions.</li>
+</ul>
 <h3 id="claim-normalisation">Claim normalisation<a class="headerlink" href="#claim-normalisation" title="Permanent link">&para;</a></h3>
 <p>Token payloads are untrusted input, so both claims are normalised before use:</p>
 <ul>
@@ -6299,14 +6412,17 @@ otherwise make role/permission membership checks perform substring matching
 <p>Provider-native strategies map their own identity model onto the same
 <code>user_roles</code> / <code>permissions</code> fields:</p>
 <ul>
-<li><strong>AWS Cognito</strong> maps <code>cognito:groups</code> to ORB roles, then derives permissions
-  from those roles.</li>
-<li><strong>AWS IAM</strong> derives roles from the server principal's ARN. Admin access is
+<li><strong>AWS Cognito</strong> (<code>src/orb/providers/aws/auth/cognito_strategy.py</code>) maps
+  <code>cognito:groups</code> to ORB roles and builds a role-derived permission list that
+  is for display only.</li>
+<li><strong>AWS IAM</strong> (<code>src/orb/providers/aws/auth/iam_strategy.py</code>) derives roles
+  from the server principal's ARN. Admin access is
   granted only via an explicit, exact-match ARN allowlist
   (<code>provider_auth.iam.admin_arns</code>); no substring or name-pattern match is used
   when an allowlist is configured.</li>
-<li><strong>Kubernetes</strong> maps the authenticated ServiceAccount principal to ORB roles
-  via the operator-supplied service-account role mapping.</li>
+<li><strong>Kubernetes</strong> (<code>src/orb/providers/k8s/auth/kube_auth_strategy.py</code>) maps the
+  authenticated ServiceAccount principal to ORB roles via the operator-supplied
+  <code>sa_role_mapping</code>.</li>
 </ul>
 
 

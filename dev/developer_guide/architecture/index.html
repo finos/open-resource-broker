@@ -1516,6 +1516,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../architecture/canonical-machine-fields/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Canonical Machine Field Specification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../architecture/metrics_report/" class="md-nav__link">
         
   
@@ -2113,10 +2141,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#interface-layer-srcinterface" class="md-nav__link">
+  <a href="#interface-layer-srcorbinterface" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Interface Layer (src/interface/)
+        Interface Layer (src/orb/interface/)
       
     </span>
   </a>
@@ -2124,10 +2152,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#application-layer-srcapplication" class="md-nav__link">
+  <a href="#application-layer-srcorbapplication" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Application Layer (src/application/)
+        Application Layer (src/orb/application/)
       
     </span>
   </a>
@@ -2135,15 +2163,15 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#domain-layer-srcdomain" class="md-nav__link">
+  <a href="#domain-layer-srcorbdomain" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Domain Layer (src/domain/)
+        Domain Layer (src/orb/domain/)
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Domain Layer (src/domain/)">
+    <nav class="md-nav" aria-label="Domain Layer (src/orb/domain/)">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -2185,10 +2213,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#infrastructure-layer-srcinfrastructure" class="md-nav__link">
+  <a href="#infrastructure-layer-srcorbinfrastructure" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Infrastructure Layer (src/infrastructure/)
+        Infrastructure Layer (src/orb/infrastructure/)
       
     </span>
   </a>
@@ -2196,10 +2224,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#provider-layer-srcproviders" class="md-nav__link">
+  <a href="#provider-layer-srcorbproviders" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Provider Layer (src/providers/)
+        Provider Layer (src/orb/providers/)
       
     </span>
   </a>
@@ -6920,10 +6948,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#interface-layer-srcinterface" class="md-nav__link">
+  <a href="#interface-layer-srcorbinterface" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Interface Layer (src/interface/)
+        Interface Layer (src/orb/interface/)
       
     </span>
   </a>
@@ -6931,10 +6959,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#application-layer-srcapplication" class="md-nav__link">
+  <a href="#application-layer-srcorbapplication" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Application Layer (src/application/)
+        Application Layer (src/orb/application/)
       
     </span>
   </a>
@@ -6942,15 +6970,15 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#domain-layer-srcdomain" class="md-nav__link">
+  <a href="#domain-layer-srcorbdomain" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Domain Layer (src/domain/)
+        Domain Layer (src/orb/domain/)
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Domain Layer (src/domain/)">
+    <nav class="md-nav" aria-label="Domain Layer (src/orb/domain/)">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -6992,10 +7020,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#infrastructure-layer-srcinfrastructure" class="md-nav__link">
+  <a href="#infrastructure-layer-srcorbinfrastructure" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Infrastructure Layer (src/infrastructure/)
+        Infrastructure Layer (src/orb/infrastructure/)
       
     </span>
   </a>
@@ -7003,10 +7031,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#provider-layer-srcproviders" class="md-nav__link">
+  <a href="#provider-layer-srcorbproviders" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Provider Layer (src/providers/)
+        Provider Layer (src/orb/providers/)
       
     </span>
   </a>
@@ -7599,7 +7627,7 @@
     Events --&gt; EventHandlers
     Infrastructure --&gt; AWS</code></pre>
 <h2 id="layer-architecture">Layer Architecture<a class="headerlink" href="#layer-architecture" title="Permanent link">&para;</a></h2>
-<h3 id="interface-layer-srcinterface">Interface Layer (<code>src/interface/</code>)<a class="headerlink" href="#interface-layer-srcinterface" title="Permanent link">&para;</a></h3>
+<h3 id="interface-layer-srcorbinterface">Interface Layer (<code>src/orb/interface/</code>)<a class="headerlink" href="#interface-layer-srcorbinterface" title="Permanent link">&para;</a></h3>
 <p>The interface layer handles command processing and application coordination:</p>
 <p><strong>Components:</strong>
 - <strong>Command Handlers</strong>: Process application commands and coordinate with application services
@@ -7609,7 +7637,7 @@
 - <code>command_handlers.py</code> - Application command processing and coordination logic
 - Command validation and response formatting</p>
 <p><strong>Note</strong>: This layer coordinates between the CLI entry point (run.py) and the application services, handling the translation of command-line inputs into application operations.</p>
-<h3 id="application-layer-srcapplication">Application Layer (<code>src/application/</code>)<a class="headerlink" href="#application-layer-srcapplication" title="Permanent link">&para;</a></h3>
+<h3 id="application-layer-srcorbapplication">Application Layer (<code>src/orb/application/</code>)<a class="headerlink" href="#application-layer-srcorbapplication" title="Permanent link">&para;</a></h3>
 <p>The application layer orchestrates business operations:</p>
 <p><strong>Components:</strong>
 - <strong>Application Service</strong>: Main orchestrator for operations
@@ -7625,7 +7653,7 @@
 - <code>base/commands.py</code> - Command bus implementation
 - <code>base/queries.py</code> - Query bus implementation
 - <code>dto/</code> - Data transfer objects</p>
-<h3 id="domain-layer-srcdomain">Domain Layer (<code>src/domain/</code>)<a class="headerlink" href="#domain-layer-srcdomain" title="Permanent link">&para;</a></h3>
+<h3 id="domain-layer-srcorbdomain">Domain Layer (<code>src/orb/domain/</code>)<a class="headerlink" href="#domain-layer-srcorbdomain" title="Permanent link">&para;</a></h3>
 <p>The domain layer contains pure business logic:</p>
 <p><strong>Bounded Contexts:</strong></p>
 <h4 id="template-context-domaintemplate">Template Context (<code>domain/template/</code>)<a class="headerlink" href="#template-context-domaintemplate" title="Permanent link">&para;</a></h4>
@@ -7651,7 +7679,7 @@
 - <strong>Value Objects</strong>: Shared value types
 - <strong>Domain Events</strong>: Event base classes
 - <strong>Exceptions</strong>: Domain-specific exceptions</p>
-<h3 id="infrastructure-layer-srcinfrastructure">Infrastructure Layer (<code>src/infrastructure/</code>)<a class="headerlink" href="#infrastructure-layer-srcinfrastructure" title="Permanent link">&para;</a></h3>
+<h3 id="infrastructure-layer-srcorbinfrastructure">Infrastructure Layer (<code>src/orb/infrastructure/</code>)<a class="headerlink" href="#infrastructure-layer-srcorbinfrastructure" title="Permanent link">&para;</a></h3>
 <p>The infrastructure layer provides technical services:</p>
 <p><strong>Components:</strong>
 - <strong>Persistence</strong>: Data storage implementations
@@ -7661,12 +7689,12 @@
 - <strong>DI Container</strong>: Dependency injection</p>
 <p><strong>Key Files:</strong>
 - <code>logging/logger.py</code> - Logging configuration
-- <code>config/</code> - Configuration management
+- <code>src/orb/config/</code> - Configuration management (a top-level package, not under <code>infrastructure/</code>)
 - <code>events/</code> - Event infrastructure
 - <code>di/container.py</code> - Dependency injection</p>
-<h3 id="provider-layer-srcproviders">Provider Layer (<code>src/providers/</code>)<a class="headerlink" href="#provider-layer-srcproviders" title="Permanent link">&para;</a></h3>
-<p>The provider layer implements cloud-specific functionality:</p>
-<p><strong>AWS Provider (<code>providers/aws/</code>):</strong>
+<h3 id="provider-layer-srcorbproviders">Provider Layer (<code>src/orb/providers/</code>)<a class="headerlink" href="#provider-layer-srcorbproviders" title="Permanent link">&para;</a></h3>
+<p>The provider layer implements cloud-specific functionality. Each provider lives in its own package under <code>src/orb/providers/</code>, with its documentation under <code>docs/root/providers/&lt;provider&gt;/</code>.</p>
+<p><strong>Example: AWS Provider (<code>providers/aws/</code>):</strong>
 - <strong>Domain Extensions</strong>: AWS-specific domain logic
 - <strong>Application Services</strong>: AWS operation handlers
 - <strong>Infrastructure</strong>: AWS API clients and utilities

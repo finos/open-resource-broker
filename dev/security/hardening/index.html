@@ -1510,6 +1510,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../architecture/canonical-machine-fields/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Canonical Machine Field Specification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../architecture/metrics_report/" class="md-nav__link">
         
   
@@ -5365,17 +5393,6 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#environment-variables" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Environment Variables
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#production-recommendations" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -6431,17 +6448,6 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#environment-variables" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Environment Variables
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#production-recommendations" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -6544,7 +6550,7 @@
 <h3 id="1-jwt-token-denylist-owasp-a02-cryptographic-failures">1. JWT Token Denylist (OWASP A02: Cryptographic Failures)<a class="headerlink" href="#1-jwt-token-denylist-owasp-a02-cryptographic-failures" title="Permanent link">&para;</a></h3>
 <p><strong>Location:</strong> <code>src/orb/infrastructure/auth/token_denylist/</code></p>
 <ul>
-<li>Token revocation support for secure logout</li>
+<li>Denylist component for revoked tokens. It is checked only by the enhanced bearer and Cognito strategies, and it is in-memory by default (the Redis implementation is available to wire in). No API route issues revocation, so there is no logout or revoke endpoint today. See <a href="../authorization/">Authorization Claims</a></li>
 <li>Redis-backed denylist (<code>RedisTokenDenylist</code>) with automatic expiration, for distributed deployments</li>
 <li>In-memory implementation (<code>InMemoryTokenDenylist</code>) for single-process and development use</li>
 <li>Automatic cleanup of expired entries</li>
@@ -6561,7 +6567,7 @@
 <p><strong>Location:</strong> <code>src/orb/infrastructure/auth/strategy/bearer_token_strategy_enhanced.py</code></p>
 <ul>
 <li>JWT validation with denylist checking</li>
-<li>Per-key rate limiting on validation attempts (configurable attempts and window)</li>
+<li>Rate limiting on validation attempts per client IP (configurable attempts and window)</li>
 <li>Secret key strength validation (minimum 256 bits / 32 bytes)</li>
 <li>JWT signature verification and expiry/issued-at checks</li>
 <li>Security audit logging for authentication events</li>
@@ -6646,11 +6652,11 @@
 <tbody>
 <tr>
 <td>A01: Broken Access Control</td>
-<td>Authorization checks in middleware, role-based access control, permission validation</td>
+<td>Role-based gating of API routes through <code>require_role</code>, driven by the <code>roles</code> claim; the <code>permissions</code> claim is ignored for access decisions</td>
 </tr>
 <tr>
 <td>A02: Cryptographic Failures</td>
-<td>JWT token denylist, strong secret key validation, JWT signature verification</td>
+<td>JWT token denylist (checked only by the enhanced bearer and Cognito strategies; no API route issues revocation), strong secret key validation, JWT signature verification</td>
 </tr>
 <tr>
 <td>A03: Injection</td>
@@ -6670,7 +6676,7 @@
 </tr>
 <tr>
 <td>A07: Authentication Failures</td>
-<td>Rate limiting on token validation, token denylist, session handling via short-lived tokens</td>
+<td>Rate limiting on token validation (enhanced bearer strategy), token denylist (enhanced bearer and Cognito strategies), token expiry checks</td>
 </tr>
 <tr>
 <td>A08: Software and Data Integrity Failures</td>
@@ -6687,25 +6693,36 @@
 </tbody>
 </table>
 <h2 id="configuration">Configuration<a class="headerlink" href="#configuration" title="Permanent link">&para;</a></h2>
-<h3 id="environment-variables">Environment Variables<a class="headerlink" href="#environment-variables" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c1"># JWT configuration</span>
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="nv">ORB_JWT_SECRET_KEY</span><span class="o">=</span><span class="s2">&quot;your-256-bit-secret-key-here&quot;</span>
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="nv">ORB_JWT_ALGORITHM</span><span class="o">=</span><span class="s2">&quot;HS256&quot;</span>
-<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="nv">ORB_JWT_EXPIRY</span><span class="o">=</span><span class="m">3600</span>
-<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>
-<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="c1"># Rate limiting</span>
-<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="nv">ORB_RATE_LIMIT_ENABLED</span><span class="o">=</span><span class="nb">true</span>
-<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="nv">ORB_RATE_LIMIT_MAX_ATTEMPTS</span><span class="o">=</span><span class="m">10</span>
-<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="nv">ORB_RATE_LIMIT_WINDOW</span><span class="o">=</span><span class="m">60</span>
-<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a>
-<a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="c1"># Redis (optional, for a distributed token denylist)</span>
-<a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="nv">ORB_REDIS_URL</span><span class="o">=</span><span class="s2">&quot;redis://localhost:6379&quot;</span>
+<p>Authentication and rate limiting are set in the <code>server</code> section of the ORB configuration file.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="p">{</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span><span class="nt">&quot;server&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">    </span><span class="nt">&quot;auth&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">      </span><span class="nt">&quot;enabled&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">      </span><span class="nt">&quot;strategy&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;bearer_token&quot;</span><span class="p">,</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">      </span><span class="nt">&quot;bearer_token&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">        </span><span class="nt">&quot;secret_key&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;${JWT_SECRET}&quot;</span><span class="p">,</span>
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">        </span><span class="nt">&quot;algorithm&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;HS256&quot;</span><span class="p">,</span>
+<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">        </span><span class="nt">&quot;token_expiry&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">3600</span>
+<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">      </span><span class="p">}</span>
+<a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="w">    </span><span class="p">},</span>
+<a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="w">    </span><span class="nt">&quot;rate_limiting&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="w">      </span><span class="nt">&quot;enabled&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a><span class="w">      </span><span class="nt">&quot;requests_per_minute&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">300</span><span class="p">,</span>
+<a id="__codelineno-6-15" name="__codelineno-6-15" href="#__codelineno-6-15"></a><span class="w">      </span><span class="nt">&quot;burst&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">60</span>
+<a id="__codelineno-6-16" name="__codelineno-6-16" href="#__codelineno-6-16"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-6-17" name="__codelineno-6-17" href="#__codelineno-6-17"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-6-18" name="__codelineno-6-18" href="#__codelineno-6-18"></a><span class="p">}</span>
 </code></pre></div>
+<ul>
+<li><code>server.auth.bearer_token</code> applies to the <code>bearer_token</code> strategy. The algorithm must be one of HS256, HS384 or HS512.</li>
+<li><code>server.rate_limiting</code> configures the token-bucket limiter on API requests, keyed on the authenticated user or client IP. Over-limit requests receive HTTP 429 with a <code>Retry-After</code> header.</li>
+<li>The per-IP attempt limit on token validation in the enhanced bearer strategy (<code>max_attempts</code>, <code>rate_window</code>) and the denylist implementation (in-memory by default, <code>RedisTokenDenylist</code> available) are set when the strategy is constructed, not through configuration keys.</li>
+</ul>
 <h3 id="production-recommendations">Production Recommendations<a class="headerlink" href="#production-recommendations" title="Permanent link">&para;</a></h3>
 <ol>
 <li><strong>Secret key management:</strong> use at least 256-bit (32-byte) secret keys, rotate them regularly, and store them in a secrets manager (AWS Secrets Manager, HashiCorp Vault, or equivalent).</li>
-<li><strong>Rate limiting:</strong> enable rate limiting in production and tune limits to observed traffic.</li>
-<li><strong>Token denylist:</strong> use the Redis-backed denylist for multi-process or multi-host deployments.</li>
+<li><strong>Rate limiting:</strong> keep <code>server.rate_limiting</code> enabled in production and tune limits to observed traffic.</li>
+<li><strong>Token denylist:</strong> the denylist is checked only by the enhanced bearer and Cognito strategies. For multi-process or multi-host deployments use the Redis-backed implementation, which must be wired in because the default is in-memory.</li>
 <li><strong>Security headers:</strong> enable HSTS in production and tailor the Content-Security-Policy to the deployment.</li>
 <li><strong>Logging:</strong> monitor authentication failures and rate-limit violations, and alert on sustained abuse.</li>
 </ol>
@@ -6717,7 +6734,7 @@
 <h2 id="incident-response">Incident Response<a class="headerlink" href="#incident-response" title="Permanent link">&para;</a></h2>
 <h3 id="suspected-token-compromise">Suspected token compromise<a class="headerlink" href="#suspected-token-compromise" title="Permanent link">&para;</a></h3>
 <ol>
-<li>Revoke the token: <code>await auth_strategy.revoke_token(compromised_token)</code></li>
+<li>Revoke the token with <code>await auth_strategy.revoke_token(compromised_token)</code>. This works on the enhanced bearer and Cognito strategies only; the base bearer strategy raises <code>NotImplementedError</code>, and no API route calls it, so it has to be run from code you operate. Without a denylist, rotate the secret key (step 3) to invalidate outstanding tokens</li>
 <li>Force re-authentication for the affected user or client</li>
 <li>Rotate secret keys if the compromise could have exposed them</li>
 <li>Review authentication audit logs for related activity</li>

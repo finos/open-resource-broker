@@ -1508,6 +1508,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../architecture/canonical-machine-fields/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Canonical Machine Field Specification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../architecture/metrics_report/" class="md-nav__link">
         
   
@@ -4889,6 +4917,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#templates-skipped-at-load" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Templates Skipped at Load
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#file-access-issues" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -6698,6 +6737,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#templates-skipped-at-load" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Templates Skipped at Load
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#file-access-issues" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -7058,12 +7108,35 @@
 <a id="__codelineno-22-4" name="__codelineno-22-4" href="#__codelineno-22-4"></a><span class="w">  </span><span class="s2">&quot;error&quot;</span>:<span class="w"> </span><span class="s2">&quot;Invalid template configuration: Missing required field &#39;template_id&#39;&quot;</span>
 <a id="__codelineno-22-5" name="__codelineno-22-5" href="#__codelineno-22-5"></a><span class="o">}</span>
 </code></pre></div>
-<h3 id="file-access-issues">File Access Issues<a class="headerlink" href="#file-access-issues" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>$<span class="w"> </span>orb<span class="w"> </span>templates<span class="w"> </span>create<span class="w"> </span>--file<span class="w"> </span>missing-file.json
+<h3 id="templates-skipped-at-load">Templates Skipped at Load<a class="headerlink" href="#templates-skipped-at-load" title="Permanent link">&para;</a></h3>
+<p>AWS, Azure, GCP, Kubernetes and OCI templates are checked against their
+provider's rules when templates are loaded. A template that breaks a rule, such
+as a malformed subnet ID, a Kubernetes namespace that is not a valid DNS label
+or a Kubernetes resource quantity that cannot be parsed, is left out of
+<code>orb templates list</code>, and <code>orb templates show</code> states the rule it broke:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>$<span class="w"> </span>orb<span class="w"> </span>templates<span class="w"> </span>show<span class="w"> </span>my-template
 <a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a><span class="o">{</span>
-<a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a><span class="w">  </span><span class="s2">&quot;success&quot;</span>:<span class="w"> </span>false,
-<a id="__codelineno-23-4" name="__codelineno-23-4" href="#__codelineno-23-4"></a><span class="w">  </span><span class="s2">&quot;error&quot;</span>:<span class="w"> </span><span class="s2">&quot;Template file not found: missing-file.json&quot;</span>
-<a id="__codelineno-23-5" name="__codelineno-23-5" href="#__codelineno-23-5"></a><span class="o">}</span>
+<a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a><span class="w">  </span><span class="s2">&quot;error&quot;</span>:<span class="w"> </span>true,
+<a id="__codelineno-23-4" name="__codelineno-23-4" href="#__codelineno-23-4"></a><span class="w">  </span><span class="s2">&quot;message&quot;</span>:<span class="w"> </span><span class="s2">&quot;template my-template is invalid: Invalid AWS subnet ID format: bad&quot;</span>,
+<a id="__codelineno-23-5" name="__codelineno-23-5" href="#__codelineno-23-5"></a><span class="w">  </span><span class="s2">&quot;type&quot;</span>:<span class="w"> </span><span class="s2">&quot;TemplateValidationError&quot;</span>
+<a id="__codelineno-23-6" name="__codelineno-23-6" href="#__codelineno-23-6"></a><span class="o">}</span>
+</code></pre></div>
+<p>A template belongs to a provider by its <code>provider_type</code>, its <code>provider_api</code> or
+a <code>provider_name</code> that matches a provider instance. A template that states none
+of these belongs to the provider whose file it is in, such as
+<code>k8s_templates.json</code>. A template in the shared <code>templates.json</code> that states none
+of these, or an AWS template that names no provider, is not checked at load.</p>
+<p>Correct the template and run <code>orb templates validate</code> to confirm it.</p>
+<p>A <code>fleet_type</code> on an AWS template that uses ASG, RunInstances or MicroVM does not
+skip the template. Those APIs do not read the field, so <code>orb templates validate</code>
+reports a warning and the template stays valid. EC2Fleet and SpotFleet templates
+with a <code>fleet_type</code> those APIs do not support are skipped.</p>
+<h3 id="file-access-issues">File Access Issues<a class="headerlink" href="#file-access-issues" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a>$<span class="w"> </span>orb<span class="w"> </span>templates<span class="w"> </span>create<span class="w"> </span>--file<span class="w"> </span>missing-file.json
+<a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a><span class="o">{</span>
+<a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a><span class="w">  </span><span class="s2">&quot;success&quot;</span>:<span class="w"> </span>false,
+<a id="__codelineno-24-4" name="__codelineno-24-4" href="#__codelineno-24-4"></a><span class="w">  </span><span class="s2">&quot;error&quot;</span>:<span class="w"> </span><span class="s2">&quot;Template file not found: missing-file.json&quot;</span>
+<a id="__codelineno-24-5" name="__codelineno-24-5" href="#__codelineno-24-5"></a><span class="o">}</span>
 </code></pre></div>
 <h2 id="integration-with-other-commands">Integration with Other Commands<a class="headerlink" href="#integration-with-other-commands" title="Permanent link">&para;</a></h2>
 <p>Template commands integrate seamlessly with other CLI operations:</p>
@@ -7073,9 +7146,9 @@
 <li><strong>Scheduler Integration</strong>: Templates work with all scheduler strategies via global <code>--scheduler</code> flag</li>
 </ul>
 <h3 id="global-scheduler-override">Global Scheduler Override<a class="headerlink" href="#global-scheduler-override" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="c1"># Use different scheduler for template operations</span>
-<a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a>orb<span class="w"> </span>--scheduler<span class="w"> </span>default<span class="w"> </span>templates<span class="w"> </span>list
-<a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a>orb<span class="w"> </span>--scheduler<span class="w"> </span>hostfactory<span class="w"> </span>templates<span class="w"> </span>show<span class="w"> </span>aws-basic
+<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="c1"># Use different scheduler for template operations</span>
+<a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a>orb<span class="w"> </span>--scheduler<span class="w"> </span>default<span class="w"> </span>templates<span class="w"> </span>list
+<a id="__codelineno-25-3" name="__codelineno-25-3" href="#__codelineno-25-3"></a>orb<span class="w"> </span>--scheduler<span class="w"> </span>hostfactory<span class="w"> </span>templates<span class="w"> </span>show<span class="w"> </span>aws-basic
 </code></pre></div>
 <h2 id="additional-features">Additional Features<a class="headerlink" href="#additional-features" title="Permanent link">&para;</a></h2>
 <h3 id="caching">Caching<a class="headerlink" href="#caching" title="Permanent link">&para;</a></h3>
@@ -7087,11 +7160,11 @@
 </ul>
 <h3 id="provider-specific-files">Provider-Specific Files<a class="headerlink" href="#provider-specific-files" title="Permanent link">&para;</a></h3>
 <p>Templates are organized by provider with hierarchical loading:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a>config/
-<a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a>├── awsinst_templates.json    # AWS instance-specific (highest priority)
-<a id="__codelineno-25-3" name="__codelineno-25-3" href="#__codelineno-25-3"></a>├── awstype_templates.json    # AWS type-specific
-<a id="__codelineno-25-4" name="__codelineno-25-4" href="#__codelineno-25-4"></a>├── awsprov_templates.json    # AWS provider templates
-<a id="__codelineno-25-5" name="__codelineno-25-5" href="#__codelineno-25-5"></a>└── templates.json            # Legacy templates (lowest priority)
+<div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a>config/
+<a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a>├── awsinst_templates.json    # AWS instance-specific (highest priority)
+<a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a>├── awstype_templates.json    # AWS type-specific
+<a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a>├── awsprov_templates.json    # AWS provider templates
+<a id="__codelineno-26-5" name="__codelineno-26-5" href="#__codelineno-26-5"></a>└── templates.json            # Legacy templates (lowest priority)
 </code></pre></div>
 <h3 id="template-merging">Template Merging<a class="headerlink" href="#template-merging" title="Permanent link">&para;</a></h3>
 <p>Templates from multiple files are merged with priority:
