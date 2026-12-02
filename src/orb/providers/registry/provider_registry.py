@@ -32,7 +32,7 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
     """
 
     def __init__(self, config_port: Optional[ProviderConfigPort] = None) -> None:
-        # Provider is MULTI_CHOICE - multiple provider strategies simultaneously
+        """Create a MULTI_CHOICE registry: several provider strategies at once."""
         super().__init__(mode=RegistryMode.MULTI_CHOICE)
         self._strategy_cache: dict[str, Any] = {}
         self._health_states: dict[str, dict] = {}

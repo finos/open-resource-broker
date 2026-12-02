@@ -85,6 +85,6 @@ def _announce_urls(urls: dict[str, str]) -> None:
     """Print where the server is listening, on stderr so JSON output stays clean."""
     import sys
 
-    print(f"ORB API listening on {urls['api_url']}", file=sys.stderr, flush=True)
+    sys.stderr.write(f"ORB API listening on {urls['api_url']}\n")
     if "ui_url" in urls:
-        print(f"ORB UI available at {urls['ui_url']}", file=sys.stderr, flush=True)
+        sys.stderr.write(f"ORB UI available at {urls['ui_url']}\n")

@@ -33,6 +33,7 @@ def _build_format_selector(c):
     factory: list[SchedulerStrategyFactory] = []
 
     def invalidate() -> None:
+        """Resolve the scheduler strategy factory once."""
         if not factory:
             factory.append(c.get(SchedulerStrategyFactory))
         factory[0].invalidate()

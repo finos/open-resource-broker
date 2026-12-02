@@ -391,6 +391,7 @@ def register_server_handlers(container: Any) -> None:
 
     def _build(c: Any) -> ServerHandlers:
         def application_factory(config_path: str | None) -> Any:
+            """Build an Application for the given config path."""
             from orb.bootstrap import Application
 
             return Application(config_path=config_path, skip_validation=True, container=c)
@@ -428,6 +429,7 @@ def register_mcp_handlers(container: Any) -> None:
 
     def _build(c: Any) -> McpServeHandlers:
         def application_factory() -> Any:
+            """Build an Application with the default config."""
             from orb.bootstrap import Application
 
             return Application(container=c)

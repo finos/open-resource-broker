@@ -75,4 +75,5 @@ class ProviderRegistration(BaseRegistration):
 
     @strategy_class.setter
     def strategy_class(self, value: Optional[type[ProviderStrategy]]) -> None:
+        """Set the provider strategy class."""
         self._strategy_class = value

@@ -34,6 +34,7 @@ class ProviderResult(BaseModel):
 
     @model_validator(mode="after")
     def error_message_required_on_failure(self) -> "ProviderResult":
+        """Reject a failed result that carries no error message."""
         if not self.success and not self.error_message:
             raise ValueError("error_message is required when success=False")
         return self

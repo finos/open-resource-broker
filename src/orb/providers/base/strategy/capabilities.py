@@ -60,7 +60,6 @@ class ProviderLifecycle(ABC):
         to ensure resource cleanup (connections, handles, etc.).
         Default implementation does nothing - override if cleanup is needed.
         """
-        pass
 
     @classmethod
     def release_init_resources(cls) -> None:
@@ -71,7 +70,6 @@ class ProviderLifecycle(ABC):
         runs clear those caches and close any open resources here.  The default
         implementation does nothing.
         """
-        pass
 
     def __enter__(self) -> Self:
         """Context manager entry."""
@@ -157,7 +155,6 @@ class ProviderExecution(ABC):
         Args:
             health_check: HealthCheck instance
         """
-        pass
 
     def resolve_api_alias(self, raw_api: str) -> str:
         """Resolve a provider API name to its canonical form.

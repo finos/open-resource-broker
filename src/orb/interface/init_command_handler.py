@@ -550,7 +550,7 @@ class InitHandlers:
             console.info("[3/4] Provider Configuration")
             console.separator(char="-", color="cyan")
 
-            # Step 1: pre-auth params (e.g. Azure tenant_id)
+            # pre-auth params (e.g. Azure tenant_id)
             auth_requirements = _get_credential_requirements(
                 provider_type, registry=self._registry()
             )
@@ -562,7 +562,7 @@ class InitHandlers:
                     if value or info.get("required"):
                         provider_config[param] = value
 
-            # Step 2: select credentials
+            # select credentials
             console.info("  Discovering credential sources...")
             credential_sources = _get_available_credential_sources(
                 provider_type, registry=self._registry()
@@ -579,7 +579,7 @@ class InitHandlers:
             except (ValueError, IndexError):
                 selected_source = None
 
-            # Step 3: test credentials (no region yet)
+            # test credentials (no region yet)
             console.info("")
             console.info("Testing credentials...")
             success, error_msg = _test_provider_credentials(
@@ -599,7 +599,7 @@ class InitHandlers:
                 console.error(f"        {error_msg}")
                 return {}
 
-            # Step 4: operational params (provider-specific, e.g. region, project, namespace)
+            # operational params (provider-specific, e.g. region, project, namespace)
             strategy_class = _get_provider_strategy(provider_type, registry=self._registry())
             op_params = _prompt_operational_params(
                 strategy_class, console=console, provider_config=provider_config
@@ -723,7 +723,7 @@ class InitHandlers:
             console.info("Provider Configuration")
             console.separator(char="-", color="cyan")
 
-            # Step 1: pre-auth params (e.g. Azure tenant_id)
+            # pre-auth params (e.g. Azure tenant_id)
             auth_requirements = _get_credential_requirements(
                 provider_type, registry=self._registry()
             )
@@ -735,7 +735,7 @@ class InitHandlers:
                     if value or info.get("required"):
                         provider_config[param] = value
 
-            # Step 2: select credentials
+            # select credentials
             console.info("  Discovering credential sources...")
             credential_sources = _get_available_credential_sources(
                 provider_type, registry=self._registry()
@@ -752,7 +752,7 @@ class InitHandlers:
             except (ValueError, IndexError):
                 selected_source = None
 
-            # Step 3: test credentials (no region yet)
+            # test credentials (no region yet)
             console.info("")
             console.info("Testing credentials...")
             success, error_msg = _test_provider_credentials(
@@ -771,7 +771,7 @@ class InitHandlers:
                 console.error(f"Authentication failed: {error_msg}")
                 return None
 
-            # Step 4: operational params (provider-specific, e.g. region, project, namespace)
+            # operational params (provider-specific, e.g. region, project, namespace)
             strategy_class = _get_provider_strategy(provider_type, registry=self._registry())
             op_params = _prompt_operational_params(
                 strategy_class, console=console, provider_config=provider_config
