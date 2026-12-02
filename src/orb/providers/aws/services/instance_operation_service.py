@@ -8,8 +8,8 @@ from orb.domain.base.ports import LoggingPort
 from orb.providers.aws.infrastructure.adapters.machine_adapter import AWSMachineAdapter
 from orb.providers.aws.infrastructure.handlers.shared.delete_outcome import emit_alert, region_of
 from orb.providers.aws.resilience.call_executor import AWSCallExecutor
-from orb.providers.aws.services.spot_placement_service import AWSSpotPlacementService
 from orb.providers.aws.services.machine_metrics_service import AWSMachineMetricsService
+from orb.providers.aws.services.spot_placement_service import AWSSpotPlacementService
 from orb.providers.aws.utilities.partial_terminate import (
     PartialTerminateError,
     partial_error_result,
