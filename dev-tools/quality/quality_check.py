@@ -18,6 +18,8 @@ Options:
   --fix        Attempt to automatically fix issues where possible
   --strict     Exit with error code on any violation (for CI)
   --files      Specific files to check (default: git modified files)
+  --diff-base  With --strict, fail only on findings on lines added or changed
+               since this git ref; other findings are listed as information
 """
 
 import argparse
@@ -25,6 +27,7 @@ import ast
 import logging
 import os
 import re
+import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -823,6 +826,100 @@ class QualityChecker:
             return []
 
 
+_HUNK_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
+
+
+def parse_changed_lines(diff_text: str) -> set[int]:
+    """Return the new-side line numbers added or changed in a `git diff -U0` output."""
+    lines: set[int] = set()
+    for raw in diff_text.splitlines():
+        match = _HUNK_RE.match(raw)
+        if match:
+            start = int(match.group(1))
+            count = 1 if match.group(2) is None else int(match.group(2))
+            lines.update(range(start, start + count))  # count 0 (pure deletion) adds nothing
+    return lines
+
+
+def changed_lines(file_path: str, base: str) -> Optional[set[int]]:
+    """Lines of file_path added or changed since base, or None if git cannot tell."""
+    try:
+        result = subprocess.run(
+            ["git", "diff", "-U0", "--no-color", f"{base}...HEAD", "--", file_path],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    except (subprocess.SubprocessError, OSError):
+        return None
+    return parse_changed_lines(result.stdout)
+
+
+def partition_by_diff(
+    violations: list[Violation], base: str
+) -> tuple[list[Violation], list[Violation]]:
+    """Split violations into (blocking, info). Blocking = on a changed line, or git failed."""
+    cache: dict[str, Optional[set[int]]] = {}
+    blocking: list[Violation] = []
+    info: list[Violation] = []
+    for v in violations:
+        if v.file_path not in cache:
+            cache[v.file_path] = changed_lines(v.file_path, base)
+        lines = cache[v.file_path]
+        if lines is None or v.line_num in lines:
+            blocking.append(v)
+        else:
+            info.append(v)
+    return blocking, info
+
+
+def _print_violations(violations: list[Violation], heading: str) -> None:
+    """Log violations grouped by file, then a per-category summary."""
+    logger.error(f"\n{len(violations)} {heading}:\n")
+
+    # Group by file and count by category
+    violations_by_file = {}
+    category_counts = {}
+
+    for v in violations:
+        if v.file_path not in violations_by_file:
+            violations_by_file[v.file_path] = []
+        violations_by_file[v.file_path].append(v)
+
+        # Count by category (extract category from message)
+        if "Hyperbolic term" in v.message:
+            category = "Hyperbolic terms"
+        elif "Debug print/logging statement" in v.message:
+            category = "Debug print statements"
+        elif "Unused imports" in v.message:
+            category = "Unused imports"
+        elif "Commented-out code" in v.message:
+            category = "Commented-out code"
+        elif "getattr()" in v.message:
+            category = "Unjustified getattr() usage"
+        else:
+            category = "Other issues"
+
+        category_counts[category] = category_counts.get(category, 0) + 1
+
+    # Print violations by file
+    for file_path, file_violations in violations_by_file.items():
+        logger.error(f"\n{file_path}: ({len(file_violations)} issues)")
+        for v in sorted(file_violations, key=lambda v: v.line_num):
+            logger.error(f"  Line {v.line_num}: {v.message}")
+            logger.error(f"    {v.content}")
+
+    # Print summary by category
+    logger.error("\n" + "-" * 40)
+    logger.error("Summary:")
+    for category, count in sorted(category_counts.items()):
+        logger.error(f"{category}: {count}")
+
+    logger.error("-" * 40)
+    logger.error(f"Total files with issues: {len(violations_by_file)}")
+    logger.error(f"Total issues: {len(violations)}")
+
+
 def main():
     """Run comprehensive code quality checks with configurable options."""
     """Run comprehensive code quality checks with configurable options."""
@@ -833,6 +930,11 @@ def main():
         "--strict", action="store_true", help="Exit with error code on any violation"
     )
     parser.add_argument("--files", nargs="+", help="Specific files to check")
+    parser.add_argument(
+        "--diff-base",
+        metavar="REF",
+        help="With --strict, fail only on findings on lines changed since REF (git diff REF...HEAD)",
+    )
     parser.add_argument("--all", action="store_true", help="Check all files in repository")
 
     args = parser.parse_args()
@@ -882,56 +984,21 @@ def main():
     violations = checker.check_files(files_to_check)
 
     # Print results
-    if violations:
-        logger.error(f"\n{len(violations)} quality issues found:\n")
+    if args.diff_base:
+        blocking, info = partition_by_diff(violations, args.diff_base)
+    else:
+        blocking, info = violations, []
 
-        # Group by file and count by category
-        violations_by_file = {}
-        category_counts = {}
-
-        for v in violations:
-            if v.file_path not in violations_by_file:
-                violations_by_file[v.file_path] = []
-            violations_by_file[v.file_path].append(v)
-
-            # Count by category (extract category from message)
-            if "Hyperbolic term" in v.message:
-                category = "Hyperbolic terms"
-            elif "Debug print/logging statement" in v.message:
-                category = "Debug print statements"
-            elif "Unused imports" in v.message:
-                category = "Unused imports"
-            elif "Commented-out code" in v.message:
-                category = "Commented-out code"
-            elif "getattr()" in v.message:
-                category = "Unjustified getattr() usage"
-            else:
-                category = "Other issues"
-
-            category_counts[category] = category_counts.get(category, 0) + 1
-
-        # Print violations by file
-        for file_path, file_violations in violations_by_file.items():
-            logger.error(f"\n{file_path}: ({len(file_violations)} issues)")
-            for v in sorted(file_violations, key=lambda v: v.line_num):
-                logger.error(f"  Line {v.line_num}: {v.message}")
-                logger.error(f"    {v.content}")
-
-        # Print summary by category
-        logger.error("\n" + "-" * 40)
-        logger.error("Summary:")
-        for category, count in sorted(category_counts.items()):
-            logger.error(f"{category}: {count}")
-
-        logger.error("-" * 40)
-        logger.error(f"Total files with issues: {len(violations_by_file)}")
-        logger.error(f"Total issues: {len(violations)}")
-
-        # Exit with error if strict mode
+    if info:
+        _print_violations(info, "quality issues outside the changed lines (information only)")
+    if blocking:
+        _print_violations(blocking, "quality issues found")
         if args.strict:
             sys.exit(1)
     else:
-        logger.info("No quality issues found!")
+        logger.info(
+            "No quality issues found!" if not info else "No quality issues on changed lines."
+        )
 
     sys.exit(0)
 

@@ -126,7 +126,7 @@ def _empty_request_skeleton() -> dict[str, Any]:
         "launch_template_version": "",
         # Weighted-capacity fleet fulfilment fields (EC2Fleet, ASG mixed,
         # SpotFleet). Emitted at the top level by the response formatter
-        # for fleet-like providers. Absent / 0 for single-instance flows.
+        # when the provider is fleet-like. Absent / 0 for single-instance flows.
         "fulfilled_units": 0,
         "target_units": 0,
         "running_count": 0,
@@ -599,18 +599,22 @@ class RequestsState(AppState):
 
     @rx.var
     def has_requests(self) -> bool:
+        """Whether the list holds any requests."""
         return len(self.requests) > 0
 
     @rx.var
     def selected_count(self) -> int:
+        """Number of rows currently selected."""
         return len(self.selected_ids)
 
     @rx.var
     def has_selection(self) -> bool:
+        """Whether at least one row is selected."""
         return len(self.selected_ids) > 0
 
     @rx.var
     def all_visible_selected(self) -> bool:
+        """Whether every visible request is selected."""
         if not self.requests:
             return False
         visible_ids = {r.get("request_id", "") for r in self.requests}
@@ -629,6 +633,7 @@ class RequestsState(AppState):
     # Machines list for the drawer — typed list so foreach works.
     @rx.var
     def drawer_machines(self) -> list[dict[str, Any]]:
+        """Machines of the selected request as rows for the drawer."""
         r = self.selected_request or {}
         machines = r.get("machines") or []
         out: list[dict[str, Any]] = []
@@ -651,50 +656,62 @@ class RequestsState(AppState):
 
     @rx.var
     def selected_request_id(self) -> str:
+        """ID of the selected request."""
         return str((self.selected_request or {}).get("request_id") or "")
 
     @rx.var
     def selected_request_status(self) -> str:
+        """Lower-cased status of the selected request."""
         return str((self.selected_request or {}).get("status") or "").lower()
 
     @rx.var
     def selected_request_type(self) -> str:
+        """Type of the selected request, acquire by default."""
         return str((self.selected_request or {}).get("request_type") or "acquire")
 
     @rx.var
     def selected_request_template(self) -> str:
+        """Template ID of the selected request."""
         return str((self.selected_request or {}).get("template_id") or "—")
 
     @rx.var
     def selected_request_requested_count(self) -> int:
+        """Machine count asked for by the selected request."""
         return int((self.selected_request or {}).get("requested_count") or 0)
 
     @rx.var
     def selected_request_successful_count(self) -> int:
+        """Machine count fulfilled for the selected request."""
         return int((self.selected_request or {}).get("successful_count") or 0)
 
     @rx.var
     def selected_request_returned_count(self) -> int:
+        """Machine count returned for the selected request."""
         return int((self.selected_request or {}).get("returned_count") or 0)
 
     @rx.var
     def selected_request_created_at(self) -> str:
+        """Creation time of the selected request."""
         return str((self.selected_request or {}).get("created_at") or "—")
 
     @rx.var
     def selected_request_last_status_check(self) -> str:
+        """Time of the last status check of the selected request."""
         return str((self.selected_request or {}).get("last_status_check") or "—")
 
     @rx.var
     def selected_request_completed_at(self) -> str:
+        """Completion time of the selected request."""
         return str((self.selected_request or {}).get("completed_at") or "—")
 
     @rx.var
     def selected_request_message(self) -> str:
+        """Status message of the selected request."""
         return str((self.selected_request or {}).get("message") or "")
 
     @rx.var
     def selected_request_progress_pct(self) -> int:
+        """Percentage of requested machines fulfilled for the selected request."""
         r = self.selected_request or {}
         requested = int(r.get("requested_count") or 0)
         fulfilled = int(r.get("successful_count") or 0)
@@ -788,22 +805,27 @@ class RequestsState(AppState):
 
     @rx.var
     def selected_request_is_terminal(self) -> bool:
+        """Whether the selected request is in a terminal state."""
         return _is_terminal_status(str((self.selected_request or {}).get("status") or ""))
 
     @rx.var
     def selected_request_is_return(self) -> bool:
+        """Whether the selected request is a return request."""
         return str((self.selected_request or {}).get("request_type") or "acquire") == "return"
 
     @rx.var
     def selected_request_has_message(self) -> bool:
+        """Whether the selected request has a status message."""
         return bool((self.selected_request or {}).get("message"))
 
     @rx.var
     def selected_request_has_machines(self) -> bool:
+        """Whether the selected request lists machines."""
         return bool((self.selected_request or {}).get("machines"))
 
     @rx.var
     def selected_request_show_progress(self) -> bool:
+        """Whether the selected request asked for machines, so a progress bar applies."""
         return int((self.selected_request or {}).get("requested_count") or 0) > 0
 
     @rx.var
@@ -840,6 +862,7 @@ class RequestsState(AppState):
 
     @rx.var
     def selected_request_is_failure_like(self) -> bool:
+        """Whether the selected request status counts as a failure."""
         return _is_failure_like(str((self.selected_request or {}).get("status") or ""))
 
     # -----------------------------------------------------------------------
@@ -974,6 +997,7 @@ class RequestsState(AppState):
 
     @rx.event
     def set_search_text(self, value: str) -> None:
+        """Store the search box text used to filter the list."""
         self.search_text = value
 
     @rx.event
@@ -1054,8 +1078,8 @@ class RequestsState(AppState):
             is_failure = _is_failure_like(status)
 
             # Weighted-capacity progress (EC2Fleet, ASG mixed, SpotFleet).
-            # ``fulfilled_units`` counts capacity units fulfilled; it differs
-            # from ``successful_count`` (instance count) when machine_types
+            # ``fulfilled_units`` counts capacity units fulfilled; it differs from
+            # ``successful_count`` (instance count) when machine_types
             # have non-unit weights.  When the two values differ we display
             # units so the list matches the drawer.
             fu = int(r.get("fulfilled_units") or 0)
@@ -1480,10 +1504,12 @@ class RequestsState(AppState):
 
     @rx.event
     def set_auto_refresh_enabled(self, value: str) -> None:
+        """Set whether the page refreshes itself on a timer."""
         self.auto_refresh_enabled = value
 
     @rx.event
     def set_auto_refresh_interval(self, value: str) -> None:
+        """Set the seconds between automatic refreshes."""
         self.auto_refresh_interval = value
 
     @rx.event
@@ -1551,6 +1577,7 @@ class RequestsState(AppState):
 
     @rx.event
     async def close_drawer(self) -> None:
+        """Close the detail drawer."""
         self.drawer_open = False
         # Reset to the empty skeleton (NOT {}). Reflex infers the Var
         # schema from this dict's keys; an empty dict would strip every
@@ -1651,6 +1678,7 @@ class RequestsState(AppState):
 
     @rx.event
     def toggle_select(self, request_id: str) -> None:
+        """Add the request to the selection, or remove it when already selected."""
         ids = list(self.selected_ids)
         if request_id in ids:
             ids.remove(request_id)
@@ -1660,6 +1688,7 @@ class RequestsState(AppState):
 
     @rx.event
     def toggle_select_all(self) -> None:
+        """Select every visible request, or deselect them when all are selected."""
         visible_ids = [r.get("request_id", "") for r in self.requests if r.get("request_id")]
         if self.all_visible_selected:
             self.selected_ids = [sid for sid in self.selected_ids if sid not in visible_ids]
@@ -1670,6 +1699,7 @@ class RequestsState(AppState):
 
     @rx.event
     def clear_selection(self) -> None:
+        """Deselect every row."""
         self.selected_ids = []
 
     @rx.event
@@ -1817,18 +1847,22 @@ class RequestsState(AppState):
 
     @rx.event
     def open_confirm_cancel_all(self) -> None:
+        """Ask for confirmation to cancel all active requests."""
         self.confirm_cancel_all_open = True
 
     @rx.event
     def dismiss_cancel_all(self) -> None:
+        """Dismiss the cancel-all confirmation."""
         self.confirm_cancel_all_open = False
 
     @rx.event
     def open_confirm_cancel_selected(self) -> None:
+        """Ask for confirmation to cancel the selected requests."""
         self.confirm_cancel_selected_open = True
 
     @rx.event
     def dismiss_cancel_selected(self) -> None:
+        """Dismiss the cancel-selected confirmation."""
         self.confirm_cancel_selected_open = False
 
     @rx.event(background=True)
@@ -1928,11 +1962,13 @@ class RequestsState(AppState):
 
     @rx.event
     def set_view_mode(self, mode: str) -> None:
+        """Switch between the table and card layouts."""
         self.view_mode = mode
 
     @rx.event
     def toggle_column(self, key: str, checked: bool) -> None:
         # visible_columns is stored as ",k1,k2,...,kN," (fenced format).
+        """Show or hide a column, keeping locked columns and the visible-column limit."""
         keys = [k for k in self.visible_columns.split(",") if k]
         locked_keys = {c.key for c in ALL_REQUEST_COLUMNS if c.lockable}
         visible_non_locked = [k for k in keys if k not in locked_keys]
@@ -1947,6 +1983,7 @@ class RequestsState(AppState):
 
     @rx.event
     def set_sort(self, key: str) -> None:
+        """Sort by the given column, flipping the direction when it is already the sort key."""
         if self.sort_key == key:
             self.sort_dir = "desc" if self.sort_dir == "asc" else "asc"
         else:

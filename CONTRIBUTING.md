@@ -288,12 +288,13 @@ Additional hooks run via `make pre-commit-full` (manual stage):
 
 ### File-size baseline
 
-Python files under `src/` over 600 lines are listed with their line counts in
-`dev-tools/quality/file_size_baseline.json`. The recorded size is a ratchet: a file
+Python files under `src/` over 600 code lines are listed with their code-line counts in
+`dev-tools/quality/file_size_baseline.json`. Blank lines, comment-only lines and
+docstrings are not counted. The recorded size is a ratchet: a file
 may only get smaller, and the recorded number must follow it down. The
 `Architecture Validation (file-sizes)` check fails when a file over 600 lines is not
 listed, grows, shrinks without the record being lowered, or is listed but no longer
-over 600 lines.
+over 600 code lines.
 
 When it fails after you shrink or split a file, run `make file-sizes-baseline` and
 commit the updated JSON. Growing a listed file, or adding a new oversized one, needs
@@ -302,6 +303,22 @@ file is preferred.
 
 When two PRs change the same listed file, the second one must be rebased and the
 baseline regenerated before it merges; otherwise the merge queue ejects it.
+
+### Custom quality checks (advisory)
+
+The `Custom Quality Checks (advisory)` job runs `dev-tools/quality/quality_check.py`
+on the Python files a pull request changes. It checks docstrings, comments that look
+like commented-out code, debug prints, unused imports, `getattr` justification, and
+language and emoji rules. The job fails only on findings on lines the pull request
+added or changed; findings elsewhere in a touched file are listed as information.
+
+A finding belongs to the line it is reported on. For example, a missing docstring is
+reported on the `def` line, so editing only a function body does not make that
+finding fail the job, and a change that leaves an old import unused does not fail it
+either.
+
+Locally, `make quality-check-custom` is stricter: it fails on any finding in every
+modified file.
 
 ### IDE Setup
 - **VS Code**: Install Ruff extension, settings already configured
