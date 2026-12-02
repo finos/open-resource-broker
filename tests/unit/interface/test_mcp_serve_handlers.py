@@ -132,9 +132,9 @@ async def test_a_failing_orchestrator_or_selector_is_an_error_result_not_a_raise
     def boom() -> Any:
         raise RuntimeError("cannot resolve")
 
-    failing_orchestrator = catalog_server.build_server({"list_machines": boom}, lambda: Mock())
+    failing_orchestrator = catalog_server.build_server({"list_machines": boom}, Mock)
     failing_selector = catalog_server.build_server(
-        {"list_machines": lambda: AsyncMock()},
+        {"list_machines": AsyncMock},
         boom,  # type: ignore[arg-type]  # provider that raises
     )
 

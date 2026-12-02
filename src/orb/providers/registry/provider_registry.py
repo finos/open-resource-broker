@@ -177,32 +177,31 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
         Returns:
             True if provider is registered (was already or just registered), False if failed
         """
-        # Check if already registered
-        if self.is_provider_registered(provider_type):
-            if self._logger:
-                self._logger.debug("Provider type '%s' already registered", provider_type)
-            return True
-
-        # Try to dynamically import and register
         if not _VALID_PROVIDER_TYPE_RE.fullmatch(provider_type):
             raise ValueError(f"Invalid provider type: {provider_type!r}")
+        # Logged value is stripped of line breaks so log entries cannot be forged.
+        log_type = provider_type.replace("\r", "").replace("\n", "")
+        if self.is_provider_registered(provider_type):
+            if self._logger:
+                self._logger.debug("Provider type '%s' already registered", log_type)
+            return True
 
-        module_name = f"orb.providers.{provider_type}.registration"
+        module_name = f"orb.providers.{log_type}.registration"
         try:
             if self._logger:
-                self._logger.debug("Attempting to register provider type: %s", provider_type)
+                self._logger.debug("Attempting to register provider type: %s", log_type)
 
             # Import the provider's registration module
             registration_module = importlib.import_module(module_name)
 
             # Call the provider's registration function
-            register_function_name = f"register_{provider_type}_provider"
+            register_function_name = f"register_{log_type}_provider"
             if hasattr(registration_module, register_function_name):
                 register_function = getattr(registration_module, register_function_name)
                 register_function(self, self._logger)
 
                 if self._logger:
-                    self._logger.info("Successfully registered provider type: %s", provider_type)
+                    self._logger.info("Successfully registered provider type: %s", log_type)
                 return True
             else:
                 if self._logger:
@@ -226,7 +225,7 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
         except Exception as e:
             if self._logger:
                 self._logger.error(
-                    "Error registering provider type '%s': %s", provider_type, e, exc_info=True
+                    "Error registering provider type '%s': %s", log_type, e, exc_info=True
                 )
             return False
 

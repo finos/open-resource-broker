@@ -13,7 +13,7 @@ from typing_extensions import Self
 
 if TYPE_CHECKING:
     from orb.monitoring.health import HealthCheck
-    from orb.providers.base.strategy.provider_strategy import (
+    from orb.providers.base.strategy.types import (
         ProviderCapabilities,
         ProviderHealthStatus,
         ProviderOperation,

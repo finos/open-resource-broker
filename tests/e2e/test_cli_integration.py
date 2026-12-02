@@ -66,7 +66,7 @@ class TestCLIIntegration:
 
         handle_provider_config = handler_method(SystemHandlers, "provider_config")
 
-        # Handlers resolve the DI container from args._container.
+        # The container is passed to the handler.
         mock_command = Mock()
 
         result = await handle_provider_config(mock_command, mock_container)
@@ -109,7 +109,7 @@ class TestCLIIntegration:
 
         handle_reload_provider_config = handler_method(SystemHandlers, "reload_provider_config")
 
-        # Handlers resolve the DI container from args._container.
+        # The container is passed to the handler.
         mock_command = Mock()
         mock_command.config_path = self.config_path
         mock_command.file = None

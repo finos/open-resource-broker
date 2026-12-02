@@ -221,12 +221,13 @@ def test_subclass_outside_orb_warns_at_class_statement() -> None:
     with pytest.warns(
         DeprecationWarning, match="ConfigurationPort is deprecated and will be removed in ORB 1.13"
     ) as caught:
-        # class statement is the next line: the warning must point here
+        # the warning must point at the class statement two lines below
         line = inspect.currentframe().f_lineno + 2  # type: ignore[union-attr]
 
         class _Outside(ConfigurationPort):  # pragma: no cover - never instantiated
             pass
 
+    assert issubclass(_Outside, ConfigurationPort)
     warning = caught[0]
     assert warning.filename == __file__
     assert warning.lineno == line

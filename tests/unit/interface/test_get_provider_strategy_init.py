@@ -61,8 +61,7 @@ def test_init_handler_returns_strategy_class_k8s() -> None:
 
 def test_init_handler_returns_none_when_registry_not_available() -> None:
     """_get_provider_strategy returns None when no registry is provided."""
-    # With no registry the function cannot resolve a strategy class and should
-    # return None gracefully.
+    # Without a registry there is no strategy class to resolve, so the lookup yields None.
     result = _mod._get_provider_strategy("aws", registry=None)
 
     assert result is None
