@@ -21,6 +21,7 @@ from ..components.machine_quick_view import MachineQuickViewState
 from ..components.refresh_control import refresh_control
 from ..components.request_drawer import request_drawer
 from ..components.status_badge import request_status_badge
+from ..components.view_prefs import decode_columns, encode_columns, normalize_columns
 from ..state import AppState
 from .requests import RequestsState
 
@@ -38,9 +39,7 @@ ACTIVITY_COLUMNS: list[ColumnDef] = [
     ColumnDef("lifecycle", "Lifecycle", default_visible=True, lockable=True),
 ]
 
-_ACTIVITY_VISIBLE_DEFAULT = (
-    "," + ",".join(c.key for c in ACTIVITY_COLUMNS if c.default_visible) + ","
-)
+_ACTIVITY_VISIBLE_DEFAULT = encode_columns(c.key for c in ACTIVITY_COLUMNS if c.default_visible)
 
 
 # Colour palette used by the donut chart slices
@@ -88,36 +87,24 @@ class DashboardState(rx.State):
     auto_refresh_interval: str = rx.LocalStorage("10", name="orb-dashboard-auto-refresh-interval")
 
     # Activity-table column visibility (persisted in localStorage).
-    # Fenced comma-separated keys, e.g. ",time,request_id,status,lifecycle,".
+    # JSON array of keys, e.g. '["time","request_id","status","lifecycle"]'.
     visible_columns: str = rx.LocalStorage(
         _ACTIVITY_VISIBLE_DEFAULT, name="orb-dashboard-activity-visible-columns"
     )
 
     @rx.event
     def toggle_column(self, key: str, checked: bool) -> None:
-        """Add or remove a column key from the fenced visible_columns string.
+        """Add or remove a column key from the visible_columns array.
 
         Lockable columns are filtered out at the picker layer so this only
-        ever runs for togglable columns. Fenced format (leading + trailing
-        comma) lets ``.contains("," + key + ",")`` avoid substring matches.
+        ever runs for togglable columns.
         """
-        cur = self.visible_columns or ""
-        token = "," + key + ","
-        if checked:
-            if token not in cur:
-                cur = cur if cur.startswith(",") else "," + cur
-                cur = cur if cur.endswith(",") else cur + ","
-                cur = cur + key + ","
-        else:
-            cur = cur.replace(token, ",")
-        # Normalise: collapse double commas, ensure leading/trailing comma.
-        while ",," in cur:
-            cur = cur.replace(",,", ",")
-        if not cur.startswith(","):
-            cur = "," + cur
-        if not cur.endswith(","):
-            cur = cur + ","
-        self.visible_columns = cur
+        keys = decode_columns(self.visible_columns)
+        if checked and key not in keys:
+            keys.append(key)
+        elif not checked:
+            keys = [k for k in keys if k != key]
+        self.visible_columns = encode_columns(keys)
 
     # ------------------------------------------------------------------ events
 
@@ -133,6 +120,7 @@ class DashboardState(rx.State):
         async with self:
             self.loading = True
             self.error = ""
+            self.visible_columns = normalize_columns(self.visible_columns)
         try:
             data = await api.get_dashboard_summary()
             templates_section = data.get("templates") or {}
@@ -725,7 +713,7 @@ def _activity_row(row) -> rx.Component:
     vc = DashboardState.visible_columns  # type: ignore[attr-defined]  # Reflex Var methods such as contains exist at render time; the stubs type this as a plain value
     return rx.table.row(
         rx.cond(
-            vc.contains(",time,"),
+            vc.contains('"time"'),
             rx.table.cell(
                 rx.text(row["time"], size="1", color=rx.color("gray", 10), white_space="nowrap"),
                 vertical_align="middle",
@@ -734,7 +722,7 @@ def _activity_row(row) -> rx.Component:
             rx.fragment(),
         ),
         rx.cond(
-            vc.contains(",request_id,"),
+            vc.contains('"request_id"'),
             rx.table.cell(
                 rx.button(
                     rx.code(row["short_id"], size="1", white_space="nowrap"),
@@ -749,7 +737,7 @@ def _activity_row(row) -> rx.Component:
             rx.fragment(),
         ),
         rx.cond(
-            vc.contains(",type,"),
+            vc.contains('"type"'),
             rx.table.cell(
                 rx.text(row["type"], size="2"),
                 vertical_align="middle",
@@ -758,7 +746,7 @@ def _activity_row(row) -> rx.Component:
             rx.fragment(),
         ),
         rx.cond(
-            vc.contains(",status,"),
+            vc.contains('"status"'),
             rx.table.cell(
                 request_status_badge(row["status"]),
                 vertical_align="middle",
@@ -767,7 +755,7 @@ def _activity_row(row) -> rx.Component:
             rx.fragment(),
         ),
         rx.cond(
-            vc.contains(",template_id,"),
+            vc.contains('"template_id"'),
             rx.table.cell(
                 rx.text(
                     row["template_id"],
@@ -786,7 +774,7 @@ def _activity_row(row) -> rx.Component:
             rx.fragment(),
         ),
         rx.cond(
-            vc.contains(",fulfilled,"),
+            vc.contains('"fulfilled"'),
             rx.table.cell(
                 rx.text(row["fulfilled"], size="2", text_align="right"),
                 vertical_align="middle",
@@ -796,7 +784,7 @@ def _activity_row(row) -> rx.Component:
             rx.fragment(),
         ),
         rx.cond(
-            vc.contains(",lifecycle,"),
+            vc.contains('"lifecycle"'),
             rx.table.cell(
                 _inline_lifecycle(row),
                 vertical_align="middle",
@@ -857,27 +845,27 @@ def _activity_table() -> rx.Component:
                         rx.table.header(
                             rx.table.row(
                                 rx.cond(
-                                    DashboardState.visible_columns.contains(",time,"),
+                                    DashboardState.visible_columns.contains('"time"'),
                                     rx.table.column_header_cell("Time", white_space="nowrap"),
                                     rx.fragment(),
                                 ),
                                 rx.cond(
-                                    DashboardState.visible_columns.contains(",request_id,"),
+                                    DashboardState.visible_columns.contains('"request_id"'),
                                     rx.table.column_header_cell("Request ID", white_space="nowrap"),
                                     rx.fragment(),
                                 ),
                                 rx.cond(
-                                    DashboardState.visible_columns.contains(",type,"),
+                                    DashboardState.visible_columns.contains('"type"'),
                                     rx.table.column_header_cell("Type", white_space="nowrap"),
                                     rx.fragment(),
                                 ),
                                 rx.cond(
-                                    DashboardState.visible_columns.contains(",status,"),
+                                    DashboardState.visible_columns.contains('"status"'),
                                     rx.table.column_header_cell("Status", white_space="nowrap"),
                                     rx.fragment(),
                                 ),
                                 rx.cond(
-                                    DashboardState.visible_columns.contains(",template_id,"),
+                                    DashboardState.visible_columns.contains('"template_id"'),
                                     # Flex filler header — eats remaining width
                                     rx.table.column_header_cell(
                                         "Template", width="100%", min_width="220px"
@@ -885,14 +873,14 @@ def _activity_table() -> rx.Component:
                                     rx.fragment(),
                                 ),
                                 rx.cond(
-                                    DashboardState.visible_columns.contains(",fulfilled,"),
+                                    DashboardState.visible_columns.contains('"fulfilled"'),
                                     rx.table.column_header_cell(
                                         "Fulfilled", text_align="right", white_space="nowrap"
                                     ),
                                     rx.fragment(),
                                 ),
                                 rx.cond(
-                                    DashboardState.visible_columns.contains(",lifecycle,"),
+                                    DashboardState.visible_columns.contains('"lifecycle"'),
                                     rx.table.column_header_cell(
                                         "Lifecycle", white_space="nowrap", text_align="right"
                                     ),

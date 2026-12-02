@@ -593,8 +593,8 @@ CONFIG_COLUMNS: list[ColumnDef] = [
     ),
 ]
 
-# visible_columns sentinel: all lockable so we just pass a fenced full string
-_CONFIG_VISIBLE_DEFAULT = ",section,key,value,origin,_actions,"
+# visible_columns sentinel: all lockable so we just pass the full JSON array
+_CONFIG_VISIBLE_DEFAULT = '["section","key","value","origin","_actions"]'
 
 
 def _config_card(row: Any) -> rx.Component:

@@ -743,7 +743,7 @@ class TestDataCell:
 
 
 class TestListGridViewComposition:
-    def test_list_grid_view_fences_only_non_lockable_columns(self):
+    def test_list_grid_view_gates_only_non_lockable_columns_by_quoted_key(self):
         from orb.ui.components.list_grid_view import ColumnDef, list_grid_view
 
         cols = [
@@ -764,12 +764,12 @@ class TestListGridViewComposition:
             on_row_click=MagicMock(return_value="CLICK"),
             on_sort=MagicMock(return_value="SORT"),
         )
-        # Runtime visibility is gated by ``visible_columns.contains(",key,")``
-        # fenced membership for every NON-lockable column (both the row cell
-        # and the header cell), and the lockable "id" column is never fenced.
-        fenced = {c.args[0] for c in vc.contains.call_args_list}
-        assert fenced == {",status,", ",aws_price,"}
-        assert ",id," not in fenced
+        # Runtime visibility is gated by ``visible_columns.contains('"key"')``
+        # membership for every NON-lockable column (both the row cell and the
+        # header cell), and the lockable "id" column is never gated.
+        gated = {c.args[0] for c in vc.contains.call_args_list}
+        assert gated == {'"status"', '"aws_price"'}
+        assert '"id"' not in gated
 
     def test_list_grid_view_switches_view_mode_on_desktop(self):
         from orb.ui.components.list_grid_view import ColumnDef, list_grid_view
@@ -927,14 +927,14 @@ class TestViewPrefs:
         from orb.ui.components.view_prefs import visible_columns_var
 
         v = visible_columns_var("requests", ["id", "status", "created_at"])
-        assert str(v) == "id,status,created_at"
+        assert str(v) == '["id","status","created_at"]'
         assert v.storage_name == "orb-requests-visible-cols"
 
     def test_visible_columns_var_empty_list(self):
         from orb.ui.components.view_prefs import visible_columns_var
 
         v = visible_columns_var("t", [])
-        assert str(v) == ""
+        assert str(v) == "[]"
         assert v.storage_name == "orb-t-visible-cols"
 
     def test_sort_state_vars_returns_pair(self):
@@ -1208,3 +1208,41 @@ class TestLayoutPage:
         assert "H1" in captured["handlers"]
         assert "H2" in captured["handlers"]
         assert len(captured["handlers"]) == 4  # 2 defaults + 2 custom
+
+
+class TestColumnEncoding:
+    """Stored column sets: JSON arrays, with every earlier comma-delimited form still read."""
+
+    def test_round_trip(self):
+        from orb.ui.components.view_prefs import decode_columns, encode_columns
+
+        assert encode_columns(["a", "key_name"]) == '["a","key_name"]'
+        assert decode_columns(encode_columns(["a", "key_name"])) == ["a", "key_name"]
+        assert decode_columns(encode_columns([])) == []
+
+    @pytest.mark.parametrize("legacy", [",a,b,", "a,b", ",a,b", "a,b,"])
+    def test_legacy_comma_strings_decode(self, legacy):
+        from orb.ui.components.view_prefs import decode_columns, normalize_columns
+
+        assert decode_columns(legacy) == ["a", "b"]
+        assert normalize_columns(legacy) == '["a","b"]'
+
+    @pytest.mark.parametrize("raw", ["[", "[1,2]", "[not json"])
+    def test_unreadable_array_decodes_to_nothing(self, raw):
+        from orb.ui.components.view_prefs import decode_columns
+
+        assert decode_columns(raw) == []
+
+    def test_empty_value_stays_empty(self):
+        from orb.ui.components.view_prefs import normalize_columns
+
+        assert normalize_columns("") == ""
+        assert normalize_columns("[]") == "[]"
+
+    def test_token_matches_exact_keys_only(self):
+        from orb.ui.components.view_prefs import column_token, encode_columns
+
+        stored = encode_columns(["key_name", "provider_name"])
+        assert column_token("key_name") in stored
+        assert column_token("name") not in stored
+        assert column_token("provider") not in stored
