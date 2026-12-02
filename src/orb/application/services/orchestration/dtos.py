@@ -238,12 +238,16 @@ class GetMachineOutput:
 
 @dataclasses.dataclass(frozen=True)
 class GetMachineMetricsInput:
+    """Machine id and time range to fetch metrics for."""
+
     machine_id: str
     range: str = "1h"
 
 
 @dataclasses.dataclass(frozen=True)
 class GetMachineMetricsOutput:
+    """Metrics for the machine, or None when unavailable."""
+
     metrics: Optional[MachineMetricsDTO]
 
 

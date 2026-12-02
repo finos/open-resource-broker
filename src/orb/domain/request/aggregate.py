@@ -299,15 +299,13 @@ class Request(AggregateRoot):
         return self._rebuild_preserving_events(fields)
 
     def with_template_reference(self, template_id: str, version: str) -> "Request":
-        """Return a copy of the request with the template reference recorded in provider data."""
-        new_provider_data = {
+        """Return a copy of this request pointing at the given template id and version."""
+        provider_data = {
             **self.provider_data,
             "launch_template_id": template_id,
             "launch_template_version": version,
         }
-        fields = self.model_dump()
-        fields["provider_data"] = new_provider_data
-        fields["version"] = self.version + 1
+        fields = {**self.model_dump(), "provider_data": provider_data, "version": self.version + 1}
         return self._rebuild_preserving_events(fields)
 
     def get_provider_data(self, key: str, default: Any = None) -> Any:

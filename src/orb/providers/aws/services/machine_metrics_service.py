@@ -50,6 +50,7 @@ class AWSMachineMetricsService:
     """
 
     def __init__(self, aws_client: "AWSClient", logger: LoggingPort) -> None:
+        """Bind the AWS client and logger."""
         self._aws_client = aws_client
         self._logger = logger
         self._cw: Any = None
