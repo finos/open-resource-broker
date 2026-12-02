@@ -872,6 +872,7 @@ class RequestsState(AppState):
     # derived from the request timestamps; consumed by the drawer history list.
     @rx.var
     def selected_request_timeline(self) -> list[dict[str, str]]:
+        """History rows for the selected request, from its events or timestamps."""
         r = self.selected_request or {}
         failure_like = _is_failure_like(str(r.get("status") or "").lower())
         return timeline_rows(r, self.selected_request_events, failure_like)
