@@ -571,3 +571,19 @@ def test_src_does_not_import_filelock() -> None:
         if re.search(r"^\s*(import|from)\s+filelock\b", path.read_text(), re.MULTILINE)
     ]
     assert offenders == []
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        GITHUB / "workflows" / "dev-pypi.yml",
+        GITHUB / "actions" / "build-release-wheel" / "action.yml",
+    ],
+    ids=lambda p: p.name,
+)
+def test_spa_web_cache_key_does_not_hash_uv_lock(path: Path) -> None:
+    """The frontend cache keys on bun.lock/package.json and the reflex version, so a Python lock change does not evict it."""
+    keys = re.findall(r"key:\s*(spa-web-.*)", path.read_text())
+    assert keys
+    assert all("uv.lock" not in key for key in keys)
+    assert all("bun.lock" in key for key in keys)

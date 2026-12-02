@@ -73,9 +73,11 @@ class _NoOpMeter:
     """Stub meter returned when opentelemetry-api is not installed."""
 
     def create_counter(self, name: str, **kwargs) -> _NoOpCounter:
+        """Create counter."""
         return _NoOpCounter()
 
     def create_histogram(self, name: str, **kwargs) -> _NoOpHistogram:
+        """Create histogram."""
         return _NoOpHistogram()
 
 

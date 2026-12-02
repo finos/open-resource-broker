@@ -37,6 +37,7 @@ class DotPreciseBar(BarColumn):
         super().__init__(bar_width=bar_width)
 
     def render(self, task) -> Text:
+        """Render the progress bar for a task."""
         width = self.bar_width or 40
         total_dots = width * DOTS_PER_CHAR
         total = int(task.total) if task.total else total_dots

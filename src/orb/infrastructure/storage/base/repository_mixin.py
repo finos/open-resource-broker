@@ -11,6 +11,7 @@ class StorageBackend(Protocol):
         pass
 
     def find_by_criteria(self, criteria: dict[str, Any]) -> list[dict[str, Any]]:  # type: ignore[return]  # protocol stub: body intentionally empty
+        """Find by criteria."""
         pass
 
     def find_all(self) -> Optional[dict[str, Any]]:
@@ -20,6 +21,7 @@ class StorageBackend(Protocol):
         pass
 
     def exists(self, entity_id: str) -> bool:  # type: ignore[return]  # protocol stub: body intentionally empty
+        """Exists."""
         pass
 
 

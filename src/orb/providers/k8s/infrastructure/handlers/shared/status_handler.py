@@ -29,10 +29,12 @@ class StatusResolverHandler(Protocol):
 
     @property
     def client(self) -> K8sClient:  # type: ignore[return]  # protocol stub: body intentionally empty
+        """Client."""
         pass
 
     @property
     def config(self) -> K8sProviderConfig:  # type: ignore[return]  # protocol stub: body intentionally empty
+        """Config."""
         pass
 
     def _timed_api_call(self, operation: str) -> ContextManager[None]:  # type: ignore[return]  # protocol stub: body intentionally empty
@@ -42,12 +44,15 @@ class StatusResolverHandler(Protocol):
         pass
 
     def build_label_selector(self, request: Request) -> str:  # type: ignore[return]  # protocol stub: body intentionally empty
+        """Build label selector."""
         pass
 
     def apply_pod_timeouts(self, instances: list[dict[str, Any]]) -> list[dict[str, Any]]:  # type: ignore[return]  # protocol stub: body intentionally empty
+        """Apply pod timeouts."""
         pass
 
     def is_not_found(self, exc: BaseException) -> bool:  # type: ignore[return]  # protocol stub: body intentionally empty
+        """Is not found."""
         pass
 
     def with_retry(

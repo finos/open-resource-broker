@@ -249,6 +249,7 @@ class TemplateGenerationService:
 
         class DateTimeEncoder(json.JSONEncoder):
             def default(self, obj: object) -> object:
+                """Serialise datetime values as ISO strings."""
                 if isinstance(obj, datetime):
                     return obj.isoformat()
                 try:

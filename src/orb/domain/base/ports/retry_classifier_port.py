@@ -25,4 +25,5 @@ class RetryClassifierPort(Protocol):
     """
 
     def is_non_retryable(self, exception: Exception) -> bool:  # type: ignore[return]  # protocol stub: body intentionally empty
+        """Return True when the exception should not be retried."""
         pass

@@ -333,12 +333,15 @@ class _NoOpMeter:
     """Fallback no-op meter when opentelemetry-api is not installed."""
 
     def create_counter(self, *a, **kw) -> "_NoOpInstrument":
+        """Create counter."""
         return _NoOpInstrument()
 
     def create_up_down_counter(self, *a, **kw) -> "_NoOpInstrument":
+        """Create up down counter."""
         return _NoOpInstrument()
 
     def create_histogram(self, *a, **kw) -> "_NoOpInstrument":
+        """Create histogram."""
         return _NoOpInstrument()
 
 
