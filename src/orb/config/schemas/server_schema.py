@@ -438,7 +438,11 @@ class ServerConfig(BaseModel):
 
     # Performance
     request_timeout: int = Field(30, description="Request timeout in seconds")
-    max_request_size: int = Field(16 * 1024 * 1024, description="Maximum request size in bytes")
+    max_request_size: Optional[int] = Field(
+        None,
+        deprecated="max_request_size has no effect and will be removed in ORB 3.0",
+        description="Ignored. Accepted so existing configurations keep loading.",
+    )
 
     # Audit logging
     audit_log_enabled: bool = Field(True, description="Emit audit logs for mutating requests")
@@ -493,6 +497,19 @@ class ServerConfig(BaseModel):
         10,
         description="Seconds to wait for SIGTERM before escalating to SIGKILL on stop",
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _warn_ignored_max_request_size(cls, data: Any) -> Any:
+        """Tell the operator that max_request_size is no longer read."""
+        if isinstance(data, dict) and data.get("max_request_size") is not None:
+            from orb.infrastructure.logging.logger import get_logger
+
+            get_logger(__name__).warning(
+                "server.max_request_size is ignored and will be removed in ORB 3.0; "
+                "remove it from the configuration"
+            )
+        return data
 
     @model_validator(mode="after")
     def _check_cors_origins_when_auth_enabled(self) -> "ServerConfig":

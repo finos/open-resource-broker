@@ -4,9 +4,9 @@ Controls whether the Reflex-based web UI is enabled, and how it is
 deployed alongside the REST API.
 """
 
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class UIConfig(BaseModel):
@@ -71,12 +71,19 @@ class UIConfig(BaseModel):
     )
     static_dir_override: Optional[str] = Field(
         None,
-        description=(
-            "Absolute path to the pre-built SPA static bundle directory. "
-            "When ``None`` (default), the runtime resolves the bundle to "
-            "``<orb.ui package>/_static/``. Override only for advanced "
-            "scenarios such as testing against a local build or running from "
-            "an editable install. Has no effect when ``mode`` is not "
-            "``embedded``."
-        ),
+        deprecated="static_dir_override has no effect and will be removed in ORB 3.0",
+        description="Ignored. Accepted so existing configurations keep loading.",
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _warn_ignored_static_dir_override(cls, data: Any) -> Any:
+        """Tell the operator that static_dir_override is no longer read."""
+        if isinstance(data, dict) and data.get("static_dir_override") is not None:
+            from orb.infrastructure.logging.logger import get_logger
+
+            get_logger(__name__).warning(
+                "ui.static_dir_override is ignored and will be removed in ORB 3.0; "
+                "remove it from the configuration"
+            )
+        return data
