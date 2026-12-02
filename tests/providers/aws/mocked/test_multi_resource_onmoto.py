@@ -21,6 +21,7 @@ from orb.providers.aws.infrastructure.handlers.asg.handler import ASGHandler
 from orb.providers.aws.infrastructure.handlers.run_instances.handler import RunInstancesHandler
 from orb.providers.aws.infrastructure.launch_template.manager import AWSLaunchTemplateManager
 from orb.providers.aws.utilities.aws_operations import AWSOperations
+from tests.providers.aws.conftest import _make_config_port, _make_logger
 
 REGION = "eu-west-2"
 
@@ -28,29 +29,6 @@ REGION = "eu-west-2"
 # ---------------------------------------------------------------------------
 # Helpers (mirror conftest / test_asg_price_types pattern exactly)
 # ---------------------------------------------------------------------------
-
-
-def _make_logger() -> Any:
-    logger = MagicMock()
-    logger.debug = MagicMock()
-    logger.info = MagicMock()
-    logger.warning = MagicMock()
-    logger.error = MagicMock()
-    return logger
-
-
-def _make_config_port(prefix: str = "") -> Any:
-    from orb.config.schemas.cleanup_schema import CleanupConfig
-    from orb.config.schemas.provider_strategy_schema import ProviderDefaults
-
-    config_port = MagicMock()
-    config_port.get_resource_prefix.return_value = prefix
-    provider_defaults = ProviderDefaults(cleanup=CleanupConfig(enabled=False).model_dump())
-    provider_config = MagicMock()
-    provider_config.provider_defaults = {"aws": provider_defaults}
-    config_port.get_provider_config.return_value = provider_config
-    config_port.app_config = None
-    return config_port
 
 
 def _make_moto_aws_client(region: str = REGION) -> AWSClient:
@@ -179,7 +157,7 @@ def logger() -> Any:
 
 @pytest.fixture
 def config_port() -> Any:
-    return _make_config_port()
+    return _make_config_port(cleanup_enabled=False)
 
 
 @pytest.fixture

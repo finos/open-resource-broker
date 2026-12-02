@@ -28,6 +28,7 @@ from orb.providers.aws.infrastructure.launch_template.manager import (
     LaunchTemplateResult,
 )
 from orb.providers.aws.utilities.aws_operations import AWSOperations
+from tests.providers.aws.conftest import _make_logger
 
 REGION = "eu-west-2"
 
@@ -35,15 +36,6 @@ REGION = "eu-west-2"
 # ---------------------------------------------------------------------------
 # Local helpers
 # ---------------------------------------------------------------------------
-
-
-def _make_logger() -> Any:
-    logger = MagicMock()
-    logger.debug = MagicMock()
-    logger.info = MagicMock()
-    logger.warning = MagicMock()
-    logger.error = MagicMock()
-    return logger
 
 
 def _make_config_port() -> Any:

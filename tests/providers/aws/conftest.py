@@ -329,18 +329,28 @@ def _make_logger():
     return logger
 
 
-def _make_config_port(prefix: str = ""):
+def _make_config_port(prefix: str = "", cleanup_enabled: bool = True):
     from orb.config.schemas.cleanup_schema import CleanupConfig
     from orb.config.schemas.provider_strategy_schema import ProviderDefaults
 
     config_port = MagicMock()
     config_port.get_resource_prefix.return_value = prefix
-    provider_defaults = ProviderDefaults(cleanup=CleanupConfig(enabled=True).model_dump())
+    provider_defaults = ProviderDefaults(
+        cleanup=CleanupConfig(enabled=cleanup_enabled).model_dump()
+    )
     provider_config = MagicMock()
     provider_config.provider_defaults = {"aws": provider_defaults}
     config_port.get_provider_config.return_value = provider_config
     config_port.app_config = None
     return config_port
+
+
+def _make_aws_client(region: str = REGION) -> AWSClient:
+    aws_client = MagicMock(spec=AWSClient)
+    aws_client.ec2_client = boto3.client("ec2", region_name=region)
+    aws_client.autoscaling_client = boto3.client("autoscaling", region_name=region)
+    aws_client.sts_client = boto3.client("sts", region_name=region)
+    return aws_client
 
 
 def _make_moto_aws_client(region: str = REGION) -> AWSClient:

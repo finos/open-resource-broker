@@ -58,7 +58,9 @@ def _ec2_fleet_template(subnet_id: str, sg_id: str, fleet_type: str = "maintain"
 
 @pytest.fixture
 def ec2_fleet_handler(moto_vpc_resources) -> EC2FleetHandler:
-    return _build_ec2_fleet_handler(_make_aws_client(), _make_logger(), _make_config_port())
+    return _build_ec2_fleet_handler(
+        _make_aws_client(), _make_logger(), _make_config_port(cleanup_enabled=False)
+    )
 
 
 @pytest.mark.provider_contract

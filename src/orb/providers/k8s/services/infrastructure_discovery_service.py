@@ -280,8 +280,6 @@ class K8sInfrastructureDiscoveryService:
             # Shares the client built for this context by the credential probe
             # and discovery steps, so the exec credential plugin is not re-run.
             client = get_shared_api_client(context=context)
-            # kubernetes-stubs-elephant-fork omits the `configuration`
-            # attribute from ApiClient; it exists at runtime.
             host: str = client.configuration.host or "unknown"
             return host
         except ImportError:

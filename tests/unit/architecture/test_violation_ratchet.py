@@ -735,7 +735,7 @@ def _stub_reasons_on_non_stubs(source: str) -> list[int]:
     for fn in ast.walk(tree):
         if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
             continue
-        header = range(fn.lineno, fn.body[0].lineno)
+        header = range(fn.lineno, fn.body[0].lineno + 1)
         marked = [n for n in header if _STUB_REASON in lines[n - 1]]
         if not marked:
             continue
@@ -774,6 +774,17 @@ def test_stub_reason_check_rejects_a_method_with_a_real_body() -> None:
         "class P(Protocol):\n"
         f"    def f(self) -> int:  # type: ignore[return]  {_STUB_REASON}\n"
         "        return compute()\n"
+    )
+    assert _stub_reasons_on_non_stubs(source) == [3]
+
+
+@pytest.mark.unit
+@pytest.mark.architecture
+def test_stub_reason_check_rejects_a_one_line_method_with_a_real_body() -> None:
+    source = (
+        "from typing import Protocol\n"
+        "class P(Protocol):\n"
+        f"    def f(self) -> int: return compute()  # type: ignore[return]  {_STUB_REASON}\n"
     )
     assert _stub_reasons_on_non_stubs(source) == [3]
 
