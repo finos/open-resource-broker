@@ -12,10 +12,8 @@ from typing import Any
 import pytest
 
 from orb.providers.base.strategy import ProviderOperation, ProviderOperationType
-from tests.providers.aws.mocked.conftest import (
-    _inject_moto_factory,
-    _make_moto_aws_client,
-)
+from tests.providers.aws.conftest import _inject_moto_factory
+from tests.providers.aws.handler_helpers import make_moto_aws_client
 
 PROVIDER_NAME = "aws_moto_eu-west-2"
 
@@ -41,7 +39,7 @@ def build_moto_strategy() -> Any:
 
     registry = get_provider_registry()
     registry._strategy_cache.pop(PROVIDER_NAME, None)
-    _inject_moto_factory(_make_moto_aws_client(), make_logger(), None)
+    _inject_moto_factory(make_moto_aws_client(set_region_name=True), make_logger(), None)
     strategy = registry.get_or_create_strategy(PROVIDER_NAME)
     assert strategy is not None
     spot = strategy._get_handler_registry()._handler_cache.get("SpotFleet")

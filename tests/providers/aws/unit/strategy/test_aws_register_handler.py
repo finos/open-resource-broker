@@ -52,7 +52,7 @@ def _strategy(**kw) -> AWSProviderStrategy:
     return AWSProviderStrategy(
         config=AWSProviderConfig(region="us-east-1"),  # type: ignore[call-arg]
         logger=MagicMock(),
-        aws_client_resolver=lambda: MagicMock(),
+        aws_client_resolver=MagicMock,
         provider_name="aws-test",
         **kw,
     )

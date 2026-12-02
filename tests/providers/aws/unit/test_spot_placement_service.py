@@ -273,7 +273,7 @@ def _fleet(api, fleet_type=None, **over):
 @pytest.mark.parametrize(
     "tpl, expect_call",
     [
-        (lambda: _template(), True),
+        (_template, True),
         (lambda: _fleet("EC2Fleet", "instant"), True),
         (lambda: _fleet("EC2Fleet", "request"), True),
         (lambda: _fleet("SpotFleet", "request"), True),

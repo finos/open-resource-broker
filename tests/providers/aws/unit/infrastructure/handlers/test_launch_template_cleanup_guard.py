@@ -197,6 +197,7 @@ class TestInstancesCarryRequestTag:
                 "request_id": "req-42",
                 "template_id": "tpl",
                 "created_by": "orb",
+                "base_tags": [{"key": "orb:request-id", "value": "req-42"}],
                 "has_custom_tags": False,
                 "custom_tags": [],
             },

@@ -80,9 +80,14 @@ class MachineSyncService:
                 self.logger.error(f"Failed to populate machine IDs: {e}")
 
     async def fetch_provider_machines(
-        self, request: Request, db_machines: list[Machine]
+        self, request: Request, db_machines: list[Machine], *, tag_resources: bool = False
     ) -> Tuple[list[Machine], dict]:
-        """Fetch machines from provider."""
+        """Fetch machines from provider.
+
+        ``tag_resources`` lets the provider tag the resources it reports (for
+        example instances that only exist after the create call). Only steps that
+        already write request or machine state pass it; plain status reads do not.
+        """
         try:
             from orb.domain.base.operations import OperationType as ProviderOperationType
 
@@ -106,6 +111,7 @@ class MachineSyncService:
                     "provider_api": request.provider_api,
                     "template_id": request.template_id,
                     "requested_count": request.requested_count,
+                    "tag_resources": tag_resources,
                 }
             # Fallback to instance-level discovery for requests without resource tracking
             elif db_machines:

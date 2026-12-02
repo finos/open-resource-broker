@@ -119,11 +119,14 @@ EC2 Fleets, Auto Scaling groups, Spot Fleet requests, the instances and spot ins
 | Launch template created by ORB | the template ID; the template name if the follow-up tagging call fails and `on_tag_failure` is `warn` |
 | EC2 Fleet | the fleet ID |
 | Instances of an `instant` EC2 Fleet | the fleet ID |
+| Instances of a `maintain` or `request` EC2 Fleet | the fleet ID, written by the request sync once the instances exist |
 | Spot Fleet request | the Spot Fleet request ID |
+| Instances of a Spot Fleet | the Spot Fleet request ID, written by the request sync once the instances exist |
+| EBS volumes attached at launch to any of the instances above | the same ID as the instance, written by the request sync |
 | Instances launched with RunInstances | the reservation ID |
 | Spot instance requests created by RunInstances | the reservation ID |
 
-Instances of `maintain` and `request` EC2 Fleets and of Spot Fleets are not tagged with `orb:resource-id` yet, and neither are volumes. Existing resources are not re-tagged. Fleets, Spot Fleet requests, RunInstances instances and spot instance requests are tagged by a `CreateTags` call that follows the create call, because their IDs are known only from the create response. ORB retries that call briefly while EC2 makes a new ID visible. The tagging call uses:
+Instances of `maintain` and `request` EC2 Fleets and of Spot Fleets launch after the create call returns, so ORB tags them (volumes first, then the instance) from the request sync that already updates request and machine state. The same sync tags the volumes of Auto Scaling group and RunInstances instances that are still untagged. For those instances, finding the volumes that still need the tag uses `ec2:DescribeVolumes`; without it the step logs one warning per resource, leaves their volumes untagged and does not look them up again until the server restarts. Reading a request's status never writes tags. A volume or instance whose tagging fails is retried on the next sync, and an instance that already carries the tag is not touched. Once every instance of a resource carries the tag, later syncs make no describe calls for it while its instance set is unchanged. Disks attached after launch are not tagged. Existing resources are not re-tagged. Fleets, Spot Fleet requests, RunInstances instances and spot instance requests are tagged by a `CreateTags` call that follows the create call, because their IDs are known only from the create response. ORB retries that call briefly while EC2 makes a new ID visible. If `ec2:CreateTags`, `ec2:DescribeInstances` or `ec2:DescribeVolumes` is denied, the tagging step logs one warning and does not call again for that resource until the server restarts. Another lookup failure, such as an instance that no longer exists, is logged once per resource and retried quietly on later syncs. The tagging call uses:
 
 ```
 ec2:CreateTags
@@ -301,6 +304,7 @@ The policy below covers all four handler types with tagging and launch template 
       "Effect": "Allow",
       "Action": [
         "ec2:DescribeInstances",
+        "ec2:DescribeVolumes",
         "ec2:TerminateInstances"
       ],
       "Resource": "*"

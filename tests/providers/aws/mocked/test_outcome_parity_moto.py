@@ -145,8 +145,8 @@ async def test_return_row(moto_strategy, monkeypatch, no_visibility_wait, row):
         assert outcome.metadata["failed_instance_ids"] == ids
         assert outcome.metadata["successful_instance_ids"] == []
     if row == "direct-client-duplicate-ids":
-        # terminated_count 1 != 2 requested, yet result.success is True: pinned for the
-        # count-mismatch bug (#1033); the fix changes this row on purpose.
+        # terminated_count 1 != 2 requested, yet result.success is True: the decision
+        # reads only result.success, so every requested id is reported as terminating.
         assert captured[0].data["success"] is False
         assert isinstance(outcome, Accepted)
         assert outcome.pending_resource_ids == ids

@@ -288,7 +288,7 @@ class GetMachineMetricsHandler(BaseQueryHandler[GetMachineMetricsQuery, MachineM
             else:
                 reason = "error"
         except OperationNotSupportedError:
-            pass
+            self.logger.debug("Provider does not serve metrics for %s", machine.machine_id)
         except Exception as exc:
             self.logger.warning("Metrics lookup failed for %s: %s", machine.machine_id, exc)
             reason = "error"

@@ -123,23 +123,15 @@ class RunInstancesConfigBuilder(BaseConfigBuilder):
         }
 
     def _prepare_standard_tags(self, template: AWSTemplate, request_id: str) -> dict[str, Any]:
-        base_tags = [
-            {"key": "RequestId", "value": str(request_id)},
-            {"key": "TemplateId", "value": str(template.template_id)},
-            {"key": "CreatedBy", "value": self._package_name()},
-            {"key": "CreatedAt", "value": datetime.now(timezone.utc).isoformat()},
-        ]
-
-        custom_tags = []
-        if template.tags:
-            custom_tags = [{"key": str(k), "value": str(v)} for k, v in template.tags.items()]
-
-        return {
-            "base_tags": base_tags,
-            "custom_tags": custom_tags,
-            "all_tags": base_tags + custom_tags,
-            "has_custom_tags": bool(custom_tags),
-        }
+        context = self._build_tag_context(
+            request_id=str(request_id),
+            template_id=str(template.template_id),
+            provider_api="RunInstances",
+            template_tags=template.tags,
+            created_by=self._package_name(),
+        )
+        context["all_tags"] = context["base_tags"] + context["custom_tags"]
+        return context
 
     def _prepare_standard_flags(self, template: AWSTemplate) -> dict[str, Any]:
         return {

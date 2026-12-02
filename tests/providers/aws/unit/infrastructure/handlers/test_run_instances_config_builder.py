@@ -89,32 +89,47 @@ class TestContext:
         }
 
     def test_standard_tags(self):
-        with patch(f"{_BUILDER}.datetime") as mock_dt:
-            mock_dt.now.return_value.isoformat.return_value = "2025-01-15T10:30:00Z"
-            result = _builder(_config_port(name="test-package"))._prepare_standard_tags(
-                _template(), "req-1"
-            )
+        result = _builder(_config_port(name="test-package"))._prepare_standard_tags(
+            _template(), "req-1"
+        )
 
-        assert result["base_tags"] == [
-            {"key": "RequestId", "value": "req-1"},
-            {"key": "TemplateId", "value": "test-template-123"},
-            {"key": "CreatedBy", "value": "test-package"},
-            {"key": "CreatedAt", "value": "2025-01-15T10:30:00Z"},
-        ]
+        base = {t["key"]: t["value"] for t in result["base_tags"]}
+        assert set(base) == {
+            "orb:managed-by",
+            "orb:request-id",
+            "orb:template-id",
+            "orb:provider-api",
+            "orb:created-at",
+            "RequestId",
+            "TemplateId",
+            "CreatedBy",
+            "CreatedAt",
+        }
+        assert base["orb:request-id"] == base["RequestId"] == "req-1"
+        assert base["CreatedBy"] == "test-package"
+        assert base["orb:template-id"] == "test-template-123"
+        assert base["orb:provider-api"] == "RunInstances"
         assert result["custom_tags"] == [
             {"key": "Environment", "value": "test"},
             {"key": "Project", "value": "hostfactory"},
         ]
         assert result["has_custom_tags"] is True
-        assert len(result["all_tags"]) == 6
+        assert len(result["all_tags"]) == 11
 
     def test_standard_tags_without_custom_tags(self):
         result = _builder(_config_port())._prepare_standard_tags(_template(tags=None), "req-1")
 
-        assert len(result["base_tags"]) == 4
+        assert len(result["base_tags"]) == 9
         assert result["custom_tags"] == []
         assert result["has_custom_tags"] is False
-        assert len(result["all_tags"]) == 4
+        assert len(result["all_tags"]) == 9
+
+    def test_reserved_user_tag_keys_are_dropped(self):
+        result = _builder(_config_port())._prepare_standard_tags(
+            _template(tags={"orb:managed-by": "x", "Team": "a"}), "req-1"
+        )
+
+        assert result["custom_tags"] == [{"key": "Team", "value": "a"}]
 
     def test_standard_flags_full(self):
         template = _template(
@@ -188,7 +203,7 @@ class TestOneContextPerBuild:
             tag["Value"]
             for spec in params["TagSpecifications"]
             for tag in spec["Tags"]
-            if tag["Key"] == "CreatedAt"
+            if tag["Key"] == "orb:created-at"
         }
         assert len(created_at) == 1
 

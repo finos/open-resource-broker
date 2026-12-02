@@ -1,0 +1,2708 @@
+{
+ "ASG/default-spec/heterogeneous/0/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 0
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/default-spec/heterogeneous/0/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 0
+  },
+  "on_demand_count": 0,
+  "spot_count": 10
+ },
+ "ASG/default-spec/heterogeneous/0/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 0
+  },
+  "on_demand_count": 0,
+  "spot_count": 5
+ },
+ "ASG/default-spec/heterogeneous/1/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 1
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/default-spec/heterogeneous/1/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 1
+  },
+  "on_demand_count": 0,
+  "spot_count": 10
+ },
+ "ASG/default-spec/heterogeneous/1/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 1
+  },
+  "on_demand_count": 0,
+  "spot_count": 5
+ },
+ "ASG/default-spec/heterogeneous/10/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 10
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/default-spec/heterogeneous/10/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 10
+  },
+  "on_demand_count": 1,
+  "spot_count": 9
+ },
+ "ASG/default-spec/heterogeneous/10/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 10
+  },
+  "on_demand_count": 0,
+  "spot_count": 5
+ },
+ "ASG/default-spec/heterogeneous/100/1": {
+  "instances_distribution": null,
+  "on_demand_count": 1,
+  "spot_count": 0
+ },
+ "ASG/default-spec/heterogeneous/100/10": {
+  "instances_distribution": null,
+  "on_demand_count": 10,
+  "spot_count": 0
+ },
+ "ASG/default-spec/heterogeneous/100/5": {
+  "instances_distribution": null,
+  "on_demand_count": 5,
+  "spot_count": 0
+ },
+ "ASG/default-spec/heterogeneous/30/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 30
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/default-spec/heterogeneous/30/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 30
+  },
+  "on_demand_count": 3,
+  "spot_count": 7
+ },
+ "ASG/default-spec/heterogeneous/30/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 30
+  },
+  "on_demand_count": 1,
+  "spot_count": 4
+ },
+ "ASG/default-spec/heterogeneous/50/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 50
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/default-spec/heterogeneous/50/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 50
+  },
+  "on_demand_count": 5,
+  "spot_count": 5
+ },
+ "ASG/default-spec/heterogeneous/50/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 50
+  },
+  "on_demand_count": 2,
+  "spot_count": 3
+ },
+ "ASG/default-spec/heterogeneous/99/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 99
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/default-spec/heterogeneous/99/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 99
+  },
+  "on_demand_count": 9,
+  "spot_count": 1
+ },
+ "ASG/default-spec/heterogeneous/99/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 99
+  },
+  "on_demand_count": 4,
+  "spot_count": 1
+ },
+ "ASG/default-spec/heterogeneous/None/1": {
+  "instances_distribution": null,
+  "on_demand_count": 1,
+  "spot_count": 0
+ },
+ "ASG/default-spec/heterogeneous/None/10": {
+  "instances_distribution": null,
+  "on_demand_count": 10,
+  "spot_count": 0
+ },
+ "ASG/default-spec/heterogeneous/None/5": {
+  "instances_distribution": null,
+  "on_demand_count": 5,
+  "spot_count": 0
+ },
+ "ASG/default-spec/ondemand/0/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 0
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/default-spec/ondemand/0/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 0
+  },
+  "on_demand_count": 0,
+  "spot_count": 10
+ },
+ "ASG/default-spec/ondemand/0/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 0
+  },
+  "on_demand_count": 0,
+  "spot_count": 5
+ },
+ "ASG/default-spec/ondemand/1/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 1
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/default-spec/ondemand/1/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 1
+  },
+  "on_demand_count": 0,
+  "spot_count": 10
+ },
+ "ASG/default-spec/ondemand/1/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 1
+  },
+  "on_demand_count": 0,
+  "spot_count": 5
+ },
+ "ASG/default-spec/ondemand/10/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 10
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/default-spec/ondemand/10/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 10
+  },
+  "on_demand_count": 1,
+  "spot_count": 9
+ },
+ "ASG/default-spec/ondemand/10/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 10
+  },
+  "on_demand_count": 0,
+  "spot_count": 5
+ },
+ "ASG/default-spec/ondemand/100/1": {
+  "instances_distribution": null,
+  "on_demand_count": 1,
+  "spot_count": 0
+ },
+ "ASG/default-spec/ondemand/100/10": {
+  "instances_distribution": null,
+  "on_demand_count": 10,
+  "spot_count": 0
+ },
+ "ASG/default-spec/ondemand/100/5": {
+  "instances_distribution": null,
+  "on_demand_count": 5,
+  "spot_count": 0
+ },
+ "ASG/default-spec/ondemand/30/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 30
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/default-spec/ondemand/30/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 30
+  },
+  "on_demand_count": 3,
+  "spot_count": 7
+ },
+ "ASG/default-spec/ondemand/30/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 30
+  },
+  "on_demand_count": 1,
+  "spot_count": 4
+ },
+ "ASG/default-spec/ondemand/50/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 50
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/default-spec/ondemand/50/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 50
+  },
+  "on_demand_count": 5,
+  "spot_count": 5
+ },
+ "ASG/default-spec/ondemand/50/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 50
+  },
+  "on_demand_count": 2,
+  "spot_count": 3
+ },
+ "ASG/default-spec/ondemand/99/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 99
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/default-spec/ondemand/99/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 99
+  },
+  "on_demand_count": 9,
+  "spot_count": 1
+ },
+ "ASG/default-spec/ondemand/99/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 99
+  },
+  "on_demand_count": 4,
+  "spot_count": 1
+ },
+ "ASG/default-spec/ondemand/None/1": {
+  "instances_distribution": null,
+  "on_demand_count": 1,
+  "spot_count": 0
+ },
+ "ASG/default-spec/ondemand/None/10": {
+  "instances_distribution": null,
+  "on_demand_count": 10,
+  "spot_count": 0
+ },
+ "ASG/default-spec/ondemand/None/5": {
+  "instances_distribution": null,
+  "on_demand_count": 5,
+  "spot_count": 0
+ },
+ "ASG/default-spec/spot/0/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 0
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/default-spec/spot/0/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 0
+  },
+  "on_demand_count": 0,
+  "spot_count": 10
+ },
+ "ASG/default-spec/spot/0/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 0
+  },
+  "on_demand_count": 0,
+  "spot_count": 5
+ },
+ "ASG/default-spec/spot/1/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 1
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/default-spec/spot/1/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 1
+  },
+  "on_demand_count": 0,
+  "spot_count": 10
+ },
+ "ASG/default-spec/spot/1/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 1
+  },
+  "on_demand_count": 0,
+  "spot_count": 5
+ },
+ "ASG/default-spec/spot/10/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 10
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/default-spec/spot/10/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 10
+  },
+  "on_demand_count": 1,
+  "spot_count": 9
+ },
+ "ASG/default-spec/spot/10/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 10
+  },
+  "on_demand_count": 0,
+  "spot_count": 5
+ },
+ "ASG/default-spec/spot/100/1": {
+  "instances_distribution": null,
+  "on_demand_count": 1,
+  "spot_count": 0
+ },
+ "ASG/default-spec/spot/100/10": {
+  "instances_distribution": null,
+  "on_demand_count": 10,
+  "spot_count": 0
+ },
+ "ASG/default-spec/spot/100/5": {
+  "instances_distribution": null,
+  "on_demand_count": 5,
+  "spot_count": 0
+ },
+ "ASG/default-spec/spot/30/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 30
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/default-spec/spot/30/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 30
+  },
+  "on_demand_count": 3,
+  "spot_count": 7
+ },
+ "ASG/default-spec/spot/30/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 30
+  },
+  "on_demand_count": 1,
+  "spot_count": 4
+ },
+ "ASG/default-spec/spot/50/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 50
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/default-spec/spot/50/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 50
+  },
+  "on_demand_count": 5,
+  "spot_count": 5
+ },
+ "ASG/default-spec/spot/50/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 50
+  },
+  "on_demand_count": 2,
+  "spot_count": 3
+ },
+ "ASG/default-spec/spot/99/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 99
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/default-spec/spot/99/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 99
+  },
+  "on_demand_count": 9,
+  "spot_count": 1
+ },
+ "ASG/default-spec/spot/99/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 99
+  },
+  "on_demand_count": 4,
+  "spot_count": 1
+ },
+ "ASG/default-spec/spot/None/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 0
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/default-spec/spot/None/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 0
+  },
+  "on_demand_count": 0,
+  "spot_count": 10
+ },
+ "ASG/default-spec/spot/None/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 0
+  },
+  "on_demand_count": 0,
+  "spot_count": 5
+ },
+ "ASG/legacy/heterogeneous/0/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 0
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/legacy/heterogeneous/0/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 0
+  },
+  "on_demand_count": 0,
+  "spot_count": 10
+ },
+ "ASG/legacy/heterogeneous/0/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 0
+  },
+  "on_demand_count": 0,
+  "spot_count": 5
+ },
+ "ASG/legacy/heterogeneous/1/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 1
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/legacy/heterogeneous/1/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 1
+  },
+  "on_demand_count": 0,
+  "spot_count": 10
+ },
+ "ASG/legacy/heterogeneous/1/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 1
+  },
+  "on_demand_count": 0,
+  "spot_count": 5
+ },
+ "ASG/legacy/heterogeneous/10/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 10
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/legacy/heterogeneous/10/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 10
+  },
+  "on_demand_count": 1,
+  "spot_count": 9
+ },
+ "ASG/legacy/heterogeneous/10/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 10
+  },
+  "on_demand_count": 0,
+  "spot_count": 5
+ },
+ "ASG/legacy/heterogeneous/100/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 100
+  },
+  "on_demand_count": 1,
+  "spot_count": 0
+ },
+ "ASG/legacy/heterogeneous/100/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 100
+  },
+  "on_demand_count": 10,
+  "spot_count": 0
+ },
+ "ASG/legacy/heterogeneous/100/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 100
+  },
+  "on_demand_count": 5,
+  "spot_count": 0
+ },
+ "ASG/legacy/heterogeneous/30/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 30
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/legacy/heterogeneous/30/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 30
+  },
+  "on_demand_count": 3,
+  "spot_count": 7
+ },
+ "ASG/legacy/heterogeneous/30/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 30
+  },
+  "on_demand_count": 1,
+  "spot_count": 4
+ },
+ "ASG/legacy/heterogeneous/50/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 50
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/legacy/heterogeneous/50/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 50
+  },
+  "on_demand_count": 5,
+  "spot_count": 5
+ },
+ "ASG/legacy/heterogeneous/50/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 50
+  },
+  "on_demand_count": 2,
+  "spot_count": 3
+ },
+ "ASG/legacy/heterogeneous/99/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 99
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/legacy/heterogeneous/99/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 99
+  },
+  "on_demand_count": 9,
+  "spot_count": 1
+ },
+ "ASG/legacy/heterogeneous/99/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 99
+  },
+  "on_demand_count": 4,
+  "spot_count": 1
+ },
+ "ASG/legacy/heterogeneous/None/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 0
+  },
+  "on_demand_count": 1,
+  "spot_count": 0
+ },
+ "ASG/legacy/heterogeneous/None/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 0
+  },
+  "on_demand_count": 10,
+  "spot_count": 0
+ },
+ "ASG/legacy/heterogeneous/None/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 0
+  },
+  "on_demand_count": 5,
+  "spot_count": 0
+ },
+ "ASG/legacy/ondemand/0/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 0
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/legacy/ondemand/0/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 0
+  },
+  "on_demand_count": 0,
+  "spot_count": 10
+ },
+ "ASG/legacy/ondemand/0/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 0
+  },
+  "on_demand_count": 0,
+  "spot_count": 5
+ },
+ "ASG/legacy/ondemand/1/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 1
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/legacy/ondemand/1/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 1
+  },
+  "on_demand_count": 0,
+  "spot_count": 10
+ },
+ "ASG/legacy/ondemand/1/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 1
+  },
+  "on_demand_count": 0,
+  "spot_count": 5
+ },
+ "ASG/legacy/ondemand/10/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 10
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/legacy/ondemand/10/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 10
+  },
+  "on_demand_count": 1,
+  "spot_count": 9
+ },
+ "ASG/legacy/ondemand/10/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 10
+  },
+  "on_demand_count": 0,
+  "spot_count": 5
+ },
+ "ASG/legacy/ondemand/100/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 100
+  },
+  "on_demand_count": 1,
+  "spot_count": 0
+ },
+ "ASG/legacy/ondemand/100/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 100
+  },
+  "on_demand_count": 10,
+  "spot_count": 0
+ },
+ "ASG/legacy/ondemand/100/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 100
+  },
+  "on_demand_count": 5,
+  "spot_count": 0
+ },
+ "ASG/legacy/ondemand/30/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 30
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/legacy/ondemand/30/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 30
+  },
+  "on_demand_count": 3,
+  "spot_count": 7
+ },
+ "ASG/legacy/ondemand/30/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 30
+  },
+  "on_demand_count": 1,
+  "spot_count": 4
+ },
+ "ASG/legacy/ondemand/50/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 50
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/legacy/ondemand/50/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 50
+  },
+  "on_demand_count": 5,
+  "spot_count": 5
+ },
+ "ASG/legacy/ondemand/50/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 50
+  },
+  "on_demand_count": 2,
+  "spot_count": 3
+ },
+ "ASG/legacy/ondemand/99/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 99
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/legacy/ondemand/99/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 99
+  },
+  "on_demand_count": 9,
+  "spot_count": 1
+ },
+ "ASG/legacy/ondemand/99/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 99
+  },
+  "on_demand_count": 4,
+  "spot_count": 1
+ },
+ "ASG/legacy/ondemand/None/1": {
+  "instances_distribution": null,
+  "on_demand_count": 1,
+  "spot_count": 0
+ },
+ "ASG/legacy/ondemand/None/10": {
+  "instances_distribution": null,
+  "on_demand_count": 10,
+  "spot_count": 0
+ },
+ "ASG/legacy/ondemand/None/5": {
+  "instances_distribution": null,
+  "on_demand_count": 5,
+  "spot_count": 0
+ },
+ "ASG/legacy/spot/0/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 0
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/legacy/spot/0/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 0
+  },
+  "on_demand_count": 0,
+  "spot_count": 10
+ },
+ "ASG/legacy/spot/0/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 0
+  },
+  "on_demand_count": 0,
+  "spot_count": 5
+ },
+ "ASG/legacy/spot/1/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 1
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/legacy/spot/1/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 1
+  },
+  "on_demand_count": 0,
+  "spot_count": 10
+ },
+ "ASG/legacy/spot/1/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 1
+  },
+  "on_demand_count": 0,
+  "spot_count": 5
+ },
+ "ASG/legacy/spot/10/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 10
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/legacy/spot/10/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 10
+  },
+  "on_demand_count": 1,
+  "spot_count": 9
+ },
+ "ASG/legacy/spot/10/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 10
+  },
+  "on_demand_count": 0,
+  "spot_count": 5
+ },
+ "ASG/legacy/spot/100/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 100
+  },
+  "on_demand_count": 1,
+  "spot_count": 0
+ },
+ "ASG/legacy/spot/100/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 100
+  },
+  "on_demand_count": 10,
+  "spot_count": 0
+ },
+ "ASG/legacy/spot/100/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 100
+  },
+  "on_demand_count": 5,
+  "spot_count": 0
+ },
+ "ASG/legacy/spot/30/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 30
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/legacy/spot/30/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 30
+  },
+  "on_demand_count": 3,
+  "spot_count": 7
+ },
+ "ASG/legacy/spot/30/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 30
+  },
+  "on_demand_count": 1,
+  "spot_count": 4
+ },
+ "ASG/legacy/spot/50/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 50
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/legacy/spot/50/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 50
+  },
+  "on_demand_count": 5,
+  "spot_count": 5
+ },
+ "ASG/legacy/spot/50/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 50
+  },
+  "on_demand_count": 2,
+  "spot_count": 3
+ },
+ "ASG/legacy/spot/99/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 99
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/legacy/spot/99/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 99
+  },
+  "on_demand_count": 9,
+  "spot_count": 1
+ },
+ "ASG/legacy/spot/99/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 99
+  },
+  "on_demand_count": 4,
+  "spot_count": 1
+ },
+ "ASG/legacy/spot/None/1": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 0
+  },
+  "on_demand_count": 0,
+  "spot_count": 1
+ },
+ "ASG/legacy/spot/None/10": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 0
+  },
+  "on_demand_count": 0,
+  "spot_count": 10
+ },
+ "ASG/legacy/spot/None/5": {
+  "instances_distribution": {
+   "OnDemandBaseCapacity": 0,
+   "OnDemandPercentageAboveBaseCapacity": 0
+  },
+  "on_demand_count": 0,
+  "spot_count": 5
+ },
+ "EC2Fleet/default-spec/heterogeneous/0/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 0,
+   "SpotTargetCapacity": 1,
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/default-spec/heterogeneous/0/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 0,
+   "SpotTargetCapacity": 10,
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/default-spec/heterogeneous/0/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 0,
+   "SpotTargetCapacity": 5,
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/default-spec/heterogeneous/1/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 0,
+   "SpotTargetCapacity": 1,
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/default-spec/heterogeneous/1/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 0,
+   "SpotTargetCapacity": 10,
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/default-spec/heterogeneous/1/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 0,
+   "SpotTargetCapacity": 5,
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/default-spec/heterogeneous/10/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 0,
+   "SpotTargetCapacity": 1,
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/default-spec/heterogeneous/10/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 1,
+   "SpotTargetCapacity": 9,
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/default-spec/heterogeneous/10/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 0,
+   "SpotTargetCapacity": 5,
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/default-spec/heterogeneous/100/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 1,
+   "SpotTargetCapacity": 0,
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/default-spec/heterogeneous/100/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 10,
+   "SpotTargetCapacity": 0,
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/default-spec/heterogeneous/100/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 5,
+   "SpotTargetCapacity": 0,
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/default-spec/heterogeneous/30/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 0,
+   "SpotTargetCapacity": 1,
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/default-spec/heterogeneous/30/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 3,
+   "SpotTargetCapacity": 7,
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/default-spec/heterogeneous/30/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 1,
+   "SpotTargetCapacity": 4,
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/default-spec/heterogeneous/50/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 0,
+   "SpotTargetCapacity": 1,
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/default-spec/heterogeneous/50/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 5,
+   "SpotTargetCapacity": 5,
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/default-spec/heterogeneous/50/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 2,
+   "SpotTargetCapacity": 3,
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/default-spec/heterogeneous/99/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 0,
+   "SpotTargetCapacity": 1,
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/default-spec/heterogeneous/99/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 9,
+   "SpotTargetCapacity": 1,
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/default-spec/heterogeneous/99/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 4,
+   "SpotTargetCapacity": 1,
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/default-spec/heterogeneous/None/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 0,
+   "SpotTargetCapacity": 1,
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/default-spec/heterogeneous/None/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 0,
+   "SpotTargetCapacity": 10,
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/default-spec/heterogeneous/None/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 0,
+   "SpotTargetCapacity": 5,
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/default-spec/ondemand/0/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/default-spec/ondemand/0/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/default-spec/ondemand/0/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/default-spec/ondemand/1/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/default-spec/ondemand/1/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/default-spec/ondemand/1/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/default-spec/ondemand/10/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/default-spec/ondemand/10/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/default-spec/ondemand/10/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/default-spec/ondemand/100/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/default-spec/ondemand/100/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/default-spec/ondemand/100/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/default-spec/ondemand/30/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/default-spec/ondemand/30/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/default-spec/ondemand/30/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/default-spec/ondemand/50/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/default-spec/ondemand/50/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/default-spec/ondemand/50/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/default-spec/ondemand/99/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/default-spec/ondemand/99/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/default-spec/ondemand/99/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/default-spec/ondemand/None/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/default-spec/ondemand/None/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/default-spec/ondemand/None/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/default-spec/spot/0/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/default-spec/spot/0/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/default-spec/spot/0/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/default-spec/spot/1/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/default-spec/spot/1/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/default-spec/spot/1/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/default-spec/spot/10/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/default-spec/spot/10/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/default-spec/spot/10/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/default-spec/spot/100/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/default-spec/spot/100/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/default-spec/spot/100/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/default-spec/spot/30/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/default-spec/spot/30/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/default-spec/spot/30/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/default-spec/spot/50/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/default-spec/spot/50/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/default-spec/spot/50/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/default-spec/spot/99/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/default-spec/spot/99/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/default-spec/spot/99/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/default-spec/spot/None/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/default-spec/spot/None/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/default-spec/spot/None/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/legacy/heterogeneous/0/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 0,
+   "SpotTargetCapacity": 1,
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/legacy/heterogeneous/0/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 0,
+   "SpotTargetCapacity": 10,
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/legacy/heterogeneous/0/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 0,
+   "SpotTargetCapacity": 5,
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/legacy/heterogeneous/1/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 0,
+   "SpotTargetCapacity": 1,
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/legacy/heterogeneous/1/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 0,
+   "SpotTargetCapacity": 10,
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/legacy/heterogeneous/1/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 0,
+   "SpotTargetCapacity": 5,
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/legacy/heterogeneous/10/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 0,
+   "SpotTargetCapacity": 1,
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/legacy/heterogeneous/10/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 1,
+   "SpotTargetCapacity": 9,
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/legacy/heterogeneous/10/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 0,
+   "SpotTargetCapacity": 5,
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/legacy/heterogeneous/100/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 1,
+   "SpotTargetCapacity": 0,
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/legacy/heterogeneous/100/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 10,
+   "SpotTargetCapacity": 0,
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/legacy/heterogeneous/100/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 5,
+   "SpotTargetCapacity": 0,
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/legacy/heterogeneous/30/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 0,
+   "SpotTargetCapacity": 1,
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/legacy/heterogeneous/30/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 3,
+   "SpotTargetCapacity": 7,
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/legacy/heterogeneous/30/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 1,
+   "SpotTargetCapacity": 4,
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/legacy/heterogeneous/50/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 0,
+   "SpotTargetCapacity": 1,
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/legacy/heterogeneous/50/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 5,
+   "SpotTargetCapacity": 5,
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/legacy/heterogeneous/50/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 2,
+   "SpotTargetCapacity": 3,
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/legacy/heterogeneous/99/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 0,
+   "SpotTargetCapacity": 1,
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/legacy/heterogeneous/99/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 9,
+   "SpotTargetCapacity": 1,
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/legacy/heterogeneous/99/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 4,
+   "SpotTargetCapacity": 1,
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/legacy/heterogeneous/None/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 0,
+   "SpotTargetCapacity": 1,
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/legacy/heterogeneous/None/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 0,
+   "SpotTargetCapacity": 10,
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/legacy/heterogeneous/None/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "OnDemandTargetCapacity": 0,
+   "SpotTargetCapacity": 5,
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/legacy/ondemand/0/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/legacy/ondemand/0/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/legacy/ondemand/0/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/legacy/ondemand/1/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/legacy/ondemand/1/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/legacy/ondemand/1/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/legacy/ondemand/10/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/legacy/ondemand/10/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/legacy/ondemand/10/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/legacy/ondemand/100/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/legacy/ondemand/100/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/legacy/ondemand/100/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/legacy/ondemand/30/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/legacy/ondemand/30/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/legacy/ondemand/30/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/legacy/ondemand/50/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/legacy/ondemand/50/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/legacy/ondemand/50/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/legacy/ondemand/99/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/legacy/ondemand/99/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/legacy/ondemand/99/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/legacy/ondemand/None/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/legacy/ondemand/None/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/legacy/ondemand/None/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "on-demand",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/legacy/spot/0/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/legacy/spot/0/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/legacy/spot/0/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/legacy/spot/1/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/legacy/spot/1/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/legacy/spot/1/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/legacy/spot/10/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/legacy/spot/10/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/legacy/spot/10/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/legacy/spot/100/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/legacy/spot/100/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/legacy/spot/100/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/legacy/spot/30/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/legacy/spot/30/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/legacy/spot/30/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/legacy/spot/50/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/legacy/spot/50/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/legacy/spot/50/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/legacy/spot/99/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/legacy/spot/99/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/legacy/spot/99/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "EC2Fleet/legacy/spot/None/1": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 1
+  }
+ },
+ "EC2Fleet/legacy/spot/None/10": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 10
+  }
+ },
+ "EC2Fleet/legacy/spot/None/5": {
+  "has_on_demand_options": false,
+  "has_spot_options": false,
+  "target": {
+   "DefaultTargetCapacityType": "spot",
+   "TotalTargetCapacity": 5
+  }
+ },
+ "SpotFleet/heterogeneous/0/1": {
+  "on_demand_count": 0,
+  "spot_count": 1,
+  "target_capacity": 1
+ },
+ "SpotFleet/heterogeneous/0/10": {
+  "on_demand_count": 0,
+  "spot_count": 10,
+  "target_capacity": 10
+ },
+ "SpotFleet/heterogeneous/0/5": {
+  "on_demand_count": 0,
+  "spot_count": 5,
+  "target_capacity": 5
+ },
+ "SpotFleet/heterogeneous/1/1": {
+  "on_demand_count": 1,
+  "spot_count": 0,
+  "target_capacity": 1
+ },
+ "SpotFleet/heterogeneous/1/10": {
+  "on_demand_count": 1,
+  "spot_count": 9,
+  "target_capacity": 10
+ },
+ "SpotFleet/heterogeneous/1/5": {
+  "on_demand_count": 1,
+  "spot_count": 4,
+  "target_capacity": 5
+ },
+ "SpotFleet/heterogeneous/10/1": {
+  "on_demand_count": 1,
+  "spot_count": 0,
+  "target_capacity": 1
+ },
+ "SpotFleet/heterogeneous/10/10": {
+  "on_demand_count": 1,
+  "spot_count": 9,
+  "target_capacity": 10
+ },
+ "SpotFleet/heterogeneous/10/5": {
+  "on_demand_count": 1,
+  "spot_count": 4,
+  "target_capacity": 5
+ },
+ "SpotFleet/heterogeneous/100/1": {
+  "on_demand_count": 1,
+  "spot_count": 0,
+  "target_capacity": 1
+ },
+ "SpotFleet/heterogeneous/100/10": {
+  "on_demand_count": 10,
+  "spot_count": 0,
+  "target_capacity": 10
+ },
+ "SpotFleet/heterogeneous/100/5": {
+  "on_demand_count": 5,
+  "spot_count": 0,
+  "target_capacity": 5
+ },
+ "SpotFleet/heterogeneous/30/1": {
+  "on_demand_count": 1,
+  "spot_count": 0,
+  "target_capacity": 1
+ },
+ "SpotFleet/heterogeneous/30/10": {
+  "on_demand_count": 3,
+  "spot_count": 7,
+  "target_capacity": 10
+ },
+ "SpotFleet/heterogeneous/30/5": {
+  "on_demand_count": 1,
+  "spot_count": 4,
+  "target_capacity": 5
+ },
+ "SpotFleet/heterogeneous/50/1": {
+  "on_demand_count": 1,
+  "spot_count": 0,
+  "target_capacity": 1
+ },
+ "SpotFleet/heterogeneous/50/10": {
+  "on_demand_count": 5,
+  "spot_count": 5,
+  "target_capacity": 10
+ },
+ "SpotFleet/heterogeneous/50/5": {
+  "on_demand_count": 2,
+  "spot_count": 3,
+  "target_capacity": 5
+ },
+ "SpotFleet/heterogeneous/99/1": {
+  "on_demand_count": 1,
+  "spot_count": 0,
+  "target_capacity": 1
+ },
+ "SpotFleet/heterogeneous/99/10": {
+  "on_demand_count": 9,
+  "spot_count": 1,
+  "target_capacity": 10
+ },
+ "SpotFleet/heterogeneous/99/5": {
+  "on_demand_count": 4,
+  "spot_count": 1,
+  "target_capacity": 5
+ },
+ "SpotFleet/heterogeneous/None/1": {
+  "on_demand_count": 0,
+  "spot_count": 1,
+  "target_capacity": 1
+ },
+ "SpotFleet/heterogeneous/None/10": {
+  "on_demand_count": 0,
+  "spot_count": 10,
+  "target_capacity": 10
+ },
+ "SpotFleet/heterogeneous/None/5": {
+  "on_demand_count": 0,
+  "spot_count": 5,
+  "target_capacity": 5
+ },
+ "SpotFleet/ondemand/0/1": {
+  "on_demand_count": 1,
+  "spot_count": 0,
+  "target_capacity": 1
+ },
+ "SpotFleet/ondemand/0/10": {
+  "on_demand_count": 10,
+  "spot_count": 0,
+  "target_capacity": 10
+ },
+ "SpotFleet/ondemand/0/5": {
+  "on_demand_count": 5,
+  "spot_count": 0,
+  "target_capacity": 5
+ },
+ "SpotFleet/ondemand/1/1": {
+  "on_demand_count": 1,
+  "spot_count": 0,
+  "target_capacity": 1
+ },
+ "SpotFleet/ondemand/1/10": {
+  "on_demand_count": 10,
+  "spot_count": 0,
+  "target_capacity": 10
+ },
+ "SpotFleet/ondemand/1/5": {
+  "on_demand_count": 5,
+  "spot_count": 0,
+  "target_capacity": 5
+ },
+ "SpotFleet/ondemand/10/1": {
+  "on_demand_count": 1,
+  "spot_count": 0,
+  "target_capacity": 1
+ },
+ "SpotFleet/ondemand/10/10": {
+  "on_demand_count": 10,
+  "spot_count": 0,
+  "target_capacity": 10
+ },
+ "SpotFleet/ondemand/10/5": {
+  "on_demand_count": 5,
+  "spot_count": 0,
+  "target_capacity": 5
+ },
+ "SpotFleet/ondemand/100/1": {
+  "on_demand_count": 1,
+  "spot_count": 0,
+  "target_capacity": 1
+ },
+ "SpotFleet/ondemand/100/10": {
+  "on_demand_count": 10,
+  "spot_count": 0,
+  "target_capacity": 10
+ },
+ "SpotFleet/ondemand/100/5": {
+  "on_demand_count": 5,
+  "spot_count": 0,
+  "target_capacity": 5
+ },
+ "SpotFleet/ondemand/30/1": {
+  "on_demand_count": 1,
+  "spot_count": 0,
+  "target_capacity": 1
+ },
+ "SpotFleet/ondemand/30/10": {
+  "on_demand_count": 10,
+  "spot_count": 0,
+  "target_capacity": 10
+ },
+ "SpotFleet/ondemand/30/5": {
+  "on_demand_count": 5,
+  "spot_count": 0,
+  "target_capacity": 5
+ },
+ "SpotFleet/ondemand/50/1": {
+  "on_demand_count": 1,
+  "spot_count": 0,
+  "target_capacity": 1
+ },
+ "SpotFleet/ondemand/50/10": {
+  "on_demand_count": 10,
+  "spot_count": 0,
+  "target_capacity": 10
+ },
+ "SpotFleet/ondemand/50/5": {
+  "on_demand_count": 5,
+  "spot_count": 0,
+  "target_capacity": 5
+ },
+ "SpotFleet/ondemand/99/1": {
+  "on_demand_count": 1,
+  "spot_count": 0,
+  "target_capacity": 1
+ },
+ "SpotFleet/ondemand/99/10": {
+  "on_demand_count": 10,
+  "spot_count": 0,
+  "target_capacity": 10
+ },
+ "SpotFleet/ondemand/99/5": {
+  "on_demand_count": 5,
+  "spot_count": 0,
+  "target_capacity": 5
+ },
+ "SpotFleet/ondemand/None/1": {
+  "on_demand_count": 1,
+  "spot_count": 0,
+  "target_capacity": 1
+ },
+ "SpotFleet/ondemand/None/10": {
+  "on_demand_count": 10,
+  "spot_count": 0,
+  "target_capacity": 10
+ },
+ "SpotFleet/ondemand/None/5": {
+  "on_demand_count": 5,
+  "spot_count": 0,
+  "target_capacity": 5
+ },
+ "SpotFleet/spot/0/1": {
+  "on_demand_count": 0,
+  "spot_count": 1,
+  "target_capacity": 1
+ },
+ "SpotFleet/spot/0/10": {
+  "on_demand_count": 0,
+  "spot_count": 10,
+  "target_capacity": 10
+ },
+ "SpotFleet/spot/0/5": {
+  "on_demand_count": 0,
+  "spot_count": 5,
+  "target_capacity": 5
+ },
+ "SpotFleet/spot/1/1": {
+  "on_demand_count": 1,
+  "spot_count": 0,
+  "target_capacity": 1
+ },
+ "SpotFleet/spot/1/10": {
+  "on_demand_count": 1,
+  "spot_count": 9,
+  "target_capacity": 10
+ },
+ "SpotFleet/spot/1/5": {
+  "on_demand_count": 1,
+  "spot_count": 4,
+  "target_capacity": 5
+ },
+ "SpotFleet/spot/10/1": {
+  "on_demand_count": 1,
+  "spot_count": 0,
+  "target_capacity": 1
+ },
+ "SpotFleet/spot/10/10": {
+  "on_demand_count": 1,
+  "spot_count": 9,
+  "target_capacity": 10
+ },
+ "SpotFleet/spot/10/5": {
+  "on_demand_count": 1,
+  "spot_count": 4,
+  "target_capacity": 5
+ },
+ "SpotFleet/spot/100/1": {
+  "on_demand_count": 1,
+  "spot_count": 0,
+  "target_capacity": 1
+ },
+ "SpotFleet/spot/100/10": {
+  "on_demand_count": 10,
+  "spot_count": 0,
+  "target_capacity": 10
+ },
+ "SpotFleet/spot/100/5": {
+  "on_demand_count": 5,
+  "spot_count": 0,
+  "target_capacity": 5
+ },
+ "SpotFleet/spot/30/1": {
+  "on_demand_count": 1,
+  "spot_count": 0,
+  "target_capacity": 1
+ },
+ "SpotFleet/spot/30/10": {
+  "on_demand_count": 3,
+  "spot_count": 7,
+  "target_capacity": 10
+ },
+ "SpotFleet/spot/30/5": {
+  "on_demand_count": 1,
+  "spot_count": 4,
+  "target_capacity": 5
+ },
+ "SpotFleet/spot/50/1": {
+  "on_demand_count": 1,
+  "spot_count": 0,
+  "target_capacity": 1
+ },
+ "SpotFleet/spot/50/10": {
+  "on_demand_count": 5,
+  "spot_count": 5,
+  "target_capacity": 10
+ },
+ "SpotFleet/spot/50/5": {
+  "on_demand_count": 2,
+  "spot_count": 3,
+  "target_capacity": 5
+ },
+ "SpotFleet/spot/99/1": {
+  "on_demand_count": 1,
+  "spot_count": 0,
+  "target_capacity": 1
+ },
+ "SpotFleet/spot/99/10": {
+  "on_demand_count": 9,
+  "spot_count": 1,
+  "target_capacity": 10
+ },
+ "SpotFleet/spot/99/5": {
+  "on_demand_count": 4,
+  "spot_count": 1,
+  "target_capacity": 5
+ },
+ "SpotFleet/spot/None/1": {
+  "on_demand_count": 0,
+  "spot_count": 1,
+  "target_capacity": 1
+ },
+ "SpotFleet/spot/None/10": {
+  "on_demand_count": 0,
+  "spot_count": 10,
+  "target_capacity": 10
+ },
+ "SpotFleet/spot/None/5": {
+  "on_demand_count": 0,
+  "spot_count": 5,
+  "target_capacity": 5
+ }
+}

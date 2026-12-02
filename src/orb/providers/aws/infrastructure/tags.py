@@ -25,6 +25,7 @@ def build_system_tags(
     created_at: str | None = None,
     *,
     resource_id: str | None = None,
+    created_by: str | None = None,
 ) -> list[dict[str, str]]:
     """Return the list of ``{"Key": k, "Value": v}`` dicts for all ORB system tags.
 
@@ -37,6 +38,11 @@ def build_system_tags(
                       applied to (or that owns the tagged resource).  When given,
                       an ``orb:resource-id`` tag is added; when omitted, no such
                       tag is emitted.
+        created_by:   The package name. When given, the unprefixed ``RequestId``,
+                      ``TemplateId``, ``CreatedBy`` and ``CreatedAt`` tags that the
+                      RunInstances and launch template specs have always written are
+                      added next to the ``orb:`` keys, so existing tag-based filters
+                      keep matching.
 
     Returns:
         A list of tag dicts ready to be embedded in an AWS API call.
@@ -49,9 +55,42 @@ def build_system_tags(
         {"Key": "orb:provider-api", "Value": provider_api},
         {"Key": "orb:created-at", "Value": ts},
     ]
+    if created_by is not None:
+        tags += [
+            {"Key": "RequestId", "Value": str(request_id)},
+            {"Key": "TemplateId", "Value": str(template_id)},
+            {"Key": "CreatedBy", "Value": created_by},
+            {"Key": "CreatedAt", "Value": ts},
+        ]
     if resource_id:
         tags.append({"Key": "orb:resource-id", "Value": str(resource_id)})
     return tags
+
+
+def tag_context(
+    request_id: str,
+    template_id: str,
+    provider_api: str,
+    template_tags: dict[str, Any] | None = None,
+    *,
+    resource_id: str | None = None,
+    created_by: str | None = None,
+) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
+    """Return ``(system_tags, user_tags)`` as lowercase ``key``/``value`` dicts.
+
+    The form the default specs render. User keys with the reserved prefix are dropped.
+    """
+    system_tags = build_system_tags(
+        request_id, template_id, provider_api, resource_id=resource_id, created_by=created_by
+    )
+    return (
+        [{"key": t["Key"], "value": t["Value"]} for t in system_tags],
+        [
+            {"key": k, "value": str(v)}
+            for k, v in (template_tags or {}).items()
+            if not k.startswith(SYSTEM_TAG_PREFIX)
+        ],
+    )
 
 
 def build_resource_tags(

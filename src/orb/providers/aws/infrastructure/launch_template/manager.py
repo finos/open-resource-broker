@@ -24,7 +24,7 @@ from orb.providers.aws.exceptions.aws_exceptions import (
     InfrastructureError,
 )
 from orb.providers.aws.infrastructure.aws_client import AWSClient
-from orb.providers.aws.infrastructure.tags import build_system_tags, merge_tags
+from orb.providers.aws.infrastructure.tags import build_system_tags, merge_tags, tag_context
 from orb.providers.aws.resilience.call_executor import AWSCallExecutor
 from orb.providers.aws.utilities.config_guard import require_config_sections
 
@@ -620,7 +620,6 @@ class AWSLaunchTemplateManager:
 
     def _prepare_template_context(self, template: AWSTemplate, request: Request) -> dict[str, Any]:
         """Prepare context with all computed values for template rendering."""
-
         # Get package name for CreatedBy tag
         created_by = "open-resource-broker"
         if self.config_sections_port:
@@ -630,10 +629,10 @@ class AWSLaunchTemplateManager:
             except Exception as e:
                 self._logger.debug("Could not get package name from config port: %s", e)
 
-        # Process custom tags
-        custom_tags = []
-        if template.tags:
-            custom_tags = [{"key": str(k), "value": str(v)} for k, v in template.tags.items()]
+        ids = (str(request.request_id), str(template.template_id))
+        base_tags, custom_tags = tag_context(
+            *ids, "LaunchTemplate", template.tags, created_by=created_by
+        )
 
         # Get instance name
         sections = require_config_sections(self.config_sections_port, "_prepare_template_context")
@@ -712,6 +711,7 @@ class AWSLaunchTemplateManager:
             "has_custom_tags": bool(custom_tags),
             # Dynamic values
             "created_by": created_by,
+            "base_tags": base_tags,
             "custom_tags": custom_tags,
         }
 

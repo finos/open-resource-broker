@@ -18,6 +18,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -43,6 +63,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -60,6 +100,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -112,6 +172,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -129,6 +209,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -178,7 +278,7 @@
     }
    ]
   },
-  "timestamps": 7
+  "timestamps": 12
  },
  "default-flags-set": {
   "result": {
@@ -199,6 +299,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -224,6 +344,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -241,6 +381,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -293,6 +453,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -310,6 +490,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -359,7 +559,7 @@
     }
    ]
   },
-  "timestamps": 7
+  "timestamps": 12
  },
  "default-flags-unset": {
   "result": {
@@ -380,6 +580,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -405,6 +625,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -422,6 +662,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -474,6 +734,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -491,6 +771,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -540,7 +840,7 @@
     }
    ]
   },
-  "timestamps": 7
+  "timestamps": 12
  },
  "default-heterogeneous-0.0-custom": {
   "result": {
@@ -561,6 +861,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -594,6 +914,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -619,6 +959,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -680,6 +1040,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -705,6 +1085,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -763,7 +1163,7 @@
     }
    ]
   },
-  "timestamps": 7
+  "timestamps": 12
  },
  "default-heterogeneous-0.0-none": {
   "result": {
@@ -784,6 +1184,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -809,6 +1229,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -826,6 +1266,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -878,6 +1338,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -895,6 +1375,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -944,7 +1444,7 @@
     }
    ]
   },
-  "timestamps": 7
+  "timestamps": 12
  },
  "default-heterogeneous-0.0-quoted": {
   "result": {
@@ -965,6 +1465,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -998,6 +1518,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -1023,6 +1563,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -1084,6 +1644,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -1109,6 +1689,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -1167,7 +1767,7 @@
     }
    ]
   },
-  "timestamps": 7
+  "timestamps": 12
  },
  "default-heterogeneous-0.05-custom": {
   "result": {
@@ -1188,6 +1788,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -1221,6 +1841,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -1246,6 +1886,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -1307,6 +1967,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -1332,6 +2012,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -1390,7 +2090,7 @@
     }
    ]
   },
-  "timestamps": 7
+  "timestamps": 12
  },
  "default-heterogeneous-0.05-none": {
   "result": {
@@ -1411,6 +2111,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -1436,6 +2156,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -1453,6 +2193,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -1505,6 +2265,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -1522,6 +2302,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -1571,7 +2371,7 @@
     }
    ]
   },
-  "timestamps": 7
+  "timestamps": 12
  },
  "default-heterogeneous-0.05-quoted": {
   "result": {
@@ -1592,6 +2392,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -1625,6 +2445,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -1650,6 +2490,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -1711,6 +2571,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -1736,6 +2616,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -1794,7 +2694,7 @@
     }
    ]
   },
-  "timestamps": 7
+  "timestamps": 12
  },
  "default-heterogeneous-None-custom": {
   "result": {
@@ -1815,6 +2715,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -1848,6 +2768,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -1873,6 +2813,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -1934,6 +2894,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -1959,6 +2939,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -2017,7 +3017,7 @@
     }
    ]
   },
-  "timestamps": 7
+  "timestamps": 12
  },
  "default-heterogeneous-None-none": {
   "result": {
@@ -2038,6 +3038,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -2063,6 +3083,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -2080,6 +3120,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -2132,6 +3192,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -2149,6 +3229,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -2198,7 +3298,7 @@
     }
    ]
   },
-  "timestamps": 7
+  "timestamps": 12
  },
  "default-heterogeneous-None-quoted": {
   "result": {
@@ -2219,6 +3319,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -2252,6 +3372,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -2277,6 +3417,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -2338,6 +3498,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -2363,6 +3543,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -2421,7 +3621,7 @@
     }
    ]
   },
-  "timestamps": 7
+  "timestamps": 12
  },
  "default-ondemand-0.0-custom": {
   "result": {
@@ -2442,6 +3642,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -2475,6 +3695,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -2500,6 +3740,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -2561,6 +3821,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -2586,6 +3866,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -2644,7 +3944,7 @@
     }
    ]
   },
-  "timestamps": 7
+  "timestamps": 12
  },
  "default-ondemand-0.0-none": {
   "result": {
@@ -2665,6 +3965,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -2690,6 +4010,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -2707,6 +4047,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -2759,6 +4119,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -2776,6 +4156,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -2825,7 +4225,7 @@
     }
    ]
   },
-  "timestamps": 7
+  "timestamps": 12
  },
  "default-ondemand-0.0-quoted": {
   "result": {
@@ -2846,6 +4246,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -2879,6 +4299,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -2904,6 +4344,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -2965,6 +4425,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -2990,6 +4470,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -3048,7 +4548,7 @@
     }
    ]
   },
-  "timestamps": 7
+  "timestamps": 12
  },
  "default-ondemand-0.05-custom": {
   "result": {
@@ -3069,6 +4569,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -3102,6 +4622,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -3127,6 +4667,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -3188,6 +4748,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -3213,6 +4793,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -3271,7 +4871,7 @@
     }
    ]
   },
-  "timestamps": 7
+  "timestamps": 12
  },
  "default-ondemand-0.05-none": {
   "result": {
@@ -3292,6 +4892,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -3317,6 +4937,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -3334,6 +4974,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -3386,6 +5046,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -3403,6 +5083,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -3452,7 +5152,7 @@
     }
    ]
   },
-  "timestamps": 7
+  "timestamps": 12
  },
  "default-ondemand-0.05-quoted": {
   "result": {
@@ -3471,6 +5171,26 @@
        {
         "Key": "Name",
         "Value": "orb-req-1"
+       },
+       {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
        },
        {
         "Key": "RequestId",
@@ -3506,6 +5226,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -3531,6 +5271,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -3592,6 +5352,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -3617,6 +5397,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -3675,7 +5475,7 @@
     }
    ]
   },
-  "timestamps": 7
+  "timestamps": 12
  },
  "default-ondemand-None-custom": {
   "result": {
@@ -3694,6 +5494,26 @@
        {
         "Key": "Name",
         "Value": "orb-req-1"
+       },
+       {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
        },
        {
         "Key": "RequestId",
@@ -3729,6 +5549,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -3754,6 +5594,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -3815,6 +5675,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -3840,6 +5720,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -3898,7 +5798,7 @@
     }
    ]
   },
-  "timestamps": 7
+  "timestamps": 12
  },
  "default-ondemand-None-none": {
   "result": {
@@ -3917,6 +5817,26 @@
        {
         "Key": "Name",
         "Value": "orb-req-1"
+       },
+       {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
        },
        {
         "Key": "RequestId",
@@ -3944,6 +5864,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -3961,6 +5901,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -4013,6 +5973,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -4030,6 +6010,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -4079,7 +6079,7 @@
     }
    ]
   },
-  "timestamps": 7
+  "timestamps": 12
  },
  "default-ondemand-None-quoted": {
   "result": {
@@ -4098,6 +6098,26 @@
        {
         "Key": "Name",
         "Value": "orb-req-1"
+       },
+       {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
        },
        {
         "Key": "RequestId",
@@ -4133,6 +6153,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -4158,6 +6198,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -4219,6 +6279,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -4244,6 +6324,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -4302,7 +6402,7 @@
     }
    ]
   },
-  "timestamps": 7
+  "timestamps": 12
  },
  "default-spot-0.0-custom": {
   "result": {
@@ -4329,6 +6429,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -4360,6 +6480,26 @@
        {
         "Key": "Name",
         "Value": "orb-req-1"
+       },
+       {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
        },
        {
         "Key": "RequestId",
@@ -4395,6 +6535,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -4420,6 +6580,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -4482,6 +6662,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -4507,6 +6707,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -4566,7 +6786,7 @@
     }
    ]
   },
-  "timestamps": 8
+  "timestamps": 14
  },
  "default-spot-0.0-none": {
   "result": {
@@ -4593,6 +6813,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -4616,6 +6856,26 @@
        {
         "Key": "Name",
         "Value": "orb-req-1"
+       },
+       {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
        },
        {
         "Key": "RequestId",
@@ -4643,6 +6903,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -4660,6 +6940,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -4713,6 +7013,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -4730,6 +7050,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -4780,7 +7120,7 @@
     }
    ]
   },
-  "timestamps": 8
+  "timestamps": 14
  },
  "default-spot-0.0-quoted": {
   "result": {
@@ -4807,6 +7147,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -4838,6 +7198,26 @@
        {
         "Key": "Name",
         "Value": "orb-req-1"
+       },
+       {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
        },
        {
         "Key": "RequestId",
@@ -4873,6 +7253,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -4898,6 +7298,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -4960,6 +7380,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -4985,6 +7425,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -5044,7 +7504,7 @@
     }
    ]
   },
-  "timestamps": 8
+  "timestamps": 14
  },
  "default-spot-0.05-custom": {
   "result": {
@@ -5071,6 +7531,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -5102,6 +7582,26 @@
        {
         "Key": "Name",
         "Value": "orb-req-1"
+       },
+       {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
        },
        {
         "Key": "RequestId",
@@ -5137,6 +7637,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -5162,6 +7682,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -5224,6 +7764,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -5249,6 +7809,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -5308,7 +7888,7 @@
     }
    ]
   },
-  "timestamps": 8
+  "timestamps": 14
  },
  "default-spot-0.05-none": {
   "result": {
@@ -5335,6 +7915,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -5358,6 +7958,26 @@
        {
         "Key": "Name",
         "Value": "orb-req-1"
+       },
+       {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
        },
        {
         "Key": "RequestId",
@@ -5385,6 +8005,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -5402,6 +8042,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -5455,6 +8115,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -5472,6 +8152,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -5522,7 +8222,7 @@
     }
    ]
   },
-  "timestamps": 8
+  "timestamps": 14
  },
  "default-spot-0.05-quoted": {
   "result": {
@@ -5549,6 +8249,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -5580,6 +8300,26 @@
        {
         "Key": "Name",
         "Value": "orb-req-1"
+       },
+       {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
        },
        {
         "Key": "RequestId",
@@ -5615,6 +8355,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -5640,6 +8400,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -5702,6 +8482,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -5727,6 +8527,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -5786,7 +8606,7 @@
     }
    ]
   },
-  "timestamps": 8
+  "timestamps": 14
  },
  "default-spot-None-custom": {
   "result": {
@@ -5810,6 +8630,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -5841,6 +8681,26 @@
        {
         "Key": "Name",
         "Value": "orb-req-1"
+       },
+       {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
        },
        {
         "Key": "RequestId",
@@ -5876,6 +8736,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -5901,6 +8781,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -5963,6 +8863,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -5988,6 +8908,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -6047,7 +8987,7 @@
     }
    ]
   },
-  "timestamps": 8
+  "timestamps": 14
  },
  "default-spot-None-none": {
   "result": {
@@ -6071,6 +9011,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -6094,6 +9054,26 @@
        {
         "Key": "Name",
         "Value": "orb-req-1"
+       },
+       {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
        },
        {
         "Key": "RequestId",
@@ -6121,6 +9101,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -6138,6 +9138,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -6191,6 +9211,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -6208,6 +9248,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -6258,7 +9318,7 @@
     }
    ]
   },
-  "timestamps": 8
+  "timestamps": 14
  },
  "default-spot-None-quoted": {
   "result": {
@@ -6282,6 +9342,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -6315,6 +9395,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -6348,6 +9448,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -6373,6 +9493,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -6435,6 +9575,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -6460,6 +9620,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -6519,7 +9699,7 @@
     }
    ]
   },
-  "timestamps": 8
+  "timestamps": 14
  },
  "default-types-many-net-both": {
   "result": {
@@ -6540,6 +9720,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -6565,6 +9765,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -6582,6 +9802,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -6634,6 +9874,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -6651,6 +9911,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -6700,7 +9980,7 @@
     }
    ]
   },
-  "timestamps": 7
+  "timestamps": 12
  },
  "default-types-many-net-none": {
   "result": {
@@ -6721,6 +10001,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -6746,6 +10046,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -6763,6 +10083,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -6815,6 +10155,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -6832,6 +10192,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -6881,7 +10261,7 @@
     }
    ]
   },
-  "timestamps": 7
+  "timestamps": 12
  },
  "default-types-none-net-both": {
   "result": {
@@ -6902,6 +10282,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -6927,6 +10327,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -6944,6 +10364,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -6996,6 +10436,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -7013,6 +10473,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -7062,7 +10542,7 @@
     }
    ]
   },
-  "timestamps": 7
+  "timestamps": 12
  },
  "default-types-none-net-none": {
   "result": {
@@ -7083,6 +10563,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -7108,6 +10608,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -7125,6 +10645,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -7177,6 +10717,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -7194,6 +10754,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -7243,7 +10823,7 @@
     }
    ]
   },
-  "timestamps": 7
+  "timestamps": 12
  },
  "default-types-one-net-both": {
   "result": {
@@ -7264,6 +10844,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -7289,6 +10889,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -7306,6 +10926,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -7358,6 +10998,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -7375,6 +11035,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -7424,7 +11104,7 @@
     }
    ]
   },
-  "timestamps": 7
+  "timestamps": 12
  },
  "default-types-one-net-none": {
   "result": {
@@ -7445,6 +11125,26 @@
         "Value": "orb-req-1"
        },
        {
+        "Key": "orb:managed-by",
+        "Value": "open-resource-broker"
+       },
+       {
+        "Key": "orb:request-id",
+        "Value": "req-1"
+       },
+       {
+        "Key": "orb:template-id",
+        "Value": "tpl-1"
+       },
+       {
+        "Key": "orb:provider-api",
+        "Value": "RunInstances"
+       },
+       {
+        "Key": "orb:created-at",
+        "Value": "<TS>"
+       },
+       {
         "Key": "RequestId",
         "Value": "req-1"
        },
@@ -7470,6 +11170,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -7487,6 +11207,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -7539,6 +11279,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -7556,6 +11316,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -7605,7 +11385,7 @@
     }
    ]
   },
-  "timestamps": 7
+  "timestamps": 12
  },
  "legacy-heterogeneous-0.0-custom": {
   "result": {
@@ -10128,6 +13908,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -10145,6 +13945,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -10195,7 +14015,7 @@
     }
    ]
   },
-  "timestamps": 3
+  "timestamps": 5
  },
  "native-bare-3": {
   "result": {
@@ -10215,6 +14035,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -10232,6 +14072,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -10282,7 +14142,7 @@
     }
    ]
   },
-  "timestamps": 3
+  "timestamps": 5
  },
  "native-full-1": {
   "result": {
@@ -10302,6 +14162,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -10319,6 +14199,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -10369,7 +14269,7 @@
     }
    ]
   },
-  "timestamps": 3
+  "timestamps": 5
  },
  "native-full-3": {
   "result": {
@@ -10389,6 +14289,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -10406,6 +14326,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -10456,7 +14396,7 @@
     }
    ]
   },
-  "timestamps": 3
+  "timestamps": 5
  },
  "response-default-ondemand": {
   "result": {
@@ -10486,6 +14426,26 @@
          "Value": "orb-req-1"
         },
         {
+         "Key": "orb:managed-by",
+         "Value": "open-resource-broker"
+        },
+        {
+         "Key": "orb:request-id",
+         "Value": "req-1"
+        },
+        {
+         "Key": "orb:template-id",
+         "Value": "tpl-1"
+        },
+        {
+         "Key": "orb:provider-api",
+         "Value": "RunInstances"
+        },
+        {
+         "Key": "orb:created-at",
+         "Value": "<TS>"
+        },
+        {
          "Key": "RequestId",
          "Value": "req-1"
         },
@@ -10512,6 +14472,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -10529,6 +14509,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -10581,6 +14581,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -10598,6 +14618,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -10647,7 +14687,7 @@
     }
    ]
   },
-  "timestamps": 7
+  "timestamps": 12
  },
  "response-default-spot": {
   "result": {
@@ -10683,6 +14723,26 @@
          "Value": "orb-req-1"
         },
         {
+         "Key": "orb:managed-by",
+         "Value": "open-resource-broker"
+        },
+        {
+         "Key": "orb:request-id",
+         "Value": "req-1"
+        },
+        {
+         "Key": "orb:template-id",
+         "Value": "tpl-1"
+        },
+        {
+         "Key": "orb:provider-api",
+         "Value": "RunInstances"
+        },
+        {
+         "Key": "orb:created-at",
+         "Value": "<TS>"
+        },
+        {
          "Key": "RequestId",
          "Value": "req-1"
         },
@@ -10706,6 +14766,26 @@
         {
          "Key": "Name",
          "Value": "orb-req-1"
+        },
+        {
+         "Key": "orb:managed-by",
+         "Value": "open-resource-broker"
+        },
+        {
+         "Key": "orb:request-id",
+         "Value": "req-1"
+        },
+        {
+         "Key": "orb:template-id",
+         "Value": "tpl-1"
+        },
+        {
+         "Key": "orb:provider-api",
+         "Value": "RunInstances"
+        },
+        {
+         "Key": "orb:created-at",
+         "Value": "<TS>"
         },
         {
          "Key": "RequestId",
@@ -10734,6 +14814,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -10751,6 +14851,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -10804,6 +14924,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -10821,6 +14961,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -10871,7 +15031,7 @@
     }
    ]
   },
-  "timestamps": 8
+  "timestamps": 14
  },
  "response-fallback-default": {
   "result": {
@@ -10914,6 +15074,26 @@
          "Value": "orb-req-1"
         },
         {
+         "Key": "orb:managed-by",
+         "Value": "open-resource-broker"
+        },
+        {
+         "Key": "orb:request-id",
+         "Value": "req-1"
+        },
+        {
+         "Key": "orb:template-id",
+         "Value": "tpl-1"
+        },
+        {
+         "Key": "orb:provider-api",
+         "Value": "RunInstances"
+        },
+        {
+         "Key": "orb:created-at",
+         "Value": "<TS>"
+        },
+        {
          "Key": "RequestId",
          "Value": "req-1"
         },
@@ -10937,6 +15117,26 @@
         {
          "Key": "Name",
          "Value": "orb-req-1"
+        },
+        {
+         "Key": "orb:managed-by",
+         "Value": "open-resource-broker"
+        },
+        {
+         "Key": "orb:request-id",
+         "Value": "req-1"
+        },
+        {
+         "Key": "orb:template-id",
+         "Value": "tpl-1"
+        },
+        {
+         "Key": "orb:provider-api",
+         "Value": "RunInstances"
+        },
+        {
+         "Key": "orb:created-at",
+         "Value": "<TS>"
         },
         {
          "Key": "RequestId",
@@ -10974,6 +15174,26 @@
          "Value": "orb-req-1"
         },
         {
+         "Key": "orb:managed-by",
+         "Value": "open-resource-broker"
+        },
+        {
+         "Key": "orb:request-id",
+         "Value": "req-1"
+        },
+        {
+         "Key": "orb:template-id",
+         "Value": "tpl-1"
+        },
+        {
+         "Key": "orb:provider-api",
+         "Value": "RunInstances"
+        },
+        {
+         "Key": "orb:created-at",
+         "Value": "<TS>"
+        },
+        {
          "Key": "RequestId",
          "Value": "req-1"
         },
@@ -11000,6 +15220,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -11017,6 +15257,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -11070,6 +15330,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -11087,6 +15367,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -11140,6 +15440,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -11157,6 +15477,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -11209,6 +15549,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -11226,6 +15586,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -11275,7 +15655,7 @@
     }
    ]
   },
-  "timestamps": 15
+  "timestamps": 26
  },
  "response-fallback-native": {
   "result": {
@@ -11319,6 +15699,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -11336,6 +15736,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -11389,6 +15809,26 @@
      "context": {
       "all_tags": [
        {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
+       {
         "key": "RequestId",
         "value": "req-1"
        },
@@ -11406,6 +15846,26 @@
        }
       ],
       "base_tags": [
+       {
+        "key": "orb:managed-by",
+        "value": "open-resource-broker"
+       },
+       {
+        "key": "orb:request-id",
+        "value": "req-1"
+       },
+       {
+        "key": "orb:template-id",
+        "value": "tpl-1"
+       },
+       {
+        "key": "orb:provider-api",
+        "value": "RunInstances"
+       },
+       {
+        "key": "orb:created-at",
+        "value": "<TS>"
+       },
        {
         "key": "RequestId",
         "value": "req-1"
@@ -11455,7 +15915,7 @@
     }
    ]
   },
-  "timestamps": 6
+  "timestamps": 10
  },
  "response-legacy-spot": {
   "result": {
