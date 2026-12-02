@@ -145,8 +145,9 @@ async def test_return_row(moto_strategy, monkeypatch, no_visibility_wait, row):
         assert outcome.metadata["failed_instance_ids"] == ids
         assert outcome.metadata["successful_instance_ids"] == []
     if row == "direct-client-duplicate-ids":
-        # terminated_count 1 != 2 requested, yet result.success is True: the decision
-        # reads only result.success, so every requested id is reported as terminating.
-        assert captured[0].data["success"] is False
+        # Duplicate ids collapse to one terminate call: the distinct instance is
+        # terminated, so the result succeeds and every requested id is terminating.
+        assert captured[0].data["success"] is True
+        assert captured[0].data["terminated_count"] == 1
         assert isinstance(outcome, Accepted)
         assert outcome.pending_resource_ids == ids

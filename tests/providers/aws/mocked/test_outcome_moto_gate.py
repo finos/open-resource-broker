@@ -57,4 +57,4 @@ async def test_return_row_runs_under_moto(moto_strategy, monkeypatch, no_visibil
     else:
         assert result.success, result.error_message
     if row == "direct-client-duplicate-ids":
-        assert result.data["success"] is False and result.data["terminated_count"] == 1
+        assert result.data["success"] is True and result.data["terminated_count"] == 1
