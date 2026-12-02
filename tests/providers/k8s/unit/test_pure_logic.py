@@ -1506,8 +1506,10 @@ class TestKubernetesDefaultsLoader:
         from orb.providers.k8s.defaults_loader import KubernetesDefaultsLoader
 
         loader = KubernetesDefaultsLoader()
-        # Patch importlib.resources.files to raise so we test the fallback path
-        with patch("importlib.resources.files", side_effect=Exception("resource not found")):
+        # Patch the resource reader to raise so we test the fallback path
+        with patch(
+            "orb.providers.base.bundled_defaults.files", side_effect=Exception("resource not found")
+        ):
             result = loader.load_defaults()
         assert result == {}
 
