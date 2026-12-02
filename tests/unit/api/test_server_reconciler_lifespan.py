@@ -161,6 +161,83 @@ def test_election_callbacks_drive_the_reconciler() -> None:
 
 
 @pytest.mark.unit
+def test_election_callbacks_also_drive_the_provider_leader_services() -> None:
+    import asyncio
+    from unittest.mock import AsyncMock
+
+    reconciler = _fake_reconciler()
+    strategy = MagicMock()
+    strategy.stop_leader_services = AsyncMock()
+    broken = MagicMock()
+    broken.start_leader_services.side_effect = RuntimeError("boom")
+    broken.stop_leader_services = AsyncMock(side_effect=RuntimeError("boom"))
+    captured: dict[str, object] = {}
+
+    class Elector:
+        def __init__(self, api: object, **kwargs: object) -> None:
+            captured.update(kwargs)
+
+        async def run(self) -> None:
+            await asyncio.sleep(3600)
+
+    async def run_election() -> None:
+        task = server._start_leader_election(MagicMock(), reconciler, [broken, strategy])
+        assert task is not None
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    with (
+        patch("orb.infrastructure.coordination.lease_election.in_cluster", return_value=True),
+        patch(
+            "orb.infrastructure.coordination.lease_election.service_account_namespace",
+            return_value="ns",
+        ),
+        patch("orb.infrastructure.coordination.lease_election.LeaseApi"),
+        patch("orb.infrastructure.coordination.lease_election.LeaseElector", Elector),
+    ):
+        asyncio.run(run_election())
+        captured["on_started"]()  # type: ignore[operator]
+        reconciler.start.assert_called_once()
+        strategy.start_leader_services.assert_called_once_with()  # the broken one did not stop it
+        asyncio.run(captured["on_stopped"](False))  # type: ignore[operator]
+        strategy.stop_leader_services.assert_awaited_once_with()
+
+
+@pytest.mark.unit
+def test_election_without_a_reconciler_still_drives_provider_leader_services() -> None:
+    import asyncio
+
+    strategy = MagicMock()
+    captured: dict[str, object] = {}
+
+    class Elector:
+        def __init__(self, api: object, **kwargs: object) -> None:
+            captured.update(kwargs)
+
+        async def run(self) -> None:
+            await asyncio.sleep(3600)
+
+    async def run_election() -> None:
+        task = server._start_leader_election(MagicMock(), None, [strategy])
+        assert task is not None
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    with (
+        patch("orb.infrastructure.coordination.lease_election.in_cluster", return_value=True),
+        patch(
+            "orb.infrastructure.coordination.lease_election.service_account_namespace",
+            return_value="ns",
+        ),
+        patch("orb.infrastructure.coordination.lease_election.LeaseApi"),
+        patch("orb.infrastructure.coordination.lease_election.LeaseElector", Elector),
+    ):
+        asyncio.run(run_election())
+        captured["on_started"]()  # type: ignore[operator]
+    strategy.start_leader_services.assert_called_once_with()
+
+
+@pytest.mark.unit
 def test_election_is_ignored_with_multiple_workers() -> None:
     reconciler = _fake_reconciler()
     with (

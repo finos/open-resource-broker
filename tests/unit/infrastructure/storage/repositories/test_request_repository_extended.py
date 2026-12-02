@@ -9,8 +9,8 @@ from orb.domain.base.exceptions import InfrastructureError
 from orb.domain.request.aggregate import Request
 from orb.domain.request.value_objects import RequestId, RequestStatus, RequestType
 from orb.infrastructure.storage.repositories.request_repository import (
-    StorageRequestRepository,
     RequestSerializer,
+    StorageRequestRepository,
 )
 
 _REQ_ID = "req-8e6bf339-8207-45b6-ab3a-81ee4ab8abc6"

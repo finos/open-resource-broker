@@ -18,7 +18,10 @@ from orb.application.services.provider_validation_service import ProviderValidat
 from orb.application.services.provisioning_orchestration_service import (
     ProvisioningOrchestrationService,
 )
-from orb.application.services.provisioning_writes import save_provisioning_state
+from orb.application.services.provisioning_writes import (
+    retry_on_concurrency,
+    save_provisioning_state,
+)
 from orb.application.services.template_overrides import apply_template_overrides
 from orb.domain.base import UnitOfWorkFactory
 from orb.domain.base.configuration_service import DomainConfigurationService
@@ -499,10 +502,11 @@ class CreateReturnRequestHandler(BaseCommandHandler[CreateReturnRequestCommand, 
         race window between these three previously separate transactions.
         """
         with self.uow_factory.create_unit_of_work() as uow:
-            for machine_id in machine_ids:
+
+            def release_stuck_return(machine_id: str) -> None:
                 machine = uow.machines.get_by_id(machine_id)
                 if not machine:
-                    continue
+                    return
 
                 # Cancel any stuck return request if force_return is set
                 if machine.return_request_id and force_return:
@@ -528,17 +532,23 @@ class CreateReturnRequestHandler(BaseCommandHandler[CreateReturnRequestCommand, 
                     machine = machine.model_copy(update={"return_request_id": None})
                     uow.machines.save(machine)
 
-            # Persist the new return request
+            def claim_machine(machine_id: str) -> None:
+                machine = uow.machines.get_by_id(machine_id)
+                if machine:
+                    uow.machines.save(
+                        machine.model_copy(update={"return_request_id": str(request.request_id)})
+                    )
+
+            for machine_id in machine_ids:
+                retry_on_concurrency(lambda machine_id=machine_id: release_stuck_return(machine_id))
+
+            # Persist the new return request. The id is new, so a retry would
+            # collide with its own first write: this save is not retried.
             events = uow.requests.save(request)
 
             # CRITICAL: Update machine records with the new return_request_id
             for machine_id in machine_ids:
-                machine = uow.machines.get_by_id(machine_id)
-                if machine:
-                    updated_machine = machine.model_copy(
-                        update={"return_request_id": str(request.request_id)}
-                    )
-                    uow.machines.save(updated_machine)
+                retry_on_concurrency(lambda machine_id=machine_id: claim_machine(machine_id))
 
         # Publish only after the unit of work has committed.
         for event in events or []:
@@ -694,16 +704,21 @@ class CreateReturnRequestHandler(BaseCommandHandler[CreateReturnRequestCommand, 
 
         Machines already in a terminal state keep it.
         """
+        from orb.domain.machine.machine_status import MachineStatus
+
         with self.uow_factory.create_unit_of_work() as uow:
-            for machine_id in machine_ids:
+
+            def mark_shutting_down(machine_id: str) -> None:
                 machine = uow.machines.get_by_id(machine_id)
                 if machine and not machine.status.is_terminal:
-                    from orb.domain.machine.machine_status import MachineStatus
-
-                    updated_machine = machine.update_status(
-                        MachineStatus.SHUTTING_DOWN, "Termination in progress"
+                    uow.machines.save(
+                        machine.update_status(
+                            MachineStatus.SHUTTING_DOWN, "Termination in progress"
+                        )
                     )
-                    uow.machines.save(updated_machine)
+
+            for machine_id in machine_ids:
+                retry_on_concurrency(lambda machine_id=machine_id: mark_shutting_down(machine_id))
 
     def _clear_return_request_id(
         self, machine_ids: list[str], request_id: str | None = None
@@ -715,14 +730,17 @@ class CreateReturnRequestHandler(BaseCommandHandler[CreateReturnRequestCommand, 
         so a subsequent retry return request is accepted without force_return.
         """
         with self.uow_factory.create_unit_of_work() as uow:
-            for machine_id in machine_ids:
+
+            def clear(machine_id: str) -> None:
                 machine = uow.machines.get_by_id(machine_id)
                 if machine and (
                     request_id is None
                     or getattr(machine, "return_request_id", None) in (None, request_id)
                 ):
-                    updated_machine = machine.model_copy(update={"return_request_id": None})
-                    uow.machines.save(updated_machine)
+                    uow.machines.save(machine.model_copy(update={"return_request_id": None}))
+
+            for machine_id in machine_ids:
+                retry_on_concurrency(lambda machine_id=machine_id: clear(machine_id))
 
     async def _update_request_status(
         self, request: Request, status: RequestStatus, message: str
@@ -757,14 +775,19 @@ class CreateReturnRequestHandler(BaseCommandHandler[CreateReturnRequestCommand, 
                 # Force-write terminal status directly to prevent permanent stuck state
                 try:
                     with self.uow_factory.create_unit_of_work() as uow:
-                        stuck_request = uow.requests.get_by_id(request.request_id)
-                        if stuck_request:
-                            stuck_request = stuck_request.update_status(
-                                RequestStatus.FAILED,
-                                "System error: failed to update status after double failure",
-                                force=True,
-                            )
-                            uow.requests.save(stuck_request)
+
+                        def force_failed() -> None:
+                            stuck_request = uow.requests.get_by_id(request.request_id)
+                            if stuck_request:
+                                uow.requests.save(
+                                    stuck_request.update_status(
+                                        RequestStatus.FAILED,
+                                        "System error: failed to update status after double failure",
+                                        force=True,
+                                    )
+                                )
+
+                        retry_on_concurrency(force_failed)
                 except Exception as final_error:
                     self.logger.error(
                         "Failed to mark return request %s as failed after double failure; "

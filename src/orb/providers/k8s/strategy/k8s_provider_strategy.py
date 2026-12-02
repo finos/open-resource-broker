@@ -21,6 +21,7 @@ factory can be a near drop-in.
 
 from __future__ import annotations
 
+import asyncio
 import time
 from typing import TYPE_CHECKING, Any, Callable, ClassVar, Iterable, Mapping, Optional, Sequence
 
@@ -337,6 +338,12 @@ class K8sProviderStrategy(ProviderStrategy):
         # a second invocation (e.g. uvicorn worker recycle) short-circuits
         # immediately to prevent double-reconciliation.
         self._daemon_services_started: bool = False
+        # Leader gating: with election enabled the startup reconciler and the orphan
+        # GC run only while this replica holds the Lease.
+        self._leader_gated: bool = False
+        self._leader_services_running: bool = False
+        self._startup_reconciled: bool = False
+        self._leader_reconcile_task: Optional["asyncio.Task[None]"] = None
         # Handler registry — does the per-API handler factory wiring and
         # the typed acquire/return/status dispatch.  Wired with closures
         # over the strategy's lazy client, watcher, native-spec accessors
@@ -494,17 +501,55 @@ class K8sProviderStrategy(ProviderStrategy):
             )
             return
         services = self._DAEMON_SERVICES
-        if "reconciler" in services:
+        if "reconciler" in services and not self._leader_gated:
             await self._run_startup_reconciler()
         if "watch" in services:
             self._maybe_start_watch_manager()
-        if "orphan_gc" in services:
+        if "orphan_gc" in services and not self._leader_gated:
             self._maybe_start_orphan_gc()
         if "node_watcher" in services:
             self._maybe_start_node_watcher()
         if "events_watcher" in services:
             self._maybe_start_events_watcher()
         self._daemon_services_started = True
+
+    def configure_leader_gating(self, enabled: bool) -> None:
+        """Run the startup reconciler and orphan GC only on the elected leader."""
+        self._leader_gated = enabled
+
+    def start_leader_services(self) -> None:
+        """Start the startup reconciler and orphan GC; idempotent and non-blocking.
+
+        The startup reconciler runs on the first gain of leadership in this
+        process only, so a flapping lease cannot repeat full pod listings against
+        the Kubernetes API. The orphan GC starts on every gain.
+        """
+        if self._leader_services_running:
+            return
+        self._leader_services_running = True
+        services = self._DAEMON_SERVICES
+        if "reconciler" in services and not self._startup_reconciled:
+            self._startup_reconciled = True
+            self._leader_reconcile_task = asyncio.get_running_loop().create_task(
+                self._run_startup_reconciler(), name="k8s-leader-startup-reconciler"
+            )
+        if "orphan_gc" in services:
+            self._maybe_start_orphan_gc()
+
+    async def stop_leader_services(self) -> None:
+        """Stop what :meth:`start_leader_services` started; idempotent."""
+        if not self._leader_services_running:
+            return
+        self._leader_services_running = False
+        task = self._leader_reconcile_task
+        self._leader_reconcile_task = None
+        if task is not None and not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+        gc = self._orphan_gc
+        if gc is not None and gc.is_running():
+            # gc.stop() awaits the task without blocking the loop.
+            await gc.stop()
 
     def cleanup(self) -> None:
         # Each stage is wrapped independently so that a failure in an

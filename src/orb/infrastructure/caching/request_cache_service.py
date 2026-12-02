@@ -6,6 +6,7 @@ from typing import Optional
 from orb.application.dto.responses import RequestDTO
 from orb.config.manager import ConfigurationManager
 from orb.domain.base import UnitOfWorkFactory
+from orb.domain.base.exceptions import ConcurrencyError
 from orb.domain.base.ports import LoggingPort
 
 
@@ -119,6 +120,11 @@ class RequestCacheService:
 
                     self.logger.debug("Cached request %s", request_dto.request_id)
 
+        except ConcurrencyError:
+            # Another writer saved first; the stamp is advisory and refreshes on the next read.
+            self.logger.debug(
+                "Cache stamp for request %s lost a write race", request_dto.request_id
+            )
         except Exception as e:
             self.logger.warning("Failed to cache request %s: %s", request_dto.request_id, e)
 
@@ -146,6 +152,8 @@ class RequestCacheService:
 
                     self.logger.debug("Invalidated cache for request %s", request_id)
 
+        except ConcurrencyError:
+            self.logger.debug("Cache invalidation for request %s lost a write race", request_id)
         except Exception as e:
             self.logger.warning("Failed to invalidate cache for request %s: %s", request_id, e)
 

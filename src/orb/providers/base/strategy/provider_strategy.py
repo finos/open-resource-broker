@@ -250,6 +250,33 @@ class ProviderStrategy(ABC):
         """
         return
 
+    def configure_leader_gating(self, enabled: bool) -> None:
+        """Tell the provider whether leader election decides who runs singleton work.
+
+        When ``enabled``, services that must run on one replica at a time are not
+        started by :meth:`start_daemon_services`; the server starts them through
+        :meth:`start_leader_services` while this replica holds leadership.
+        Default implementation is a no-op.
+        """
+        return
+
+    def start_leader_services(self) -> None:
+        """Start the services that must run on exactly one replica.
+
+        Called synchronously from the event loop when this replica gains
+        leadership; it must not block. Default implementation is a no-op.
+        Implementations must be idempotent.
+        """
+        return
+
+    async def stop_leader_services(self) -> None:
+        """Stop the services started by :meth:`start_leader_services`.
+
+        Called when this replica loses leadership or shuts down. Default
+        implementation is a no-op. Implementations must be idempotent.
+        """
+        return
+
     @abstractmethod
     def get_capabilities(self) -> ProviderCapabilities:
         """

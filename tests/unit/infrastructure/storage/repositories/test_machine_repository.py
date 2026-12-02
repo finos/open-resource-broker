@@ -10,8 +10,8 @@ from orb.domain.machine.aggregate import Machine
 from orb.domain.machine.machine_identifiers import MachineId
 from orb.domain.machine.value_objects import MachineStatus
 from orb.infrastructure.storage.repositories.machine_repository import (
-    StorageMachineRepository,
     MachineSerializer,
+    StorageMachineRepository,
 )
 
 # ---------------------------------------------------------------------------

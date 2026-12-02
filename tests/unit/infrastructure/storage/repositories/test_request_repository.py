@@ -11,8 +11,8 @@ from orb.domain.base.exceptions import InfrastructureError
 from orb.domain.request.aggregate import Request
 from orb.domain.request.value_objects import RequestId, RequestStatus, RequestType
 from orb.infrastructure.storage.repositories.request_repository import (
-    StorageRequestRepository,
     RequestSerializer,
+    StorageRequestRepository,
     _id_str,
     _unwrap_provider_data,
 )

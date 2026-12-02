@@ -14,9 +14,13 @@ if TYPE_CHECKING:
 from orb.application.ports.resilience_port import CircuitBreakerOpenError, CircuitBreakerPort
 from orb.application.ports.scheduler_port import SchedulerPort
 from orb.application.services.provisioning_abort import abort_provisioning
-from orb.application.services.provisioning_writes import save_provisioning_state
+from orb.application.services.provisioning_writes import (
+    retry_on_concurrency,
+    save_provisioning_state,
+)
 from orb.domain.base import UnitOfWorkFactory
 from orb.domain.base.exceptions import (
+    ConcurrencyError,
     OperationNotSupportedError,
     ProviderNotReadyError,
     QuotaError,
@@ -416,17 +420,21 @@ class ProvisioningOrchestrationService:
     ) -> None:
         """Add resource and machine ids to the stored request, only while it is cancelled."""
         try:
-            with self._uow_factory.create_unit_of_work() as uow:
-                stored = uow.requests.find_by_id(str(request.request_id))
-                if stored is None or stored.status != RequestStatus.CANCELLED:
-                    return
-                updated = stored
-                for rid in resource_ids:
-                    updated = updated.add_resource_id(rid)
-                if machine_ids:
-                    updated = updated.add_machine_ids(machine_ids)
-                if updated is not stored:
-                    uow.requests.save(updated)
+
+            def record() -> None:
+                with self._uow_factory.create_unit_of_work() as uow:
+                    stored = uow.requests.find_by_id(str(request.request_id))
+                    if stored is None or stored.status != RequestStatus.CANCELLED:
+                        return
+                    updated = stored
+                    for rid in resource_ids:
+                        updated = updated.add_resource_id(rid)
+                    if machine_ids:
+                        updated = updated.add_machine_ids(machine_ids)
+                    if updated is not stored:
+                        uow.requests.save(updated)
+
+            retry_on_concurrency(record)
         except Exception as e:
             self._logger.warning(
                 "Could not record resource ids %s on cancelled request %s: %s",
@@ -703,6 +711,13 @@ class ProvisioningOrchestrationService:
                         request.created_at.isoformat() if request.created_at else "unknown",
                         request.resource_ids,
                     )
+                except ConcurrencyError:
+                    # Another writer saved newer state, possibly terminal; the next
+                    # sweep re-evaluates this request.
+                    self._logger.debug(
+                        "startup scan: request %s changed during the sweep; skipping",
+                        request.request_id,
+                    )
                 except Exception as exc:
                     self._logger.warning(
                         "startup scan: could not recover active request %s: %s",
@@ -746,6 +761,11 @@ class ProvisioningOrchestrationService:
                         "startup scan: failed abandoned pending request %s (created_at=%s)",
                         request.request_id,
                         request.created_at.isoformat() if request.created_at else "unknown",
+                    )
+                except ConcurrencyError:
+                    self._logger.debug(
+                        "startup scan: request %s changed during the sweep; skipping",
+                        request.request_id,
                     )
                 except Exception as exc:
                     self._logger.warning(

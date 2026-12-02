@@ -76,13 +76,57 @@ def _resolve_request_reconciler() -> Any:
         return None
 
 
-def _start_leader_election(config: Any, reconciler: Any) -> Optional["asyncio.Task[None]"]:
-    """Run the reconciler only while this replica holds the Lease.
+def _resolve_leader_strategies() -> list[Any]:
+    """Return the active provider strategies, which start their own leader-only services."""
+    try:
+        from orb.domain.base.ports.configuration_port import ConfigurationPort
+        from orb.domain.base.ports.provider_registry_port import ProviderRegistryPort
+        from orb.infrastructure.di.container import get_container
 
-    Returns None, leaving the reconciler stopped, when the pod cannot reach the
-    Kubernetes API: zero reconcilers is safe, two are not.
+        container = get_container()
+        provider_config = container.get(ConfigurationPort).get_provider_config()
+        if not provider_config:
+            return []
+        registry = container.get(ProviderRegistryPort)
+        strategies = (
+            registry.get_or_create_strategy(instance.name)
+            for instance in provider_config.get_active_providers()
+        )
+        return [strategy for strategy in strategies if strategy is not None]
+    except Exception as exc:
+        get_logger(__name__).debug("Provider strategies unavailable for leader election: %s", exc)
+        return []
+
+
+def _start_leader_election(
+    config: Any, reconciler: Any, strategies: Optional[list[Any]] = None
+) -> Optional["asyncio.Task[None]"]:
+    """Run the reconciler and the provider's leader-only services while this replica holds the Lease.
+
+    Returns None, leaving them stopped, when the pod cannot reach the
+    Kubernetes API: zero leaders is safe, two are not.
     """
     log = get_logger(__name__)
+    strategies = strategies or []
+
+    def on_started() -> None:
+        if reconciler is not None:
+            reconciler.start()
+        for strategy in strategies:
+            try:
+                strategy.start_leader_services()
+            except Exception as exc:
+                log.error("Starting leader-only provider services failed: %s", exc)
+
+    async def on_stopped(graceful: bool) -> None:
+        if reconciler is not None:
+            await (reconciler.stop() if graceful else reconciler.stop(grace_seconds=0))
+        for strategy in strategies:
+            try:
+                await strategy.stop_leader_services()
+            except Exception as exc:
+                log.error("Stopping leader-only provider services failed: %s", exc)
+
     try:
         from orb.infrastructure.coordination import lease_election as le
 
@@ -97,10 +141,8 @@ def _start_leader_election(config: Any, reconciler: Any) -> Optional["asyncio.Ta
             lease_duration=config.lease_duration,
             renew_deadline=config.renew_deadline,
             retry_period=config.retry_period,
-            on_started=reconciler.start,
-            on_stopped=lambda graceful: (
-                reconciler.stop() if graceful else reconciler.stop(grace_seconds=0)
-            ),
+            on_started=on_started,
+            on_stopped=on_stopped,
         )
         return asyncio.create_task(elector.run())
     except Exception as exc:
@@ -166,7 +208,9 @@ def create_fastapi_app(server_config: Any) -> Any:
             publisher.bind_loop()
         reconciler = _resolve_request_reconciler()
         election: Optional[asyncio.Task[None]] = None
-        if reconciler is not None:
+        leader_election = getattr(server_config, "leader_election", None)
+        leader_enabled = bool(leader_election and leader_election.enabled)
+        if reconciler is not None or leader_enabled:
             workers = getattr(server_config, "workers", 1) or 1
             if workers > 1:
                 # Every worker would run its own loop against the same provider
@@ -177,11 +221,11 @@ def create_fastapi_app(server_config: Any) -> Any:
                     workers,
                 )
                 reconciler = None
-            elif getattr(server_config, "leader_election", None) and (
-                server_config.leader_election.enabled
-            ):
-                election = _start_leader_election(server_config.leader_election, reconciler)
-            else:
+            elif leader_enabled:
+                election = _start_leader_election(
+                    leader_election, reconciler, _resolve_leader_strategies()
+                )
+            elif reconciler is not None:
                 reconciler.start()
         try:
             yield

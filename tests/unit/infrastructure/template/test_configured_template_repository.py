@@ -12,13 +12,13 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from orb.domain.template.template_aggregate import Template
-from orb.infrastructure.template.dtos import TemplateDTO
 from orb.infrastructure.template.configured_template_repository import (
     ConfiguredTemplateRepository,
     _dto_to_template,
     _run_async,
     create_configured_template_repository,
 )
+from orb.infrastructure.template.dtos import TemplateDTO
 
 pytestmark = pytest.mark.unit
 
