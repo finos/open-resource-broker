@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
-
-if TYPE_CHECKING:
-    from orb.providers.aws.strategy.aws_provider_strategy import AWSProviderStrategy
+from typing import Any
 
 
-def register_strategy_health_checks(strategy: AWSProviderStrategy, health_check: Any) -> None:
+# ``strategy`` is typed Any: importing AWSProviderStrategy here (even under
+# TYPE_CHECKING) makes a cycle with the strategy module that calls this.
+def register_strategy_health_checks(strategy: Any, health_check: Any) -> None:
     """Register AWS-specific health checks if the strategy is the default instance.
 
     Connectivity-check registration MUST go through the
