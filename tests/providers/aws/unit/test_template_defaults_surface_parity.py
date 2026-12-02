@@ -429,7 +429,12 @@ def _expected_payloads(
     return {
         "EC2Fleet": {
             "spot": wire[spot] if has_spot and spot else None,
-            "on_demand": wire[on_demand] if has_on_demand and on_demand else None,
+            # A spot fleet with a percentage also launches on-demand capacity.
+            "on_demand": (
+                wire[on_demand]
+                if (has_on_demand or (percent_on_demand or 0) > 0) and on_demand
+                else None
+            ),
             "has_spot_options": bool(has_spot and spot),
         },
         # Spot Fleet sends the on-demand strategy whenever it requests on-demand capacity.

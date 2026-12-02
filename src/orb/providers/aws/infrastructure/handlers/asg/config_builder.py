@@ -13,6 +13,10 @@ from orb.domain.request.aggregate import Request
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.exceptions.aws_exceptions import AWSConfigurationError
 from orb.providers.aws.infrastructure.handlers.shared.base_config_builder import BaseConfigBuilder
+from orb.providers.aws.infrastructure.handlers.shared.capacity_split import (
+    SPLIT_PRICE_TYPES,
+    split_capacity,
+)
 
 
 def _distribution_strategies(template: AWSTemplate) -> dict[str, str]:
@@ -189,10 +193,7 @@ class ASGConfigBuilder(BaseConfigBuilder):
 
         price_type = template.price_type
         percent_on_demand = template.percent_on_demand
-        needs_spot_distribution = percent_on_demand is not None or price_type in (
-            "spot",
-            "heterogeneous",
-        )
+        needs_spot_distribution = price_type in SPLIT_PRICE_TYPES
 
         if needs_spot_distribution:
             if "MixedInstancesPolicy" not in asg_config:
@@ -305,19 +306,10 @@ class ASGConfigBuilder(BaseConfigBuilder):
     def _calculate_capacity_distribution(
         self, template: AWSTemplate, requested_count: int
     ) -> dict[str, Any]:
-        """Calculate on-demand / spot capacity split."""
-        percent_on_demand = template.percent_on_demand
-        price_type = template.price_type
-
-        if percent_on_demand is not None:
-            on_demand_count = int(requested_count * percent_on_demand / 100)
-            spot_count = requested_count - on_demand_count
-        elif price_type == "spot":
-            on_demand_count = 0
-            spot_count = requested_count
-        else:
-            on_demand_count = requested_count
-            spot_count = 0
+        """Split the requested count with the shared capacity rule."""
+        on_demand_count, spot_count = split_capacity(
+            template.price_type, template.percent_on_demand, requested_count
+        )
 
         return {
             "on_demand_count": on_demand_count,

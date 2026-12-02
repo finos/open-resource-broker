@@ -240,7 +240,7 @@ def test_build_legacy_with_weighted_machine_types():
 
 def test_build_legacy_spot_distribution_with_percent_on_demand():
     builder = _make_builder()
-    template = _make_template(machine_types={}, price_type="ondemand", percent_on_demand=30)
+    template = _make_template(machine_types={}, price_type="spot", percent_on_demand=30)
     request = _make_request()
 
     result = builder._build_legacy("my-asg", template, request, "lt-1", "1")
@@ -249,6 +249,19 @@ def test_build_legacy_spot_distribution_with_percent_on_demand():
     assert distribution["OnDemandBaseCapacity"] == 0
     assert distribution["OnDemandPercentageAboveBaseCapacity"] == 30
     assert "LaunchTemplate" not in result  # replaced by MixedInstancesPolicy
+
+
+def test_build_legacy_ondemand_has_no_distribution_whatever_the_percentage():
+    builder = _make_builder()
+    for percent in (None, 0, 30):
+        template = _make_template(
+            machine_types={}, price_type="ondemand", percent_on_demand=percent
+        )
+
+        result = builder._build_legacy("my-asg", template, _make_request(), "lt-1", "1")
+
+        assert "MixedInstancesPolicy" not in result
+        assert "LaunchTemplate" in result
 
 
 def test_build_legacy_spot_distribution_with_allocation_strategy():
@@ -358,7 +371,7 @@ def test_prepare_template_context_abis_suppresses_machine_types_overrides(monkey
 
 def test_calculate_capacity_distribution_with_percent_on_demand():
     builder = _make_builder()
-    template = _make_template(percent_on_demand=25)
+    template = _make_template(price_type="spot", percent_on_demand=25)
     result = builder._calculate_capacity_distribution(template, 8)
     assert result == {"on_demand_count": 2, "spot_count": 6}
 
@@ -446,3 +459,39 @@ def test_fleet_default_specs_carry_no_resource_id_tag():
         for payload in payloads[api]:
             for spec in payload.get("TagSpecifications", []):
                 assert "orb:resource-id" not in {t["Key"] for t in spec["Tags"]}
+
+
+# ---------------------------------------------------------------------------
+# on-demand templates ignore percent_on_demand (default 0 included)
+# ---------------------------------------------------------------------------
+
+
+def _render_native(template: AWSTemplate) -> dict[str, Any]:
+    from tests.providers.aws.template_defaults_support import DefaultSpecService
+
+    config_port = MagicMock()
+    config_port.get_resource_prefix.return_value = "orb-asg-"
+    builder = ASGConfigBuilder(DefaultSpecService(), config_port, MagicMock())
+    return builder.build("my-asg", template, _make_request(requested_count=4), "lt-1", "1")
+
+
+def test_native_ondemand_has_no_distribution_whatever_the_percentage():
+    for percent in (None, 0, 50):
+        result = _render_native(_make_template(price_type="ondemand", percent_on_demand=percent))
+
+        assert "InstancesDistribution" not in result.get("MixedInstancesPolicy", {})
+
+
+def test_spot_with_all_on_demand_percentage_means_the_same_capacity_on_both_paths():
+    template = _make_template(machine_types={}, price_type="spot", percent_on_demand=100)
+
+    legacy = _make_builder()._build_legacy("my-asg", template, _make_request(), "lt-1", "1")
+    native = _render_native(template)
+
+    legacy_distribution = legacy["MixedInstancesPolicy"]["InstancesDistribution"]
+    assert legacy_distribution["OnDemandPercentageAboveBaseCapacity"] == 100
+    assert "InstancesDistribution" not in native.get("MixedInstancesPolicy", {})
+    assert _make_builder()._calculate_capacity_distribution(template, 4) == {
+        "on_demand_count": 4,
+        "spot_count": 0,
+    }

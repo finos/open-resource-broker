@@ -148,7 +148,7 @@ So `{"t3.medium": 2, "t3.large": 2}` across two subnets yields four overrides, w
 |---|---|
 | `price_type: "spot"` | Not set — all capacity is spot. |
 | `price_type: "ondemand"` | The full requested count. |
-| `price_type: "heterogeneous"` with `percent_on_demand: N` | `max(1, requested * N / 100)` — at least one instance when a non-zero percentage is requested. |
+| `price_type: "spot"` or `"heterogeneous"` with `percent_on_demand: N` | `max(1, requested * N / 100)` — at least one instance when a non-zero percentage is requested. This minimum of one is the one difference from the [shared rule](../../user_guide/templates.md#on-demand-and-spot-split). |
 
 `percent_on_demand` is required for `heterogeneous` and the request is rejected without it. If `machine_types_ondemand` is set, `machine_types` must be set too, and every on-demand weight must be a positive integer.
 

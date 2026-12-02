@@ -63,7 +63,7 @@ The handler uses `provider_api: "ASG"`. Each request creates a launch template, 
 | `subnet_ids` | No | `list[string]` | Becomes `VPCZoneIdentifier` (comma-joined). Supply subnets in several AZs for multi-AZ placement. |
 | `security_group_ids` | No | `list[string]` | Security groups, applied via the launch template. |
 | `price_type` | No | `string` | `"ondemand"` (default), `"spot"`, or `"heterogeneous"`. |
-| `percent_on_demand` | No | `integer` | 0–100. On-demand share of capacity above the base. Forces a `MixedInstancesPolicy`. |
+| `percent_on_demand` | No | `integer` | 0–100. On-demand share of capacity above the base for `spot` and `heterogeneous` groups. Ignored for `ondemand`. |
 | `allocation_strategy` | No | `string` | Spot allocation strategy. Converted to the ASG hyphenated form. |
 | `max_price` | No | `float` | Maximum spot price per hour. |
 | `abis_instance_requirements` | No | `object` | Attribute-based instance selection. Takes precedence over `machine_types`. |
@@ -111,11 +111,11 @@ The shape of the generated config depends on pricing:
 
 | Configuration | Generated config |
 |---|---|
-| `price_type: "ondemand"`, no `percent_on_demand` | `MixedInstancesPolicy` with instance-type overrides (or a plain `LaunchTemplate` when neither `machine_types` nor ABIS is set). No `InstancesDistribution`. |
-| `price_type: "spot"` | `InstancesDistribution` with `OnDemandPercentageAboveBaseCapacity: 0` — all capacity above the base is spot. |
-| `price_type: "heterogeneous"` or any `percent_on_demand` | `InstancesDistribution` with `OnDemandPercentageAboveBaseCapacity: <percent_on_demand>`. |
+| `price_type: "ondemand"` | `MixedInstancesPolicy` with instance-type overrides (or a plain `LaunchTemplate` when neither `machine_types` nor ABIS is set). No `InstancesDistribution`; `percent_on_demand` is ignored. |
+| `price_type: "spot"`, no `percent_on_demand` | `InstancesDistribution` with `OnDemandPercentageAboveBaseCapacity: 0` — all capacity above the base is spot. |
+| `price_type: "heterogeneous"`, or `"spot"` with `percent_on_demand` | `InstancesDistribution` with `OnDemandPercentageAboveBaseCapacity: <percent_on_demand>`. |
 
-`OnDemandBaseCapacity` is always `0`, so the percentage governs the whole group. The `InstancesDistribution` carries `allocation_strategy` as `SpotAllocationStrategy` and `allocation_strategy_on_demand` as `OnDemandAllocationStrategy`.
+The split follows the [shared rule](../../user_guide/templates.md#on-demand-and-spot-split). `OnDemandBaseCapacity` is always `0`, so the percentage governs the whole group. The `InstancesDistribution` carries `allocation_strategy` as `SpotAllocationStrategy` and `allocation_strategy_on_demand` as `OnDemandAllocationStrategy`.
 
 Example 30% on-demand, 70% spot:
 

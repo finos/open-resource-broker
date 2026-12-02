@@ -67,7 +67,7 @@ The handler uses `provider_api: "EC2Fleet"`. Each request creates a launch templ
 | `subnet_ids` | No | `list[string]` | Target subnets, combined with each instance type. |
 | `security_group_ids` | No | `list[string]` | Security groups. |
 | `price_type` | No | `string` | `"ondemand"` (default), `"spot"`, or `"heterogeneous"`. |
-| `percent_on_demand` | No | `integer` | 0–100. On-demand share for heterogeneous fleets. |
+| `percent_on_demand` | No | `integer` | 0–100. On-demand share for `spot` and `heterogeneous` fleets. Ignored for `ondemand`. |
 | `allocation_strategy` | No | `string` | Allocation strategy for spot pools. Converted to the hyphenated EC2 Fleet form. |
 | `allocation_strategy_on_demand` | No | `string` | Allocation strategy for on-demand pools (`lowestPrice` or `prioritized`). |
 | `max_price` | No | `float` | Becomes `SpotOptions.MaxTotalPrice` — a total spend cap, not a per-instance price. |
@@ -102,10 +102,12 @@ Note that the shipped `aws_defaults.json` declares `default_fleet_type: instant`
 | `price_type` | Generated `TargetCapacitySpecification` and options |
 |---|---|
 | `ondemand` | `DefaultTargetCapacityType: on-demand`, plus `OnDemandOptions.AllocationStrategy`. No `SpotOptions`. |
-| `spot` | `DefaultTargetCapacityType: spot`, plus `SpotOptions.AllocationStrategy` and `SpotOptions.MaxTotalPrice` when `max_price` is set. No `OnDemandOptions`. |
+| `spot` | `DefaultTargetCapacityType: spot`, plus `SpotOptions.AllocationStrategy` and `SpotOptions.MaxTotalPrice` when `max_price` is set. With `percent_on_demand` above zero, the same on-demand/spot targets and `OnDemandOptions` as `heterogeneous` apply; otherwise no `OnDemandOptions`. |
 | `heterogeneous` | `OnDemandTargetCapacity: requested * percent_on_demand / 100` (floored), `SpotTargetCapacity` for the remainder, and `DefaultTargetCapacityType: on-demand`. Both `SpotOptions` and `OnDemandOptions` apply. |
 
 `max_price` maps to `MaxTotalPrice`, which caps total spend for the fleet rather than the price of any one instance. This differs from [Spot Fleet](spot-fleet.md), where `max_price` becomes a per-override `SpotPrice`.
+
+`OnDemandOptions` is sent exactly when the split leaves on-demand capacity. The split follows the [shared rule](../../user_guide/templates.md#on-demand-and-spot-split).
 
 Because the on-demand count is floored, a 10-instance request at 5% on-demand yields zero on-demand capacity. Set `percent_on_demand` high enough to round up to at least one instance if you need guaranteed on-demand capacity.
 

@@ -245,6 +245,18 @@ Mixed pricing and instance types for optimal cost and performance:
 | `allocation_strategy_on_demand` | string | On-demand allocation | `"prioritized"` |
 | `pools_count` | integer | Number of spot pools | `3` |
 
+#### On-demand and spot split
+
+EC2 Fleet, Spot Fleet and Auto Scaling groups split the requested count between on-demand and spot with one rule, driven by `price_type` and `percent_on_demand`:
+
+| `price_type` | `percent_on_demand` | On-demand | Spot |
+|---|---|---|---|
+| `ondemand` | ignored | all | none |
+| `spot` or `heterogeneous` | unset or `0` | none | all |
+| `spot` or `heterogeneous` | `N` (1-100) | `floor(requested * N / 100)` | the rest |
+
+Spot Fleet keeps one deliberate difference: when `N` is above zero it always launches at least one on-demand instance. Auto Scaling groups pass `OnDemandPercentageAboveBaseCapacity` to AWS, which rounds the real split itself; the counts above are the ones ORB renders into the group's template context.
+
 ## Symphony Attributes
 
 Symphony attributes define the resource characteristics visible to the scheduler:

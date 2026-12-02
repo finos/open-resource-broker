@@ -39,6 +39,13 @@
   "VPCZoneIdentifier": "{{ vpc_zone_identifier }}"{% endif %}{% if has_context %},
   "Context": {{ context | tojson }}{% endif %},
   "Tags": [
+    {
+      "Key": "Name",
+      "Value": {{ asg_name | tojson }},
+      "PropagateAtLaunch": true,
+      "ResourceId": {{ asg_name | tojson }},
+      "ResourceType": "auto-scaling-group"
+    },
     {% for tag in base_tags %}
     {
       "Key": {{ tag.key | tojson }},

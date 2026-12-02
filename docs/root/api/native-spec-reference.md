@@ -37,7 +37,7 @@ The RunInstances, EC2 Fleet, Spot Fleet and Auto Scaling Group handlers each bui
 
 | Variable | Type | Description | Example |
 |----------|------|-------------|---------|
-| `base_tags` | array | Standard system tags | `[{"key": "RequestId", "value": "req-123"}]` |
+| `base_tags` | array | Standard system tags | `[{"key": "orb:request-id", "value": "req-123"}]` |
 | `custom_tags` | array | User-defined tags | `[{"key": "Environment", "value": "prod"}]` |
 | `has_custom_tags` | boolean | Whether custom tags exist | `true` |
 

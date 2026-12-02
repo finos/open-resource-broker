@@ -15,6 +15,7 @@ from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.domain.template.value_objects import AWSFleetType
 from orb.providers.aws.exceptions.aws_exceptions import AWSConfigurationError
 from orb.providers.aws.infrastructure.handlers.shared.base_config_builder import BaseConfigBuilder
+from orb.providers.aws.infrastructure.handlers.shared.capacity_split import split_capacity
 from orb.providers.aws.infrastructure.tags import build_resource_tags
 
 
@@ -99,20 +100,11 @@ class SpotFleetConfigBuilder(BaseConfigBuilder):
     def _calculate_capacity_distribution(
         self, template: AWSTemplate, requested_count: int
     ) -> dict[str, Any]:
-        """Delegate capacity distribution to the template's own logic."""
-        # Differs on purpose from the ASG builder (on-demand floor of 1 when a percentage is set)
-        price_type = template.price_type
-        percent_on_demand = template.percent_on_demand
-
-        if price_type == "ondemand":
-            on_demand_count = requested_count
-            spot_count = 0
-        elif percent_on_demand is not None and percent_on_demand > 0:
-            on_demand_count = max(1, int(requested_count * percent_on_demand / 100))
-            spot_count = requested_count - on_demand_count
-        else:
-            on_demand_count = 0
-            spot_count = requested_count
+        """Split the requested count with the shared capacity rule."""
+        # Spot Fleet keeps at least one on-demand instance when a percentage is set.
+        on_demand_count, spot_count = split_capacity(
+            template.price_type, template.percent_on_demand, requested_count, min_on_demand=1
+        )
 
         return {
             "target_capacity": requested_count,

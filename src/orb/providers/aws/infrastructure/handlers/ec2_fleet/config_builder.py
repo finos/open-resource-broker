@@ -13,6 +13,7 @@ from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.domain.template.value_objects import AWSFleetType
 from orb.providers.aws.exceptions.aws_exceptions import AWSConfigurationError
 from orb.providers.aws.infrastructure.handlers.shared.base_config_builder import BaseConfigBuilder
+from orb.providers.aws.infrastructure.handlers.shared.capacity_split import split_capacity
 from orb.providers.aws.infrastructure.tags import build_resource_tags
 
 
@@ -21,9 +22,11 @@ def _has_spot_pools(template: AWSTemplate) -> bool:
     return template.price_type in ("spot", "heterogeneous")
 
 
-def _has_on_demand_pools(template: AWSTemplate) -> bool:
-    """True when the fleet launches on-demand capacity."""
-    return template.price_type in ("ondemand", "heterogeneous")
+def _has_capacity_split(template: AWSTemplate, on_demand_count: int) -> bool:
+    """True when the payload carries explicit on-demand and spot targets."""
+    return template.price_type == "heterogeneous" or (
+        template.price_type == "spot" and on_demand_count > 0
+    )
 
 
 class EC2FleetConfigBuilder(BaseConfigBuilder):
@@ -150,11 +153,12 @@ class EC2FleetConfigBuilder(BaseConfigBuilder):
             target["DefaultTargetCapacityType"] = "spot"
         else:
             target["DefaultTargetCapacityType"] = "on-demand"
-        if price_type == "heterogeneous":
-            percent_on_demand = template.percent_on_demand or 0
-            on_demand_count = int(request.requested_count * percent_on_demand / 100)
+        on_demand_count, spot_count = split_capacity(
+            price_type, template.percent_on_demand, request.requested_count
+        )
+        if _has_capacity_split(template, on_demand_count):
             target["OnDemandTargetCapacity"] = on_demand_count
-            target["SpotTargetCapacity"] = request.requested_count - on_demand_count
+            target["SpotTargetCapacity"] = spot_count
 
         # Each pool type gets its own options, and only when the fleet has that pool.
         if _has_spot_pools(template):
@@ -166,7 +170,8 @@ class EC2FleetConfigBuilder(BaseConfigBuilder):
                 spot_options["MaxTotalPrice"] = str(template.max_price)
             if spot_options:
                 fleet_config["SpotOptions"] = spot_options
-        if _has_on_demand_pools(template):
+        # OnDemandOptions is emitted exactly when the split leaves on-demand capacity.
+        if on_demand_count > 0:
             on_demand_strategy = template.get_ec2_fleet_on_demand_allocation_strategy()
             if on_demand_strategy:
                 fleet_config["OnDemandOptions"] = {"AllocationStrategy": on_demand_strategy}
@@ -238,8 +243,9 @@ class EC2FleetConfigBuilder(BaseConfigBuilder):
                 )
 
         percent_on_demand = template.percent_on_demand or 0
-        on_demand_count = int(request.requested_count * percent_on_demand / 100)
-        spot_count = request.requested_count - on_demand_count
+        on_demand_count, spot_count = split_capacity(
+            template.price_type, template.percent_on_demand, request.requested_count
+        )
 
         abis_instance_requirements = template.get_instance_requirements_payload()
         has_abis = bool(abis_instance_requirements)
@@ -289,8 +295,9 @@ class EC2FleetConfigBuilder(BaseConfigBuilder):
             "replace_unhealthy": template.fleet_type == AWSFleetType.MAINTAIN,
             "has_spot_options": has_spot_pools
             and bool(spot_strategy or template.max_price is not None),
-            "has_ondemand_options": _has_on_demand_pools(template) and bool(on_demand_strategy),
+            "has_ondemand_options": on_demand_count > 0 and bool(on_demand_strategy),
             "is_heterogeneous": template.price_type == "heterogeneous",
+            "has_capacity_split": _has_capacity_split(template, on_demand_count),
             "abis_instance_requirements": abis_instance_requirements,
             "has_abis": has_abis,
             "percent_on_demand": percent_on_demand,

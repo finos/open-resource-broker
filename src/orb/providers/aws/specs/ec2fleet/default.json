@@ -24,7 +24,7 @@
     }
   ],
   "TargetCapacitySpecification": {
-    "TotalTargetCapacity": {{ target_capacity }}{% if is_heterogeneous %},
+    "TotalTargetCapacity": {{ target_capacity }}{% if has_capacity_split %},
     "OnDemandTargetCapacity": {{ on_demand_count }},
     "SpotTargetCapacity": {{ spot_count }}{% endif %},
     "DefaultTargetCapacityType": "{{ default_capacity_type }}"

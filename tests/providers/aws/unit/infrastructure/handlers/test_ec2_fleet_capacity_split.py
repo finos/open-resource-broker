@@ -1,8 +1,8 @@
 """Pin the on-demand/spot split of the EC2 Fleet config builder.
 
-Both construction paths (legacy and default spec) must agree. The split differs from
-the Spot Fleet and ASG builders on purpose; a change to any of them must show up here
-or in test_capacity_distribution_semantics.py.
+Both construction paths (legacy and default spec) must agree. The split rule is shared
+with the Spot Fleet and ASG builders; test_capacity_distribution_semantics.py compares
+all three.
 """
 
 from typing import Any, Optional
@@ -44,7 +44,8 @@ def _template(price_type: str, percent_on_demand: Optional[int]) -> AWSTemplate:
     )
     if percent_on_demand is not None:
         fields["percent_on_demand"] = percent_on_demand
-    return AWSTemplate(**fields)
+    fields["allocation_strategy_on_demand"] = "prioritized"
+    return AWSTemplate.model_validate(fields)
 
 
 def _target(path: str, template: AWSTemplate, count: int) -> dict[str, Any]:
@@ -65,11 +66,44 @@ def test_heterogeneous_split(path, percent, count, on_demand, spot):
 
 
 @pytest.mark.parametrize("path", ["legacy", "default-spec"])
-@pytest.mark.parametrize("price_type,capacity_type", [("ondemand", "on-demand"), ("spot", "spot")])
-def test_single_price_type_has_no_split(path, price_type, capacity_type):
-    target = _target(path, _template(price_type, 30), 10)
+def test_ondemand_has_no_split_and_ignores_the_percentage(path):
+    target = _target(path, _template("ondemand", 30), 10)
 
     assert target["TotalTargetCapacity"] == 10
-    assert target["DefaultTargetCapacityType"] == capacity_type
+    assert target["DefaultTargetCapacityType"] == "on-demand"
     assert "OnDemandTargetCapacity" not in target
     assert "SpotTargetCapacity" not in target
+
+
+# (percent_on_demand, count, on_demand, spot): spot with a percentage launches on-demand too
+SPOT = [
+    (None, 5, 0, 5),
+    (0, 5, 0, 5),
+    (10, 5, 0, 5),
+    (40, 5, 2, 3),
+    (30, 10, 3, 7),
+    (100, 5, 5, 0),
+]
+
+
+def _payload(path: str, template: AWSTemplate, count: int) -> dict[str, Any]:
+    service = DefaultSpecService() if path == "default-spec" else None
+    builder = EC2FleetConfigBuilder(service, MagicMock(), MagicMock())
+    return builder.build(template, fake_request(count), "lt-1", "1")
+
+
+@pytest.mark.parametrize("path", ["legacy", "default-spec"])
+@pytest.mark.parametrize("percent,count,on_demand,spot", SPOT)
+def test_spot_split_and_on_demand_options(path, percent, count, on_demand, spot):
+    payload = _payload(path, _template("spot", percent), count)
+    target = payload["TargetCapacitySpecification"]
+
+    assert target["DefaultTargetCapacityType"] == "spot"
+    if on_demand:
+        assert target["OnDemandTargetCapacity"] == on_demand
+        assert target["SpotTargetCapacity"] == spot
+    else:
+        assert "OnDemandTargetCapacity" not in target
+        assert "SpotTargetCapacity" not in target
+    # OnDemandOptions is emitted exactly when the split leaves on-demand capacity.
+    assert ("OnDemandOptions" in payload) == (on_demand > 0)
