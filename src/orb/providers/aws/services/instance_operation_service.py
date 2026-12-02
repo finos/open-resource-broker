@@ -8,6 +8,10 @@ from orb.domain.base.ports import LoggingPort
 from orb.providers.aws.infrastructure.adapters.machine_adapter import AWSMachineAdapter
 from orb.providers.aws.infrastructure.handlers.shared.delete_outcome import emit_alert, region_of
 from orb.providers.aws.resilience.call_executor import AWSCallExecutor
+from orb.providers.aws.utilities.partial_terminate import (
+    PartialTerminateError,
+    partial_error_result,
+)
 from orb.providers.aws.utilities.terminate_instances import (
     recently_launched_ids,
     terminate_skipping_missing,
@@ -302,8 +306,17 @@ class AWSInstanceOperationService:
                         request_id=operation.parameters.get("request_id", ""),
                     )
                     return ProviderResult.success_result(
-                        {"success": True, "terminated_count": len(instance_ids)},
+                        {
+                            "success": True,
+                            "terminated_count": len(dict.fromkeys(instance_ids)),
+                        },
                         {"method": "provisioning_adapter"},
+                    )
+                except PartialTerminateError as partial:
+                    # Never fall back to a second direct terminate: the adapter already
+                    # named the instances it did and did not stop.
+                    return partial_error_result(
+                        "provisioning_adapter", partial.successful_ids, partial.failed_ids
                     )
                 except Exception as e:
                     provider_api = operation.parameters.get("provider_api", "RunInstances")
@@ -334,15 +347,19 @@ class AWSInstanceOperationService:
                 ),
                 instance_ids,
             )
-            terminated_count = len(outcome["TerminatingInstances"]) + len(
+            # Only ids EC2 echoed back (or reported as already gone) count as terminated.
+            accepted = {i.get("InstanceId") for i in outcome["TerminatingInstances"]} | set(
                 outcome["already_terminated"]
             )
+            requested = list(dict.fromkeys(instance_ids))
+            terminated = [i for i in requested if i in accepted]
+            failed = [i for i in requested if i not in accepted]
+
+            if failed:
+                return partial_error_result("direct_client", terminated, failed)
 
             return ProviderResult.success_result(
-                {
-                    "success": terminated_count == len(instance_ids),
-                    "terminated_count": terminated_count,
-                },
+                {"success": True, "terminated_count": len(terminated)},
                 {"method": "direct_client"},
             )
 

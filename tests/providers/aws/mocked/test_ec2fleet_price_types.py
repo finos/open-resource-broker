@@ -325,8 +325,8 @@ class TestPartialReleaseMaintainFleet:
             modify_calls.append(kwargs)
             return {}
 
-        def _fake_terminate(**_kwargs):
-            return {"TerminatingInstances": []}
+        def _fake_terminate(**kwargs):
+            return {"TerminatingInstances": [{"InstanceId": i} for i in kwargs["InstanceIds"]]}
 
         ec2_client_obj = handler.aws_client.ec2_client
         with (

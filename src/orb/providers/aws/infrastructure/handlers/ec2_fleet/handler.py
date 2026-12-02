@@ -71,6 +71,7 @@ from orb.providers.aws.infrastructure.launch_template.manager import (
     AWSLaunchTemplateManager,
 )
 from orb.providers.aws.utilities.aws_operations import AWSOperations
+from orb.providers.aws.utilities.partial_terminate import GroupOutcomes, PartialTerminateError
 
 
 @injectable
@@ -751,35 +752,22 @@ class EC2FleetHandler(AWSHandler, FleetGroupingMixin):
                 )
 
             # Process each EC2 Fleet group separately
-            fleet_errors: list[tuple[str, str]] = []
-            for fleet_id, fleet_data in fleet_instance_groups.items():
-                if fleet_id is not None:
-                    # Handle EC2 Fleet instances using dedicated method (primary case)
-                    try:
-                        self._release_hosts_for_single_ec2_fleet(
-                            fleet_id, fleet_data["instance_ids"], fleet_data["fleet_details"]
-                        )
-                    except AWSInfrastructureError:
-                        raise
-                    except Exception as e:
-                        fleet_errors.append((fleet_id, str(e)))
-                else:
-                    # Handle non-EC2 Fleet instances (fallback case)
-                    instance_ids = fleet_data["instance_ids"]
-                    if instance_ids:
-                        self._logger.info(
-                            f"Terminating {len(instance_ids)} non-EC2 Fleet instances"
-                        )
-                        self.aws_ops.terminate_instances_with_fallback(
-                            instance_ids, self._request_adapter, "non-EC2 Fleet instances"
-                        )
-                        self._logger.info("Terminated non-EC2 Fleet instances: %s", instance_ids)
+            # Every group runs even when an earlier one failed; finish() raises one
+            # combined PartialTerminateError naming the instances not terminated.
+            outcomes = GroupOutcomes()
+            outcomes.release_groups(
+                fleet_instance_groups,
+                lambda fid, d: self._release_hosts_for_single_ec2_fleet(
+                    fid, d["instance_ids"], d["fleet_details"]
+                ),
+                lambda ids: self.aws_ops.terminate_instances_with_fallback(
+                    ids, self._request_adapter, "non-EC2 Fleet instances"
+                ),
+            )
+            outcomes.finish(machine_ids)
 
-            if fleet_errors:
-                raise AWSInfrastructureError(
-                    f"Failed to release {len(fleet_errors)} fleet(s): {fleet_errors}"
-                )
-
+        except PartialTerminateError:
+            raise
         except ClientError as e:
             error = self._convert_client_error(e)
             self._logger.error("Failed to release EC2 Fleet resources: %s", str(error))

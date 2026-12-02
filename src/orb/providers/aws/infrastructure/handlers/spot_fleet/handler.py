@@ -66,6 +66,7 @@ from orb.providers.aws.infrastructure.launch_template.manager import (
     AWSLaunchTemplateManager,
 )
 from orb.providers.aws.utilities.aws_operations import AWSOperations
+from orb.providers.aws.utilities.partial_terminate import GroupOutcomes, PartialTerminateError
 
 
 @injectable
@@ -571,37 +572,22 @@ class SpotFleetHandler(AWSHandler, FleetGroupingMixin):
                 )
 
             # Process each Spot Fleet group separately
-            fleet_errors: list[tuple[Optional[str], Exception]] = []
-            for fleet_id, fleet_data in fleet_instance_groups.items():
-                try:
-                    if fleet_id is not None:
-                        # Handle Spot Fleet instances using dedicated method (primary case)
-                        self._release_hosts_for_single_spot_fleet(
-                            fleet_id, fleet_data["instance_ids"], fleet_data["fleet_details"]
-                        )
-                    else:
-                        # Handle non-Spot Fleet instances (fallback case)
-                        instance_ids = fleet_data["instance_ids"]
-                        if instance_ids:
-                            self._logger.info(
-                                f"Terminating {len(instance_ids)} non-Spot Fleet instances"
-                            )
-                            self.aws_ops.terminate_instances_with_fallback(
-                                instance_ids, self._request_adapter, "non-Spot Fleet instances"
-                            )
-                            self._logger.info(
-                                "Terminated non-Spot Fleet instances: %s", instance_ids
-                            )
-                except Exception as e:
-                    self._logger.error("Failed to release fleet %s: %s", fleet_id, e, exc_info=True)
-                    fleet_errors.append((fleet_id, e))
+            # Every group runs even when an earlier one failed; finish() raises one
+            # combined PartialTerminateError naming the instances not terminated.
+            outcomes = GroupOutcomes()
+            outcomes.release_groups(
+                fleet_instance_groups,
+                lambda fid, d: self._release_hosts_for_single_spot_fleet(
+                    fid, d["instance_ids"], d["fleet_details"]
+                ),
+                lambda ids: self.aws_ops.terminate_instances_with_fallback(
+                    ids, self._request_adapter, "non-Spot Fleet instances"
+                ),
+            )
+            outcomes.finish(machine_ids)
 
-            if fleet_errors:
-                failed_ids = [str(fid) for fid, _ in fleet_errors]
-                raise AWSInfrastructureError(
-                    f"Failed to release {len(fleet_errors)} fleet(s): {', '.join(failed_ids)}"
-                )
-
+        except PartialTerminateError:
+            raise
         except AWSInfrastructureError:
             raise
         except Exception as e:

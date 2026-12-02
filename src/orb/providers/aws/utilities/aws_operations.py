@@ -17,6 +17,7 @@ from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.exceptions.aws_exceptions import AWSInfrastructureError
 from orb.providers.aws.infrastructure.aws_client import AWSClient
 from orb.providers.aws.infrastructure.tags import build_system_tags, merge_tags
+from orb.providers.aws.utilities.partial_terminate import raise_if_unaccepted
 from orb.providers.aws.utilities.terminate_instances import (
     is_instance_not_found,
     terminate_skipping_missing,
@@ -64,7 +65,6 @@ class AWSOperations:
         """
         Integrated instance termination with adapter fallback.
 
-
         Args:
             instance_ids: List of instance IDs to terminate
             request_adapter: Optional request adapter for termination
@@ -93,7 +93,6 @@ class AWSOperations:
                     raise AWSInfrastructureError(
                         result.get("message") or f"Failed to terminate {operation_context}"
                     )
-                return result
             else:
                 self._logger.info("Using EC2 client directly for %s termination", operation_context)
                 if not self._retry_with_backoff:
@@ -112,11 +111,12 @@ class AWSOperations:
                     operation_context,
                     [i["InstanceId"] for i in result["TerminatingInstances"]],
                 )
-                return result
-
         except Exception as e:
             self._logger.error("Failed to terminate %s: %s", operation_context, str(e))
             raise
+
+        raise_if_unaccepted(instance_ids, result, self._logger)
+        return result
 
     def _terminate_once(self, instance_ids: list[str]) -> dict[str, Any]:
         """Run one TerminateInstances call with retry.

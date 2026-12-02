@@ -177,6 +177,10 @@ class SpotFleetReleaseManager(BaseFleetReleaseManager):
         fleet_type = extra["fleet_type"]
 
         new_target_capacity = max(0, target_capacity - weighted)
+        # The clamp at 0 can subtract less than the weight; a restore gives back only this.
+        extra["capacity_reduced_by"] = target_capacity - new_target_capacity
+        extra["target_after_reduction"] = new_target_capacity
+        extra["on_demand_before"] = on_demand_capacity
         new_on_demand_capacity = min(on_demand_capacity, new_target_capacity)
 
         self._logger.info(
@@ -211,6 +215,26 @@ class SpotFleetReleaseManager(BaseFleetReleaseManager):
             self._logger.debug("Could not read back target capacity of %s: %s", fleet_id, exc)
             observed = None
         self._warn_if_target_changed(fleet_id, new_target_capacity, observed)
+
+    def _raise_target_capacity(self, fleet_id: str, weight: int, extra: dict[str, Any]) -> None:
+        # Fallback is the lowered target, so a failed re-read cannot overshoot the original.
+        target, _ = self._read_target_capacities(
+            fleet_id,
+            extra.get("target_after_reduction", extra["target_capacity"]),
+            extra["on_demand_capacity"],
+        )
+        # The on-demand share comes from the pre-reduction read in ``extra``: the re-read
+        # value was lowered with the target and would never be given back.
+        on_demand = extra.get("on_demand_before", extra["on_demand_capacity"])
+        self._retry(
+            self._aws_client.ec2_client.modify_spot_fleet_request,
+            operation_type="critical",
+            operation_name="modify_spot_fleet_request",
+            SpotFleetRequestId=fleet_id,
+            TargetCapacity=target + weight,
+            OnDemandTargetCapacity=min(on_demand, target + weight),
+            ExcessCapacityTerminationPolicy="noTermination",
+        )
 
     def _read_target_capacities(
         self, fleet_id: str, fallback_target: int, fallback_on_demand: int
