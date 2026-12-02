@@ -152,10 +152,7 @@ jobs:
         kubectl --namespace orb port-forward svc/orb 18000:8000 >/tmp/port-forward.log 2>&1 &
         pf_pid=$!
         trap 'kill "${pf_pid:?}"' EXIT
-        for _ in $(seq 1 30); do
-          curl -fsS http://127.0.0.1:18000/orb/livez && break
-          sleep 2
-        done
+        dev-tools/ci/wait_for_http.sh http://127.0.0.1:18000/orb/livez 60 "$pf_pid"
         curl -fsS http://127.0.0.1:18000/orb/livez
         curl -fsS http://127.0.0.1:18000/orb/readyz
 

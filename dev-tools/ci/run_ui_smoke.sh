@@ -67,17 +67,12 @@ echo "INFO: Starting orb server (embedded mode, port ${PORT})..."
 "${ORB[@]}" server start
 
 echo "INFO: Waiting for backend on :${PORT} (max ${MAX_WAIT}s)..."
-for i in $(seq 1 "$MAX_WAIT"); do
-    if curl -sf "${BASE}/_health" > /dev/null 2>&1; then
-        echo "INFO: Backend up after ${i}s."
-        break
-    fi
-    if [ "$i" -eq "$MAX_WAIT" ]; then
-        echo "ERROR: backend did not start within ${MAX_WAIT}s" >&2
-        exit 1
-    fi
-    sleep 1
-done
+if dev-tools/ci/wait_for_http.sh "${BASE}/_health" "$MAX_WAIT"; then
+    echo "INFO: Backend up."
+else
+    echo "ERROR: backend did not start within ${MAX_WAIT}s" >&2
+    exit 1
+fi
 
 FAILED=0
 probe() {
