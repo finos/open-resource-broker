@@ -136,18 +136,6 @@ def test_ci_target_passes_the_base_ref_and_stays_pull_request_only():
     assert 'GITHUB_EVENT_NAME" = "pull_request"' in block
 
 
-@pytest.mark.parametrize(
-    ("diff", "expected"),
-    [
-        ("", []),
-        ("--- a\n+++ b\n@@ -3 +2,0 @@\n-import os\n", [3]),
-        ("@@ -2,4 +2,2 @@\n-import os\n x\n-import sys\n y\n", [2, 4]),
-    ],
-)
-def test_removed_line_numbers(qc, diff, expected):
-    assert qc.removed_line_numbers(diff) == expected
-
-
 def test_unused_import_added_mid_file_blocks(repo):
     text = CLEAN + '\n\ndef other():\n    """Other."""\n    return 2\n'
     _commit(repo, "src/mod.py", text)

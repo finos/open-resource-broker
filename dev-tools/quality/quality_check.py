@@ -492,43 +492,31 @@ class DocstringChecker(FileChecker):
         return True
 
 
-def removed_line_numbers(diff_text: str) -> list[int]:
-    """Return the old-file line numbers a unified diff removes."""
-    removed: list[int] = []
-    old_line = 0
-    in_hunk = False
-    for line in diff_text.splitlines():
-        match = re.match(r"@@ -(\d+)(?:,\d+)? \+\d+(?:,\d+)? @@", line)
-        if match:
-            old_line = int(match.group(1))
-            in_hunk = True
-        elif not in_hunk:
-            continue
-        elif line.startswith("-"):
-            removed.append(old_line)
-            old_line += 1
-        elif line.startswith(" "):
-            old_line += 1
-    return removed
-
-
 class ImportChecker(FileChecker):
-    """Check for unused imports using autoflake."""
+    """Report unused imports on their own line, using Ruff's F401 rule."""
 
     def check_content(self, file_path: str, content: str) -> list[Violation]:
         if not file_path.endswith(".py"):
             return []
 
-        violations = []
-        try:
-            import subprocess
+        import json
+        import shutil
+        import subprocess
 
-            # Without -i autoflake prints the fix as a diff; the removed lines are the findings
+        ruff = [
+            shutil.which("ruff") or sys.executable,
+            *([] if shutil.which("ruff") else ["-m", "ruff"]),
+        ]
+        try:
             result = subprocess.run(
                 [
-                    "autoflake",
-                    "--remove-all-unused-imports",
-                    "--remove-unused-variables",
+                    *ruff,
+                    "check",
+                    "--select",
+                    "F401",
+                    "--no-cache",
+                    "--output-format",
+                    "json",
                     file_path,
                 ],
                 check=False,
@@ -536,19 +524,16 @@ class ImportChecker(FileChecker):
                 text=True,
                 cwd=".",
             )
+            findings = json.loads(result.stdout or "[]")
+        except (subprocess.SubprocessError, FileNotFoundError, ValueError):
+            # Skip if ruff is unavailable; the Ruff job still enforces F401
+            return []
 
-            lines = content.splitlines()
-            for lineno in removed_line_numbers(result.stdout):
-                text = lines[lineno - 1].strip() if lineno - 1 < len(lines) else ""
-                violations.append(
-                    UnusedImportViolation(file_path, lineno, f"{text} (run 'make format')")
-                )
-
-        except (subprocess.SubprocessError, FileNotFoundError):
-            # Skip if autoflake not available
-            pass
-
-        return violations
+        return [
+            UnusedImportViolation(file_path, f["location"]["row"], f["message"])
+            for f in findings
+            if f.get("code") == "F401"
+        ]
 
 
 class GetattrJustificationChecker(FileChecker):
