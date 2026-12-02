@@ -39,6 +39,7 @@ class OCITemplateExtensionConfig(ProviderTemplateExtensionBase):
     @model_validator(mode="before")
     @classmethod
     def normalize_boot_performance(cls, data: Any) -> Any:
+        """Accept either spelling of the boot-volume performance setting."""
         if isinstance(data, dict):
             return normalize_boot_volume_performance_alias(data)
         return data

@@ -233,32 +233,10 @@ class OCIComputeHandler:
             "createVnicDetails": {"subnetId": str(subnet_id)},
             "sourceDetails": {"sourceType": "image", "imageId": str(image_id)},
         }
-        nsg_ids = vnic.get("nsg_ids")
-        if nsg_ids:
-            body["createVnicDetails"]["nsgIds"] = nsg_ids
-        if vnic.get("assign_public_ip") is not None:
-            body["createVnicDetails"]["assignPublicIp"] = vnic["assign_public_ip"]
         shape_config = launch_payload.get("shape_config")
         if not isinstance(shape_config, dict) and "Flex" in str(shape):
             shape_config = {"ocpus": 1, "memoryInGBs": 16}
-        if isinstance(shape_config, dict) and shape_config:
-            body["shapeConfig"] = shape_config
-        boot_volume_gbs = launch_payload.get("boot_volume_gbs")
-        if boot_volume_gbs is not None:
-            body["sourceDetails"]["bootVolumeSizeInGBs"] = int(float(boot_volume_gbs))
-        boot_volume_vpus_per_gb = launch_payload.get("boot_volume_vpus_per_gb")
-        if boot_volume_vpus_per_gb is not None:
-            body["sourceDetails"]["bootVolumeVpusPerGB"] = boot_volume_vpus_per_gb
-        for field, target in {
-            "compute_cluster_id": "computeClusterId",
-            "display_name": "displayName",
-            "metadata": "metadata",
-            "agent_config": "agentConfig",
-            "instance_options": "instanceOptions",
-            "freeform_tags": "freeformTags",
-        }.items():
-            if launch_payload.get(field):
-                body[target] = launch_payload[field]
+        OCITemplateMapper.apply_launch_options(body, launch_payload, shape_config)
         if launch_payload.get("capacity_type") == "preemptible" and not force_ondemand:
             body["preemptibleInstanceConfig"] = launch_payload.get(
                 "preemptible_instance_config"

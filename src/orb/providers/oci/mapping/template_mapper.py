@@ -317,3 +317,33 @@ class OCITemplateMapper:
             payload.pop("preemptible_instance_config", None)
 
         return payload
+
+    @staticmethod
+    def apply_launch_options(
+        body: dict[str, Any], launch_payload: dict[str, Any], shape_config: object
+    ) -> None:
+        """Map optional worker settings to fields in the OCI LaunchInstance request."""
+        vnic = launch_payload.get("create_vnic_details", {})
+        nsg_ids = vnic.get("nsg_ids")
+        if nsg_ids:
+            body["createVnicDetails"]["nsgIds"] = nsg_ids
+        if vnic.get("assign_public_ip") is not None:
+            body["createVnicDetails"]["assignPublicIp"] = vnic["assign_public_ip"]
+        if isinstance(shape_config, dict) and shape_config:
+            body["shapeConfig"] = shape_config
+        boot_volume_gbs = launch_payload.get("boot_volume_gbs")
+        if boot_volume_gbs is not None:
+            body["sourceDetails"]["bootVolumeSizeInGBs"] = int(float(boot_volume_gbs))
+        boot_volume_vpus_per_gb = launch_payload.get("boot_volume_vpus_per_gb")
+        if boot_volume_vpus_per_gb is not None:
+            body["sourceDetails"]["bootVolumeVpusPerGB"] = boot_volume_vpus_per_gb
+        for field, target in {
+            "compute_cluster_id": "computeClusterId",
+            "display_name": "displayName",
+            "metadata": "metadata",
+            "agent_config": "agentConfig",
+            "instance_options": "instanceOptions",
+            "freeform_tags": "freeformTags",
+        }.items():
+            if launch_payload.get(field):
+                body[target] = launch_payload[field]
