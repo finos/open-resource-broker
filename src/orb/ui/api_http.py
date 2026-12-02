@@ -330,6 +330,14 @@ async def get_request(request_id: str) -> dict[str, Any]:
     return await _get(f"/requests/{request_id}/status")
 
 
+async def get_request_timeline(request_id: str) -> dict[str, Any]:
+    return await _get(f"/requests/{request_id}/timeline")
+
+
+async def get_machine_history(machine_id: str) -> dict[str, Any]:
+    return await _get(f"/machines/{machine_id}/history")
+
+
 async def batch_get_request_status(request_ids: list[str], verbose: bool = True) -> dict[str, Any]:
     """Read-through-sync a batch of requests in one POST.
 

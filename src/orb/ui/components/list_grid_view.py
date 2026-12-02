@@ -56,6 +56,7 @@ from typing import Any, Callable, Optional
 
 import reflex as rx
 
+from .column_layout import COLUMN_LAYOUT_JS, column_layout_state, commit_input, resize_handle
 from .sortable_header import sortable_header
 from .view_prefs import column_token
 
@@ -124,6 +125,23 @@ def _cell_content(col: ColumnDef, row: rx.Var) -> rx.Component:
 _ALIGN_TO_TEXT_ALIGN = {"start": "left", "center": "center", "end": "right"}
 
 
+def _col_attrs(col: ColumnDef) -> dict[str, str]:
+    """Attributes the column layout script finds a column's cells by."""
+    attrs = {"data-col-key": col.key}
+    if col.lockable:
+        attrs["data-col-locked"] = "1"
+    return attrs
+
+
+def _mark_header(cell: rx.Component, col: ColumnDef, resizable: bool) -> rx.Component:
+    """Mark a header cell for the column layout script and give it a resize handle."""
+    cell.custom_attrs = {**cell.custom_attrs, **_col_attrs(col)}
+    if resizable and not col.lockable:
+        cell.style["position"] = "relative"
+        cell.children.append(resize_handle())
+    return cell
+
+
 def _header_cell(
     col: ColumnDef,
     sort_key: rx.Var,
@@ -186,7 +204,10 @@ def _header_cell(
 
 def _data_cell(col: ColumnDef, row: rx.Var) -> rx.Component:
     """Build a table data cell for *col*."""
-    cell_kwargs: dict[str, Any] = {"vertical_align": "middle"}
+    cell_kwargs: dict[str, Any] = {
+        "vertical_align": "middle",
+        "custom_attrs": _col_attrs(col),
+    }
     if col.width:
         cell_kwargs["width"] = col.width
     # ``ColumnDef.align`` uses flex tokens ("start"/"center"/"end").
@@ -216,6 +237,7 @@ def _list_view(
     sort_dir: rx.Var,
     on_row_click,
     on_sort,
+    column_layout: Any = None,
 ) -> rx.Component:
     """Render the table (list) view.
 
@@ -252,7 +274,9 @@ def _list_view(
     # Build header cells compile-time
     header_cells = []
     for col in columns:
-        hcell = _header_cell(col, sort_key, sort_dir, on_sort)
+        hcell = _mark_header(
+            _header_cell(col, sort_key, sort_dir, on_sort), col, column_layout is not None
+        )
         if col.lockable:
             header_cells.append(hcell)
         else:
@@ -267,7 +291,16 @@ def _list_view(
 
     # Wrap the table in a horizontally-scrollable box so narrow viewports
     # don't blow out the layout when many columns are visible.
+    table_attrs: dict[str, Any] = {}
+    layout_parts: list[rx.Component] = []
+    if column_layout is not None:
+        table_attrs["custom_attrs"] = {
+            "data-orb-page": column_layout.page,
+            "data-orb-layout": column_layout.layout,
+        }
+        layout_parts.append(commit_input(column_layout))
     return rx.box(
+        *layout_parts,
         rx.table.root(
             rx.table.header(
                 rx.table.row(*header_cells),
@@ -278,9 +311,11 @@ def _list_view(
             variant="surface",
             width="100%",
             style={"minWidth": "max-content"},
+            **table_attrs,
         ),
         width="100%",
         overflow_x="auto",
+        on_mount=rx.call_script(COLUMN_LAYOUT_JS) if column_layout is not None else None,
     )
 
 
@@ -317,6 +352,7 @@ def list_grid_view(
     card_renderer: Callable[[Any], rx.Component],
     on_row_click=None,
     on_sort=None,
+    column_layout: Optional[str] = None,
 ) -> rx.Component:
     """Switchable list/grid view component.
 
@@ -343,6 +379,10 @@ def list_grid_view(
                         a table row is clicked in list mode.
         on_sort:        Optional event handler ``(col_key: str)`` invoked
                         when a sortable column header is clicked.
+        column_layout:  Optional page name, for example ``"machines"``. When
+                        given, column headers can be resized and dragged into a
+                        new order, and the layout is stored under
+                        ``orb-<page>-column-layout``.
 
     Returns:
         An ``rx.cond`` that switches between the list and grid views at
@@ -381,6 +421,7 @@ def list_grid_view(
         sort_dir=sort_dir,
         on_row_click=on_row_click,
         on_sort=on_sort,
+        column_layout=column_layout_state(column_layout) if column_layout else None,
     )
 
     grid_view = _grid_view(rows=rows, card_renderer=card_renderer)

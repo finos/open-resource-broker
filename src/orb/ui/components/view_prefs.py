@@ -156,6 +156,16 @@ def visible_columns_var(page: str, default: list[str]) -> rx.LocalStorage:
     return rx.LocalStorage(encode_columns(default), name=f"orb-{page}-visible-cols")
 
 
+def column_layout_var(page: str) -> rx.LocalStorage:
+    """Return a LocalStorage default for the column layout of *page*.
+
+    The value is JSON, ``{"order": [column keys], "widths": {key: pixels}}``; the
+    empty string means the default order and widths. See
+    ``components.column_layout`` for how a drag writes it.
+    """
+    return rx.LocalStorage("", name=f"orb-{page}-column-layout")
+
+
 def sort_state_vars(
     page: str,
     default_key: str = "",

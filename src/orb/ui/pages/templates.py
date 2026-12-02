@@ -1688,9 +1688,8 @@ def templates_page() -> rx.Component:
                 sort_key=TemplatesState.sort_key,
                 sort_dir=TemplatesState.sort_dir,
                 card_renderer=_template_card,
-                # Row click disabled (matches machines/requests pages).
-                on_row_click=None,
                 on_sort=TemplatesState.set_sort,
+                column_layout="templates",
             ),
             next_cursor=TemplatesState.next_cursor,
             loading_more=TemplatesState.loading_more,

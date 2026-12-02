@@ -23,6 +23,7 @@ from typing import Any
 import reflex as rx
 
 from .. import api
+from .event_timeline import load_events, machine_history_rows
 
 
 def _fmt_unix_ts(ts: int | str | None) -> str:
@@ -86,6 +87,7 @@ class MachineQuickViewState(rx.State):
 
     drawer_open: bool = False
     selected_machine: dict[str, Any] = _EMPTY_MACHINE
+    selected_machine_events: list[dict[str, Any]] = []
     syncing_drawer: bool = False
     last_sync_time: str = ""
     sync_error: str = ""
@@ -96,6 +98,11 @@ class MachineQuickViewState(rx.State):
     # Pre-formatted computed vars required by the shared ``machine_drawer``
     # component. Mirroring the surface area of ``MachinesState`` so the
     # same drawer template renders against either state class.
+
+    @rx.var
+    def selected_machine_history(self) -> list[dict[str, str]]:
+        """Rows of the status changes recorded for the open machine."""
+        return machine_history_rows(self.selected_machine_events)
 
     @rx.var
     def selected_machine_launch_fmt(self) -> str:
@@ -201,6 +208,7 @@ class MachineQuickViewState(rx.State):
     @rx.event
     async def open_drawer(self, machine: dict[str, Any]):
         self.selected_machine = {**_EMPTY_MACHINE, **(machine or {})}
+        self.selected_machine_events = []
         self.drawer_open = True
         self.sync_error = ""
         machine_id = self.selected_machine.get("machine_id", "")
@@ -213,6 +221,7 @@ class MachineQuickViewState(rx.State):
                 if "machines" in full and isinstance(full["machines"], list) and full["machines"]:
                     full = full["machines"][0]
                 self.selected_machine = {**_EMPTY_MACHINE, **full}
+            self.selected_machine_events = await load_events(api.get_machine_history, machine_id)
         except Exception as exc:
             self.sync_error = f"Failed to load full machine details: {exc}"
         finally:
@@ -247,6 +256,7 @@ class MachineQuickViewState(rx.State):
             refreshed.pop("synced", None)
             refreshed.pop("sync_error", None)
             self.selected_machine = refreshed
+            self.selected_machine_events = await load_events(api.get_machine_history, machine_id)
             self.last_sync_time = _dt.datetime.now().strftime("%H:%M:%S")
         except Exception as exc:
             self.sync_error = f"Sync failed: {exc}"
