@@ -4,6 +4,7 @@ This module provides the base abstract class for all scheduler strategies,
 ensuring consistent interface implementation across different scheduler types.
 """
 
+import warnings
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Optional
@@ -51,10 +52,17 @@ class BaseSchedulerStrategy(SchedulerPort, ABC):
     ) -> None:
         """Initialise base dependencies. Call from subclass __init__.
 
-        The logger is resolved once here, so a strategy built without one still logs.
+        The logger is resolved once here, so a strategy built without one still logs,
+        but omitting it is deprecated: a future release will require an injected logger.
         """
         resolved: Any = logger
         if resolved is None:
+            warnings.warn(
+                f"{type(self).__name__} was built without a logger; pass logger=... "
+                "(LoggingPort). A future release will require it.",
+                DeprecationWarning,
+                stacklevel=3,
+            )
             from orb.infrastructure.logging.logger import get_logger
 
             resolved = get_logger(type(self).__module__)

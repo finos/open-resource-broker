@@ -120,3 +120,23 @@ class TestTemplateDefaultsServiceInjection:
             {"template_id": "t1"}, "my-provider"
         )
         assert result == {"resolved": True}
+
+
+class TestLoggerInjection:
+    """A strategy built without a logger still logs but warns developers."""
+
+    def test_missing_logger_emits_deprecation_warning(self):
+        import pytest
+
+        with pytest.warns(DeprecationWarning, match="without a logger"):
+            strategy = DefaultSchedulerStrategy()
+        assert strategy.logger is not None
+
+    def test_injected_logger_does_not_warn(self):
+        import warnings
+
+        logger = MagicMock()
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", DeprecationWarning)
+            strategy = DefaultSchedulerStrategy(logger=logger)
+        assert strategy.logger is logger
