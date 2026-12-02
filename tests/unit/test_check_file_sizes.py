@@ -179,7 +179,7 @@ def test_docstrings_are_not_counted(runner):
         '    """Async doc."""\n'
         "    return 2\n"
     )
-    # class A:, def f, return 1, async def g, return 2
+    # Only the class line, the two def lines and the two return lines count.
     assert _count(runner, source) == 5
 
 
