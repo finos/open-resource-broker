@@ -174,7 +174,6 @@ def _get_available_providers(container: Any = None, registry: Any = None) -> lis
         if registry is None:
             return []
         registered_types = registry.get_registered_providers()
-
         providers = []
         for provider_type in sorted(registered_types):
             display_name = provider_type
@@ -184,7 +183,8 @@ def _get_available_providers(container: Any = None, registry: Any = None) -> lis
             )
 
         return providers
-    except Exception:
+    except Exception as exc:
+        logger.warning("Could not list registered provider types: %s", exc)
         return []
 
 

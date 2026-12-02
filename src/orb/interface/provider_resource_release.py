@@ -22,7 +22,8 @@ def resolve_provider_strategy_class(
         registry.ensure_provider_type_registered(provider_type)
         reg = registry._get_type_registration(provider_type)
         return getattr(reg, "strategy_class", None)
-    except Exception:
+    except Exception as exc:
+        logger.debug("No strategy class for provider type %s: %s", provider_type, exc)
         return None
 
 
