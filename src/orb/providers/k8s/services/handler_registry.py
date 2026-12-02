@@ -255,17 +255,15 @@ class K8sHandlerRegistry:
     ) -> list[Any]:
         """Return example templates contributed by every registered handler.
 
-        Iterates the handler-class table (the built-in kinds unless
-        ``handler_classes`` supplies a provider type's own) plus any plugin-
-        registered factories.  Each handler exposes a classmethod
-        ``get_example_templates`` (or a callable on the plugin factory's
-        target class).  Handlers without that method or that fail to produce
-        examples are skipped silently — the adapter degrades gracefully.
+        Iterates the handler-class table (the built-in kinds unless ``handler_classes``
+        supplies a provider type's own) plus any plugin-registered factories.  Each
+        handler exposes a classmethod ``get_example_templates`` (or a callable on the
+        plugin factory's target class).  Handlers without that method, or that fail to
+        produce examples, are skipped; the adapter degrades gracefully.
 
-        Class-level entry point so it can be called without constructing a
-        live :class:`K8sHandlerRegistry` (i.e. without ``K8sClient`` /
-        watcher providers).  Mirrors
-        :meth:`AWSHandlerFactory.generate_example_templates`.
+        Class-level entry point so it can be called without constructing a live
+        :class:`K8sHandlerRegistry` (i.e. without ``K8sClient`` / watcher providers).
+        Mirrors :meth:`AWSHandlerFactory.generate_example_templates`.
         """
         examples: list[Any] = []
         table = handler_classes if handler_classes is not None else cls._DEFAULT_HANDLER_CLASSES
@@ -276,8 +274,10 @@ class K8sHandlerRegistry:
                 continue
             try:
                 examples.extend(getter())
-            except Exception:  # noqa: S112  # a handler failing to produce examples must not block the others
-                continue
+            except Exception:  # a handler failing to produce examples must not block the others
+                from orb.infrastructure.logging.logger import get_logger
+
+                get_logger(__name__).debug("Handler example generation failed", exc_info=True)
         return examples
 
     # ------------------------------------------------------------------

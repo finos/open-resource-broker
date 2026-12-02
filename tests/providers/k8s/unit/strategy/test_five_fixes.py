@@ -82,9 +82,7 @@ def _make_strategy(handler_overrides: dict | None = None) -> Any:
     return strategy
 
 
-# ===========================================================================
 # Fix 1: fulfillment_final on synchronous Accepted acquires
-# ===========================================================================
 
 
 class TestFulfillmentFinalOnSynchronousAccepted:
@@ -164,9 +162,7 @@ class TestFulfillmentFinalOnSynchronousAccepted:
         assert result.data["provider_data"].get("fulfillment_final") is not True
 
 
-# ===========================================================================
 # Fix 2: DESCRIBE_RESOURCE_INSTANCES routing + capability advertisement
-# ===========================================================================
 
 
 class TestDescribeResourceInstancesRouting:
@@ -190,7 +186,8 @@ class TestDescribeResourceInstancesRouting:
         req = _make_request(provider_api="Pod")
         operation = ProviderOperation(
             operation_type=ProviderOperationType.DESCRIBE_RESOURCE_INSTANCES,
-            parameters={"request": req, "resource_ids": ["pod-0"]},
+            parameters={"resource_ids": ["pod-0"]},
+            request=req,
         )
         result = await strategy.execute_operation(operation)
         assert result.success is True
@@ -224,7 +221,8 @@ class TestDescribeResourceInstancesRouting:
         req = _make_request(provider_api="Pod")
         operation = ProviderOperation(
             operation_type=ProviderOperationType.DESCRIBE_RESOURCE_INSTANCES,
-            parameters={"request": req, "resource_ids": ["pod-0"]},
+            parameters={"resource_ids": ["pod-0"]},
+            request=req,
         )
         result = await strategy.execute_operation(operation)
         assert result.success is True
@@ -236,9 +234,7 @@ class TestDescribeResourceInstancesRouting:
         assert fulfilment_val.state == "fulfilled"
 
 
-# ===========================================================================
 # Fix 3: dry_run context propagation
-# ===========================================================================
 
 
 class TestDryRunContextPropagation:
@@ -295,14 +291,10 @@ class TestDryRunContextPropagation:
         assert "MISSING_REQUEST" in (result.error_code or "")
 
 
-# ===========================================================================
 # Fix 4: Synthetic instance_type derived from provider_api
-# ===========================================================================
 
 
-# ===========================================================================
 # Fix 5: _API_ALIASES for lowercase provider_api variants
-# ===========================================================================
 
 
 class TestApiAliases:

@@ -61,7 +61,7 @@ class LoadBalancingProviderStrategy(ProviderStrategy):
             raise ValueError("At least one strategy is required for load balancing")
 
         # Create a dummy config for the parent class
-        from orb.infrastructure.interfaces.provider import BaseProviderConfig
+        from orb.config.schemas.provider_base import BaseProviderConfig
 
         dummy_config = BaseProviderConfig(provider_type="load_balancer")
         super().__init__(dummy_config)

@@ -2,8 +2,8 @@
 
 import pytest
 
+from orb.config.schemas.provider_base import BaseProviderConfig
 from orb.domain.machine.machine_identifiers import MachineId
-from orb.infrastructure.interfaces.provider import ProviderConfig
 from tests.fixtures.mock_provider import FakeProvider, create_mock_provider
 
 
@@ -34,7 +34,7 @@ class TestProviderPort:
         assert provider.provider_type == provider_type
 
         # Test initialization
-        config = ProviderConfig(provider_type=provider_type)
+        config = BaseProviderConfig(provider_type=provider_type)
         assert provider.initialize(config) is True
 
     def test_provider_factory_registration(self):
@@ -47,7 +47,7 @@ class TestProviderPort:
         assert "mock" in registry
 
         # Create provider from registry
-        config = ProviderConfig(provider_type="mock")
+        config = BaseProviderConfig(provider_type="mock")
         provider = registry["mock"]()
         provider.initialize(config)
         assert isinstance(provider, FakeProvider)
@@ -56,12 +56,12 @@ class TestProviderPort:
     def test_provider_configuration_validation(self):
         """Test provider config validation is generic."""
         # Test base configuration
-        config = ProviderConfig(provider_type="test")
+        config = BaseProviderConfig(provider_type="test")
         assert config.provider_type == "test"
 
         # Test provider-specific fields flow through the opaque provider_config
         # dict rather than a typed base-level field.
-        config_with_provider_config = ProviderConfig(
+        config_with_provider_config = BaseProviderConfig(
             provider_type="test",
             provider_config={"region": "test-region", "profile": "test-profile"},  # type: ignore[call-arg]
         )
@@ -71,7 +71,7 @@ class TestProviderPort:
         }
 
         # Test extra fields are allowed
-        config_with_extras = ProviderConfig(
+        config_with_extras = BaseProviderConfig(
             provider_type="test",
             custom_field="custom_value",  # type: ignore[call-arg]
         )
@@ -80,7 +80,7 @@ class TestProviderPort:
     def test_mock_provider_functionality(self):
         """Test mock provider works correctly for testing."""
         provider = create_mock_provider()
-        config = ProviderConfig(provider_type="mock")
+        config = BaseProviderConfig(provider_type="mock")
 
         # Initialize
         assert provider.initialize(config) is True
@@ -106,7 +106,7 @@ class TestProviderPort:
     def test_mock_provider_configurable_responses(self):
         """Test mock provider can be configured for different test scenarios."""
         provider = create_mock_provider()
-        config = ProviderConfig(provider_type="mock")
+        config = BaseProviderConfig(provider_type="mock")
         provider.initialize(config)
 
         # Configure custom responses
@@ -133,7 +133,7 @@ class TestProviderPort:
     def test_provider_template_validation(self):
         """Test provider template validation."""
         provider = create_mock_provider()
-        config = ProviderConfig(provider_type="mock")
+        config = BaseProviderConfig(provider_type="mock")
         provider.initialize(config)
 
         # FakeProvider.validate_template requires both image_id and instance_type
@@ -156,7 +156,7 @@ class TestProviderPort:
     def test_provider_available_templates(self):
         """Test provider returns available templates."""
         provider = create_mock_provider()
-        config = ProviderConfig(provider_type="mock")
+        config = BaseProviderConfig(provider_type="mock")
         provider.initialize(config)
 
         templates = provider.get_available_templates()
@@ -178,7 +178,7 @@ class TestProviderPort:
     def test_provider_health_check(self):
         """Test provider health check."""
         provider = create_mock_provider()
-        config = ProviderConfig(provider_type="mock")
+        config = BaseProviderConfig(provider_type="mock")
         provider.initialize(config)
 
         health = provider.health_check()
@@ -189,7 +189,7 @@ class TestProviderPort:
     def test_provider_capabilities(self):
         """Test provider capabilities reporting."""
         provider = create_mock_provider()
-        config = ProviderConfig(provider_type="mock")
+        config = BaseProviderConfig(provider_type="mock")
         provider.initialize(config)
 
         capabilities = provider.get_capabilities()
@@ -211,14 +211,14 @@ class TestProviderErrorHandling:
         # Configure to fail initialization
         provider.set_response("initialize", False)
 
-        ProviderConfig(provider_type="mock")
+        BaseProviderConfig(provider_type="mock")
         # Note: Mock provider doesn't actually use the response for initialize
         # This is just to demonstrate the pattern
 
     def test_provider_operation_failures(self):
         """Test provider handles operation failures gracefully."""
         provider = create_mock_provider()
-        config = ProviderConfig(provider_type="mock")
+        config = BaseProviderConfig(provider_type="mock")
         provider.initialize(config)
 
         # Configure to return errors
@@ -243,6 +243,6 @@ class TestProviderErrorHandling:
 def mock_provider():
     """Fixture providing a configured mock provider."""
     provider = create_mock_provider()
-    config = ProviderConfig(provider_type="mock")
+    config = BaseProviderConfig(provider_type="mock")
     provider.initialize(config)
     return provider

@@ -7,9 +7,7 @@ from pydantic import Field
 
 from .base_events import DomainEvent, StatusChangeEvent
 
-# =============================================================================
 # REQUEST DOMAIN EVENTS
-# =============================================================================
 
 
 class RequestEvent(DomainEvent):
@@ -57,9 +55,7 @@ class RequestTimeoutEvent(RequestEvent):
     partial_results: dict[str, Any] = Field(default_factory=dict)
 
 
-# =============================================================================
 # MACHINE DOMAIN EVENTS
-# =============================================================================
 
 
 class MachineEvent(DomainEvent):
@@ -105,9 +101,7 @@ class MachineHealthCheckEvent(MachineEvent):
     check_time: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
-# =============================================================================
 # TEMPLATE DOMAIN EVENTS
-# =============================================================================
 
 
 class TemplateEvent(DomainEvent):
@@ -145,9 +139,7 @@ class TemplateDeletedEvent(TemplateEvent):
     deletion_time: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
-# =============================================================================
 # CLEANUP DOMAIN EVENTS
-# =============================================================================
 
 
 class ResourcesCleanedEvent(DomainEvent):

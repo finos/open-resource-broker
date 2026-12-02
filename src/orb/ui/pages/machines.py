@@ -809,19 +809,19 @@ class MachinesState(AppState):
                         full = full["machines"][0]
                     async with self:
                         # Don't trample a concurrent Sync click. ``sync_drawer_machine``
-                        # sets ``syncing_drawer=True`` for the duration of its API
-                        # call; the poll's pure-read response would otherwise race
-                        # the sync's provider-side fetch and overwrite the fresher
-                        # data with the stale local view.
+                        # sets ``syncing_drawer=True`` for the duration of its API call;
+                        # the poll's pure-read response would otherwise race the sync's
+                        # provider-side fetch and overwrite the fresher data with stale data.
                         if (
                             self.drawer_open
                             and str((self.selected_machine or {}).get("machine_id") or "") == mid
                             and not self.syncing_drawer
                         ):
                             self.selected_machine = {**_EMPTY_MACHINE, **full}
-            except Exception:  # noqa: S110 - stale drawer data is acceptable; the next poll retries
-                # API error during background poll — keep polling; drawer will retry on next tick
-                pass
+            except Exception:  # stale drawer data is acceptable; the next poll retries
+                from orb.infrastructure.logging.logger import get_logger
+
+                get_logger(__name__).debug("Drawer refresh failed", exc_info=True)
             async with self:
                 status = str((self.selected_machine or {}).get("status") or "").lower()
             if status in ("terminated", "failed"):

@@ -99,3 +99,111 @@ def test_the_api_service_selects_the_api_pod():
         "labels"
     ]
     assert all(labels.get(k) == v for k, v in selector.items())
+
+
+def test_election_is_absent_from_the_default_render():
+    for provider in ("aws", "k8s"):
+        docs = render("--set", f"provider.type={provider}")
+        assert "leader_election" not in docker_json(docs)["server"]
+        assert docs == render(
+            "--set", f"provider.type={provider}", "--set", "leaderElection.enabled=false"
+        )
+        assert not [
+            d for d in docs if d["kind"] == "Role" and d["metadata"]["name"].endswith("-lease")
+        ]
+        deployment = next(d for d in docs if d["kind"] == "Deployment")
+        assert deployment["spec"]["template"]["spec"]["automountServiceAccountToken"] is (
+            provider == "k8s"
+        )
+
+
+def test_the_rendered_election_settings_load_into_the_server_config():
+    from orb.config.schemas.server_schema import ServerConfig
+
+    block = docker_json(render("-f", str(CHART / "ci" / "leader-election-values.yaml")))["server"]
+    config = ServerConfig.model_validate(block)  # type: ignore[attr-defined]
+    assert config.leader_election.enabled and config.leader_election.lease_name == "orb-reconciler"
+
+
+def test_a_63_character_name_still_gives_a_valid_lease_name():
+    from orb.config.schemas.server_schema import LeaderElectionConfig
+
+    docs = render("--set", "leaderElection.enabled=true", "--set", f"fullnameOverride={'a' * 63}")
+    name = docker_json(docs)["server"]["leader_election"]["lease_name"]
+    role = next(d for d in docs if d["kind"] == "Role" and d["metadata"]["name"].endswith("-lease"))
+    assert len(name) == 62 and role["rules"][0]["resourceNames"] == [name]
+    assert LeaderElectionConfig(lease_name=name).lease_name == name
+
+
+DYNAMODB = ["-f", str(CHART / "ci" / "dynamodb-values.yaml")]
+
+
+def helm_template(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["helm", "template", "orb", str(CHART), "--namespace", "orb", *TAG, *args],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
+    )
+
+
+def test_three_replicas_render_with_dynamodb_and_election():
+    docs = render(*DYNAMODB, "--set", "leaderElection.enabled=true", "--set", "replicaCount=3")
+    deployment = next(d for d in docs if d["kind"] == "Deployment")
+    assert deployment["spec"]["replicas"] == 3
+    role = next(d for d in docs if d["kind"] == "Role" and d["metadata"]["name"].endswith("-lease"))
+    binding = next(d for d in docs if d["kind"] == "RoleBinding")
+    lease_name = docker_json(docs)["server"]["leader_election"]["lease_name"]
+    assert role["rules"][0]["resourceNames"] == [lease_name]
+    assert role["metadata"]["namespace"] == "orb" == binding["metadata"]["namespace"]
+    assert binding["roleRef"]["name"] == role["metadata"]["name"]
+    assert (
+        binding["subjects"][0]["name"]
+        == deployment["spec"]["template"]["spec"]["serviceAccountName"]
+    )
+
+
+def test_update_strategy_is_rolling_for_dynamodb_and_recreate_for_local_storage():
+    strategy = next(d for d in render(*DYNAMODB) if d["kind"] == "Deployment")["spec"]["strategy"]
+    assert strategy == {"type": "RollingUpdate"}
+    for storage in ("json", "sqlite"):
+        docs = render("--set", f"storage.type={storage}")
+        assert next(d for d in docs if d["kind"] == "Deployment")["spec"]["strategy"] == {
+            "type": "Recreate"
+        }
+
+
+def test_one_replica_still_renders_with_dynamodb_and_election():
+    docs = render(*DYNAMODB, "--set", "leaderElection.enabled=true", "--set", "replicaCount=1")
+    assert next(d for d in docs if d["kind"] == "Deployment")["spec"]["replicas"] == 1
+
+
+def test_two_replicas_are_refused_with_dynamodb_but_no_election():
+    result = helm_template(*DYNAMODB, "--set", "replicaCount=2")
+    assert result.returncode != 0
+    assert "needs leaderElection.enabled=true and rbac.create=true" in result.stderr
+
+
+def test_two_replicas_are_refused_with_dynamodb_and_election_but_no_rbac():
+    result = helm_template(
+        *DYNAMODB,
+        "--set",
+        "leaderElection.enabled=true",
+        "--set",
+        "rbac.create=false",
+        "--set",
+        "replicaCount=2",
+    )
+    assert result.returncode != 0
+    assert "rbac.create=true" in result.stderr
+
+
+@pytest.mark.parametrize("storage", ["json", "sqlite"])
+def test_two_replicas_are_refused_with_local_storage(storage):
+    result = helm_template(
+        "--set", f"storage.type={storage}", "--set", "leaderElection.enabled=true",
+        "--set", "replicaCount=2",
+    )  # fmt: skip
+    assert result.returncode != 0
+    assert "allow a single writer" in result.stderr

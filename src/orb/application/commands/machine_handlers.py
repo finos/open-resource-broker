@@ -8,6 +8,7 @@ from orb.application.machine.commands import (
     UpdateMachineStatusCommand,
 )
 from orb.application.services.provider_registry_service import ProviderRegistryService
+from orb.application.services.provisioning_writes import retry_on_concurrency
 from orb.domain.base.exceptions import ApplicationError
 from orb.domain.base.operations import Operation, OperationType
 from orb.domain.base.ports import ErrorHandlingPort, EventPublisherPort, LoggingPort
@@ -38,19 +39,23 @@ class UpdateMachineStatusHandler(BaseCommandHandler[UpdateMachineStatusCommand, 
             raise ValueError("status is required")
 
     async def execute_command(self, command: UpdateMachineStatusCommand):
-        machine = self._machine_repository.find_by_id(command.machine_id)
-        if not machine:
-            raise MachineNotFoundError(command.machine_id)
         new_status = (
             MachineStatus.from_str(command.status)
             if isinstance(command.status, str)
             else command.status
         )
-        # Machine is an immutable aggregate: update_status returns a NEW machine
-        # (with the status change and its MachineStatusChangedEvent) rather than
-        # mutating in place. Persist the returned instance, not the original.
-        updated = machine.update_status(new_status)  # type: ignore[arg-type]
-        events = self._machine_repository.save(updated)
+
+        def write():
+            """Re-read the machine and save the new status."""
+            machine = self._machine_repository.find_by_id(command.machine_id)
+            if not machine:
+                raise MachineNotFoundError(command.machine_id)
+            # Machine is an immutable aggregate: update_status returns a NEW machine
+            # (with the status change and its MachineStatusChangedEvent) rather than
+            # mutating in place. Persist the returned instance, not the original.
+            return self._machine_repository.save(machine.update_status(new_status))  # type: ignore[arg-type]
+
+        events = retry_on_concurrency(write)
         for event in events or []:
             self.event_publisher.publish(event)  # type: ignore[union-attr]
 
@@ -139,13 +144,21 @@ class CleanupMachineResourcesHandler(BaseCommandHandler[CleanupMachineResourcesC
                 if not command.force_cleanup:
                     continue
 
-            machine = machine.model_copy(  # type: ignore[attr-defined]
-                update={
-                    "status": MachineStatus.TERMINATED,
-                    "status_reason": "Terminated",
-                }
-            )
-            self._machine_repository.save(machine)
+            def write(machine_id=machine_id):
+                """Re-read the machine and save it as terminated."""
+                current = self._machine_repository.find_by_id(machine_id)
+                if current is None:
+                    return
+                self._machine_repository.save(
+                    current.model_copy(  # type: ignore[attr-defined]
+                        update={
+                            "status": MachineStatus.TERMINATED,
+                            "status_reason": "Terminated",
+                        }
+                    )
+                )
+
+            retry_on_concurrency(write)
 
         if failure_count and not command.force_cleanup:
             raise ApplicationError(
@@ -178,9 +191,13 @@ class UpdateMachineProviderDataHandler(BaseCommandHandler[UpdateMachineProviderD
             raise ValueError("machine_id is required")
 
     async def execute_command(self, command: UpdateMachineProviderDataCommand) -> None:
-        machine = self._machine_repository.find_by_id(command.machine_id)
-        if not machine:
-            raise MachineNotFoundError(command.machine_id)
-        merged = {**machine.provider_data, **command.updates}
-        updated = machine.set_provider_data(merged)
-        self._machine_repository.save(updated)
+
+        def write() -> None:
+            """Re-read the machine and merge the provider data."""
+            machine = self._machine_repository.find_by_id(command.machine_id)
+            if not machine:
+                raise MachineNotFoundError(command.machine_id)
+            merged = {**machine.provider_data, **command.updates}
+            self._machine_repository.save(machine.set_provider_data(merged))
+
+        retry_on_concurrency(write)

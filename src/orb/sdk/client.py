@@ -305,16 +305,16 @@ class ORBClient:
             if self._app and hasattr(self._app, "cleanup"):
                 await self._app.cleanup()  # type: ignore[attr-defined]
 
-        # Flush OTel providers.  This is idempotent and a no-op when telemetry
-        # was not configured or when Application.cleanup() already called it.
+        # Flush OTel providers; idempotent, and a no-op when telemetry is not configured.
         try:
             from orb.bootstrap.telemetry import shutdown_telemetry
 
             shutdown_telemetry()
-        except Exception:  # noqa: S110  # Never let telemetry flush abort SDK cleanup.
-            pass
+        except Exception:  # Never let telemetry flush abort SDK cleanup.
+            from orb.infrastructure.logging.logger import get_logger
 
-        # Always clean up state
+            get_logger(__name__).debug("Telemetry flush failed on SDK cleanup", exc_info=True)
+
         self._initialized = False
         self._methods.clear()
         self.clear_cache()

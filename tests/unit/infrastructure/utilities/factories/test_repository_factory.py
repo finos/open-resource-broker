@@ -92,7 +92,7 @@ class TestCreateMachineRepository:
                 return_value=mock_registry,
             ),
             patch(
-                "orb.infrastructure.storage.repositories.machine_repository.MachineRepositoryImpl",
+                "orb.infrastructure.storage.repositories.machine_repository.StorageMachineRepository",
                 return_value=mock_repo,
             ),
         ):
@@ -137,7 +137,7 @@ class TestCreateRequestRepository:
                 return_value=mock_registry,
             ),
             patch(
-                "orb.infrastructure.storage.repositories.request_repository.RequestRepositoryImpl",
+                "orb.infrastructure.storage.repositories.request_repository.StorageRequestRepository",
                 return_value=mock_repo,
             ),
         ):
@@ -181,7 +181,7 @@ class TestCreateTemplateRepository:
                 return_value=mock_registry,
             ),
             patch(
-                "orb.infrastructure.storage.repositories.template_repository.TemplateRepositoryImpl",
+                "orb.infrastructure.storage.repositories.template_repository.StorageTemplateRepository",
                 return_value=mock_repo,
             ),
         ):
@@ -200,7 +200,7 @@ class TestCreateTemplateRepository:
                 return_value=mock_registry,
             ),
             patch(
-                "orb.infrastructure.storage.repositories.template_repository.TemplateRepositoryImpl",
+                "orb.infrastructure.storage.repositories.template_repository.StorageTemplateRepository",
                 side_effect=RuntimeError("template storage error"),
             ),
             pytest.raises(RuntimeError),

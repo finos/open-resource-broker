@@ -1,9 +1,9 @@
 """AWS Health Check Service - Handles provider health monitoring and credentials."""
 
-import time
 from typing import TYPE_CHECKING, Optional
 
 from orb.domain.base.ports import LoggingPort
+from orb.providers.base.health import run_health_check
 from orb.providers.base.strategy import ProviderHealthStatus
 
 if TYPE_CHECKING:
@@ -21,56 +21,28 @@ class AWSHealthCheckService:
 
     def check_health(self) -> ProviderHealthStatus:
         """Check AWS provider health status."""
-        start_time = time.time()
-
-        try:
-            if not self._aws_client:
-                return ProviderHealthStatus.unhealthy(
-                    "AWS client initialization failed", {"error": "client_initialization_failed"}
-                )
-
-            # Check dry-run mode
-            from orb.infrastructure.mocking.dry_run_context import is_dry_run_active
-
-            if is_dry_run_active():
-                response_time_ms = (time.time() - start_time) * 1000
-                return ProviderHealthStatus.healthy(
-                    f"AWS provider healthy (DRY-RUN) - Region: {self._config.region}",
-                    response_time_ms,
-                )
-
-            # Perform AWS connectivity check
-            try:
-                from orb.providers.aws.infrastructure.dry_run_adapter import aws_dry_run_context
-
-                with aws_dry_run_context():
-                    response = self._aws_client.sts_client.get_caller_identity()
-                    account_id = response.get("Account", "unknown")
-
-                    response_time_ms = (time.time() - start_time) * 1000
-
-                    return ProviderHealthStatus.healthy(
-                        f"AWS provider healthy - Account: {account_id}, Region: {self._config.region}",
-                        response_time_ms,
-                    )
-
-            except Exception as e:
-                response_time_ms = (time.time() - start_time) * 1000
-                return ProviderHealthStatus.unhealthy(
-                    f"AWS connectivity check failed: {e}",
-                    {
-                        "error": str(e),
-                        "region": self._config.region,
-                        "response_time_ms": response_time_ms,
-                    },
-                )
-
-        except Exception as e:
-            response_time_ms = (time.time() - start_time) * 1000
+        if not self._aws_client:
             return ProviderHealthStatus.unhealthy(
-                f"Health check error: {e}",
-                {"error": str(e), "response_time_ms": response_time_ms},
+                "AWS client initialization failed", {"error": "client_initialization_failed"}
             )
+
+        def probe() -> str:
+            """Ask STS who the caller is."""
+            from orb.providers.aws.infrastructure.dry_run_adapter import aws_dry_run_context
+
+            with aws_dry_run_context():
+                response = self._aws_client.sts_client.get_caller_identity()
+                return response.get("Account", "unknown")
+
+        return run_health_check(
+            probe,
+            dry_run_message=f"AWS provider healthy (DRY-RUN) - Region: {self._config.region}",
+            healthy_message=lambda account_id, _elapsed: (
+                f"AWS provider healthy - Account: {account_id}, Region: {self._config.region}"
+            ),
+            failure_message="AWS connectivity check failed",
+            failure_details={"region": self._config.region},
+        )
 
     def get_available_credential_sources(self) -> list[dict]:
         """Get available AWS credential sources."""

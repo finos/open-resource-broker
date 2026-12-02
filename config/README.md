@@ -59,18 +59,7 @@ This section configures default values for VM templates:
   "subnet_ids": ["subnet-12345678"],
   "security_group_ids": ["sg-12345678"],
   "default_key_name": "",
-  "default_max_number": 10,
-  "default_attributes": {
-    "type": ["String", "X86_64"],
-    "ncpus": ["Numeric", "1"],
-    "nram": ["Numeric", "1024"],
-    "ncores": ["Numeric", "1"]
-  },
-  "default_instance_tags": {
-    "company": "abc",
-    "project": "awscloud",
-    "team": "xyz"
-  }
+  "default_max_number": 10
 }
 ```
 
@@ -80,8 +69,6 @@ This section configures default values for VM templates:
 - `security_group_ids`: Default security group IDs for templates
 - `default_key_name`: Default SSH key name
 - `default_max_number`: Default maximum number of instances per template
-- `default_attributes`: Default attributes for templates (used by Host Factory)
-- `default_instance_tags`: Default tags to apply to instances
 
 ### Templates File
 

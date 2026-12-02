@@ -1,4 +1,4 @@
-"""Unit tests for TemplateRepositoryImpl.
+"""Unit tests for ConfiguredTemplateRepository.
 
 Coverage targets: lines 18,27-29,31-35,43-44,49-51,55-57,61-62,66-68,73,
 77-79,85-87,91-99,104,108,112,116-119,126
@@ -12,13 +12,13 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from orb.domain.template.template_aggregate import Template
-from orb.infrastructure.template.dtos import TemplateDTO
-from orb.infrastructure.template.template_repository_impl import (
-    TemplateRepositoryImpl,
+from orb.infrastructure.template.configured_template_repository import (
+    ConfiguredTemplateRepository,
     _dto_to_template,
     _run_async,
-    create_template_repository_impl,
+    create_configured_template_repository,
 )
+from orb.infrastructure.template.dtos import TemplateDTO
 
 pytestmark = pytest.mark.unit
 
@@ -50,10 +50,10 @@ def _make_manager(**kwargs) -> MagicMock:
     return mgr
 
 
-def _make_repo(**mgr_kwargs) -> tuple[TemplateRepositoryImpl, MagicMock, MagicMock]:
+def _make_repo(**mgr_kwargs) -> tuple[ConfiguredTemplateRepository, MagicMock, MagicMock]:
     logger = _make_logger()
     mgr = _make_manager(**mgr_kwargs)
-    repo = TemplateRepositoryImpl(mgr, logger)
+    repo = ConfiguredTemplateRepository(mgr, logger)
     return repo, mgr, logger
 
 
@@ -293,13 +293,13 @@ class TestValidateTemplate:
 
 
 # ---------------------------------------------------------------------------
-# create_template_repository_impl
+# create_configured_template_repository
 # ---------------------------------------------------------------------------
 
 
-class TestCreateTemplateRepositoryImpl:
+class TestCreateConfiguredTemplateRepository:
     def test_factory_function_returns_impl(self):
         mgr = _make_manager()
         logger = _make_logger()
-        repo = create_template_repository_impl(mgr, logger)
-        assert isinstance(repo, TemplateRepositoryImpl)
+        repo = create_configured_template_repository(mgr, logger)
+        assert isinstance(repo, ConfiguredTemplateRepository)

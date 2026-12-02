@@ -9,9 +9,10 @@ metadata:
 spec:
   replicas: {{ .Values.replicaCount }}
   # json and sqlite storage are single-writer on a ReadWriteOnce volume, so the old
-  # pod must stop before the new one starts.
+  # pod must stop before the new one starts. DynamoDB storage is shared and rejects
+  # conflicting writes, so an upgrade can roll pod by pod without downtime.
   strategy:
-    type: Recreate
+    type: {{ ternary "RollingUpdate" "Recreate" (eq .Values.storage.type "dynamodb") }}
   selector:
     matchLabels:
       {{- include "orb.selectorLabels" . | nindent 6 }}
@@ -34,9 +35,10 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "orb.serviceAccountName" . }}
-      # Mount the SA token only when the k8s provider needs it to call the API server.
-      # AWS mode gets no token, reducing the blast radius of a container escape.
-      automountServiceAccountToken: {{ eq .Values.provider.type "k8s" }}
+      # Mount the SA token only when it is needed to call the API server: the k8s
+      # provider, or leader election (Lease). Otherwise the pod gets no token,
+      # reducing the blast radius of a container escape.
+      automountServiceAccountToken: {{ or (eq .Values.provider.type "k8s") .Values.leaderElection.enabled }}
       terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}

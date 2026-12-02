@@ -4,6 +4,8 @@
 # -- Number of REST server replicas. Must stay 1: the chart refuses to render
 # more until the shared storage supports concurrent writers; see the README
 # storage section.
+# -- Pod replicas. More than one is accepted only with storage.type=dynamodb (shared
+# storage rejects conflicting writes), leaderElection.enabled and rbac.create.
 replicaCount: 1
 
 image:
@@ -31,16 +33,33 @@ serviceAccount:
   # -- Override the generated SA name.
   name: ""
   # automountServiceAccountToken is intentionally absent from the ServiceAccount so that
-  # the pod-level setting (controlled by provider.type) takes effect. The SA token is
-  # mounted only when provider.type=k8s.
+  # the pod-level setting takes effect. The SA token is mounted when provider.type=k8s
+  # or leaderElection.enabled is true, and not otherwise. With create=false and an
+  # existing name, enabling leader election mounts THAT ServiceAccount's token with all
+  # the permissions it already has, not only the Lease rule.
 
 rbac:
-  # -- Create a Role/RoleBinding for the k8s provider in each namespace it
-  # manages. Nothing is created when provider.type is aws.
+  # -- Create the Roles/RoleBindings the chart needs: the k8s provider's rules in each
+  # namespace it manages, and the Lease rule when leaderElection.enabled is true.
+  # Nothing is created for provider.type aws with leader election off. When false,
+  # the operator grants the rules (see NOTES after install).
   create: true
   # -- Also create a ClusterRole/ClusterRoleBinding for cluster-scoped watch
   # (required when provider.k8s.namespaces is ["*"] or nodeWatchEnabled is true).
   clusterScoped: false
+
+leaderElection:
+  # -- Run the request reconciler (background sync of in-flight requests with the
+  # provider) only on the replica that holds a Kubernetes Lease. Off by default.
+  # This gates the request reconciler, and the Kubernetes provider's startup reconciler and
+  # orphan collector. With storage.type=dynamodb, rbac.create and a ServiceAccount it also
+  # permits replicaCount above 1: DynamoDB rejects a write made from a stale read, so a
+  # paused former leader cannot overwrite the new leader's changes. It mounts the
+  # ServiceAccount token into the pod for every provider and adds a namespaced Role
+  # limited to the Lease named below.
+  enabled: false
+  # -- Lease name. Empty uses "<fullname>-reconciler", shortened to stay within 63 characters.
+  leaseName: ""
 
 service:
   # -- Kubernetes Service type.

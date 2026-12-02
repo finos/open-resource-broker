@@ -2,11 +2,11 @@
 
 from typing import Any, Optional
 
+from orb.config.schemas.provider_base import BaseProviderConfig
 from orb.domain.machine.machine_identifiers import MachineId
-from orb.infrastructure.interfaces.provider import ProviderConfig
 
 
-class FakeProviderConfig(ProviderConfig):
+class FakeProviderConfig(BaseProviderConfig):
     """Mock provider configuration."""
 
     provider_type: str = "mock"
@@ -29,9 +29,9 @@ class FakeProvider:
         """Get the provider type."""
         return self._provider_type
 
-    def initialize(self, config: ProviderConfig) -> bool:
+    def initialize(self, config: BaseProviderConfig) -> bool:
         """Initialize the mock provider."""
-        self._config = config if config is not None else ProviderConfig(provider_type="mock")
+        self._config = config if config is not None else BaseProviderConfig(provider_type="mock")
         self._initialized = True
         return True
 

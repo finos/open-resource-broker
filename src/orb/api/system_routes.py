@@ -8,6 +8,7 @@ import asyncio
 from typing import Any
 
 from orb._package import __version__
+from orb.infrastructure.logging.logger import get_logger
 
 
 def register_system_routes(app: Any, server_config: Any, auth_port: Any) -> None:
@@ -63,7 +64,8 @@ def register_system_routes(app: Any, server_config: Any, auth_port: Any) -> None
             )
             result = await auth_port.authenticate(context)
             return bool(result.is_authenticated)
-        except Exception:
+        except Exception as exc:
+            get_logger(__name__).debug("Authentication check failed: %s", exc)
             return False
 
     @app.get("/health", tags=["System"], operation_id="healthCheck")

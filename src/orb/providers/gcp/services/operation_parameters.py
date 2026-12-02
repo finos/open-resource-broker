@@ -70,7 +70,7 @@ class GCPMutationParameters(BaseModel):
     def from_operation(cls, operation: ProviderOperation) -> Self:
         """Validate raw provider operation parameters at the GCP boundary."""
         data = dict(operation.parameters)
-        request = data.pop("request", None)
+        request = operation.request
         if isinstance(request, Request):
             if request.provider_api:
                 data.setdefault("provider_api", request.provider_api)

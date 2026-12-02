@@ -41,9 +41,17 @@ class BaseSchedulerStrategy(SchedulerPort, ABC):
         provider_registry_service: "ProviderRegistryService | None" = None,
         path_resolver: "PathResolutionPort | None" = None,
     ) -> None:
-        """Initialise base dependencies. Call from subclass __init__."""
+        """Initialise base dependencies. Call from subclass __init__.
+
+        The logger is resolved once here, so a strategy built without one still logs.
+        """
+        resolved: Any = logger
+        if resolved is None:
+            from orb.infrastructure.logging.logger import get_logger
+
+            resolved = get_logger(type(self).__module__)
         self._config_manager = config_port
-        self._logger = logger
+        self._logger = resolved
         self._provider_registry_service = provider_registry_service
         self._path_resolver = path_resolver
 
@@ -54,11 +62,7 @@ class BaseSchedulerStrategy(SchedulerPort, ABC):
 
     @property
     def logger(self) -> Any:
-        """Logger instance, with fallback to module logger when not injected."""
-        if self._logger is None:
-            from orb.infrastructure.logging.logger import get_logger
-
-            return get_logger(__name__)
+        """Logger instance resolved at construction."""
         return self._logger
 
     def _get_provider_name(self) -> str:
@@ -323,15 +327,15 @@ class BaseSchedulerStrategy(SchedulerPort, ABC):
 
     def _get_platform_config_dir(self) -> str:
         """Get platform default config directory."""
-        return self._get_path_resolver().get_config_dir()
+        return str(self._get_path_resolver().get_config_dir())
 
     def _get_platform_work_dir(self) -> str:
         """Get platform default work directory."""
-        return self._get_path_resolver().get_work_dir()
+        return str(self._get_path_resolver().get_work_dir())
 
     def _get_platform_logs_dir(self) -> str:
         """Get platform default logs directory."""
-        return self._get_path_resolver().get_logs_dir()
+        return str(self._get_path_resolver().get_logs_dir())
 
     @abstractmethod
     def get_scripts_directory(self) -> Path | None:

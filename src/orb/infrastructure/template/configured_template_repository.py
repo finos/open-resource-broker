@@ -35,7 +35,7 @@ def _run_async(coro):
         return asyncio.run(coro)
 
 
-class TemplateRepositoryImpl(TemplateRepository):
+class ConfiguredTemplateRepository(TemplateRepository):
     """Template repository implementation for configuration-based template management."""
 
     def __init__(self, template_manager: TemplateConfigurationManager, logger: LoggingPort) -> None:
@@ -119,8 +119,8 @@ class TemplateRepositoryImpl(TemplateRepository):
         return errors if not validation_result.get("is_valid", True) else []
 
 
-def create_template_repository_impl(
+def create_configured_template_repository(
     template_manager: TemplateConfigurationManager, logger: LoggingPort
-) -> TemplateRepositoryImpl:
+) -> ConfiguredTemplateRepository:
     """Create template repository implementation."""
-    return TemplateRepositoryImpl(template_manager, logger)
+    return ConfiguredTemplateRepository(template_manager, logger)

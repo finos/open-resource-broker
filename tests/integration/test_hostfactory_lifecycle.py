@@ -210,19 +210,15 @@ class TestHostFactoryLifecycle:
             template_id = templates["templates"][0]["templateId"]
 
             if "create_error" in scenario:
-                # Expect request to fail or return error status
-                try:
-                    request_response = app_service.request_machines(template_id, 2)
-                    req_id = request_response["requestId"]
+                # The provider failure is reported through the request status.
+                request_response = app_service.request_machines(template_id, 2)
+                req_id = request_response["requestId"]
 
-                    status_response = app_service.get_request_status(req_id)
-                    request_info = status_response["requests"][0]
+                status_response = app_service.get_request_status(req_id)
+                request_info = status_response["requests"][0]
 
-                    # Should indicate failure
-                    assert request_info["status"] == scenario["expected_request_status"]
-                except Exception:
-                    # Exception is also acceptable for failure scenarios
-                    pass
+                assert request_info["status"] == scenario["expected_request_status"]
+                assert request_info["message"] == scenario["create_error"]
 
     def test_repository_persistence_across_operations(self, provider_type: str):
         """Test that state persists correctly across operations."""
@@ -285,18 +281,12 @@ class TestHostFactoryLifecycle:
         app_service = self._create_app_service_with_provider(provider_type, provider)
 
         # Test invalid template ID
-        try:
+        with pytest.raises(ValueError, match="Template not found"):
             app_service.request_machines("non-existent-template", 1)
-            raise AssertionError("Should have raised an exception")
-        except Exception as e:
-            assert "template" in str(e).lower() or "not found" in str(e).lower()
 
         # Test invalid request ID
-        try:
+        with pytest.raises(ValueError, match="Request not found"):
             app_service.get_request_status("non-existent-request")
-            raise AssertionError("Should have raised an exception")
-        except Exception as e:
-            assert "request" in str(e).lower() or "not found" in str(e).lower()
 
     def _create_app_service_with_provider(self, provider_type: str, provider):
         """Create application service with mock provider."""

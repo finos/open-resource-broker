@@ -362,8 +362,7 @@ class DashboardState(rx.State):
 
     @rx.var
     def fulfillment_trend_data(self) -> list[dict[str, Any]]:
-        """Group requests by hour (or day when range > 48 h) and count
-        successful vs failed.
+        """Group requests by hour (or day when range > 48 h), counting successes and failures.
 
         Shape: [{"hour": "2026-06-24 14:00", "success": 5, "failed": 1}, ...]
         """
@@ -380,9 +379,10 @@ class DashboardState(rx.State):
                 t_new = datetime.datetime.fromisoformat(newest)
                 diff_hours = (t_new - t_old).total_seconds() / 3600
                 use_day = diff_hours > 48
-            except Exception:  # noqa: S110 - malformed timestamps fall back to hourly bucketing
-                # Malformed or non-ISO timestamps — fall back to hourly bucketing
-                pass
+            except Exception:  # malformed timestamps fall back to hourly bucketing
+                from orb.infrastructure.logging.logger import get_logger
+
+                get_logger(__name__).debug("Timestamp parse failed", exc_info=True)
 
         bucket_map: dict[str, dict[str, int]] = {}
         for r in self.recent_requests:

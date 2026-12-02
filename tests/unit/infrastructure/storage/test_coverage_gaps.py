@@ -525,7 +525,7 @@ class TestFileManagerVerifyFileIntegrityException:
 
 
 # ---------------------------------------------------------------------------
-# TemplateRepositoryImpl — error branches
+# StorageTemplateRepository — error branches
 # ---------------------------------------------------------------------------
 
 
@@ -561,11 +561,13 @@ def _make_template() -> Any:
 
 
 def _make_repo(storage=None):
-    from orb.infrastructure.storage.repositories.template_repository import TemplateRepositoryImpl
+    from orb.infrastructure.storage.repositories.template_repository import (
+        StorageTemplateRepository,
+    )
 
     if storage is None:
         storage = MagicMock()
-    return TemplateRepositoryImpl(storage), storage
+    return StorageTemplateRepository(storage), storage
 
 
 @pytest.mark.unit
@@ -601,17 +603,6 @@ class TestTemplateRepositoryImplFindByTemplateIdException:
         storage.find_by_id.side_effect = RuntimeError("error")
         with pytest.raises(Exception):
             repo.find_by_template_id("tpl-gap-001")
-
-
-@pytest.mark.unit
-class TestTemplateRepositoryImplFindByNameException:
-    """find_by_name() re-raises when storage raises (lines 293-295)."""
-
-    def test_find_by_name_reraises_on_storage_failure(self) -> None:
-        repo, storage = _make_repo()
-        storage.find_by_criteria.side_effect = RuntimeError("boom")
-        with pytest.raises(Exception):
-            repo.find_by_name("Ghost")
 
 
 @pytest.mark.unit
@@ -690,14 +681,14 @@ class TestTemplateRepositoryImplSaveWithDomainEvents:
 
     def test_save_publishes_domain_events(self) -> None:
         from orb.infrastructure.storage.repositories.template_repository import (
-            TemplateRepositoryImpl,
+            StorageTemplateRepository,
         )
 
         storage = MagicMock()
         mock_event_publisher = MagicMock()
         mock_event = MagicMock()
 
-        repo = TemplateRepositoryImpl(storage, event_publisher=mock_event_publisher)
+        repo = StorageTemplateRepository(storage, event_publisher=mock_event_publisher)
         template = _make_template()
 
         # Use patch to override the methods on the template's class temporarily.

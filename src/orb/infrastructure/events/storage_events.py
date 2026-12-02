@@ -13,9 +13,7 @@ from orb.domain.base.events.base_events import (
     TimedEvent,
 )
 
-# =============================================================================
 # REPOSITORY OPERATION EVENTS
-# =============================================================================
 
 
 class StorageEvent(InfrastructureEvent):
@@ -70,9 +68,7 @@ class TransactionCommittedEvent(InfrastructureEvent, TimedEvent):
     operations_count: int
 
 
-# =============================================================================
 # STORAGE STRATEGY EVENTS
-# =============================================================================
 
 
 class StorageStrategyEvent(InfrastructureEvent):

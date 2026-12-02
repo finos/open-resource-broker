@@ -86,9 +86,7 @@ def _seed_pod(
     )
 
 
-# ===========================================================================
 # 1. SSTI block — SandboxedEnvironment raises SecurityError
-# ===========================================================================
 
 
 def test_ssti_jinja_chain_is_blocked() -> None:
@@ -108,9 +106,7 @@ def test_ssti_jinja_chain_is_blocked() -> None:
         renderer.render_spec({"metadata": {"name": malicious}}, {})
 
 
-# ===========================================================================
 # 2. Partial cache hit — some pods missing from cache
-# ===========================================================================
 
 
 def test_partial_cache_hit_serves_partial_data_and_skips_list() -> None:
@@ -160,9 +156,7 @@ def test_partial_cache_hit_serves_partial_data_and_skips_list() -> None:
     assert result.fulfilment.state == "partial"
 
 
-# ===========================================================================
 # 3. Watcher graceful shutdown mid-stream
-# ===========================================================================
 
 
 class _InfiniteStubWatch:
@@ -262,9 +256,7 @@ async def test_watcher_graceful_shutdown_mid_stream() -> None:
     assert not watcher.is_running()
 
 
-# ===========================================================================
 # 4. 409 Conflict on duplicate request-id — verify test exists
-# ===========================================================================
 
 
 def test_409_conflict_retry_test_exists() -> None:
@@ -282,9 +274,7 @@ def test_409_conflict_retry_test_exists() -> None:
     assert mod is not None
 
 
-# ===========================================================================
 # 5. native_spec list-replacement semantics
-# ===========================================================================
 
 
 def test_native_spec_containers_list_replaces_default() -> None:
@@ -358,9 +348,7 @@ def test_native_spec_containers_list_replaces_default() -> None:
     assert containers[0]["image"] == "my-custom:latest"
 
 
-# ===========================================================================
 # 6. service_account fallback to machine_role
-# ===========================================================================
 
 
 def test_build_pod_spec_uses_service_account_when_set() -> None:
@@ -438,9 +426,7 @@ def test_build_pod_spec_no_service_account_when_both_absent() -> None:
     assert pod.spec.service_account_name is None
 
 
-# ===========================================================================
 # 7. check_health with kubernetes extra absent
-# ===========================================================================
 
 
 def test_check_health_returns_unhealthy_when_kubernetes_package_absent(
@@ -481,9 +467,7 @@ def test_check_health_returns_unhealthy_when_kubernetes_package_absent(
     )
 
 
-# ===========================================================================
 # 8. Job selective-release info log
-# ===========================================================================
 
 
 @pytest.mark.asyncio
@@ -535,9 +519,7 @@ async def test_job_release_refuses_selective_release() -> None:
     batch_v1.delete_namespaced_job.assert_not_called()
 
 
-# ===========================================================================
 # 9. Orphan GC 404-on-delete counts as success, not failure
-# ===========================================================================
 
 
 @pytest.mark.asyncio
@@ -594,9 +576,7 @@ async def test_orphan_gc_404_on_delete_counts_as_deleted_not_failure() -> None:
     assert gc.stats.last_error is None
 
 
-# ===========================================================================
 # 10. HF mapper namespace precedence end-to-end
-# ===========================================================================
 
 
 def test_hf_namespace_precedence_end_to_end() -> None:

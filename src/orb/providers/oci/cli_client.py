@@ -26,11 +26,15 @@ class OCICommandError(RuntimeError):
         code: str | None = None,
         status: int | None = None,
         reason: str = "service",
+        message_capacity: bool = False,
     ) -> None:
         super().__init__(message)
         self.code = code
         self.status = status
         self.reason = reason
+        # True when a status 500 response said "Out of host capacity". The
+        # message text itself is never stored.
+        self.message_capacity = message_capacity
 
     @property
     def ambiguous(self) -> bool:
@@ -39,24 +43,41 @@ class OCICommandError(RuntimeError):
         )
 
 
-def service_error_details(stderr: str) -> tuple[str | None, int | None]:
+def _is_host_capacity_message(value: object) -> bool:
+    return (
+        type(value) is str
+        and len(value) <= 200
+        and value.strip().rstrip(".").casefold() == "out of host capacity"
+    )
+
+
+def service_error_details(
+    stderr: str, status: int | None = None
+) -> tuple[str | None, int | None, bool]:
+    """Return (code, status, message_capacity); the message text is never returned.
+
+    ``status`` overrides the status in the body (raw-request responses carry it
+    in the outer HTTP envelope instead).
+    """
     raw = stderr.strip().removeprefix("ServiceError:").strip()
     try:
         error = json.loads(raw)
     except (ValueError, TypeError):
-        return None, None
+        return None, None, False
     if not isinstance(error, dict):
-        return None, None
-    code, status = error.get("code"), error.get("status")
+        return None, None, False
+    code = error.get("code")
+    if status is None:
+        status = error.get("status")
     if not isinstance(code, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_.-]{0,79}", code):
         code = None
     if type(status) is not int or not 100 <= status <= 599:
         status = None
-    return code, status
+    return code, status, status == 500 and _is_host_capacity_message(error.get("message"))
 
 
 def service_error_summary(stderr: str) -> str:
-    code, status = service_error_details(stderr)
+    code, status, _ = service_error_details(stderr)
     parts = ([f"code={code}"] if code else []) + ([f"status={status}"] if status else [])
     return ": " + ", ".join(parts) if parts else ""
 
@@ -148,12 +169,13 @@ def run_oci(
                 f"OCI CLI could not execute {operation}", reason="transport"
             ) from None
         if completed.returncode != 0:
-            code, status = service_error_details(completed.stderr)
+            code, status, message_capacity = service_error_details(completed.stderr)
             raise OCICommandError(
                 f"OCI CLI command failed ({completed.returncode}) during {operation}{service_error_summary(completed.stderr)}",
                 code=code,
                 status=status,
                 reason="service" if code or status else "transport",
+                message_capacity=message_capacity,
             )
         try:
             parsed = json.loads(completed.stdout) if completed.stdout.strip() else {}
@@ -166,11 +188,14 @@ def run_oci(
                 status = int(status_match[1])
                 if not 200 <= status < 300:
                     data = parsed.get("data")
-                    code, _ = service_error_details(json.dumps(data))
+                    code, _, message_capacity = service_error_details(
+                        json.dumps(data), status=status
+                    )
                     raise OCICommandError(
                         f"OCI launch failed: status={status}" + (f", code={code}" if code else ""),
                         code=code,
                         status=status,
+                        message_capacity=message_capacity,
                     )
             return parsed
         except (ValueError, TypeError):

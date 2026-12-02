@@ -1,4 +1,4 @@
-"""Unit tests for request_repository: RequestSerializer and RequestRepositoryImpl."""
+"""Unit tests for request_repository: RequestSerializer and StorageRequestRepository."""
 
 import asyncio
 import gc
@@ -11,8 +11,8 @@ from orb.domain.base.exceptions import InfrastructureError
 from orb.domain.request.aggregate import Request
 from orb.domain.request.value_objects import RequestId, RequestStatus, RequestType
 from orb.infrastructure.storage.repositories.request_repository import (
-    RequestRepositoryImpl,
     RequestSerializer,
+    StorageRequestRepository,
     _id_str,
     _unwrap_provider_data,
 )
@@ -62,7 +62,7 @@ def _minimal_row(
 def _make_repo(storage: MagicMock | None = None, publisher: MagicMock | None = None):
     if storage is None:
         storage = MagicMock()
-    return RequestRepositoryImpl(storage, event_publisher=publisher), storage
+    return StorageRequestRepository(storage, event_publisher=publisher), storage
 
 
 # ---------------------------------------------------------------------------
@@ -456,13 +456,13 @@ class TestApplyNullableDefaultsAdditional:
 
 
 # ---------------------------------------------------------------------------
-# RequestRepositoryImpl — save
+# StorageRequestRepository — save
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.unit
 class TestRequestRepositoryImplSave:
-    """RequestRepositoryImpl.save delegates to storage and extracts domain events."""
+    """StorageRequestRepository.save delegates to storage and extracts domain events."""
 
     def test_save_calls_storage_save(self):
         repo, storage = _make_repo()
@@ -601,13 +601,13 @@ class TestRequestRepositoryImplAsyncPublish:
 
 
 # ---------------------------------------------------------------------------
-# RequestRepositoryImpl — get_by_id / find_by_id / find_by_request_id
+# StorageRequestRepository — get_by_id / find_by_id / find_by_request_id
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.unit
 class TestRequestRepositoryImplGetById:
-    """RequestRepositoryImpl retrieval methods delegate to storage and deserialize."""
+    """StorageRequestRepository retrieval methods delegate to storage and deserialize."""
 
     def test_get_by_id_returns_request_when_found(self):
         repo, storage = _make_repo()
@@ -644,7 +644,7 @@ class TestRequestRepositoryImplGetById:
 
 
 # ---------------------------------------------------------------------------
-# RequestRepositoryImpl — find_by_status / type / template
+# StorageRequestRepository — find_by_status / type / template
 # ---------------------------------------------------------------------------
 
 
@@ -686,7 +686,7 @@ class TestRequestRepositoryImplFindByCriteria:
 
 
 # ---------------------------------------------------------------------------
-# RequestRepositoryImpl — find_active_requests
+# StorageRequestRepository — find_active_requests
 # ---------------------------------------------------------------------------
 
 
@@ -720,7 +720,7 @@ class TestRequestRepositoryImplFindActiveRequests:
 
 
 # ---------------------------------------------------------------------------
-# RequestRepositoryImpl — find_by_date_range
+# StorageRequestRepository — find_by_date_range
 # ---------------------------------------------------------------------------
 
 
@@ -767,7 +767,7 @@ class TestRequestRepositoryImplFindByDateRange:
 
 
 # ---------------------------------------------------------------------------
-# RequestRepositoryImpl — count_by_status
+# StorageRequestRepository — count_by_status
 # ---------------------------------------------------------------------------
 
 
@@ -787,7 +787,7 @@ class TestRequestRepositoryImplCountByStatus:
             spec=["find_by_id", "find_by_criteria", "find_all", "delete", "exists", "save"]
         )
         storage.find_all.return_value = [_minimal_row(), _minimal_row()]
-        repo = RequestRepositoryImpl(storage)
+        repo = StorageRequestRepository(storage)
         counts = repo.count_by_status()
         assert isinstance(counts, dict)
 
@@ -800,7 +800,7 @@ class TestRequestRepositoryImplCountByStatus:
 
 
 # ---------------------------------------------------------------------------
-# RequestRepositoryImpl — delete / exists / find_by_ids
+# StorageRequestRepository — delete / exists / find_by_ids
 # ---------------------------------------------------------------------------
 
 
@@ -839,7 +839,7 @@ class TestRequestRepositoryImplDeleteAndExists:
 
 
 # ---------------------------------------------------------------------------
-# RequestRepositoryImpl — count_by_date_range / get_metrics_by_date_range
+# StorageRequestRepository — count_by_date_range / get_metrics_by_date_range
 # ---------------------------------------------------------------------------
 
 

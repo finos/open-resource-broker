@@ -105,8 +105,10 @@ class K8sCircuitBreaker(CircuitBreakerStrategy):
                 name=self.service_name,
                 state=_STATE_TO_GAUGE.get(state, 0),
             )
-        except Exception:  # noqa: S110  # pragma: no cover — defensive against misconfigured metrics
-            pass
+        except Exception:  # pragma: no cover — defensive against misconfigured metrics
+            from orb.infrastructure.logging.logger import get_logger
+
+            get_logger(__name__).debug("Circuit breaker metric update failed", exc_info=True)
 
     # ------------------------------------------------------------------
     # State transition overrides — emit gauge on every state change

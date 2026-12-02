@@ -232,7 +232,7 @@ class TemplateGenerationService:
     def _get_templates_file_path(self, filename: str) -> Path:
         """Get the full path for templates file."""
         if self._path_resolver is not None:
-            return Path(self._path_resolver.get_config_dir()) / filename
+            return self._path_resolver.get_config_dir() / filename
         raise RuntimeError("PathResolutionPort not injected; cannot resolve templates file path")
 
     def _write_templates_file(

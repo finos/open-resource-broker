@@ -50,6 +50,18 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
 {{/*
+Lease name for leader election: "<fullname>-reconciler" kept within the 63-character
+DNS label limit (the fullname is cut to 51), or leaderElection.leaseName.
+*/}}
+{{- define "orb.leaseName" -}}
+{{- if .Values.leaderElection.leaseName }}
+{{- .Values.leaderElection.leaseName }}
+{{- else }}
+{{- printf "%s-reconciler" (include "orb.fullname" . | trunc 51 | trimSuffix "-") }}
+{{- end }}
+{{- end }}
+
+{{/*
 Resolve the ServiceAccount name.
 */}}
 {{- define "orb.serviceAccountName" -}}
@@ -106,10 +118,15 @@ Fail the render for unsupported combinations.
 {{- if include "orb.localStorage" . }}
 {{- fail (printf "replicaCount=%d is not supported with storage.type=%s: json and sqlite storage allow a single writer. Use replicaCount: 1." (int .Values.replicaCount) .Values.storage.type) }}
 {{- end }}
-{{- fail (printf "replicaCount=%d is not supported yet with storage.type=%s: concurrent writers are not safe until the shared storage detects conflicting writes. Use replicaCount: 1." (int .Values.replicaCount) .Values.storage.type) }}
+{{- if not (and .Values.leaderElection.enabled .Values.rbac.create) }}
+{{- fail (printf "replicaCount=%d with storage.type=%s needs leaderElection.enabled=true and rbac.create=true: only the Lease holder may run the request reconciler, and the Lease Role comes from rbac.create. Use replicaCount: 1 otherwise." (int .Values.replicaCount) .Values.storage.type) }}
+{{- end }}
 {{- end }}
 {{- if and (include "orb.localStorage" .) .Values.storage.persistence.enabled (has (toString .Values.storage.persistence.accessMode) (list "ReadWriteMany" "ReadOnlyMany")) }}
 {{- fail (printf "storage.persistence.accessMode=%s is not supported with %s storage: a single writer needs a ReadWriteOnce block volume, not a network filesystem" .Values.storage.persistence.accessMode .Values.storage.type) }}
+{{- end }}
+{{- if and .Values.leaderElection.enabled (not .Values.serviceAccount.create) (not .Values.serviceAccount.name) }}
+{{- fail "leaderElection.enabled with serviceAccount.create=false needs serviceAccount.name: the Lease role would otherwise be bound to the namespace default ServiceAccount" }}
 {{- end }}
 {{- range (default (list) .Values.extraEnv) }}
 {{- if regexMatch "(?i)trusted_?hosts" (toString (default "" .name)) }}

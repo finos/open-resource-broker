@@ -270,12 +270,12 @@ class DeprovisioningOrchestrator:
                     "resource_mapping": {iid: (resource_id, 1) for iid in instance_ids},
                     "machine_coordinates": load_machine_coordinates(self.uow_factory, instance_ids),
                     "request_id": origin_request_id,
-                    "request": request,
                 },
                 context={
                     "correlation_id": str(request.request_id),
                     "request_id": str(request.request_id),
                 },
+                request=request,
             )
 
             # Get provider configuration

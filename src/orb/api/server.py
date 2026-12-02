@@ -1,8 +1,11 @@
 """FastAPI server factory and application setup."""
 
+import asyncio
+import os
+import socket
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Optional
 
 try:
     from fastapi import FastAPI
@@ -73,6 +76,81 @@ def _resolve_request_reconciler() -> Any:
         return None
 
 
+def _resolve_leader_strategies() -> list[Any]:
+    """Return the active provider strategies, which start their own leader-only services."""
+    try:
+        from orb.domain.base.ports.configuration_port import ConfigurationPort
+        from orb.domain.base.ports.provider_registry_port import ProviderRegistryPort
+        from orb.infrastructure.di.container import get_container
+
+        container = get_container()
+        provider_config = container.get(ConfigurationPort).get_provider_config()
+        if not provider_config:
+            return []
+        registry = container.get(ProviderRegistryPort)
+        strategies = (
+            registry.get_or_create_strategy(instance.name)
+            for instance in provider_config.get_active_providers()
+        )
+        return [strategy for strategy in strategies if strategy is not None]
+    except Exception as exc:
+        get_logger(__name__).debug("Provider strategies unavailable for leader election: %s", exc)
+        return []
+
+
+def _start_leader_election(
+    config: Any, reconciler: Any, strategies: Optional[list[Any]] = None
+) -> Optional["asyncio.Task[None]"]:
+    """Run the reconciler and the provider's leader-only services while this replica holds the Lease.
+
+    Returns None, leaving them stopped, when the pod cannot reach the
+    Kubernetes API: zero leaders is safe, two are not.
+    """
+    log = get_logger(__name__)
+    strategies = strategies or []
+
+    def on_started() -> None:
+        """Start the reconciler and the provider leader-only services."""
+        if reconciler is not None:
+            reconciler.start()
+        for strategy in strategies:
+            try:
+                strategy.start_leader_services()
+            except Exception as exc:
+                log.error("Starting leader-only provider services failed: %s", exc)
+
+    async def on_stopped(graceful: bool) -> None:
+        if reconciler is not None:
+            await (reconciler.stop() if graceful else reconciler.stop(grace_seconds=0))
+        for strategy in strategies:
+            try:
+                await strategy.stop_leader_services()
+            except Exception as exc:
+                log.error("Stopping leader-only provider services failed: %s", exc)
+
+    try:
+        from orb.infrastructure.coordination import lease_election as le
+
+        if not le.in_cluster():
+            raise RuntimeError("no in-cluster service account found")
+        namespace = config.namespace or le.service_account_namespace()
+        elector = le.LeaseElector(
+            le.LeaseApi(namespace, config.lease_name, config.retry_period),
+            identity=config.identity or os.environ.get("HOSTNAME") or socket.gethostname(),
+            namespace=namespace,
+            lease_name=config.lease_name,
+            lease_duration=config.lease_duration,
+            renew_deadline=config.renew_deadline,
+            retry_period=config.retry_period,
+            on_started=on_started,
+            on_stopped=on_stopped,
+        )
+        return asyncio.create_task(elector.run())
+    except Exception as exc:
+        log.error("Leader election could not start; the request reconciler will not run: %s", exc)
+        return None
+
+
 def create_fastapi_app(server_config: Any) -> Any:
     """
     Create and configure FastAPI application.
@@ -130,24 +208,42 @@ def create_fastapi_app(server_config: Any) -> Any:
             # owns the SSE subscriber queues.
             publisher.bind_loop()
         reconciler = _resolve_request_reconciler()
-        if reconciler is not None:
+        election: Optional[asyncio.Task[None]] = None
+        leader_election = getattr(server_config, "leader_election", None)
+        leader_enabled = bool(leader_election and leader_election.enabled)
+        if reconciler is not None or leader_enabled:
             workers = getattr(server_config, "workers", 1) or 1
             if workers > 1:
                 # Every worker would run its own loop against the same provider
                 # and storage, racing writes with each other.
                 get_logger(__name__).warning(
                     "Background request reconciliation is not started: server.workers=%d "
-                    "(it runs only with a single worker)",
+                    "(it runs only with a single worker; leader election is ignored)",
                     workers,
                 )
                 reconciler = None
-            else:
+            elif leader_enabled:
+                election = _start_leader_election(
+                    leader_election, reconciler, _resolve_leader_strategies()
+                )
+            elif reconciler is not None:
                 reconciler.start()
         try:
             yield
         finally:
+            # Each step is isolated so a failure cannot skip the ones after it.
+            if election is not None:
+                election.cancel()
+                for result in await asyncio.gather(election, return_exceptions=True):
+                    if isinstance(result, Exception):
+                        get_logger(__name__).error(
+                            "Leader election ended with an error: %s", result
+                        )
             if reconciler is not None:
-                await reconciler.stop()
+                try:
+                    await reconciler.stop()
+                except Exception as exc:
+                    get_logger(__name__).error("Stopping the request reconciler failed: %s", exc)
             if publisher is not None:
                 await publisher.drain()
 

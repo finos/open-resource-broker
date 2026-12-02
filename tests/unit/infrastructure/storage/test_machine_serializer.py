@@ -239,16 +239,16 @@ class TestFindByReturnRequestIdStrictDeserialization:
     """
 
     def _make_repo(self, rows):
-        """Build a MachineRepositoryImpl backed by an in-memory mock."""
+        """Build a StorageMachineRepository backed by an in-memory mock."""
         from unittest.mock import MagicMock
 
         from orb.infrastructure.storage.repositories.machine_repository import (
-            MachineRepositoryImpl,
+            StorageMachineRepository,
         )
 
         storage = MagicMock()
         storage.find_by_criteria.return_value = rows
-        repo = MachineRepositoryImpl(storage)
+        repo = StorageMachineRepository(storage)
         # Disable the entity_type write that requires a real attribute
         return repo
 

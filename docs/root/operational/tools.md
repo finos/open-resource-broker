@@ -179,7 +179,7 @@ def batch_update_requests():
     from src.infrastructure.di.container import get_container
 
     container = get_container()
-    request_repo = container.get(RequestRepositoryInterface)
+    request_repo = container.get(RequestRepository)
 
     # Get all pending requests
     pending_requests = request_repo.query_entities("requests", filters={"status": "PENDING"})

@@ -7,6 +7,7 @@ on:
       - 'deploy/helm/**'
       - 'Dockerfile'
       - 'deployment/docker/**'
+      - 'tests/unit/deploy/**'
       - '.github/workflows/helm-chart.yml'
   push:
     branches: [ main, develop ]
@@ -14,6 +15,7 @@ on:
       - 'deploy/helm/**'
       - 'Dockerfile'
       - 'deployment/docker/**'
+      - 'tests/unit/deploy/**'
       - '.github/workflows/helm-chart.yml'
   workflow_dispatch:
 
@@ -64,6 +66,24 @@ jobs:
         done
     - name: Render checks
       run: deploy/helm/orb/ci/render-checks.sh
+
+    - name: Setup Python and UV
+      uses: ./.github/actions/setup-uv-cached
+      with:
+        cache-key: deps-py3.12-test-${{ hashFiles('.project.yml', 'pyproject.toml', 'uv.lock') }}
+        group: test
+        fail-on-cache-miss: false
+
+    - name: Helm render tests run without skips
+      run: |
+        set -euo pipefail
+        out=$(mktemp)
+        uv run --no-sync pytest tests/unit/deploy/test_helm_render.py -q -rs | tee "${out:?}"
+        if grep -qi skipped "${out:?}"; then
+          echo "::error::tests/unit/deploy/test_helm_render.py skipped tests; helm, yq and jq must be present"
+          exit 1
+        fi
+        rm -f "${out:?}"
 
     - name: Package the chart
       run: |

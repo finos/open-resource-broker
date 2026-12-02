@@ -53,6 +53,9 @@ class K8sReconciliationLifecycle:
         self._startup_reconciler: Optional[StartupReconciler] = startup_reconciler
         self._orphan_gc: Optional[OrphanGarbageCollector] = orphan_gc
         self._last_reconciliation_report: Optional[ReconciliationReport] = None
+        self._leader_services_running = False
+        self._startup_reconciled = False
+        self._leader_reconcile_task: Optional[asyncio.Task[None]] = None
 
     # -- state accessors -------------------------------------------------
 
@@ -75,6 +78,53 @@ class K8sReconciliationLifecycle:
     @property
     def last_reconciliation_report(self) -> Optional[ReconciliationReport]:
         return self._last_reconciliation_report
+
+    @property
+    def leader_services_running(self) -> bool:
+        """True while the leader-only services run."""
+        return self._leader_services_running
+
+    @property
+    def startup_reconciled(self) -> bool:
+        """True once the startup reconciler has been started in this process."""
+        return self._startup_reconciled
+
+    # -- leader-gated services -------------------------------------------
+
+    def start_leader_services(self, *, reconcile: bool, orphan_gc: bool) -> None:
+        """Start the leader-only services; idempotent and non-blocking.
+
+        The startup reconciler runs on the first gain of leadership in this
+        process only, so a flapping lease cannot repeat full pod listings against
+        the Kubernetes API; a run cut short by a loss of leadership is retried on
+        the next gain. The orphan GC starts on every gain.
+        """
+        if self._leader_services_running:
+            return
+        self._leader_services_running = True
+        if reconcile and not self._startup_reconciled:
+            self._startup_reconciled = True
+            self._leader_reconcile_task = asyncio.get_running_loop().create_task(
+                self.run_startup_reconciler(), name="k8s-leader-startup-reconciler"
+            )
+        if orphan_gc:
+            self.maybe_start_orphan_gc()
+
+    async def stop_leader_services(self) -> None:
+        """Stop the leader-only services; idempotent."""
+        if not self._leader_services_running:
+            return
+        self._leader_services_running = False
+        task, self._leader_reconcile_task = self._leader_reconcile_task, None
+        if task is not None and not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+            # Cut short before it finished: the next gain runs it again.
+            self._startup_reconciled = False
+        gc = self._orphan_gc
+        if gc is not None and gc.is_running():
+            # gc.stop() awaits the task without blocking the loop.
+            await gc.stop()
 
     # -- startup reconciler ---------------------------------------------
 

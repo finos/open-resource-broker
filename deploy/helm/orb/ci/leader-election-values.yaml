@@ -1,0 +1,13 @@
+provider:
+  type: aws
+  aws:
+    region: eu-west-1
+storage:
+  type: dynamodb
+  dynamodb:
+    tablePrefix: orb-ci
+leaderElection:
+  enabled: true
+serviceAccount:
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/orb

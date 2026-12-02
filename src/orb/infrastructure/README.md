@@ -540,7 +540,7 @@ class TemplateConfigurationManager:
 Repository pattern implementation for template persistence with full AggregateRepository compliance:
 
 ```python
-class TemplateRepositoryImpl(TemplateRepository):
+class ConfiguredTemplateRepository(TemplateRepository):
     """Template repository implementation for configuration-based template management."""
 
     def __init__(self, template_manager: TemplateConfigurationManager, logger: LoggingPort):

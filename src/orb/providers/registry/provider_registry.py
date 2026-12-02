@@ -21,14 +21,14 @@ from orb.providers.registry.types import ProviderRegistration, UnsupportedProvid
 
 if TYPE_CHECKING:
     from orb.infrastructure.services.provider_selection_service import ProviderSelectionService
+    from orb.providers.base.strategy import ProviderStrategy
 
 
 class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
-    """
-    Registry for provider strategy factories.
+    """Registry for provider strategy factories (MULTI_CHOICE: several strategies at once).
 
-    Uses MULTI_CHOICE mode - multiple provider strategies simultaneously.
-    Thread-safe singleton implementation using BaseRegistry.
+    Use ``get_provider_registry()`` for the process-wide singleton.
+    Constructing ``ProviderRegistry()`` directly gives an independent registry.
     """
 
     def __init__(self, config_port: Optional[ConfigurationPort] = None) -> None:
@@ -57,7 +57,7 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
         """Return the registered fallback strategy, or None if not set."""
         return self._fallback_strategy
 
-    def get_strategy(self, provider_identifier: str) -> Optional[Any]:
+    def get_strategy(self, provider_identifier: str) -> Optional["ProviderStrategy"]:
         """Get cached strategy instance."""
         return self._strategy_cache.get(provider_identifier)
 
@@ -636,10 +636,11 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
                 else:
                     # Fall back to the provider type name itself as a minimal key.
                     apis.append(provider_type)
-            except Exception:  # noqa: S112 - one provider failing to list its APIs must not block the others
+            except Exception:  # one provider failing to list its APIs must not block the others
                 # A single provider failing to expose its APIs must not
                 # block the caller: skip and continue collecting from the
                 # remaining providers.
+                self._logger.debug("Provider API listing failed", exc_info=True)
                 continue
         seen: set[str] = set()
         return [a for a in sorted(apis) if not (a in seen or seen.add(a))]  # type: ignore[func-returns-value]
@@ -674,9 +675,7 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
         """Thin delegator kept for backward-compatibility; logic lives in ProviderSelectionService."""
         return self._get_selection_service()._provider_supports_api(provider, api)
 
-    # ============================================================================
     # PROVIDER SELECTION — delegated to ProviderSelectionService
-    # ============================================================================
     # Selection policy (load-balancing, API-capability matching, etc.) now lives
     # in ProviderSelectionService (orb.infrastructure.services).  That service
     # depends only on ProviderRegistryPort and ConfigurationPort — both are domain
@@ -688,7 +687,6 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
     # (see bootstrap/provider_services.py).  In the rare case it is not yet wired
     # (e.g. tests that construct ProviderRegistry directly), the methods fall back
     # to a local ProviderSelectionService constructed on-demand.
-    # ============================================================================
 
     def _get_selection_service(self) -> "ProviderSelectionService":
         """Return the injected selection service, constructing one lazily if needed."""

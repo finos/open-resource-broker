@@ -67,7 +67,7 @@ def _make_service(
 
     # PathResolutionPort mock
     path_resolver = MagicMock()
-    path_resolver.get_config_dir.return_value = path_dir or "/tmp"
+    path_resolver.get_config_dir.return_value = Path(path_dir or "/tmp")
 
     return TemplateGenerationService(
         config_manager=config_manager,

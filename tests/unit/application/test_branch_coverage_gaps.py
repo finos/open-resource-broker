@@ -65,9 +65,7 @@ def _make_uow_context_manager(uow_obj):
     return factory
 
 
-# ===========================================================================
 # RequestStatusService — uncovered branches
-# ===========================================================================
 
 
 @pytest.mark.unit
@@ -376,9 +374,7 @@ class TestRequestStatusServiceBranchCoverage:
         assert status == RequestStatus.FAILED.value
 
 
-# ===========================================================================
 # request/dto.py — MachineReferenceDTO and RequestDTO branches
-# ===========================================================================
 
 
 @pytest.mark.unit
@@ -657,9 +653,7 @@ class TestRequestDTOFromDomainBranches:
         assert d.get("error") == {"code": "SomeError", "message": "something went wrong"}
 
 
-# ===========================================================================
 # TemplateDefaultsService — uncovered branches
-# ===========================================================================
 
 
 @pytest.mark.unit
@@ -927,9 +921,7 @@ class TestTemplateDefaultsServiceBranchCoverage:
         assert len(result["errors"]) > 0
 
 
-# ===========================================================================
 # ListRequestsHandler — uncovered filter/sort/pagination branches
-# ===========================================================================
 
 
 class _FakeRequestDTO:
@@ -1136,9 +1128,7 @@ class TestListRequestsHandlerFilters:
         filter_service.apply_filters.assert_called_once()
 
 
-# ===========================================================================
 # SyncAndGetRequestHandler — cache + ProviderContractError branches
-# ===========================================================================
 
 
 def _build_sync_get_handler():
@@ -1262,9 +1252,7 @@ class TestSyncAndGetRequestHandlerBranches:
         assert result is not None
 
 
-# ===========================================================================
 # SyncAndListReturnRequestsHandler — uncovered filter/pagination branches
-# ===========================================================================
 
 
 def _build_sync_return_handler(return_requests):
@@ -1425,9 +1413,7 @@ class TestSyncAndListReturnRequestsHandlerBranches:
         handler._generic_filter_service.apply_filters.assert_called_once()
 
 
-# ===========================================================================
 # SyncAndListActiveRequestsHandler — template_id + provider filters + BaseException
-# ===========================================================================
 
 
 def _build_active_handler(requests_list):
@@ -1565,9 +1551,7 @@ class TestSyncAndListActiveRequestsHandlerBranches:
                 _sync(handler.execute_query(query))
 
 
-# ===========================================================================
 # CreateReturnRequestHandler — uncovered branches
-# ===========================================================================
 
 
 def _make_return_cmd_handler(uow=None):
@@ -1717,9 +1701,7 @@ class TestCreateReturnRequestHandlerBranches:
             )
 
 
-# ===========================================================================
 # ProvisioningOrchestrationService._extract_provider_error_fields
-# ===========================================================================
 
 
 @pytest.mark.unit
@@ -1769,9 +1751,7 @@ class TestExtractProviderErrorFields:
         assert result["error_source"] is None
 
 
-# ===========================================================================
 # SyncMachineOrchestrator — all branches
-# ===========================================================================
 
 
 @pytest.mark.unit

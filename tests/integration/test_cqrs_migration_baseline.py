@@ -13,6 +13,7 @@ import pytest
 from orb.application.commands.request_handlers import CreateMachineRequestHandler
 from orb.application.dto.commands import CreateRequestCommand
 from orb.domain.base import UnitOfWorkFactory
+from orb.domain.base.exceptions import EntityNotFoundError
 from orb.domain.base.ports import (
     ErrorHandlingPort,
     EventPublisherPort,
@@ -161,25 +162,6 @@ class TestCQRSArchitectureIntegration:
         return port
 
     @pytest.fixture
-    def mock_provider_capability_service(self):
-        """Create mock provider capability service."""
-        service = Mock()  # Remove spec since ProviderCapabilityService was removed
-
-        # Mock validation result
-        from orb.domain.base.results import ValidationResult
-
-        validation_result = ValidationResult(
-            is_valid=True,
-            provider_instance="aws-default",
-            errors=[],
-            warnings=[],
-            supported_features=["API: EC2Fleet", "Pricing: On-demand instances"],
-            unsupported_features=[],
-        )
-        service.validate_template_requirements.return_value = validation_result
-        return service
-
-    @pytest.fixture
     def create_request_handler(
         self,
         mock_uow_factory,
@@ -269,91 +251,6 @@ class TestCQRSArchitectureIntegration:
         # PENDING→COMPLETED is now valid
         await command_bus.execute(command)
 
-    def test_provider_capability_service_integration(self, mock_provider_capability_service):
-        """Test provider capability service integration."""
-        from orb.domain.template.template_aggregate import Template
-
-        # Create test template
-        template = Template(
-            template_id="test-template",
-            name="Test Template",
-            description="Test",
-            machine_types={"t2.micro": 1},
-            image_id="ami-12345678",
-            max_instances=5,
-            subnet_ids=["subnet-123"],
-            security_group_ids=["sg-123"],
-            provider_api="EC2Fleet",
-        )
-
-        # Test validation
-        result = mock_provider_capability_service.validate_template_requirements(
-            template, "aws-default"
-        )
-
-        # Verify result structure
-        assert result.is_valid is True
-        assert result.provider_instance == "aws-default"
-        assert isinstance(result.supported_features, list)
-        assert isinstance(result.errors, list)
-
-    def test_provider_selection_port_integration(self, mock_provider_selection_port):
-        """Test provider selection port integration."""
-        from orb.domain.template.template_aggregate import Template
-
-        # Create test template
-        template = Template(
-            template_id="test-template",
-            name="Test Template",
-            description="Test",
-            machine_types={"t2.micro": 1},
-            image_id="ami-12345678",
-            max_instances=5,
-            subnet_ids=["subnet-123"],
-            security_group_ids=["sg-123"],
-            provider_api="EC2Fleet",
-        )
-
-        # Test selection
-        result = mock_provider_selection_port.select_provider_for_template(template)
-
-        # Verify result structure
-        assert result.provider_type == "aws"
-        assert result.provider_name == "aws-default"
-        assert isinstance(result.selection_reason, str)
-        assert isinstance(result.confidence, float)
-
-    @pytest.mark.asyncio
-    async def test_provider_operation_integration(self, mock_provider_selection_port):
-        """Test provider operation integration."""
-        from orb.providers.base.strategy import ProviderOperation, ProviderOperationType
-        from orb.providers.base.strategy.provider_strategy import ProviderResult
-
-        # Mock as async
-        result = ProviderResult(
-            success=True,
-            data={"instance_ids": ["i-1234567890abcdef0", "i-0987654321fedcba0"]},
-            metadata={"provider": "aws", "region": "us-east-1"},
-            error_message=None,
-        )
-        mock_provider_selection_port.execute_operation = AsyncMock(return_value=result)
-
-        # Create test operation
-        operation = ProviderOperation(
-            operation_type=ProviderOperationType.CREATE_INSTANCES,
-            parameters={"template_config": {"instance_type": "t2.micro"}, "count": 2},
-            context={"correlation_id": "test-123"},
-        )
-
-        # Execute operation
-        result = await mock_provider_selection_port.execute_operation("aws-aws-default", operation)
-
-        # Verify result structure
-        assert result.success is True
-        assert "instance_ids" in result.data
-        assert isinstance(result.data["instance_ids"], list)
-        assert len(result.data["instance_ids"]) == 2
-
     @pytest.mark.asyncio
     async def test_error_handling_invalid_template(self, create_request_handler):
         """Test error handling for invalid template."""
@@ -371,7 +268,7 @@ class TestCQRSArchitectureIntegration:
         )
 
         # Execute command and expect error
-        with pytest.raises((AttributeError, Exception)):
+        with pytest.raises(EntityNotFoundError, match="non-existent-template"):
             await create_request_handler.execute_command(command)
 
     @pytest.mark.asyncio

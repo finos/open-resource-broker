@@ -78,10 +78,10 @@ async def test_return_request_terminate_uses_zonal_scope_from_machine() -> None:
         ProviderOperation(
             operation_type=ProviderOperationType.TERMINATE_INSTANCES,
             parameters={
-                "request": _return_request(["vm-a"]),
                 "instance_ids": ["vm-a"],
                 "machine_coordinates": _coordinates("vm-a", _ZONAL),
             },
+            request=_return_request(["vm-a"]),
         )
     )
 
@@ -100,10 +100,10 @@ async def test_return_request_terminate_uses_regional_scope_from_machine() -> No
         ProviderOperation(
             operation_type=ProviderOperationType.TERMINATE_INSTANCES,
             parameters={
-                "request": _return_request(["vm-a"]),
                 "instance_ids": ["vm-a"],
                 "machine_coordinates": _coordinates("vm-a", _REGIONAL),
             },
+            request=_return_request(["vm-a"]),
         )
     )
 
@@ -122,10 +122,10 @@ async def test_return_request_status_queries_zonal_mig_and_records_location() ->
         ProviderOperation(
             operation_type=ProviderOperationType.GET_INSTANCE_STATUS,
             parameters={
-                "request": _return_request(["vm-a"]),
                 "instance_ids": ["vm-a"],
                 "machine_coordinates": _coordinates("vm-a", _ZONAL),
             },
+            request=_return_request(["vm-a"]),
         )
     )
 
@@ -146,10 +146,10 @@ async def test_return_request_status_queries_regional_mig() -> None:
         ProviderOperation(
             operation_type=ProviderOperationType.GET_INSTANCE_STATUS,
             parameters={
-                "request": _return_request(["vm-a"]),
                 "instance_ids": ["vm-a"],
                 "machine_coordinates": _coordinates("vm-a", _REGIONAL),
             },
+            request=_return_request(["vm-a"]),
         )
     )
 
@@ -176,11 +176,11 @@ async def test_acquire_request_discovery_uses_scope_from_request_provider_data()
         ProviderOperation(
             operation_type=ProviderOperationType.DESCRIBE_RESOURCE_INSTANCES,
             parameters={
-                "request": request,
                 "resource_ids": ["mig-a"],
                 "provider_api": "MIG",
                 "template_id": "gcp-mig",
             },
+            request=request,
         )
     )
 
@@ -196,10 +196,10 @@ async def test_status_without_any_scope_source_fails_instead_of_guessing_regiona
         ProviderOperation(
             operation_type=ProviderOperationType.GET_INSTANCE_STATUS,
             parameters={
-                "request": _return_request(["vm-a"]),
                 "instance_ids": ["vm-a"],
                 "machine_coordinates": _coordinates("vm-a", {}),
             },
+            request=_return_request(["vm-a"]),
         )
     )
 
@@ -221,10 +221,10 @@ async def test_terminate_rejects_machines_that_disagree_on_scope() -> None:
         ProviderOperation(
             operation_type=ProviderOperationType.TERMINATE_INSTANCES,
             parameters={
-                "request": _return_request(["vm-a", "vm-b"]),
                 "instance_ids": ["vm-a", "vm-b"],
                 "machine_coordinates": coordinates,
             },
+            request=_return_request(["vm-a", "vm-b"]),
         )
     )
 
@@ -243,10 +243,10 @@ def test_request_scope_wins_over_machine_coordinates() -> None:
         ProviderOperation(
             operation_type=ProviderOperationType.GET_INSTANCE_STATUS,
             parameters={
-                "request": request,
                 "instance_ids": ["vm-a"],
                 "machine_coordinates": _coordinates("vm-a", _ZONAL),
             },
+            request=request,
         )
     )
 

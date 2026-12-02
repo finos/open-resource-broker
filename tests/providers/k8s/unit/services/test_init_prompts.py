@@ -151,9 +151,7 @@ def _make_fully_mocked_service(
     return svc
 
 
-# ===========================================================================
 # confirm_in_cluster
-# ===========================================================================
 
 
 class TestConfirmInCluster:
@@ -206,9 +204,7 @@ class TestConfirmInCluster:
         assert con.has_any("auto-detected: no")
 
 
-# ===========================================================================
 # pick_context
-# ===========================================================================
 
 
 class TestPickContext:
@@ -267,9 +263,7 @@ class TestPickContext:
         assert result == "only-ctx"
 
 
-# ===========================================================================
 # pick_namespace
-# ===========================================================================
 
 
 class TestPickNamespace:
@@ -321,9 +315,7 @@ class TestPickNamespace:
         assert result == "orb-system"
 
 
-# ===========================================================================
 # pick_service_account
-# ===========================================================================
 
 
 class TestPickServiceAccount:
@@ -375,9 +367,7 @@ class TestPickServiceAccount:
         assert result == "orb-runner"
 
 
-# ===========================================================================
 # pick_image_pull_secret
-# ===========================================================================
 
 
 class TestPickImagePullSecret:
@@ -431,9 +421,7 @@ class TestPickImagePullSecret:
         assert con.has_any("none")
 
 
-# ===========================================================================
 # display_rbac_probe
-# ===========================================================================
 
 
 class TestDisplayRbacProbe:
@@ -508,9 +496,7 @@ class TestDisplayRbacProbe:
         assert "delete pods" in joined
 
 
-# ===========================================================================
 # discover_infrastructure_interactive — end-to-end composition
-# ===========================================================================
 
 
 class TestDiscoverInfrastructureInteractive:

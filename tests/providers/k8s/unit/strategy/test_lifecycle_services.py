@@ -31,9 +31,7 @@ def _config(**kwargs: Any) -> K8sProviderConfig:
     return K8sProviderConfig(**kwargs)
 
 
-# ===========================================================================
 # K8sWatchManagerLifecycle
-# ===========================================================================
 
 
 class TestWatchManagerLifecycle:
@@ -144,9 +142,7 @@ class TestWatchManagerLifecycle:
         assert len(svc.background_tasks) == 0
 
 
-# ===========================================================================
 # K8sReconciliationLifecycle
-# ===========================================================================
 
 
 class TestReconciliationLifecycle:
@@ -238,9 +234,7 @@ class TestReconciliationLifecycle:
         assert completed["n"] == 1
 
 
-# ===========================================================================
 # K8sNodeWatchLifecycle
-# ===========================================================================
 
 
 class TestNodeWatchLifecycle:
@@ -322,9 +316,7 @@ class TestNodeWatchLifecycle:
         assert svc.events_watcher is None
 
 
-# ===========================================================================
 # K8sNativeSpecResolver
-# ===========================================================================
 
 
 class TestNativeSpecResolver:

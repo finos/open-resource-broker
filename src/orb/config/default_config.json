@@ -113,17 +113,6 @@
     "enable_batching": true,
     "enable_parallel": true,
     "max_workers": 10,
-    "enable_adaptive_batch_sizing": true,
-    "adaptive_batch_sizing": {
-      "initial_batch_size": 10,
-      "min_batch_size": 5,
-      "max_batch_size": 50,
-      "increase_factor": 1.5,
-      "decrease_factor": 0.5,
-      "success_threshold": 3,
-      "failure_threshold": 1,
-      "history_size": 10
-    },
     "caching": {
       "handler_discovery": {
         "enabled": false,
@@ -235,7 +224,6 @@
       "credentials": false
     },
     "request_timeout": 30,
-    "max_request_size": 16777216,
     "access_log": true,
     "log_level": "info",
     "rate_limiting": {

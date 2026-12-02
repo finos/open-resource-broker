@@ -10,7 +10,7 @@ from uuid import uuid4
 from orb.domain.base.events import DomainEvent
 from orb.domain.base.pagination import Position, SortSpec, StoragePage
 from orb.domain.request.aggregate import Request
-from orb.domain.request.repository import RequestRepository as RequestRepositoryInterface
+from orb.domain.request.repository import RequestRepository
 from orb.domain.request.value_objects import RequestId, RequestStatus, RequestType
 from orb.infrastructure.error.decorators import handle_infrastructure_exceptions
 from orb.infrastructure.events import (
@@ -334,7 +334,7 @@ class RequestSerializer(BaseEntitySerializer):
             raise
 
 
-class RequestRepositoryImpl(StorageRepositoryMixin, RequestRepositoryInterface):
+class StorageRequestRepository(StorageRepositoryMixin, RequestRepository):
     """Single request repository implementation using storage strategy composition."""
 
     def __init__(self, storage_strategy: BaseStorageStrategy, event_publisher=None) -> None:

@@ -147,7 +147,7 @@ The infrastructure layer implements external concerns and technical details.
 **Repository Implementations**
 ```python
 # src/infrastructure/storage/repositories/template_repository.py
-class TemplateRepositoryImpl(TemplateRepository):
+class ConfiguredTemplateRepository(TemplateRepository):
     """Template repository implementation."""
 
     async def get_by_id(self, template_id: str) -> Optional[Template]:
@@ -259,7 +259,7 @@ class TemplateRepository(ABC):
         pass
 
 # Infrastructure layer implements interface
-class TemplateRepositoryImpl(TemplateRepository):
+class ConfiguredTemplateRepository(TemplateRepository):
     async def get_by_id(self, template_id: str) -> Optional[Template]:
         # Implementation using configuration manager
 ```
@@ -394,7 +394,7 @@ class TemplateRepository(ABC):
 
 **Concrete Implementation**
 ```python
-class TemplateRepositoryImpl(TemplateRepository):
+class ConfiguredTemplateRepository(TemplateRepository):
     def __init__(self, config_manager: ConfigurationManager, logger: LoggingPort):
         self._config_manager = config_manager
         self._logger = logger

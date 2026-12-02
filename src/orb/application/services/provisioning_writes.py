@@ -17,13 +17,16 @@ A conflict is met with one re-read and re-apply.
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from collections.abc import Callable
+from typing import Any, Optional, TypeVar
 
 from orb.domain.base import UnitOfWorkFactory
 from orb.domain.base.exceptions import ConcurrencyError
 from orb.domain.request.aggregate import Request
 
 _WRITE_ATTEMPTS = 2
+
+_T = TypeVar("_T")
 
 # Fields describing where the request stands. When another writer has already
 # taken the request to a terminal status, these are kept from the stored row.
@@ -91,5 +94,22 @@ def save_provisioning_state(
             return merged, list(events or [])
         except ConcurrencyError:
             if attempt + 1 >= _WRITE_ATTEMPTS:
+                raise
+    raise AssertionError("unreachable")  # pragma: no cover
+
+
+def retry_on_concurrency(write: Callable[[], _T], attempts: int = _WRITE_ATTEMPTS) -> _T:
+    """Run ``write`` again when the store rejects it as stale.
+
+    ``write`` must re-read the aggregate, re-apply the same change in memory and
+    save it, and must do nothing else: no provider call, no publish. Callers
+    publish events after it returns, so a retry never repeats a side effect.
+    ``ConcurrencyError`` is raised once the attempts are used up.
+    """
+    for attempt in range(attempts):
+        try:
+            return write()
+        except ConcurrencyError:
+            if attempt + 1 >= attempts:
                 raise
     raise AssertionError("unreachable")  # pragma: no cover
