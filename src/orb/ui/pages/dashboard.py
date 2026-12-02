@@ -138,10 +138,10 @@ class DashboardState(rx.State):
             templates_section = data.get("templates") or {}
             # /system/dashboard's templates count uses SQL count_by_column
             # against the storage strategy — file-based templates (loaded
-            # from ``config/aws_templates.json`` for provider-owned samples)
+            # out of ``config/aws_templates.json`` for provider-owned samples)
             # aren't persisted to the SQL table and so report 0 there while
             # /api/v1/templates/ still lists them (its list endpoint reads
-            # from the same file-backed strategy).  Reconcile by asking
+            # the same file-backed strategy).  Reconcile by asking
             # the list endpoint for its ``total_count`` whenever the
             # aggregate says zero.
             if int(templates_section.get("total") or 0) == 0:
@@ -242,35 +242,42 @@ class DashboardState(rx.State):
 
     @rx.event
     def set_auto_refresh_enabled(self, value: str) -> None:
+        """Set whether the page refreshes itself on a timer."""
         self.auto_refresh_enabled = value
 
     @rx.event
     def set_auto_refresh_interval(self, value: str) -> None:
+        """Set the seconds between automatic refreshes."""
         self.auto_refresh_interval = value
 
     # ---------------------------------------------------------------- computed
 
     @rx.var
     def total_machines(self) -> int:
+        """Total machines reported by the dashboard summary."""
         return int(self._machines.get("total") or 0)
 
     @rx.var
     def running_machines(self) -> int:
+        """Machines in the running state."""
         by_status = self._machines.get("by_status") or {}
         return int(by_status.get("running") or 0)
 
     @rx.var
     def pending_machines(self) -> int:
+        """Machines that are pending or provisioning."""
         by_status = self._machines.get("by_status") or {}
         return int(by_status.get("pending") or 0) + int(by_status.get("provisioning") or 0)
 
     @rx.var
     def terminated_machines(self) -> int:
+        """Machines that are terminated or returned."""
         by_status = self._machines.get("by_status") or {}
         return int(by_status.get("terminated") or 0) + int(by_status.get("returned") or 0)
 
     @rx.var
     def in_flight_requests(self) -> int:
+        """Requests that have not reached a terminal state."""
         return int(self._requests.get("in_flight") or 0)
 
     @rx.var
@@ -297,6 +304,7 @@ class DashboardState(rx.State):
 
     @rx.var
     def total_templates(self) -> int:
+        """Total templates reported by the dashboard summary."""
         return int(self._templates.get("total") or 0)
 
     @rx.var
@@ -338,6 +346,7 @@ class DashboardState(rx.State):
 
     @rx.var
     def has_activity(self) -> bool:
+        """Whether there is any recent activity to list."""
         return len(self.recent_activity) > 0
 
     # -------------------------------------------------------- chart computed vars
@@ -1103,6 +1112,7 @@ def _dot(color: str, label: str) -> rx.Component:
 
 def dashboard_page() -> rx.Component:
     # Build the p95 duration label for the scatter chart title
+    """Build the Dashboard page."""
     p95_label = rx.hstack(
         rx.text("Duration vs Time", size="3"),
         rx.badge(

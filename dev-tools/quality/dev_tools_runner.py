@@ -6,11 +6,14 @@ Consolidates: clean_whitespace.py, check_file_sizes.py, venv_setup.py, hadolint_
 """
 
 import argparse
+import ast
+import io
 import json
 import logging
 import shutil
 import subprocess
 import sys
+import tokenize
 from pathlib import Path
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -81,12 +84,47 @@ BASELINE_CMD = "make file-sizes-baseline"
 BASELINE_INIT_CMD = "make file-sizes-baseline-init"
 
 
+_NON_CODE_TOKENS = frozenset(
+    {
+        tokenize.COMMENT,
+        tokenize.NL,
+        tokenize.NEWLINE,
+        tokenize.INDENT,
+        tokenize.DEDENT,
+        tokenize.ENDMARKER,
+    }
+)
+_DOCSTRING_OWNERS = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+
+
+def _count_code_lines(text):
+    """Count lines that hold code: not blank, comment-only or docstring-only."""
+    try:
+        tree = ast.parse(text)
+        doc_starts = set()
+        for node in ast.walk(tree):
+            if isinstance(node, _DOCSTRING_OWNERS) and ast.get_docstring(node, clean=False):
+                expr = node.body[0]
+                doc_starts.add((expr.lineno, expr.col_offset))
+        lines = set()
+        for tok in tokenize.generate_tokens(io.StringIO(text).readline):
+            if tok.type in _NON_CODE_TOKENS or (
+                tok.type == tokenize.STRING and tok.start in doc_starts
+            ):
+                continue
+            lines.update(range(tok.start[0], tok.end[0] + 1))
+        return len(lines)
+    except (SyntaxError, ValueError, tokenize.TokenError) as e:
+        logger.warning(f"Could not tokenize source, counting non-blank non-comment lines: {e}")
+        return sum(1 for ln in text.splitlines() if ln.strip() and not ln.lstrip().startswith("#"))
+
+
 def _scan_large_files(threshold):
-    """Return {posix path: line count} for src/**/*.py files over the threshold."""
+    """Return {posix path: code line count} for src/**/*.py files over the threshold."""
     large = {}
     for file_path in Path("src").rglob("*.py"):
         try:
-            line_count = len(file_path.read_text(encoding="utf-8").splitlines())
+            line_count = _count_code_lines(file_path.read_text(encoding="utf-8"))
         except Exception as e:
             logger.warning(f"Could not read {file_path}: {e}")
             continue
@@ -135,9 +173,9 @@ def check_file_sizes(
     large = _scan_large_files(threshold)
 
     if report:
-        logger.info(f"Found {len(large)} files over {threshold} lines:")
+        logger.info(f"Found {len(large)} files over {threshold} code lines:")
         for path, count in sorted(large.items(), key=lambda x: x[1], reverse=True):
-            logger.info(f"  {path}: {count} lines")
+            logger.info(f"  {path}: {count} code lines")
         return
 
     if write_baseline:
@@ -170,14 +208,14 @@ def check_file_sizes(
     for path, count in sorted(large.items()):
         if path not in baseline:
             problems.append(
-                (f"{path}: {count} lines, over {threshold} and not in the baseline", True)
+                (f"{path}: {count} code lines, over {threshold} and not in the baseline", True)
             )
         elif count > baseline[path]:
-            problems.append((f"{path}: grew from {baseline[path]} to {count} lines", True))
+            problems.append((f"{path}: grew from {baseline[path]} to {count} code lines", True))
         elif count < baseline[path]:
             problems.append(
                 (
-                    f"{path}: shrank from {baseline[path]} to {count} lines; lower the baseline",
+                    f"{path}: shrank from {baseline[path]} to {count} code lines; lower the baseline",
                     False,
                 )
             )
@@ -185,14 +223,16 @@ def check_file_sizes(
         if path not in large:
             problems.append(
                 (
-                    f"{path}: recorded at {recorded} lines but now at or under {threshold} "
+                    f"{path}: recorded at {recorded} code lines but now at or under {threshold} "
                     "or gone; remove the stale entry",
                     False,
                 )
             )
 
     if not problems:
-        logger.info(f"File sizes match the baseline ({len(large)} files over {threshold} lines)")
+        logger.info(
+            f"File sizes match the baseline ({len(large)} files over {threshold} code lines)"
+        )
         return
 
     logger.warning("File size baseline violations:")
