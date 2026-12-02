@@ -77,15 +77,13 @@ class TestTheKubernetesList:
             assert result.data["valid"] is True
 
     def test_registry_class_level_call(self) -> None:
-        # ProviderRegistry.list_all_provider_apis calls it on the class,
-        # passing the class as ``self``.
-        assert K8sProviderStrategy.get_supported_apis(K8sProviderStrategy) == KUBERNETES_APIS  # type: ignore[arg-type]
+        assert K8sProviderStrategy.get_supported_apis() == KUBERNETES_APIS
 
 
 class TestAProviderClassDeclaresItsOwn:
     def test_strategy_reports_its_handler_table(self) -> None:
         assert _strategy(_WidgetStrategy).get_supported_apis() == ["Widget"]
-        assert _WidgetStrategy.get_supported_apis(_WidgetStrategy) == ["Widget"]  # type: ignore[arg-type]
+        assert _WidgetStrategy.get_supported_apis() == ["Widget"]
 
     def test_capabilities_follow_the_strategy(self) -> None:
         assert _strategy(_WidgetStrategy).get_capabilities().supported_apis == ["Widget"]
@@ -125,3 +123,37 @@ class TestAProviderClassDeclaresItsOwn:
             .validate(K8sTemplate(template_id="t", machine_image="img", provider_api="Pod"))
             .valid
         )
+
+
+class TestRegistryListsEveryProvidersApis:
+    @staticmethod
+    def _registry_with(strategy_class: type) -> Any:
+        from orb.providers.registry import ProviderRegistry
+
+        registry = ProviderRegistry()
+        registry.get_registered_types = lambda: ["t"]  # type: ignore[method-assign]
+        registry._get_type_registration = lambda _t: MagicMock(strategy_class=strategy_class)  # type: ignore[method-assign]
+        return registry
+
+    def test_a_classmethod_provider_is_called_on_the_class(self) -> None:
+        registry = self._registry_with(K8sProviderStrategy)
+        assert registry.list_all_provider_apis() == sorted(KUBERNETES_APIS)
+
+    def test_an_instance_method_provider_still_gets_the_class_as_self(self) -> None:
+        class _Legacy:
+            def get_supported_apis(self) -> list[str]:
+                return ["Legacy"]
+
+        assert self._registry_with(_Legacy).list_all_provider_apis() == ["Legacy"]
+
+    def test_a_type_error_inside_a_classmethod_is_not_retried(self) -> None:
+        calls: list[type] = []
+
+        class _Broken:
+            @classmethod
+            def get_supported_apis(cls) -> list[str]:
+                calls.append(cls)
+                raise TypeError("raised inside the method")
+
+        self._registry_with(_Broken).list_all_provider_apis()
+        assert calls == [_Broken]

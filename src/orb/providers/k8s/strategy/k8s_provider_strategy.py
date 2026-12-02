@@ -170,9 +170,7 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
         "job": "Job",
     }
 
-    # Class-level frozen seed for plugin factories — used only to seed the
-    # per-instance dict created in ``__init__``.  Never mutate this dict
-    # directly; use :meth:`register_handler` which operates on the instance.
+    # Frozen seed for the per-instance plugin factories; use register_handler.
     _DEFAULT_HANDLER_FACTORIES: dict[str, Callable[..., K8sHandlerBase]] = {}
 
     def register_handler(
@@ -184,13 +182,11 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
 
         The factory must accept the full seven-kwarg surface:
         ``kubernetes_client``, ``config``, ``logger``, ``pod_state_cache``,
-        ``cache_alive``, ``native_spec_service``, and ``node_state_cache``.
-        Plugin authors typically subclass
-        :class:`orb.providers.k8s.handlers.base_handler.K8sHandlerBase`
-        which already accepts those kwargs.
+        ``cache_alive``, ``native_spec_service`` and ``node_state_cache``;
+        subclassing ``K8sHandlerBase`` provides that.
 
-        Registration is scoped to this strategy instance — two strategy
-        objects for different clusters do not share plugin state.
+        Registration is scoped to this strategy instance: two strategies for
+        different clusters do not share handlers.
 
         Args:
             provider_api: The ``provider_api`` template field this handler
@@ -200,9 +196,7 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
 
         Raises:
             ValueError: If ``provider_api`` is already registered to a
-                different handler class.  Idempotent re-registration of
-                the same class is allowed so that plugin reloads do not
-                fail.
+                different handler class; re-registering the same class is fine.
         """
         existing = self._handler_factories.get(provider_api)
         if existing is not None and existing is not handler_class:
@@ -211,6 +205,10 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
                 f"different handler class ({existing!r}); refusing to overwrite."
             )
         self._handler_factories[provider_api] = handler_class
+
+    def handler_factories(self) -> dict[str, Callable[..., K8sHandlerBase]]:
+        """Return a copy of the handler factories registered on this instance."""
+        return dict(self._handler_factories)
 
     def unregister_handler(self, provider_api: str) -> None:
         """Remove a plugin-registered handler from this instance (for tests / reload)."""
@@ -1078,8 +1076,10 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
     def get_provider_name_pattern(self) -> str:
         return self._CAPABILITY_SERVICE_CLASS.get_provider_name_pattern(self._PROVIDER_TYPE)
 
-    def get_supported_apis(self) -> list[str]:
-        return list(self._HANDLER_CLASSES)
+    @classmethod
+    def get_supported_apis(cls) -> list[str]:
+        """Return the provider APIs of this type: the handler table's keys."""
+        return list(cls._HANDLER_CLASSES)
 
     def resolve_api_alias(self, raw_api: str) -> str:
         """Normalise alternate-case provider_api spellings to canonical form.

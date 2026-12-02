@@ -231,9 +231,6 @@ class FakeCrStrategy(K8sProviderStrategy):
     _RESOURCE_NAME_KEYS = ()
     _HEALTH_CHECK_NAME = "fakecr_api"
 
-    def get_supported_apis(self) -> list[str]:
-        return ["Widget"]
-
 
 class FakeCrDefaultsLoader:
     def load_defaults(self) -> dict:

@@ -1,6 +1,7 @@
 """Provider Registry - Registry pattern for provider strategy factories."""
 
 import importlib
+import inspect
 import re
 import threading
 from typing import TYPE_CHECKING, Any, Callable, List, Optional
@@ -620,12 +621,12 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
                 registration = self._get_type_registration(provider_type)
                 strategy_class = getattr(registration, "strategy_class", None)
                 if strategy_class is not None and hasattr(strategy_class, "get_supported_apis"):
-                    # get_supported_apis may be an instance or classmethod depending
-                    # on the provider — call it on a minimal stub when it is not a classmethod.
-                    try:
-                        supported = strategy_class.get_supported_apis(strategy_class)
-                    except TypeError:
-                        supported = strategy_class.get_supported_apis()
+                    # Instance-method providers are still called with the class as self.
+                    attr = inspect.getattr_static(strategy_class, "get_supported_apis", None)
+                    cls_args = (
+                        () if isinstance(attr, (classmethod, staticmethod)) else (strategy_class,)
+                    )
+                    supported = strategy_class.get_supported_apis(*cls_args)
                     apis.extend(supported)
                 elif hasattr(registration, "default_api") and getattr(
                     registration, "default_api", None
@@ -635,9 +636,7 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
                     # Fall back to the provider type name itself as a minimal key.
                     apis.append(provider_type)
             except Exception:  # one provider failing to list its APIs must not block the others
-                # A single provider failing to expose its APIs must not
-                # block the caller: skip and continue collecting from the
-                # remaining providers.
+                # Skip it and keep collecting from the remaining providers.
                 self._logger.debug("Provider API listing failed", exc_info=True)
                 continue
         seen: set[str] = set()
