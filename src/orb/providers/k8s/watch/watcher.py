@@ -259,7 +259,7 @@ class K8sWatcher:
             try:
                 # ``Watch.stop`` does its own socket shutdown -- protect
                 # against the unlikely case where the SDK raises.
-                stop_fn = getattr(watch, "stop", None)
+                stop_fn = getattr(watch, "stop", None)  # getattr: watch may lack stop()
                 if callable(stop_fn):
                     stop_fn()
             except Exception as exc:  # pragma: no cover -- defensive
@@ -706,7 +706,7 @@ class K8sWatcher:
             return False
         if not isinstance(exc, ApiException):
             return False
-        return getattr(exc, "status", None) == 410
+        return getattr(exc, "status", None) == 410  # getattr: exc.status: only ApiException has it
 
     # ------------------------------------------------------------------
     # Event translation
@@ -772,27 +772,25 @@ class K8sWatcher:
         status = getattr(pod, "status", None)
         spec = getattr(pod, "spec", None)
 
-        name = getattr(metadata, "name", "") if metadata is not None else ""
-        labels = dict(getattr(metadata, "labels", None) or {}) if metadata is not None else {}
-        phase = getattr(status, "phase", None) if status is not None else None
-        pod_ip = getattr(status, "pod_ip", None) if status is not None else None
-        host_ip = getattr(status, "host_ip", None) if status is not None else None
-        node_name = getattr(spec, "node_name", None) if spec is not None else None
-        start_time = getattr(status, "start_time", None) if status is not None else None
-        conditions = list(getattr(status, "conditions", None) or []) if status is not None else []
-        container_statuses = (
-            list(getattr(status, "container_statuses", None) or []) if status is not None else []
-        )
+        name = getattr(metadata, "name", "")
+        labels = dict(getattr(metadata, "labels", None) or {})
+        phase = getattr(status, "phase", None)
+        pod_ip = getattr(status, "pod_ip", None)
+        host_ip = getattr(status, "host_ip", None)
+        node_name = getattr(spec, "node_name", None)
+        start_time = getattr(status, "start_time", None)
+        conditions = list(getattr(status, "conditions", None) or [])
+        container_statuses = list(getattr(status, "container_statuses", None) or [])
 
         # Capture the primary container's image so the cache-fed code path
         # can populate image_id on the instance dict (mirrors instance_dict_for_pod).
-        containers = list(getattr(spec, "containers", None) or []) if spec is not None else []
+        containers = list(getattr(spec, "containers", None) or [])
         raw_image = getattr(containers[0], "image", None) if containers else None
         image_id: Optional[str] = str(raw_image) if raw_image else None
 
         # The pod's restartPolicy governs whether repeated restarts are a crash
         # loop (Always/Never) or intended retry semantics (OnFailure).
-        restart_policy = getattr(spec, "restart_policy", None) if spec is not None else None
+        restart_policy = getattr(spec, "restart_policy", None)
 
         # Read the provider-API type from the pod label so the Succeeded
         # phase mapping can apply the correct semantics per workload kind.

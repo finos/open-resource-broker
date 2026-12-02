@@ -331,6 +331,7 @@ def _is_404(exc: BaseException) -> bool:
         from kubernetes.client.exceptions import ApiException
     except ImportError:
         return False
+    # getattr: exc.status: only ApiException carries an HTTP status; other exceptions do not
     return isinstance(exc, ApiException) and getattr(exc, "status", None) == 404
 
 

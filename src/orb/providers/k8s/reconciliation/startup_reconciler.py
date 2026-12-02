@@ -412,7 +412,7 @@ class StartupReconciler:
                 exc_info=True,
             )
             return []
-        return list(getattr(response, "items", []) or [])
+        return list(getattr(response, "items", []) or [])  # getattr: V1PodList.items is Optional
 
     def _classify_pod(
         self,
@@ -423,15 +423,17 @@ class StartupReconciler:
         request_id_label: str,
     ) -> Optional[_Classified]:
         """Return whether ``pod`` is adopted into the cache or an orphan."""
-        metadata = getattr(pod, "metadata", None)
+        metadata = getattr(pod, "metadata", None)  # getattr: V1Pod.metadata is Optional
         if metadata is None:
             return None
-        pod_name = getattr(metadata, "name", None)
+        pod_name = getattr(metadata, "name", None)  # getattr: V1ObjectMeta.name is Optional
         if not pod_name:
             return None
-        labels = dict(getattr(metadata, "labels", None) or {})
+        labels = dict(getattr(metadata, "labels", None) or {})  # getattr: Optional in V1ObjectMeta
         request_id = labels.get(request_id_label)
+        # getattr: V1ObjectMeta.namespace is Optional and None when the API server omits it
         pod_namespace = getattr(metadata, "namespace", None) or namespace or ""
+        # getattr: V1ObjectMeta.creation_timestamp is Optional and None when the API server omits it
         creation_timestamp = getattr(metadata, "creation_timestamp", None)
 
         instance_id = self._config.orb_instance_id
@@ -480,19 +482,28 @@ class _Classified:
 
 
 def _pod_to_state(pod: V1Pod, *, request_id: str, namespace: str) -> PodState:
-    metadata = getattr(pod, "metadata", None)
-    status = getattr(pod, "status", None)
-    spec = getattr(pod, "spec", None)
+    metadata = getattr(pod, "metadata", None)  # getattr: V1Pod.metadata is Optional
+    status = getattr(pod, "status", None)  # getattr: V1Pod.status is None until the server sets it
+    spec = getattr(pod, "spec", None)  # getattr: V1Pod.spec is None until the server sets it
 
+    # getattr: V1ObjectMeta.name is Optional and None when the API server omits it
     name = getattr(metadata, "name", "") if metadata is not None else ""
+    # getattr: V1ObjectMeta.labels is Optional and None when the API server omits it
     labels = dict(getattr(metadata, "labels", None) or {}) if metadata is not None else {}
+    # getattr: V1PodStatus.phase is Optional and None when the API server omits it
     phase = getattr(status, "phase", None) if status is not None else None
+    # getattr: V1PodStatus.pod_ip is Optional and None when the API server omits it
     pod_ip = getattr(status, "pod_ip", None) if status is not None else None
+    # getattr: V1PodStatus.host_ip is Optional and None when the API server omits it
     host_ip = getattr(status, "host_ip", None) if status is not None else None
+    # getattr: V1PodSpec.node_name is Optional and None when the API server omits it
     node_name = getattr(spec, "node_name", None) if spec is not None else None
+    # getattr: V1PodStatus.start_time is Optional and None when the API server omits it
     start_time = getattr(status, "start_time", None) if status is not None else None
+    # getattr: V1PodStatus.conditions is Optional and None when the API server omits it
     conditions = list(getattr(status, "conditions", None) or []) if status is not None else []
     container_statuses = (
+        # getattr: V1PodStatus.container_statuses is Optional and None when the API server omits it
         list(getattr(status, "container_statuses", None) or []) if status is not None else []
     )
 
@@ -523,8 +534,8 @@ def _pod_to_state(pod: V1Pod, *, request_id: str, namespace: str) -> PodState:
 
 def _is_pod_ready(conditions: list[Any]) -> bool:
     for cond in conditions:
-        ctype = getattr(cond, "type", None)
-        cstatus = getattr(cond, "status", None)
+        ctype = getattr(cond, "type", None)  # getattr: V1PodCondition.type is Optional
+        cstatus = getattr(cond, "status", None)  # getattr: V1PodCondition.status is Optional
         if ctype == "Ready" and cstatus == "True":
             return True
     return False
@@ -542,23 +553,25 @@ def _extract_status_reason(
     conditions: list[Any],
 ) -> Optional[str]:
     for cs in container_statuses:
-        state = getattr(cs, "state", None)
+        state = getattr(cs, "state", None)  # getattr: V1ContainerStatus.state is Optional
         if state is None:
             continue
-        terminated = getattr(state, "terminated", None)
+        terminated = getattr(state, "terminated", None)  # getattr: Optional in V1ContainerState
         if terminated is not None:
+            # getattr: V1ContainerStateTerminated.reason is None until the server sets it
             reason = getattr(terminated, "reason", None)
             if reason:
                 return str(reason)
-        waiting = getattr(state, "waiting", None)
+        waiting = getattr(state, "waiting", None)  # getattr: V1ContainerState.waiting is Optional
         if waiting is not None:
+            # getattr: V1ContainerStateWaiting.reason is None until the server sets it
             reason = getattr(waiting, "reason", None)
             if reason:
                 return str(reason)
     for cond in conditions:
-        ctype = getattr(cond, "type", None)
-        cstatus = getattr(cond, "status", None)
-        reason = getattr(cond, "reason", None)
+        ctype = getattr(cond, "type", None)  # getattr: V1PodCondition.type is Optional
+        cstatus = getattr(cond, "status", None)  # getattr: V1PodCondition.status is Optional
+        reason = getattr(cond, "reason", None)  # getattr: V1PodCondition.reason is Optional
         if ctype == "PodScheduled" and cstatus == "False" and reason:
             return str(reason)
     return None

@@ -110,12 +110,12 @@ class K8sHealthCheckService:
         resources = kubernetes_client.core_v1.get_api_resources(
             _request_timeout=_PROBE_TIMEOUT_SECONDS
         )
-        # getattr: the API response may omit the resources list
+        # getattr: V1APIResourceList.resources is None when the group version lists none
         resource_count = len(getattr(resources, "resources", []) or [])
 
         cluster_endpoint: Optional[str] = None
         try:
-            # getattr: the configuration may not expose a host
+            # getattr: ApiClient.configuration.host is unset for a client built without a host
             cluster_endpoint = getattr(
                 kubernetes_client.api_client.configuration,  # type: ignore[union-attr]  # configuration is not declared on ApiClient; it exists on the runtime object
                 "host",
@@ -131,7 +131,7 @@ class K8sHealthCheckService:
             version_info = VersionApi(api_client=kubernetes_client.api_client).get_code(
                 _request_timeout=_PROBE_TIMEOUT_SECONDS
             )
-            # getattr: the version payload may lack git_version
+            # getattr: V1VersionInfo.git_version is None when the server does not report it
             server_version = getattr(version_info, "git_version", None)
         except Exception as exc:
             self._logger.debug("Could not read server version from VersionApi: %s", exc)

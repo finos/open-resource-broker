@@ -64,6 +64,7 @@ class KubernetesTemplateExampleGeneratorAdapter:
         )
 
         if provider_api:
+            # getattr: a plugin handler may return example templates that do not define provider_api
             examples = [t for t in examples if getattr(t, "provider_api", None) == provider_api]
 
         return examples

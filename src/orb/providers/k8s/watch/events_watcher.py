@@ -414,7 +414,7 @@ class K8sEventsWatcher:
         watch = self._active_watch
         if watch is not None:
             try:
-                stop_fn = getattr(watch, "stop", None)
+                stop_fn = getattr(watch, "stop", None)  # getattr: watch may lack stop()
                 if callable(stop_fn):
                     stop_fn()
             except Exception as exc:  # pragma: no cover -- defensive
@@ -531,7 +531,7 @@ class K8sEventsWatcher:
             return False
         if not isinstance(exc, ApiException):
             return False
-        return getattr(exc, "status", None) == 410
+        return getattr(exc, "status", None) == 410  # getattr: exc.status: only ApiException has it
 
     # ------------------------------------------------------------------
     # Event translation

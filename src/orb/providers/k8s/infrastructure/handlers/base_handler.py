@@ -252,7 +252,7 @@ class K8sHandlerBase(ProviderHandlerBase, ABC):
 
         # Unwrap one level of retry wrapping when present.
         candidate: BaseException = exc
-        last_exception = getattr(exc, "last_exception", None)
+        last_exception = getattr(exc, "last_exception", None)  # getattr: only RetryError has it
         if isinstance(last_exception, BaseException):
             candidate = last_exception
 
@@ -584,13 +584,13 @@ class K8sHandlerBase(ProviderHandlerBase, ABC):
 
         candidate: BaseException | None = exc
         # Unwrap one level of retry wrapping when present.
-        last_exception = getattr(exc, "last_exception", None)
+        last_exception = getattr(exc, "last_exception", None)  # getattr: only RetryError has it
         if isinstance(last_exception, BaseException):
             candidate = last_exception
 
         if not isinstance(candidate, _ApiException):
             return False
-        status = getattr(candidate, "status", None)
+        status = getattr(candidate, "status", None)  # getattr: only ApiException has it
         return status == 404
 
     def with_retry(

@@ -33,5 +33,5 @@ class K8sRetryClassifier(RetryClassifierPort):
 
         if not isinstance(exception, ApiException):
             return False
-        status = getattr(exception, "status", None)
+        status = getattr(exception, "status", None)  # getattr: only ApiException has it
         return status in _NON_RETRYABLE_STATUSES

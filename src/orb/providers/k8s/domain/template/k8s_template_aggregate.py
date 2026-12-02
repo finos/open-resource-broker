@@ -642,7 +642,7 @@ class K8sTemplate(Template):
 
     def _promote_field(self, src: dict[str, Any], name: str) -> None:
         """Copy ``src[name]`` onto ``self.<name>`` when both are usefully populated."""
-        current = getattr(self, name, None)
+        current = getattr(self, name, None)  # getattr: name is data: field being promoted
         if current is not None:
             return
         candidate = src.get(name)

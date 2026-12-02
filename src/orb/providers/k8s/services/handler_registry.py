@@ -140,7 +140,7 @@ class K8sHandlerRegistry:
         Defaults to :attr:`KubernetesProviderApi.POD` when the request
         carries no ``provider_api`` field.
         """
-        api = getattr(request, "provider_api", None)
+        api = getattr(request, "provider_api", None)  # getattr: provider_api is None when unnamed
         if api:
             raw = str(api)
             return self._api_aliases.get(raw, raw)
@@ -700,7 +700,7 @@ class K8sHandlerRegistry:
         The age is measured from the creation of the return request. A request
         without a creation time never times out.
         """
-        created = getattr(request, "created_at", None)
+        created = getattr(request, "created_at", None)  # getattr: created_at is None when unset
         if created is None:
             self._logger.warning(
                 "Kubernetes return has no creation time, so its unreadable wait cannot end: "
@@ -753,7 +753,7 @@ class K8sHandlerRegistry:
         )
 
         template_class = self._template_class
-        meta = getattr(request, "metadata", None) or {}
+        meta = getattr(request, "metadata", None) or {}  # getattr: stand-in may lack metadata
         if isinstance(meta, dict):
             template_payload = meta.get("template")
             if isinstance(template_payload, template_class):

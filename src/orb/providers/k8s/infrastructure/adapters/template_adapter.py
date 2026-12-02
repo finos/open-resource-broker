@@ -157,6 +157,7 @@ class K8sTemplateAdapter(TemplateAdapterPort):
         k8s_template = upcast_to_k8s_template(template)
 
         # Container image required via the generic ``Template.machine_image`` field.
+        # getattr: machine_image is Optional on K8sTemplate
         if not getattr(template, "machine_image", None):
             errors["machine_image"] = (
                 "Container image is required — set Template.machine_image on the kubernetes template."

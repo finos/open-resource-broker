@@ -133,35 +133,47 @@ def instance_dict_for_pod(
     Returns:
         A flat instance dict with ``provider_data`` populated.
     """
-    metadata = getattr(pod, "metadata", None)
-    status = getattr(pod, "status", None)
-    spec = getattr(pod, "spec", None)
+    metadata = getattr(pod, "metadata", None)  # getattr: V1Pod.metadata is Optional
+    status = getattr(pod, "status", None)  # getattr: V1Pod.status is None until the server sets it
+    spec = getattr(pod, "spec", None)  # getattr: V1Pod.spec is None until the server sets it
 
+    # getattr: V1ObjectMeta.name is Optional and None when the API server omits it
     name = getattr(metadata, "name", "") if metadata is not None else ""
+    # getattr: V1ObjectMeta.labels is Optional and None when the API server omits it
     labels = dict(getattr(metadata, "labels", None) or {}) if metadata is not None else {}
+    # getattr: V1PodStatus.phase is Optional and None when the API server omits it
     phase = getattr(status, "phase", None) if status is not None else None
+    # getattr: V1PodStatus.pod_ip is Optional and None when the API server omits it
     pod_ip = getattr(status, "pod_ip", None) if status is not None else None
+    # getattr: V1PodStatus.host_ip is Optional and None when the API server omits it
     host_ip = getattr(status, "host_ip", None) if status is not None else None
+    # getattr: V1PodSpec.node_name is Optional and None when the API server omits it
     node_name = getattr(spec, "node_name", None) if spec is not None else None
+    # getattr: V1PodStatus.start_time is Optional and None when the API server omits it
     start_time = getattr(status, "start_time", None) if status is not None else None
+    # getattr: V1PodStatus.conditions is Optional and None when the API server omits it
     conditions = list(getattr(status, "conditions", None) or []) if status is not None else []
     container_statuses = (
+        # getattr: V1PodStatus.container_statuses is Optional and None when the API server omits it
         list(getattr(status, "container_statuses", None) or []) if status is not None else []
     )
     init_container_statuses = (
+        # getattr: V1PodStatus.init_container_statuses is None until the server sets it
         list(getattr(status, "init_container_statuses", None) or []) if status is not None else []
     )
 
     # Derive image_id from the first (primary) container in the pod spec.
     # Falls back to None when the spec is absent or containers is empty.
+    # getattr: V1PodSpec.containers is Optional and None when the API server omits it
     containers = list(getattr(spec, "containers", None) or []) if spec is not None else []
     image_id: Optional[str] = None
     if containers:
-        raw_image = getattr(containers[0], "image", None)
+        raw_image = getattr(containers[0], "image", None)  # getattr: V1Container.image is Optional
         image_id = str(raw_image) if raw_image else None
 
     # The pod's restartPolicy governs whether repeated restarts are a crash
     # loop (Always/Never) or intended retry semantics (OnFailure).
+    # getattr: V1PodSpec.restart_policy is Optional and None when the API server omits it
     restart_policy = getattr(spec, "restart_policy", None) if spec is not None else None
 
     ready = is_pod_ready(conditions)
@@ -202,13 +214,16 @@ def instance_dict_for_pod(
     disrupted_message: Optional[str] = None
     for cond in conditions:
         if (
-            getattr(cond, "type", None) == "DisruptionTarget"
-            and getattr(cond, "status", None) == "True"
+            getattr(cond, "type", None) == "DisruptionTarget"  # getattr: Optional in V1PodCondition
+            and getattr(cond, "status", None) == "True"  # getattr: Optional in V1PodCondition
         ):
+            # getattr: V1PodCondition.reason is Optional and None when the API server omits it
             disrupted_reason = str(getattr(cond, "reason", None) or "")
+            # getattr: V1PodCondition.message is Optional and None when the API server omits it
             disrupted_message = str(getattr(cond, "message", None) or "")
             break
 
+    # getattr: V1ContainerStatus.restart_count is Optional and None when the API server omits it
     restart_count: int = sum(int(getattr(cs, "restart_count", 0) or 0) for cs in container_statuses)
 
     # Resolve node-level enrichment when a node cache is available.
@@ -304,6 +319,7 @@ def instance_dict_for_state(
     # Read image_id from the cached state.  The field was added to PodState
     # after the initial cache design; getattr with a None default keeps the
     # function compatible with any older PodState instances that lack it.
+    # getattr: PodState.image_id is None for a state cached without an image
     image_id: Optional[str] = getattr(state, "image_id", None) or None
 
     # Resolve node-level enrichment when a node cache is available.

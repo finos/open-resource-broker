@@ -191,14 +191,18 @@ def _outcome_to_provider_result(
         # what's still pending.  ``follow_up_kind`` and the typed context
         # ride along in ``provider_data`` for the background poller.
         pending_ids: list[str] = list(
+            # getattr: only some follow-up contexts carry pending_resource_ids
             getattr(ctx, "pending_resource_ids", None)
+            # getattr: only some follow-up contexts carry pending_instance_ids
             or getattr(ctx, "pending_instance_ids", None)
             or []
         )
         meta = {
             **dict(outcome.metadata or {}),
             "follow_up_kind": ctx.follow_up_kind,
+            # getattr: only some follow-up contexts carry provider_handle
             "provider_handle": getattr(ctx, "provider_handle", None),
+            # getattr: only some follow-up contexts carry expected_terminal_state
             "expected_terminal_state": getattr(ctx, "expected_terminal_state", None),
         }
         return ProviderResult.success_result(

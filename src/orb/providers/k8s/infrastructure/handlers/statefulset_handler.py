@@ -476,7 +476,8 @@ class K8sStatefulSetHandler(K8sHandlerBase):
                 exc, operation="read_namespaced_stateful_set"
             ) from exc
 
-        spec = getattr(statefulset, "spec", None)
+        spec = getattr(statefulset, "spec", None)  # getattr: V1StatefulSet.spec is Optional
+        # getattr: V1StatefulSetSpec.replicas is Optional and None when the API server omits it
         replicas = getattr(spec, "replicas", None) if spec is not None else None
         return statefulset, int(replicas) if isinstance(replicas, int) else 0
 
@@ -500,6 +501,7 @@ class K8sStatefulSetHandler(K8sHandlerBase):
 
     def _resolve_statefulset_name(self, request: Request) -> str:
         """Thin wrapper for status resolvers that hold the full Request aggregate."""
+        # getattr: a partially built request or stand-in may lack provider_data; it is read as empty
         provider_data = getattr(request, "provider_data", None) or {}
         pd = provider_data if isinstance(provider_data, dict) else {}
         name = pd.get("statefulset_name")

@@ -207,7 +207,7 @@ def _install_non_interactive_refresh_hook_on(client_configuration: Optional[obje
     except ImportError:
         return
 
-    default = getattr(Configuration, "_default", None)
+    default = getattr(Configuration, "_default", None)  # getattr: _default is None until set
     if default is not None:
         _install_non_interactive_refresh_hook(default)
 

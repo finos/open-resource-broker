@@ -101,6 +101,7 @@ def _resolve_service_name(k8s_template: K8sTemplate, fallback: str) -> str:
     ServiceAccount name as the Service name produced invalid pod DNS and
     was the root cause of the bug tracked in the adversarial review.
     """
+    # getattr: K8sTemplate.service_name is Optional; a generic template has none
     if getattr(k8s_template, "service_name", None):
         return str(k8s_template.service_name)
     return fallback

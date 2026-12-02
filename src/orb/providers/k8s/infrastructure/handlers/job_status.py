@@ -107,6 +107,7 @@ class JobStatusResolver:
                 ),
             )
 
+        # getattr: V1PodList.items is None when the API server returns no list
         pods: list[Any] = list(getattr(response, "items", []) or [])
         instances: list[dict[str, Any]] = [
             handler._instance_dict_for_pod(pod, namespace=namespace) for pod in pods
@@ -234,25 +235,26 @@ class JobStatusResolver:
             )
             return {}
 
-        status = getattr(job, "status", None)
+        status = getattr(job, "status", None)  # getattr: V1Job.status is Optional
         if status is None:
             return {}
 
         conditions_list: list[dict[str, Any]] = []
-        for cond in getattr(status, "conditions", None) or []:
+        for cond in getattr(status, "conditions", None) or []:  # getattr: Optional in V1JobStatus
             conditions_list.append(
                 {
-                    "type": getattr(cond, "type", None),
-                    "status": getattr(cond, "status", None),
-                    "reason": getattr(cond, "reason", None),
+                    "type": getattr(cond, "type", None),  # getattr: V1JobCondition.type is Optional
+                    "status": getattr(cond, "status", None),  # getattr: Optional in V1JobCondition
+                    "reason": getattr(cond, "reason", None),  # getattr: Optional in V1JobCondition
+                    # getattr: V1JobCondition.message is None until the server sets it
                     "message": getattr(cond, "message", None),
                 }
             )
 
         return {
-            "active": getattr(status, "active", None),
-            "succeeded": getattr(status, "succeeded", None),
-            "failed": getattr(status, "failed", None),
+            "active": getattr(status, "active", None),  # getattr: V1JobStatus.active is Optional
+            "succeeded": getattr(status, "succeeded", None),  # getattr: Optional in V1JobStatus
+            "failed": getattr(status, "failed", None),  # getattr: V1JobStatus.failed is Optional
             "conditions": conditions_list,
         }
 

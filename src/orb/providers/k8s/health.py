@@ -48,11 +48,13 @@ def register_k8s_health_checks(
             resources = kubernetes_client.core_v1.get_api_resources(
                 _request_timeout=_PROBE_TIMEOUT_SECONDS
             )
+            # getattr: V1APIResourceList.resources is None when the group version lists none
             resource_count = len(getattr(resources, "resources", []) or [])
             return HealthStatus(
                 name=check_name,
                 status="healthy",
                 details={
+                    # getattr: V1APIResourceList.group_version is None when the server omits it
                     "group_version": getattr(resources, "group_version", "v1"),
                     "resource_count": resource_count,
                     "api_status": "available",
