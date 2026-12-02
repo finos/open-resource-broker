@@ -328,6 +328,36 @@ $ orb templates create --file invalid.json
 }
 ```
 
+### Templates Skipped at Load
+
+AWS, Azure, GCP, Kubernetes and OCI templates are checked against their
+provider's rules when templates are loaded. A template that breaks a rule, such
+as a malformed subnet ID, a Kubernetes namespace that is not a valid DNS label
+or a Kubernetes resource quantity that cannot be parsed, is left out of
+`orb templates list`, and `orb templates show` states the rule it broke:
+
+```bash
+$ orb templates show my-template
+{
+  "error": true,
+  "message": "template my-template is invalid: Invalid AWS subnet ID format: bad",
+  "type": "TemplateValidationError"
+}
+```
+
+A template belongs to a provider by its `provider_type`, its `provider_api` or
+a `provider_name` that matches a provider instance. A template that states none
+of these belongs to the provider whose file it is in, such as
+`k8s_templates.json`. A template in the shared `templates.json` that states none
+of these, or an AWS template that names no provider, is not checked at load.
+
+Correct the template and run `orb templates validate` to confirm it.
+
+A `fleet_type` on an AWS template that uses ASG, RunInstances or MicroVM does not
+skip the template. Those APIs do not read the field, so `orb templates validate`
+reports a warning and the template stays valid. EC2Fleet and SpotFleet templates
+with a `fleet_type` those APIs do not support are skipped.
+
 ### File Access Issues
 
 ```bash

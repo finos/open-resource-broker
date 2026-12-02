@@ -16,22 +16,22 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Optional
 
-from pydantic import ValidationError as PydanticValidationError
-
 from orb.application.ports.scheduler_port import SchedulerPort
 from orb.config.managers.configuration_manager import ConfigurationManager
 from orb.domain.base.exceptions import (
     ConfigurationError,
     EntityNotFoundError,
-    ValidationError,
 )
 from orb.domain.base.ports.event_publisher_port import EventPublisherPort
 from orb.domain.base.ports.logging_port import LoggingPort
+from orb.domain.template.exceptions import TemplateValidationError
 from orb.domain.template.rejection import TemplateRejection
 from orb.infrastructure.di.injectable import injectable
 
 from .dtos import TemplateDTO
 from .factories import TemplateDTOFactory
+from .provider_rules import ProviderTemplateRules, rejection_reason
+from .row_loader import load_rows
 from .services.template_storage_service import TemplateStorageService
 from .template_cache_service import TemplateCacheService, create_template_cache_service
 
@@ -47,22 +47,6 @@ class TemplateConfigurationError(ConfigurationError):
 
 class TemplateNotFoundError(EntityNotFoundError):
     """Exception raised when a template is not found."""
-
-
-class TemplateValidationError(ValidationError):
-    """Exception raised when template validation fails."""
-
-
-def _rejection_reason(error: Exception) -> str:
-    """One-line reason for a template conversion failure."""
-    if isinstance(error, PydanticValidationError):
-        parts = [
-            f"{'.'.join(str(p) for p in item['loc']) or 'template'}: {item['msg']}"
-            for item in error.errors()
-        ]
-        if parts:
-            return "; ".join(parts)
-    return str(error)
 
 
 @dataclass
@@ -184,15 +168,9 @@ class TemplateConfigurationManager:
             self.logger.warning("No template paths available from scheduler strategy")
             return []
 
-        all_template_dicts = []
-
-        # Load templates from each path
-        for template_path in template_paths:
-            # Use scheduler strategy to load and parse templates
-            template_dicts = self.scheduler_strategy.load_templates_from_path(  # type: ignore[attr-defined]
-                template_path, provider_override
-            )
-            all_template_dicts.extend(template_dicts)
+        all_template_dicts, file_types = load_rows(
+            self.scheduler_strategy, template_paths, provider_override
+        )
 
         # Drop templates whose declared provider_type is not in the active set.
         # This prevents inactive-provider templates loaded from a shared
@@ -208,26 +186,41 @@ class TemplateConfigurationManager:
         resolved_template_dicts = self._deduplicate_template_dicts(resolved_template_dicts)
 
         all_templates = self._convert_template_dicts(
-            resolved_template_dicts, record_rejections=provider_override is None
+            resolved_template_dicts,
+            record_rejections=provider_override is None,
+            file_types=file_types,
         )
         self.logger.debug("Loaded %s templates from scheduler strategy", len(all_templates))
         return all_templates
 
     def _convert_template_dicts(
-        self, template_dicts: list[dict[str, Any]], record_rejections: bool = True
+        self,
+        template_dicts: list[dict[str, Any]],
+        record_rejections: bool = True,
+        file_types: Optional[dict[str, str]] = None,
     ) -> list[TemplateDTO]:
         """Convert template dicts to DTOs, logging and skipping any that fail.
 
         Each skipped template is recorded as a ``TemplateRejection`` so lookups
-        can report why it is missing. Only the load behind the cached active
-        templates replaces the recorded rejections; a provider-scoped load
-        leaves them alone.
+        can report why it is missing. ``file_types`` maps a template id to the
+        provider type of its file. Only the load behind the cached active
+        templates replaces the recorded rejections.
         """
         all_templates = []
         rejections: dict[str, TemplateRejection] = {}
+        rules = ProviderTemplateRules(
+            getattr(self, "_registry", None), self.config_manager, self.logger
+        )
+        validators: dict[Any, Any] = {}
         for template_dict in template_dicts:
             try:
-                all_templates.append(self._convert_dict_to_template_dto(template_dict))
+                dto = self._convert_dict_to_template_dto(template_dict)
+                row_id = str(template_dict.get("template_id") or template_dict.get("templateId"))
+                file_type = (file_types or {}).get(row_id)
+                rule_errors = rules.load_errors(template_dict, validators, file_type)
+                if rule_errors:
+                    raise TemplateValidationError("; ".join(rule_errors))
+                all_templates.append(dto)
             except Exception as e:
                 template_id = (
                     template_dict.get("template_id") or template_dict.get("templateId")
@@ -242,7 +235,7 @@ class TemplateConfigurationManager:
                 if template_id:
                     rejections[str(template_id)] = TemplateRejection(
                         template_id=str(template_id),
-                        reason=_rejection_reason(e),
+                        reason=rejection_reason(e),
                         row=dict(template_dict),
                     )
         if record_rejections:
@@ -607,13 +600,10 @@ class TemplateConfigurationManager:
         template_paths = self.scheduler_strategy.get_template_paths()  # type: ignore[attr-defined]
         if not template_paths:
             return []
-        all_template_dicts: list[dict[str, Any]] = []
-        for template_path in template_paths:
-            template_dicts = self.scheduler_strategy.load_templates_from_path(  # type: ignore[attr-defined]
-                template_path, None
-            )
-            all_template_dicts.extend(template_dicts)
-        return self._convert_template_dicts(all_template_dicts, record_rejections=False)
+        all_template_dicts, file_types = load_rows(self.scheduler_strategy, template_paths, None)
+        return self._convert_template_dicts(
+            all_template_dicts, record_rejections=False, file_types=file_types
+        )
 
     async def save_template(self, template: TemplateDTO) -> None:
         """

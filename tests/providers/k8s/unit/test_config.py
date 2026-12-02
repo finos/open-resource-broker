@@ -309,3 +309,16 @@ def test_return_unreadable_timeout_override_and_env(monkeypatch) -> None:  # typ
 def test_return_unreadable_timeout_must_be_positive(value: int) -> None:
     with pytest.raises(ValidationError):
         K8sProviderConfig(return_unreadable_timeout_seconds=value)
+
+
+@pytest.mark.parametrize(
+    "toleration",
+    [
+        {"key": "a", "operator": "Bogus"},
+        {"key": "a", "operator": "Equal", "value": 1},
+    ],
+)
+def test_default_tolerations_reject_a_bad_operator_or_non_string_value(toleration) -> None:
+    """Kubernetes requires a string toleration value and an Exists or Equal operator."""
+    with pytest.raises(ValidationError):
+        K8sProviderConfig(default_tolerations=[toleration])

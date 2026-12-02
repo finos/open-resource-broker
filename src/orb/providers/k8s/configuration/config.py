@@ -22,6 +22,7 @@ from orb.providers.k8s.utilities.dns_names import (
     DNS_1123_LABEL_REGEX as _DNS_1123_LABEL_RE,
     DNS_1123_SUBDOMAIN_REGEX as _DNS_SUBDOMAIN_RE,
 )
+from orb.providers.k8s.utilities.toleration_dict import TolerationDict
 
 _SA_NAMESPACE_FILE = Path("/var/run/secrets/kubernetes.io/serviceaccount/namespace")
 
@@ -363,12 +364,9 @@ class K8sProviderConfig(BaseSettings, BaseProviderConfig):  # type: ignore[misc]
     default_node_selector: Optional[dict[str, str]] = Field(
         None, description="Default ``nodeSelector`` applied to every managed pod."
     )
-    default_tolerations: Optional[list[dict[str, Any]]] = Field(
+    default_tolerations: Optional[list[TolerationDict]] = Field(
         None,
-        description=(
-            "Default ``tolerations`` applied to every managed pod.  Values may "
-            "be strings (key/operator/value/effect) or int (tolerationSeconds)."
-        ),
+        description="Default ``tolerations``; ``operator`` is Exists or Equal, ``value`` a string.",
     )
     default_image_pull_secret: Optional[str] = Field(
         None, description="Default image pull secret name applied to every managed pod."

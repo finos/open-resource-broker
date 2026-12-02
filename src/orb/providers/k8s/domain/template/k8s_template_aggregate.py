@@ -25,7 +25,7 @@ on the parent type is preserved and every k8s-specific field is
 from __future__ import annotations
 
 import re
-from typing import Any, ClassVar, Optional
+from typing import Any, ClassVar, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -50,7 +50,7 @@ class K8sToleration(BaseModel):
     model_config = ConfigDict(populate_by_name=True, extra="ignore")
 
     key: Optional[str] = None
-    operator: Optional[str] = None
+    operator: Optional[Literal["Exists", "Equal"]] = None
     value: Optional[str] = None
     effect: Optional[str] = None
     toleration_seconds: Optional[int] = Field(default=None, alias="tolerationSeconds")
@@ -233,9 +233,9 @@ def _coerce_tolerations(
             elif isinstance(entry, dict):
                 out.append(K8sToleration.model_validate(entry))
             else:
-                raise TypeError(f"Unsupported toleration entry type: {type(entry).__name__}")
+                raise ValueError(f"Unsupported toleration entry type: {type(entry).__name__}")
         return out
-    raise TypeError(f"Unsupported tolerations payload type: {type(value).__name__}")
+    raise ValueError(f"Unsupported tolerations payload type: {type(value).__name__}")
 
 
 def _coerce_resource_quantities(

@@ -6,7 +6,7 @@ ensuring consistent interface implementation across different scheduler types.
 
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable
+from typing import TYPE_CHECKING, Any, Callable, Optional
 
 from orb.application.ports.scheduler_port import SchedulerPort
 from orb.application.request.dto import RequestDTO
@@ -401,6 +401,32 @@ class BaseSchedulerStrategy(SchedulerPort, ABC):
             paths.append(generic_path)
 
         return paths
+
+    def template_file_type(self, path: str) -> Optional[str]:
+        """Provider type the templates file at ``path`` belongs to, or None.
+
+        An active provider instance claims the files named after its type or,
+        for the scheduler's own naming, after its instance name.  A file
+        claimed by exactly one provider type has that type; the shared
+        ``templates.json`` and a file claimed by several types have none.
+        """
+        try:
+            provider_config = self.config_manager.get_provider_config()
+            instances = provider_config.get_active_providers() if provider_config else []
+            base = Path(path).name
+            types = {
+                str(inst.type)
+                for inst in instances
+                if base
+                in {
+                    f"{inst.type}_templates.json",
+                    self.get_templates_filename(inst.name, inst.type),
+                }
+            }
+        except Exception as e:
+            self.logger.debug("Could not resolve the provider type of %s: %s", path, e)
+            return None
+        return next(iter(types)) if len(types) == 1 else None
 
     def get_templates_filename(
         self, provider_name: str, provider_type: str, config: dict | None = None

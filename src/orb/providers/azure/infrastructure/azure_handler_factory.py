@@ -149,6 +149,10 @@ class AzureHandlerFactory:
 def generate_azure_example_templates() -> list[dict[str, object]]:
     """Generate examples from the same handler set used for live dispatch."""
     examples: list[dict[str, object]] = []
-    for handler_class in AzureHandlerFactory.get_handler_classes().values():
-        examples.extend(handler_class.get_example_templates())
+    for api, handler_class in AzureHandlerFactory.get_handler_classes().items():
+        for example in handler_class.get_example_templates():
+            # Linux VMs need SSH access to load; CycleCloud manages its own.
+            if api != AzureProviderApi.CYCLECLOUD:
+                example = {"ssh_key_name": "my-ssh-key", **example}
+            examples.append(example)
     return examples
