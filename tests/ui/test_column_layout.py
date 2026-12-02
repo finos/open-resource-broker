@@ -8,7 +8,6 @@ import shutil
 import subprocess
 import sys
 import textwrap
-from typing import NoReturn
 
 import pytest
 
@@ -196,12 +195,6 @@ print(json.dumps(out))
 """
 
 
-def _unusable(in_ci: bool, reason: str) -> NoReturn:
-    if in_ci:
-        pytest.fail(reason)
-    pytest.skip(reason)
-
-
 def _build_probe() -> dict:
     """Build a real list view in a fresh interpreter (this suite stubs reflex).
 
@@ -214,9 +207,15 @@ def _build_probe() -> dict:
             [sys.executable, "-c", _PROBE], capture_output=True, text=True, timeout=120
         )
     except subprocess.TimeoutExpired:
-        _unusable(in_ci, "reflex probe timed out")
+        if in_ci:
+            pytest.fail("reflex probe timed out")
+        pytest.skip("reflex probe timed out")
+        raise
     if result.returncode != 0:
-        _unusable(in_ci, f"reflex is not usable here: {result.stderr[-200:]}")
+        reason = f"reflex is not usable here: {result.stderr[-200:]}"
+        if in_ci:
+            pytest.fail(reason)
+        pytest.skip(reason)
     return json.loads(result.stdout.strip().splitlines()[-1])
 
 
