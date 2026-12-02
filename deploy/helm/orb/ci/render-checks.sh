@@ -114,7 +114,7 @@ expect_reject "requires an ORB image with PostgreSQL driver support" "${tag[@]}"
 expect_reject "requires an ORB image with PostgreSQL driver support" "${tag[@]}" --skip-schema-validation --set storage.type=sql
 expect_reject "requires provider.type=aws" "${tag[@]}" --set storage.type=dynamodb
 dynamo=(--set provider.type=aws --set storage.type=dynamodb)
-expect_reject "replicaCount=2" "${tag[@]}" "${dynamo[@]}" --set replicaCount=2
+expect_reject "needs leaderElection.enabled=true and rbac.create=true" "${tag[@]}" "${dynamo[@]}" --set replicaCount=2
 out=$(render "${tag[@]}" "${dynamo[@]}")
 expect_eq "no PVC for dynamodb" "$(yq -N 'select(.kind == "PersistentVolumeClaim") | .kind' <<<"$out")" ""
 expect_eq "dynamodb strategy" "$(yq 'select(.kind == "ConfigMap") | .data["docker.json"]' <<<"$out" | jq -r .storage.strategy)" "dynamodb"
@@ -172,9 +172,15 @@ expect_eq "election configured without rbac" \
 expect_reject "serviceAccount.name" "${tag[@]}" "${aws[@]}" --set leaderElection.enabled=true --set serviceAccount.create=false
 out=$(render "${tag[@]}" "${aws[@]}" --set leaderElection.enabled=true --set serviceAccount.create=false --set serviceAccount.name=shared)
 expect_eq "binding to an existing ServiceAccount" "$(yq -N 'select(.kind == "RoleBinding") | .subjects[0].name' <<<"$out")" "shared"
-# Election does not permit more replicas.
-expect_reject "replicaCount=2" "${tag[@]}" "${dynamo[@]}" --set leaderElection.enabled=true --set replicaCount=2
-expect_reject "replicaCount=2" "${tag[@]}" --set leaderElection.enabled=true --set replicaCount=2
+# More than one replica needs dynamodb, election and the Lease Role; local storage stays single-writer.
+expect_reject "needs leaderElection.enabled=true and rbac.create=true" "${tag[@]}" "${dynamo[@]}" --set leaderElection.enabled=true --set rbac.create=false --set replicaCount=2
+expect_reject "json and sqlite storage allow a single writer" "${tag[@]}" --set leaderElection.enabled=true --set replicaCount=2
+expect_reject "json and sqlite storage allow a single writer" "${tag[@]}" --set storage.type=sqlite --set leaderElection.enabled=true --set replicaCount=2
+out=$(render "${tag[@]}" "${dynamo[@]}" --set leaderElection.enabled=true --set replicaCount=3)
+expect_eq "replicas with dynamodb and election" "$(yq -N 'select(.kind == "Deployment") | .spec.replicas' <<<"$out")" "3"
+expect_eq "lease role with replicas" "$(rbac_objects <<<"$out")" "Role/team-x RoleBinding/team-x "
+expect_eq "role lease matches config" "$(yq -N 'select(.kind == "Role") | .rules[0].resourceNames[0]' <<<"$out")" \
+    "$(yq 'select(.kind == "ConfigMap") | .data["docker.json"]' <<<"$out" | jq -r .server.leader_election.lease_name)"
 # A long release name keeps the Lease name a valid DNS label, identically in the Role and the config.
 long=$(printf 'a%.0s' $(seq 1 63))
 out=$(render "${tag[@]}" "${aws[@]}" --set leaderElection.enabled=true --set "fullnameOverride=$long")

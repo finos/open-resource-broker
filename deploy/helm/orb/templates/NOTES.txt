@@ -13,7 +13,12 @@ WARNING: storage.persistence.enabled is false. Requests and machines are lost wh
 {{- if .Values.leaderElection.enabled }}
 
 Leader election is on. The request reconciler runs only on the replica that holds the Lease
-{{ include "orb.leaseName" . }} in namespace {{ .Release.Namespace }}. It does not make replicaCount above 1 safe.
+{{ include "orb.leaseName" . }} in namespace {{ .Release.Namespace }}.
+{{- if eq .Values.storage.type "dynamodb" }}
+replicaCount may be above 1: DynamoDB rejects a write made from a stale read.
+{{- else }}
+replicaCount above 1 is not supported with storage.type={{ .Values.storage.type }}.
+{{- end }}
 {{- if not .Values.rbac.create }}
 rbac.create is false: grant the ServiceAccount {{ include "orb.serviceAccountName" . }} in namespace {{ .Release.Namespace }}:
   get and update on leases.coordination.k8s.io named {{ include "orb.leaseName" . }}

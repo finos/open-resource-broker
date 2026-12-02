@@ -4,6 +4,8 @@
 # -- Number of REST server replicas. Must stay 1: the chart refuses to render
 # more until the shared storage supports concurrent writers; see the README
 # storage section.
+# -- Pod replicas. More than one is accepted only with storage.type=dynamodb (shared
+# storage rejects conflicting writes), leaderElection.enabled and rbac.create.
 replicaCount: 1
 
 image:
@@ -49,12 +51,12 @@ rbac:
 leaderElection:
   # -- Run the request reconciler (background sync of in-flight requests with the
   # provider) only on the replica that holds a Kubernetes Lease. Off by default.
-  # This gates the request reconciler only: startup recovery, the per-request release
-  # timers and the k8s orphan collector still run on every replica, and database
-  # writes are not protected against a paused old leader finishing a write after
-  # takeover. Enabling it therefore does NOT permit replicaCount above 1; the
-  # replicaCount guard stays. It mounts the ServiceAccount token into the pod for
-  # every provider and adds a namespaced Role limited to the Lease named below.
+  # This gates the request reconciler, and the Kubernetes provider's startup reconciler and
+  # orphan collector. With storage.type=dynamodb, rbac.create and a ServiceAccount it also
+  # permits replicaCount above 1: DynamoDB rejects a write made from a stale read, so a
+  # paused former leader cannot overwrite the new leader's changes. It mounts the
+  # ServiceAccount token into the pod for every provider and adds a namespaced Role
+  # limited to the Lease named below.
   enabled: false
   # -- Lease name. Empty uses "<fullname>-reconciler", shortened to stay within 63 characters.
   leaseName: ""

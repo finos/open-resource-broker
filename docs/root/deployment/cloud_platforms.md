@@ -26,12 +26,13 @@ Points that matter in production:
 - **Storage.** `json` and `sqlite` keep state in files on one volume and allow a single writer,
   so the chart fixes `replicaCount` to 1, uses the `Recreate` update strategy and fails to render
   when `replicaCount` is greater than 1. The claim is kept when the release is uninstalled.
+  `dynamodb` storage rejects a write made from a stale read, so with leader election it accepts a
+  `replicaCount` above 1.
 - **Leader election.** `leaderElection.enabled` (off by default) runs the request reconciler, the
   background sync of in-flight requests with the provider, only on the replica that holds a
-  Kubernetes Lease. It does not make `replicaCount` above 1 safe, and the guard stays. These paths
-  are not gated: startup recovery of stuck requests, the per-request release timers and the
-  Kubernetes provider's orphan collector run on every replica, and a paused former leader can still
-  finish a write after another replica takes over. Enabling it mounts the ServiceAccount token into
+  Kubernetes Lease, and with the Kubernetes provider the same replica runs the startup reconciler
+  and the orphan collector. With `storage.type: dynamodb`, `rbac.create: true` and a ServiceAccount
+  it permits `replicaCount` above 1; another replica takes over when the holder stops. Enabling it mounts the ServiceAccount token into
   the pod for every provider and adds a Role limited to `get` and `update` on one named Lease in
   the release namespace plus `create` on Leases. The default Lease name is
   `<fullname>-reconciler`, shortened to fit 63 characters. With `serviceAccount.create: false` the
