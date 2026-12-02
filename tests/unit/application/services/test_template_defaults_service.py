@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
+import pytest
+
 from orb.application.services.template_defaults_service import TemplateDefaultsService
 
 # ---------------------------------------------------------------------------
@@ -337,6 +339,17 @@ class TestExtensionLayerAliasAwareMerge:
     both keys alive, so the model's canonical-first precedence silently lost the
     higher-priority instance value.
     """
+
+    @pytest.fixture(autouse=True)
+    def _isolate_extension_registry(self, monkeypatch):
+        # The helper below registers k8s globally; restore the registry after each test.
+        from orb.infrastructure.registry.template_extension_registry import (
+            TemplateExtensionRegistry,
+        )
+
+        monkeypatch.setattr(
+            TemplateExtensionRegistry, "_extensions", dict(TemplateExtensionRegistry._extensions)
+        )
 
     @staticmethod
     def _k8s_extension_registry() -> object:
