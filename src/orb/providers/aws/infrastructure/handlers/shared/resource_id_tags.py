@@ -5,11 +5,16 @@ create response, so the tag cannot be part of the create call. The tagging call
 that follows must never undo a launch whose resources already exist: it is
 warn-only in every ``on_tag_failure`` mode, and its outcome is returned so the
 caller can record it in the request result.
+
+Instances of maintain and request EC2 Fleets and of Spot Fleets launch after the
+create call returns, so no create-time step can see them, and the EBS volumes of
+every instance ORB launches only exist once it runs. ``tag_launched_resources``
+tags them from the command-side request sync, never from a status read.
 """
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from orb.providers.aws.resilience.call_executor import EVENTUAL_CONSISTENCY_ERRORS
 from orb.providers.aws.resilience.retry_classifier import error_code
@@ -79,3 +84,119 @@ def tag_after_launch(
                 chunk,
             )
     return {"resource_ids": untagged, "error": first_error} if untagged else None
+
+
+FLEET_PROVIDER_APIS = ("EC2Fleet", "SpotFleet")
+_VOLUME_PROVIDER_APIS = (*FLEET_PROVIDER_APIS, "ASG", "RunInstances")
+_TERMINAL_STATES = ("shutting-down", "terminated")
+_DENIED_ERRORS = ("AccessDenied", "AccessDeniedException", "UnauthorizedOperation")
+_MAX_DENIED = 1024
+
+# (region, resource id) pairs whose tagging was refused for lack of permission. A
+# read-only role would otherwise fail the same call on every sync, so the step
+# is attempted once per process. Process-wide on purpose: handlers are rebuilt.
+_denied: set[tuple[str, str]] = set()
+
+
+def tag_launched_resources(
+    handler: Any, provider_api: str, instance_details: list[dict[str, Any]]
+) -> None:
+    """Tag the instances of fleets and the EBS volumes of launched instances.
+
+    ``instance_details`` are the instances as reported by the status call
+    (``instance_id`` and ``resource_id`` per entry). Instances of EC2 Fleets and
+    Spot Fleets that lack the tag get it after their volumes, so an instance that
+    carries the tag has tagged volumes; a failed volume call leaves the instance
+    untagged for the next sync. The other APIs tag their instances at launch, so
+    only volumes still missing the tag are tagged. Terminated instances are
+    skipped and tagged resources are not touched, so a second pass makes no
+    ``create_tags`` call. Never raises.
+    """
+    if provider_api not in _VOLUME_PROVIDER_APIS:
+        return
+    by_resource: dict[str, list[str]] = {}
+    for detail in instance_details:
+        if detail.get("resource_id") and detail.get("instance_id"):
+            by_resource.setdefault(detail["resource_id"], []).append(detail["instance_id"])
+    region = handler.aws_client.region_name
+    for resource_id, instance_ids in by_resource.items():
+        if (region, resource_id) in _denied:
+            handler._logger.debug(
+                "Skipping %s tagging for %s: not permitted", RESOURCE_ID_TAG_KEY, resource_id
+            )
+            continue
+        try:
+            failure = _tag_untagged(
+                handler, resource_id, instance_ids, provider_api in FLEET_PROVIDER_APIS
+            )
+        except Exception as e:
+            handler._logger.warning(
+                "Could not look up the resources of %s to tag them: %s", resource_id, e
+            )
+            continue
+        if failure and failure["error"] in _DENIED_ERRORS:
+            if len(_denied) >= _MAX_DENIED:
+                _denied.clear()
+            _denied.add((region, resource_id))
+
+
+def _read_in_chunks(
+    handler: Any, describe: Callable[[list[str]], dict[str, Any]], ids: list[str], name: str
+) -> list[dict[str, Any]]:
+    """Run a describe call over ``ids`` in chunks; returns the responses."""
+    return [
+        handler._retry_with_backoff(
+            lambda chunk=ids[start : start + CREATE_TAGS_BATCH_SIZE]: describe(chunk),
+            operation_type="read_only",
+            operation_name=name,
+            retryable_errors=EVENTUAL_CONSISTENCY_ERRORS,
+        )
+        for start in range(0, len(ids), CREATE_TAGS_BATCH_SIZE)
+    ]
+
+
+def _lacks_tag(resource: dict[str, Any]) -> bool:
+    return RESOURCE_ID_TAG_KEY not in {t["Key"] for t in resource.get("Tags", [])}
+
+
+def _tag_untagged(
+    handler: Any, resource_id: str, instance_ids: list[str], tag_instances: bool
+) -> Optional[dict[str, Any]]:
+    ec2 = handler.aws_client.ec2_client
+    live = [
+        instance
+        for response in _read_in_chunks(
+            handler,
+            lambda chunk: ec2.describe_instances(InstanceIds=chunk),
+            instance_ids,
+            "describe_instances",
+        )
+        for reservation in response.get("Reservations", [])
+        for instance in reservation.get("Instances", [])
+        if instance["State"]["Name"] not in _TERMINAL_STATES
+    ]
+    # An instance with the tag has had its volumes tagged first, so only the
+    # instances still lacking it can have untagged volumes.
+    pending = [i for i in live if _lacks_tag(i)] if tag_instances else live
+    volume_ids = [
+        mapping["Ebs"]["VolumeId"]
+        for instance in pending
+        for mapping in instance.get("BlockDeviceMappings", [])
+        if "VolumeId" in mapping.get("Ebs", {})
+    ]
+    if not tag_instances:
+        volume_ids = [
+            volume["VolumeId"]
+            for response in _read_in_chunks(
+                handler,
+                lambda chunk: ec2.describe_volumes(VolumeIds=chunk),
+                volume_ids,
+                "describe_volumes",
+            )
+            for volume in response.get("Volumes", [])
+            if _lacks_tag(volume)
+        ]
+    failure = tag_after_launch(handler, volume_ids, resource_id)
+    if failure or not tag_instances:
+        return failure
+    return tag_after_launch(handler, [i["InstanceId"] for i in pending], resource_id)

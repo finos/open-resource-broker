@@ -26,11 +26,7 @@ from orb.providers.aws.exceptions.aws_exceptions import (
     InfrastructureError,
 )
 from orb.providers.aws.infrastructure.aws_client import AWSClient
-from orb.providers.aws.infrastructure.tags import (
-    SYSTEM_TAG_PREFIX,
-    build_system_tags,
-    merge_tags,
-)
+from orb.providers.aws.infrastructure.tags import build_system_tags, merge_tags, tag_context
 from orb.providers.aws.resilience.call_executor import AWSCallExecutor
 
 _OVERRIDE_FIELDS = frozenset(
@@ -635,21 +631,9 @@ class AWSLaunchTemplateManager:
             except Exception as e:
                 self._logger.debug("Could not get package name from config port: %s", e)
 
-        # Same key set as every other provisioning path; user keys starting with the
-        # reserved prefix are dropped.
-        base_tags = [
-            {"key": t["Key"], "value": t["Value"]}
-            for t in build_system_tags(
-                request_id=str(request.request_id),
-                template_id=str(template.template_id),
-                provider_api="LaunchTemplate",
-            )
-        ]
-        custom_tags = [
-            {"key": str(k), "value": str(v)}
-            for k, v in (template.tags or {}).items()
-            if not str(k).startswith(SYSTEM_TAG_PREFIX)
-        ]
+        base_tags, custom_tags = tag_context(
+            str(request.request_id), str(template.template_id), "LaunchTemplate", template.tags
+        )
 
         # Get instance name
         if self.config_port is None:

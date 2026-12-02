@@ -79,6 +79,10 @@ class TestSyncRequestHandler:
             await handler.handle(SyncRequestCommand(request_id=_VALID_REQUEST_ID))
 
         status_service.update_request_status.assert_awaited_once()
+        machine_sync_service.fetch_provider_machines.assert_awaited_once()
+        assert machine_sync_service.fetch_provider_machines.call_args.kwargs == {
+            "tag_resources": True
+        }
 
     @pytest.mark.asyncio
     async def test_no_status_update_when_status_unchanged(self):

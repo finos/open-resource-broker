@@ -326,7 +326,9 @@ class RequestReconciler:
         (
             provider_machines,
             provider_metadata,
-        ) = await self._machine_sync_service.fetch_provider_machines(request, db_machines)
+        ) = await self._machine_sync_service.fetch_provider_machines(
+            request, db_machines, tag_resources=True
+        )
         fetched = not isinstance(provider_machines, FailedProviderFetch)
         provider = request.provider_name or ""
         if outcomes is None:

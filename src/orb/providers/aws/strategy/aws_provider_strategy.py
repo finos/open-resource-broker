@@ -654,15 +654,14 @@ class AWSProviderStrategy(PluginHandlerMixin, ProviderStrategy):
         Each handler (EC2Fleet, SpotFleet, ASG, RunInstances) has fleet-type-aware
         logic for discovering instances from resource IDs. This delegates to the
         correct handler's check_hosts_status method rather than using a generic
-        service that lacks per-handler context.
-
-        The handler returns a CheckHostsStatusResult containing both instance
-        details and a ProviderFulfilment verdict.  The fulfilment is forwarded
-        in metadata so RequestStatusService can consume it without any
-        provider-specific logic.
+        service that lacks per-handler context. The fulfilment verdict is forwarded
+        in metadata for RequestStatusService.
         """
         try:
-            from orb.providers.aws.infrastructure.handlers.shared import handler_outcomes
+            from orb.providers.aws.infrastructure.handlers.shared import (
+                handler_outcomes,
+                resource_id_tags as tags,
+            )
 
             resource_ids = operation.parameters.get("resource_ids", [])
             provider_api = operation.parameters.get("provider_api", "RunInstances")
@@ -706,14 +705,14 @@ class AWSProviderStrategy(PluginHandlerMixin, ProviderStrategy):
             )
             request.resource_ids = resource_ids
 
-            # check_hosts_status makes blocking boto3 I/O calls (describe_fleet_instances,
-            # describe_instances, etc.).  Running it directly in an async handler blocks
-            # the uvicorn event loop, which prevents uvicorn from accepting any further
-            # connections until the call completes.  For large requests (e.g. 100 instances)
-            # this starvation causes all concurrent polls to fail with ConnectionError.
-            # Offloading to a thread pool executor keeps the event loop responsive.
+            # check_hosts_status makes blocking boto3 calls; run them off the event loop
+            # so uvicorn keeps accepting connections while large requests are described.
             outcome = await asyncio.to_thread(handler.check_hosts_status, request)
             instance_details, fulfilment = handler_outcomes.status_payload(outcome)
+            if operation.parameters.get("tag_resources"):  # set by the writing sync only
+                await asyncio.to_thread(
+                    tags.tag_launched_resources, handler, provider_api_value, instance_details
+                )
 
             metadata: dict[str, Any] = {
                 "operation": "describe_resource_instances",

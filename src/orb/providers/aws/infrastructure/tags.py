@@ -54,6 +54,29 @@ def build_system_tags(
     return tags
 
 
+def tag_context(
+    request_id: str,
+    template_id: str,
+    provider_api: str,
+    template_tags: dict[str, Any] | None = None,
+    *,
+    resource_id: str | None = None,
+) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
+    """Return ``(system_tags, user_tags)`` as lowercase ``key``/``value`` dicts.
+
+    The form the default specs render. User keys with the reserved prefix are dropped.
+    """
+    system_tags = build_system_tags(request_id, template_id, provider_api, resource_id=resource_id)
+    return (
+        [{"key": t["Key"], "value": t["Value"]} for t in system_tags],
+        [
+            {"key": k, "value": str(v)}
+            for k, v in (template_tags or {}).items()
+            if not k.startswith(SYSTEM_TAG_PREFIX)
+        ],
+    )
+
+
 def build_resource_tags(
     config_port: Any,
     request_id: str,

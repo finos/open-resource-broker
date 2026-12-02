@@ -134,23 +134,11 @@ class BaseConfigBuilder(ABC):
         expected by the Jinja default specs.  ``resource_id`` is opt-in: only
         builders that know the resource name before creation pass it.
         """
-        from orb.providers.aws.infrastructure.tags import SYSTEM_TAG_PREFIX, build_system_tags
+        from orb.providers.aws.infrastructure.tags import tag_context
 
-        system_tags = build_system_tags(
-            request_id=request_id,
-            template_id=template_id,
-            provider_api=provider_api,
-            resource_id=resource_id,
+        base_tags, custom_tags = tag_context(
+            request_id, template_id, provider_api, template_tags, resource_id=resource_id
         )
-        base_tags = [{"key": t["Key"], "value": t["Value"]} for t in system_tags]
-
-        custom_tags: list[dict[str, str]] = []
-        if template_tags:
-            custom_tags = [
-                {"key": k, "value": str(v)}
-                for k, v in template_tags.items()
-                if not k.startswith(SYSTEM_TAG_PREFIX)
-            ]
 
         return {
             "base_tags": base_tags,
