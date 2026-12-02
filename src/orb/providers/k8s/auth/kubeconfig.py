@@ -217,12 +217,10 @@ def _redact_proxy_url(url: str) -> str:
 
     ``HTTPS_PROXY`` values often take the form ``http://user:pass@proxy:port``.
     Logging the raw URL at DEBUG level would expose credentials in log files.
-
-    ``urllib.parse`` only populates ``username``/``password`` when it finds a
-    scheme and network-location component.  A scheme-less but credentialed
-    value such as ``user:pass@proxy:3128`` parses entirely into ``path`` with
-    ``username`` unset, so we additionally detect a userinfo ``@`` segment in
-    the authority portion by hand and redact it.
+    ``urllib.parse`` only populates ``username``/``password`` when it finds a scheme
+    and network-location component.  A scheme-less but credentialed value such as
+    ``user:pass@proxy:3128`` parses entirely into ``path``, so a userinfo ``@``
+    segment in the authority portion is also detected by hand and redacted.
     """
     try:
         parsed = urllib.parse.urlparse(url)

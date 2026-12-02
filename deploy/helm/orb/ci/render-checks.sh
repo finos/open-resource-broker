@@ -178,6 +178,8 @@ expect_reject "json and sqlite storage allow a single writer" "${tag[@]}" --set 
 expect_reject "json and sqlite storage allow a single writer" "${tag[@]}" --set storage.type=sqlite --set leaderElection.enabled=true --set replicaCount=2
 out=$(render "${tag[@]}" "${dynamo[@]}" --set leaderElection.enabled=true --set replicaCount=3)
 expect_eq "replicas with dynamodb and election" "$(yq -N 'select(.kind == "Deployment") | .spec.replicas' <<<"$out")" "3"
+expect_eq "dynamodb update strategy" "$(yq -N 'select(.kind == "Deployment") | .spec.strategy.type' <<<"$out")" "RollingUpdate"
+expect_eq "local storage update strategy" "$(render "${tag[@]}" | yq -N 'select(.kind == "Deployment") | .spec.strategy.type')" "Recreate"
 expect_eq "lease role with replicas" "$(rbac_objects <<<"$out")" "Role/team-x RoleBinding/team-x "
 expect_eq "role lease matches config" "$(yq -N 'select(.kind == "Role") | .rules[0].resourceNames[0]' <<<"$out")" \
     "$(yq 'select(.kind == "ConfigMap") | .data["docker.json"]' <<<"$out" | jq -r .server.leader_election.lease_name)"

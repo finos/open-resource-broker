@@ -96,7 +96,8 @@ class K8sReconciliationLifecycle:
 
         The startup reconciler runs on the first gain of leadership in this
         process only, so a flapping lease cannot repeat full pod listings against
-        the Kubernetes API. The orphan GC starts on every gain.
+        the Kubernetes API; a run cut short by a loss of leadership is retried on
+        the next gain. The orphan GC starts on every gain.
         """
         if self._leader_services_running:
             return
@@ -118,6 +119,8 @@ class K8sReconciliationLifecycle:
         if task is not None and not task.done():
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
+            # Cut short before it finished: the next gain runs it again.
+            self._startup_reconciled = False
         gc = self._orphan_gc
         if gc is not None and gc.is_running():
             # gc.stop() awaits the task without blocking the loop.

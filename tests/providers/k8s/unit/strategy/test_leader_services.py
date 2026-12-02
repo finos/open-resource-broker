@@ -112,6 +112,40 @@ async def test_stop_cancels_a_reconciler_that_is_still_running() -> None:
 
 
 @pytest.mark.asyncio
+async def test_leadership_lost_mid_reconcile_reruns_it_to_completion_on_the_next_gain() -> None:
+    strategy = _strategy()
+    started = asyncio.Event()
+    completed: list[int] = []
+    runs = 0
+
+    async def reconcile() -> None:
+        nonlocal runs
+        runs += 1
+        started.set()
+        await asyncio.sleep(0.05 if runs == 2 else 60)
+        completed.append(runs)
+
+    with (
+        patch.object(strategy._reconciliation_lifecycle, "run_startup_reconciler", new=reconcile),
+        patch.object(strategy._reconciliation_lifecycle, "maybe_start_orphan_gc"),
+    ):
+        strategy.start_leader_services()
+        await started.wait()
+        await strategy.stop_leader_services()  # lost before the first run finished
+        assert completed == []
+
+        strategy.start_leader_services()
+        await asyncio.sleep(0.2)
+        await strategy.stop_leader_services()
+        strategy.start_leader_services()  # a third gain after a completed run does not repeat it
+        await asyncio.sleep(0)
+        await strategy.stop_leader_services()
+
+    assert runs == 2
+    assert completed == [2]
+
+
+@pytest.mark.asyncio
 async def test_stop_does_not_block_the_event_loop_while_the_gc_winds_down() -> None:
     strategy = _strategy()
     gc = _gc()

@@ -141,7 +141,8 @@ therefore:
   see Leader election),
 - rejects `ReadWriteMany` volumes: the single-writer guarantee needs `ReadWriteOnce` block storage,
   not a network filesystem,
-- uses the `Recreate` update strategy so the old pod releases the volume before the new one starts,
+- uses the `Recreate` update strategy so the old pod releases the volume before the new one starts
+  (DynamoDB storage has no volume and uses `RollingUpdate`),
 - mounts a PersistentVolumeClaim at `/app/data` and annotates it `helm.sh/resource-policy: keep`
   so `helm uninstall` does not delete request and machine data.
 

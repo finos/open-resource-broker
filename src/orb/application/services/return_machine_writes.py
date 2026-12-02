@@ -11,6 +11,7 @@ from typing import Any
 
 from orb.application.services.provisioning_writes import retry_on_concurrency
 from orb.domain.base import UnitOfWorkFactory
+from orb.domain.base.exceptions import ConcurrencyError
 from orb.domain.base.ports import LoggingPort
 from orb.domain.machine.machine_status import MachineStatus
 from orb.domain.request.request_identifiers import RequestId
@@ -51,6 +52,8 @@ def persist_return_request(
                             machine.return_request_id,
                             machine_id,
                         )
+                    except ConcurrencyError:
+                        raise  # let retry_on_concurrency re-read and re-apply
                     except Exception as e:
                         logger.warning(
                             "Could not cancel stuck return request %s: %s",

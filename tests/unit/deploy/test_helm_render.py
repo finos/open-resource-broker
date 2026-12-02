@@ -164,6 +164,16 @@ def test_three_replicas_render_with_dynamodb_and_election():
     )
 
 
+def test_update_strategy_is_rolling_for_dynamodb_and_recreate_for_local_storage():
+    strategy = next(d for d in render(*DYNAMODB) if d["kind"] == "Deployment")["spec"]["strategy"]
+    assert strategy == {"type": "RollingUpdate"}
+    for storage in ("json", "sqlite"):
+        docs = render("--set", f"storage.type={storage}")
+        assert next(d for d in docs if d["kind"] == "Deployment")["spec"]["strategy"] == {
+            "type": "Recreate"
+        }
+
+
 def test_one_replica_still_renders_with_dynamodb_and_election():
     docs = render(*DYNAMODB, "--set", "leaderElection.enabled=true", "--set", "replicaCount=1")
     assert next(d for d in docs if d["kind"] == "Deployment")["spec"]["replicas"] == 1

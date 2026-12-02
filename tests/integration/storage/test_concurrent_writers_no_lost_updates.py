@@ -20,8 +20,6 @@ from orb.domain.machine.machine_status import MachineStatus
 from orb.domain.request.aggregate import Request
 from orb.domain.request.request_types import RequestType
 
-moto = pytest.importorskip("moto")
-
 _WRITERS = 4
 
 
@@ -43,6 +41,7 @@ def make_uow(request, tmp_path: Path):
         yield lambda: SQLUnitOfWork(engine)
         engine.dispose()
     else:
+        moto = pytest.importorskip("moto")
         from orb.infrastructure.adapters.logging_adapter import LoggingAdapter
         from orb.providers.aws.storage.unit_of_work import DynamoDBUnitOfWork
 
@@ -119,7 +118,7 @@ def test_retrying_writers_all_land_their_update(make_uow) -> None:
     with make_uow() as uow:
         uow.requests.save(request)
     start = threading.Barrier(_WRITERS)
-    failures: list[BaseException] = []
+    failures: list[Exception] = []
 
     def write(resource_id: str) -> None:
         def attempt() -> None:
@@ -130,7 +129,7 @@ def test_retrying_writers_all_land_their_update(make_uow) -> None:
         try:
             start.wait(timeout=10)
             retry_on_concurrency(attempt, attempts=_WRITERS * 4)
-        except BaseException as exc:  # noqa: BLE001
+        except Exception as exc:
             failures.append(exc)
 
     threads = [threading.Thread(target=write, args=(f"fleet-{i}",)) for i in range(_WRITERS)]
