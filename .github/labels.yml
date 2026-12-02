@@ -102,6 +102,10 @@
   color: "326ce5"
   description: "Kubernetes provider"
 
+- name: "area: providers/kubeswift"
+  color: "326ce5"
+  description: "KubeSwift provider"
+
 - name: "area: scheduler"
   color: "5319e7"
   description: "Scheduler integrations"

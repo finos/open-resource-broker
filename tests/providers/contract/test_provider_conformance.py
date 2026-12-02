@@ -22,15 +22,16 @@ PROVIDERS_DIR = Path(__file__).resolve().parents[1]
 
 # Providers the project ships. A new provider must be added here and either
 # gain contract subclasses or be exempted below.
-KNOWN_PROVIDERS = ("aws", "azure", "gcp", "k8s", "oci")
+KNOWN_PROVIDERS = ("aws", "azure", "gcp", "k8s", "kubeswift", "oci")
 
 # Minimal valid provider instance configuration per provider, as the validate
-# path hands it to the registry.  k8s and OCI factories ignore configuration.
+# path hands it to the registry.  k8s, kubeswift and OCI factories ignore configuration.
 MINIMAL_VALIDATOR_CONFIG: dict[str, dict | None] = {
     "aws": {},
     "azure": {},
     "gcp": {"project_id": "orb-example-12345", "region": "us-central1", "zones": ["us-central1-a"]},
     "k8s": None,
+    "kubeswift": None,
     "oci": None,
 }
 
@@ -47,7 +48,7 @@ _NO_SUBCLASS = "no provider fixtures for the shared contract bases yet"
 # provider gains the subclass; the stale check enforces this.
 EXEMPT: dict[tuple[str, str], str] = {
     (provider, base): _NO_SUBCLASS
-    for provider in ("azure", "gcp", "oci")
+    for provider in ("azure", "gcp", "kubeswift", "oci")
     for base in BASE_CONTRACTS
 }
 

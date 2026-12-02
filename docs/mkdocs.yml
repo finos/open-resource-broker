@@ -191,6 +191,8 @@ nav:
       - Authentication: providers/k8s/auth.md
       - Migrating from k8s-legacy: providers/k8s/migrating-from-k8s-legacy.md
       - Plugin Authoring: providers/k8s/plugin-authoring.md
+    - KubeSwift (experimental):
+      - Overview: providers/kubeswift/index.md
     - Azure:
       - Overview: providers/azure/index.md
       - Configuration: providers/azure/configuration.md

@@ -3958,6 +3958,9 @@ k8s-legacy = [
     { name = "uvicorn" },
     { name = "watchdog" },
 ]
+kubeswift = [
+    { name = "kubernetes" },
+]
 mcp = [
     { name = "mcp" },
 ]
@@ -4018,6 +4021,9 @@ test-k8s = [
     { name = "filelock", version = "4.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "filelock", version = "4.2.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "kmock" },
+    { name = "kubernetes" },
+]
+test-kubeswift = [
     { name = "kubernetes" },
 ]
 ui = [
@@ -4333,7 +4339,10 @@ requires-dist = [
     { name = "orb-py", extras = ["gcp"], marker = "extra == 'all-providers'" },
     { name = "orb-py", extras = ["gcp"], marker = "extra == 'test-gcp'" },
     { name = "orb-py", extras = ["k8s"], marker = "extra == 'all-providers'" },
+    { name = "orb-py", extras = ["k8s"], marker = "extra == 'kubeswift'" },
     { name = "orb-py", extras = ["k8s"], marker = "extra == 'test-k8s'" },
+    { name = "orb-py", extras = ["kubeswift"], marker = "extra == 'all-providers'" },
+    { name = "orb-py", extras = ["kubeswift"], marker = "extra == 'test-kubeswift'" },
     { name = "orb-py", extras = ["otel"], marker = "extra == 'monitoring'" },
     { name = "pathspec", marker = "extra == 'dev'", specifier = ">=0.11.0" },
     { name = "pg8000", marker = "extra == 'dev'", specifier = ">=1.31.0" },
@@ -4396,7 +4405,7 @@ requires-dist = [
     { name = "werkzeug", marker = "extra == 'dev'", specifier = ">=3.1.6" },
     { name = "wheel", marker = "extra == 'dev'", specifier = ">=0.41.3,<1.0.0" },
 ]
-provides-extras = ["sql", "aws", "k8s", "azure", "gcp", "all-providers", "k8s-legacy", "ui", "cli", "api", "mcp", "otel", "monitoring", "monitoring-aws", "all", "test-aws", "test-azure", "test-oci", "test-gcp", "test-k8s", "dev"]
+provides-extras = ["sql", "aws", "k8s", "kubeswift", "azure", "gcp", "all-providers", "k8s-legacy", "ui", "cli", "api", "mcp", "otel", "monitoring", "monitoring-aws", "all", "test-aws", "test-azure", "test-oci", "test-gcp", "test-k8s", "test-kubeswift", "dev"]
 
 [package.metadata.requires-dev]
 arch = [{ name = "import-linter", specifier = ">=2.0,<3.0.0" }]

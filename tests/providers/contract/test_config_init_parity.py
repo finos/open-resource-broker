@@ -17,7 +17,7 @@ import pytest
 from orb.config.schemas.provider_strategy_schema import ProviderInstanceConfig
 from orb.providers.base.strategy.provider_strategy import ProviderStrategy
 
-PROVIDERS = ("aws", "azure", "gcp", "k8s", "oci")
+PROVIDERS = ("aws", "azure", "gcp", "k8s", "kubeswift", "oci")
 
 # Unknown-field policy of each provider config model.
 EXTRA_POLICY = {
@@ -25,6 +25,7 @@ EXTRA_POLICY = {
     "azure": "forbid",
     "gcp": "forbid",
     "k8s": "forbid",
+    "kubeswift": "forbid",
     "oci": "allow",
 }
 
@@ -36,6 +37,7 @@ REALISTIC_CONFIG: dict[str, dict[str, Any]] = {
     },
     "gcp": {"project_id": "orb-example-12345", "region": "us-central1"},
     "k8s": {"context": "kind-orb"},
+    "kubeswift": {"context": "kind-orb", "namespace": "sandboxes"},
     "oci": {"region": "us-ashburn-1"},
 }
 

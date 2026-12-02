@@ -59,6 +59,7 @@ body:
         - Google Cloud
         - Oracle Cloud Infrastructure (OCI)
         - Kubernetes
+        - KubeSwift
         - Not provider-specific
         - Other (specify in environment details)
     validations:
