@@ -72,7 +72,7 @@ class TestResolveApiAliasOnBaseStrategy:
             def cleanup(self):
                 pass
 
-        from orb.infrastructure.interfaces.provider import BaseProviderConfig
+        from orb.config.schemas.provider_base import BaseProviderConfig
 
         cfg = MagicMock(spec=BaseProviderConfig)
         instance = _Concrete(cfg)

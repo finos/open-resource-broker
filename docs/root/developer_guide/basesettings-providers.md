@@ -21,7 +21,7 @@ The Open Resource Broker uses Pydantic BaseSettings to provide:
 from typing import Optional, List
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from orb.infrastructure.interfaces.provider import BaseProviderConfig
+from orb.config.schemas.provider_base import BaseProviderConfig
 
 
 class Provider1ProviderConfig(BaseSettings, BaseProviderConfig):
@@ -82,7 +82,7 @@ ProviderSettingsRegistry.register_provider_settings("provider1", Provider1Provid
 ```python
 # src/providers/provider1/provider1_provider.py
 from typing import Dict, Any
-from orb.infrastructure.interfaces.provider import ProviderInterface
+from orb.config.schemas.provider_base import ProviderInterface
 from .configuration.config import Provider1ProviderConfig
 
 

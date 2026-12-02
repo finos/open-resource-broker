@@ -2,8 +2,8 @@
 
 from typing import Any, Optional
 
+from orb.config.schemas.provider_base import ProviderConfig
 from orb.domain.machine.machine_identifiers import MachineId
-from orb.infrastructure.interfaces.provider import ProviderConfig
 
 
 class FakeProviderConfig(ProviderConfig):

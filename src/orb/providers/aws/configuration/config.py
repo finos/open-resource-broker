@@ -7,8 +7,8 @@ from typing import Any, Literal, Optional
 from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from orb.config.schemas.provider_base import BaseProviderConfig
 from orb.config.utils.env_expansion import reject_unexpanded_placeholder
-from orb.infrastructure.interfaces.provider import BaseProviderConfig
 from orb.providers.aws.configuration.batch_sizes_config import AWSBatchSizesConfig
 from orb.providers.aws.configuration.naming_config import AWSNamingConfig
 from orb.providers.aws.domain.template.value_objects import ProviderApi

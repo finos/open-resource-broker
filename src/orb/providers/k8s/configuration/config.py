@@ -16,7 +16,7 @@ from typing import Any, Optional
 from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from orb.infrastructure.interfaces.provider import BaseProviderConfig
+from orb.config.schemas.provider_base import BaseProviderConfig
 from orb.infrastructure.logging.logger import get_logger
 from orb.providers.k8s.utilities.dns_names import (
     DNS_1123_LABEL_REGEX as _DNS_1123_LABEL_RE,

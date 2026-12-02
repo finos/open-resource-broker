@@ -2,8 +2,8 @@
 
 import pytest
 
+from orb.config.schemas.provider_base import ProviderConfig
 from orb.domain.machine.machine_identifiers import MachineId
-from orb.infrastructure.interfaces.provider import ProviderConfig
 from tests.fixtures.mock_provider import FakeProvider, create_mock_provider
 
 

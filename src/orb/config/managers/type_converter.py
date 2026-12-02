@@ -2,8 +2,8 @@
 
 from typing import Any, Optional, TypeVar
 
+from orb.config.schemas.provider_base import BaseProviderConfig
 from orb.domain.base.exceptions import ConfigurationError
-from orb.infrastructure.interfaces.provider import BaseProviderConfig
 from orb.infrastructure.logging.logger import get_logger
 
 T = TypeVar("T")

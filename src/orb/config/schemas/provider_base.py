@@ -1,4 +1,4 @@
-"""Core provider interfaces - contracts that all providers must implement."""
+"""Base configuration model every provider configuration extends."""
 
 from pydantic import BaseModel, ConfigDict
 

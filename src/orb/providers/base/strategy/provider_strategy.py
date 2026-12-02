@@ -16,8 +16,8 @@ if TYPE_CHECKING:
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
+from orb.config.schemas.provider_base import BaseProviderConfig
 from orb.domain.base.operations import OperationType as ProviderOperationType
-from orb.infrastructure.interfaces.provider import BaseProviderConfig
 
 # ProviderOperationType is the domain OperationType re-exported under its
 # historical provider-layer name — this used to be a second, independently
