@@ -314,11 +314,11 @@ added or changed; findings elsewhere in a touched file are listed as information
 
 A finding belongs to the line it is reported on. For example, a missing docstring is
 reported on the `def` line, so editing only a function body does not make that
-finding fail the job, and a change that leaves an old import unused does not fail it
-either.
+finding fail the job. An unused import is reported on its own line, so adding one
+anywhere in a file fails the job.
 
-Locally, `make quality-check-custom` is stricter: it fails on any finding in every
-modified file.
+Locally, `make quality-check-custom` reports every finding in every modified file but
+does not fail.
 
 ### IDE Setup
 - **VS Code**: Install Ruff extension, settings already configured

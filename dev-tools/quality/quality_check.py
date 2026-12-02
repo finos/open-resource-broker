@@ -492,6 +492,26 @@ class DocstringChecker(FileChecker):
         return True
 
 
+def removed_line_numbers(diff_text: str) -> list[int]:
+    """Return the old-file line numbers a unified diff removes."""
+    removed: list[int] = []
+    old_line = 0
+    in_hunk = False
+    for line in diff_text.splitlines():
+        match = re.match(r"@@ -(\d+)(?:,\d+)? \+\d+(?:,\d+)? @@", line)
+        if match:
+            old_line = int(match.group(1))
+            in_hunk = True
+        elif not in_hunk:
+            continue
+        elif line.startswith("-"):
+            removed.append(old_line)
+            old_line += 1
+        elif line.startswith(" "):
+            old_line += 1
+    return removed
+
+
 class ImportChecker(FileChecker):
     """Check for unused imports using autoflake."""
 
@@ -503,11 +523,10 @@ class ImportChecker(FileChecker):
         try:
             import subprocess
 
-            # Run autoflake in check mode
+            # Without -i autoflake prints the fix as a diff; the removed lines are the findings
             result = subprocess.run(
                 [
                     "autoflake",
-                    "--check",
                     "--remove-all-unused-imports",
                     "--remove-unused-variables",
                     file_path,
@@ -518,10 +537,11 @@ class ImportChecker(FileChecker):
                 cwd=".",
             )
 
-            # If autoflake found issues, it returns non-zero exit code
-            if result.returncode != 0:
+            lines = content.splitlines()
+            for lineno in removed_line_numbers(result.stdout):
+                text = lines[lineno - 1].strip() if lineno - 1 < len(lines) else ""
                 violations.append(
-                    UnusedImportViolation(file_path, 1, "Run 'make format' to fix automatically")
+                    UnusedImportViolation(file_path, lineno, f"{text} (run 'make format')")
                 )
 
         except (subprocess.SubprocessError, FileNotFoundError):
