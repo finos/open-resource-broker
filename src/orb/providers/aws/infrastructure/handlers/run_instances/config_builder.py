@@ -128,6 +128,7 @@ class RunInstancesConfigBuilder(BaseConfigBuilder):
             template_id=str(template.template_id),
             provider_api="RunInstances",
             template_tags=template.tags,
+            created_by=self._package_name(),
         )
         context["all_tags"] = context["base_tags"] + context["custom_tags"]
         return context

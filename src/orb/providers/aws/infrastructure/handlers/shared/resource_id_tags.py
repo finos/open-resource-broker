@@ -146,7 +146,7 @@ def tag_launched_resources(
         if _tagged.get(key) == frozenset(instance_ids):
             continue
         try:
-            failure = _tag_untagged(
+            failure, settled = _tag_untagged(
                 handler, resource_id, instance_ids, provider_api in FLEET_PROVIDER_APIS
             )
         except Exception as e:
@@ -157,9 +157,9 @@ def tag_launched_resources(
             _remember(_lookup_warned, key)
             log("Could not look up the resources of %s to tag them (%s): %s", resource_id, code, e)
             continue
-        if failure is None:
+        if failure is None and settled:
             _remember(_tagged, key, frozenset(instance_ids))
-        elif failure["error"] in _DENIED_ERRORS:
+        elif failure and failure["error"] in _DENIED_ERRORS:
             _remember(_denied, key)
 
 
@@ -186,9 +186,14 @@ def _lacks_tag(resource: dict[str, Any]) -> bool:
 
 def _tag_untagged(
     handler: Any, resource_id: str, instance_ids: list[str], tag_instances: bool
-) -> Optional[dict[str, Any]]:
+) -> tuple[Optional[dict[str, Any]], bool]:
+    """Tag what is missing; returns ``(failure, settled)``.
+
+    ``settled`` is False while an instance is still pending: its block device
+    mappings are not reported yet, so it is left alone and nothing is cached.
+    """
     ec2 = handler.aws_client.ec2_client
-    live = [
+    seen = [
         instance
         for response in _read_in_chunks(
             handler,
@@ -200,6 +205,8 @@ def _tag_untagged(
         for instance in reservation.get("Instances", [])
         if instance["State"]["Name"] not in _TERMINAL_STATES
     ]
+    live = [i for i in seen if i["State"]["Name"] != "pending"]
+    settled = len(live) == len(seen)
     # An instance with the tag has had its volumes tagged first, so only the
     # instances still lacking it can have untagged volumes.
     pending = [i for i in live if _lacks_tag(i)] if tag_instances else live
@@ -223,5 +230,6 @@ def _tag_untagged(
         ]
     failure = tag_after_launch(handler, volume_ids, resource_id)
     if failure or not tag_instances:
-        return failure
-    return tag_after_launch(handler, [i["InstanceId"] for i in pending], resource_id)
+        return failure, settled
+    failure = tag_after_launch(handler, [i["InstanceId"] for i in pending], resource_id)
+    return failure, settled

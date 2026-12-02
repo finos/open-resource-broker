@@ -414,7 +414,7 @@ class K8sEventsWatcher:
         watch = self._active_watch
         if watch is not None:
             try:
-                stop_fn = getattr(watch, "stop", None)  # getattr: empty list or watch
+                stop_fn = getattr(watch, "stop", None)
                 if callable(stop_fn):
                     stop_fn()
             except Exception as exc:  # pragma: no cover -- defensive
@@ -513,7 +513,7 @@ class K8sEventsWatcher:
                         "Failed to handle events watch event: %s",
                         exc,
                         exc_info=True,
-                    )  # getattr: empty list or watch
+                    )
             return getattr(watch, "resource_version", resource_version)
         except Exception as exc:
             if self._is_resource_version_too_old(exc):
@@ -531,7 +531,7 @@ class K8sEventsWatcher:
             return False
         if not isinstance(exc, ApiException):
             return False
-        return getattr(exc, "status", None) == 410  # getattr: ApiException status
+        return getattr(exc, "status", None) == 410
 
     # ------------------------------------------------------------------
     # Event translation
@@ -555,7 +555,7 @@ class K8sEventsWatcher:
         if event_type not in ("ADDED", "MODIFIED"):
             return
 
-        metadata = getattr(k8s_event, "metadata", None)  # getattr: unset k8s section
+        metadata = getattr(k8s_event, "metadata", None)
         involved_object = getattr(k8s_event, "involved_object", None)
         if involved_object is None:
             return

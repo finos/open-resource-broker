@@ -831,7 +831,7 @@ class K8sProviderStrategy(ProviderStrategy):
                 "MISSING_REQUEST",
             )
         template = operation.parameters.get("template")
-        if template is not None:  # getattr: optional field
+        if template is not None:
             existing_meta = dict(getattr(request, "metadata", None) or {})
             if "template" not in existing_meta:
                 existing_meta["template"] = template
@@ -964,7 +964,7 @@ class K8sProviderStrategy(ProviderStrategy):
         """
         request_id = operation.parameters.get("request_id") or (
             str(
-                getattr(  # getattr: unset k8s section
+                getattr(
                     operation.parameters.get("request"),
                     "request_id",
                     "",

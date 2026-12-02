@@ -108,7 +108,7 @@ class PodStatusResolver:
                 ),
             )
 
-        pods: list[Any] = list(getattr(response, "items", []) or [])  # getattr: empty list or watch
+        pods: list[Any] = list(getattr(response, "items", []) or [])
         instances: list[dict[str, Any]] = [
             handler._instance_dict_for_pod(pod, namespace=namespace) for pod in pods
         ]

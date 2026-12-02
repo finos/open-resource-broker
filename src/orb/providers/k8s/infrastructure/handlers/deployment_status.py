@@ -109,7 +109,7 @@ class DeploymentStatusResolver:
                 ),
             )
 
-        pods: list[Any] = list(getattr(response, "items", []) or [])  # getattr: empty list or watch
+        pods: list[Any] = list(getattr(response, "items", []) or [])
         instances: list[dict[str, Any]] = [
             handler._instance_dict_for_pod(pod, namespace=namespace) for pod in pods
         ]
@@ -223,7 +223,7 @@ class DeploymentStatusResolver:
             )
             return {}
 
-        status = getattr(deployment, "status", None)  # getattr: unset k8s section
+        status = getattr(deployment, "status", None)
         spec = getattr(deployment, "spec", None)
         if status is None:
             return {}

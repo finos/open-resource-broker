@@ -49,7 +49,7 @@ class K8sCLISpec:
 
     def extract_config(self, args: argparse.Namespace) -> dict[str, Any]:
         """Return a full provider config dict from parsed args (add path)."""
-        return {  # getattr: argparse extras
+        return {
             "namespace": getattr(args, "kubernetes_namespace", None) or "default",
             "kubeconfig_path": getattr(args, "kubernetes_kubeconfig", None),
             "context": getattr(args, "kubernetes_context", None),
@@ -58,7 +58,7 @@ class K8sCLISpec:
     def extract_partial_config(self, args: argparse.Namespace) -> dict[str, Any]:
         """Return only the fields the operator explicitly supplied (update path)."""
         result: dict[str, Any] = {}
-        if getattr(args, "kubernetes_namespace", None) is not None:  # getattr: argparse extras
+        if getattr(args, "kubernetes_namespace", None) is not None:
             result["namespace"] = args.kubernetes_namespace
         if getattr(args, "kubernetes_kubeconfig", None) is not None:
             result["kubeconfig_path"] = args.kubernetes_kubeconfig
@@ -78,7 +78,7 @@ class K8sCLISpec:
     def generate_name(self, args: argparse.Namespace) -> str:
         """Generate a provider instance name from the kubeconfig context and namespace."""
         try:
-            context = getattr(args, "kubernetes_context", None) or ""  # getattr: argparse extras
+            context = getattr(args, "kubernetes_context", None) or ""
             namespace = getattr(args, "kubernetes_namespace", None) or "default"
             sanitized_context = re.sub(r"[^a-zA-Z0-9\-_]", "-", context)
             sanitized_namespace = re.sub(r"[^a-zA-Z0-9\-_]", "-", namespace)

@@ -33,6 +33,10 @@ COMMON_TAG_KEYS = {
     "orb:created-at",
 }
 
+# Keys the RunInstances and launch template specs wrote before the orb: keys existed;
+# kept so existing tag filters keep matching.
+UNPREFIXED_KEYS = {"RequestId", "TemplateId", "CreatedBy", "CreatedAt"}
+
 # Keys a path adds on top of the common set, each with the reason.
 ALLOWED_EXTRA_KEYS: dict[str, dict[str, str]] = {
     "asg": {"orb:resource-id": "the group name is known before the create call"},
@@ -108,15 +112,16 @@ def test_run_instances_tags(service, price_type):
 
     expected_types = {"instance"} | ({"spot-instances-request"} if price_type == "spot" else set())
     assert set(sets) == expected_types
+    expected = COMMON_TAG_KEYS | (UNPREFIXED_KEYS if service is not None else set())
     for keys in sets.values():
-        assert keys == COMMON_TAG_KEYS
+        assert keys == expected
 
 
 @pytest.mark.parametrize("service", [None, DefaultSpecService()], ids=["legacy", "default-spec"])
 def test_launch_template_tags(service):
     sets = _launch_template_sets(service)
 
-    assert sets["instance"] == COMMON_TAG_KEYS
+    assert sets["instance"] == COMMON_TAG_KEYS | (UNPREFIXED_KEYS if service is not None else set())
     # The launch template resource itself carries no user tags.
     assert sets["launch-template"] == (COMMON_TAG_KEYS - {"Env"}) | set(
         ALLOWED_EXTRA_KEYS["launch-template"]
@@ -167,3 +172,17 @@ def test_instant_ec2_fleet_instances_carry_the_fleet_type():
     assert sets["instance"] == COMMON_TAG_KEYS | set(
         ALLOWED_EXTRA_KEYS["ec2-fleet-instant-instance"]
     )
+
+
+def test_system_tags_carry_both_the_orb_keys_and_the_unprefixed_keys():
+    from orb.providers.aws.infrastructure.tags import build_system_tags
+
+    tags = {
+        t["Key"]: t["Value"]
+        for t in build_system_tags("req-1", "tpl-1", "RunInstances", created_by="pkg")
+    }
+
+    assert tags["orb:request-id"] == tags["RequestId"] == "req-1"
+    assert tags["orb:template-id"] == tags["TemplateId"] == "tpl-1"
+    assert tags["orb:created-at"] == tags["CreatedAt"]
+    assert tags["CreatedBy"] == "pkg"

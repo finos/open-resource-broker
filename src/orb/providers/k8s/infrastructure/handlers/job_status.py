@@ -107,7 +107,7 @@ class JobStatusResolver:
                 ),
             )
 
-        pods: list[Any] = list(getattr(response, "items", []) or [])  # getattr: empty list or watch
+        pods: list[Any] = list(getattr(response, "items", []) or [])
         instances: list[dict[str, Any]] = [
             handler._instance_dict_for_pod(pod, namespace=namespace) for pod in pods
         ]
@@ -234,7 +234,7 @@ class JobStatusResolver:
             )
             return {}
 
-        status = getattr(job, "status", None)  # getattr: unset k8s section
+        status = getattr(job, "status", None)
         if status is None:
             return {}
 

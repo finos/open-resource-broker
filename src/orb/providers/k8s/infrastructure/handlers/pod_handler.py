@@ -51,7 +51,7 @@ def _classify_pod_create_error(exc: BaseException) -> str:
     recognise; the metrics module further coerces unknown values to
     ``"unknown"`` so cardinality stays bounded.
     """
-    status = getattr(exc, "status", None)  # getattr: ApiException status
+    status = getattr(exc, "status", None)
     if status == 409:
         return "conflict"
     if status == 403:
@@ -295,7 +295,7 @@ class K8sPodHandler(K8sHandlerBase):
                         operation_name="create_namespaced_pod",
                     )
             except Exception as exc:
-                if getattr(exc, "status", None) == 409:  # getattr: ApiException status
+                if getattr(exc, "status", None) == 409:
                     # 409 AlreadyExists — check whether the existing pod is ours.
                     if await self._is_our_pod(namespace, pod_name, body):
                         self._logger.debug(
@@ -327,7 +327,7 @@ class K8sPodHandler(K8sHandlerBase):
             if isinstance(body, dict):
                 body_metadata: Any = body.get("metadata", {}) or {}
             else:
-                body_metadata = getattr(body, "metadata", None) or {}  # getattr: unset k8s section
+                body_metadata = getattr(body, "metadata", None) or {}
             if isinstance(body_metadata, dict):
                 body_labels: dict[str, str] = dict(body_metadata.get("labels", {}) or {})
             else:

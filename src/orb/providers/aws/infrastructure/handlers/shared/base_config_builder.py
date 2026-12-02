@@ -126,6 +126,7 @@ class BaseConfigBuilder(ABC):
         template_tags: Optional[dict[str, Any]] = None,
         *,
         resource_id: Optional[str] = None,
+        created_by: Optional[str] = None,
     ) -> dict[str, Any]:
         """Build base_tags and custom_tags for Jinja template rendering.
 
@@ -137,7 +138,12 @@ class BaseConfigBuilder(ABC):
         from orb.providers.aws.infrastructure.tags import tag_context
 
         base_tags, custom_tags = tag_context(
-            request_id, template_id, provider_api, template_tags, resource_id=resource_id
+            request_id,
+            template_id,
+            provider_api,
+            template_tags,
+            resource_id=resource_id,
+            created_by=created_by,
         )
 
         return {

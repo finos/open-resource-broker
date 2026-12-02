@@ -45,9 +45,9 @@
   "HealthCheckGracePeriod": "{{ health_check_grace_period | default(300) }}",
   "Tags": [
     {"Key": "Name", "Value": "hpc-asg-{{ request_id }}", "PropagateAtLaunch": true, "ResourceId": "asg-{{ request_id }}", "ResourceType": "auto-scaling-group"},
-    {"Key": "orb:request-id", "Value": "{{ request_id }}", "PropagateAtLaunch": true, "ResourceId": "asg-{{ request_id }}", "ResourceType": "auto-scaling-group"},
-    {"Key": "orb:template-id", "Value": "{{ template_id }}", "PropagateAtLaunch": true, "ResourceId": "asg-{{ request_id }}", "ResourceType": "auto-scaling-group"},
-    {"Key": "orb:managed-by", "Value": "{{ package_name }}", "PropagateAtLaunch": true, "ResourceId": "asg-{{ request_id }}", "ResourceType": "auto-scaling-group"},
+    {"Key": "RequestId", "Value": "{{ request_id }}", "PropagateAtLaunch": true, "ResourceId": "asg-{{ request_id }}", "ResourceType": "auto-scaling-group"},
+    {"Key": "TemplateId", "Value": "{{ template_id }}", "PropagateAtLaunch": true, "ResourceId": "asg-{{ request_id }}", "ResourceType": "auto-scaling-group"},
+    {"Key": "CreatedBy", "Value": "{{ package_name }}", "PropagateAtLaunch": true, "ResourceId": "asg-{{ request_id }}", "ResourceType": "auto-scaling-group"},
     {"Key": "WorkloadType", "Value": "hpc", "PropagateAtLaunch": true, "ResourceId": "asg-{{ request_id }}", "ResourceType": "auto-scaling-group"}
   ]
 }

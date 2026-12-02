@@ -8,7 +8,7 @@ confirmed later by status polling, never by the terminate call itself.
 
 The decision reads only ``result.success``. An AWS direct-client terminate that
 handled fewer instances than requested reports ``success`` True with
-``data["success"]`` False, so those machines count as terminating (#1033).
+``data["success"]`` False, so those machines count as terminating.
 """
 
 from __future__ import annotations

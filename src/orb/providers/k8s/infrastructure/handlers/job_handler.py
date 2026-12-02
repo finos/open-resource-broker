@@ -423,7 +423,7 @@ class K8sJobHandler(K8sHandlerBase):
                 )
             return 0
 
-        spec = getattr(job, "spec", None)  # getattr: unset k8s section
+        spec = getattr(job, "spec", None)
         if spec is None:
             return 0
         # Prefer spec.parallelism; fall back to spec.completions as a
@@ -459,7 +459,7 @@ class K8sJobHandler(K8sHandlerBase):
 
     def _resolve_job_name(self, request: Request) -> str:
         """Thin wrapper for status resolvers that hold the full Request aggregate."""
-        provider_data = getattr(request, "provider_data", None) or {}  # getattr: optional field
+        provider_data = getattr(request, "provider_data", None) or {}
         pd = provider_data if isinstance(provider_data, dict) else {}
         name = pd.get("job_name")
         if isinstance(name, str) and name:

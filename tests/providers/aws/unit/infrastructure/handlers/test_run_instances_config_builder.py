@@ -100,8 +100,13 @@ class TestContext:
             "orb:template-id",
             "orb:provider-api",
             "orb:created-at",
+            "RequestId",
+            "TemplateId",
+            "CreatedBy",
+            "CreatedAt",
         }
-        assert base["orb:request-id"] == "req-1"
+        assert base["orb:request-id"] == base["RequestId"] == "req-1"
+        assert base["CreatedBy"] == "test-package"
         assert base["orb:template-id"] == "test-template-123"
         assert base["orb:provider-api"] == "RunInstances"
         assert result["custom_tags"] == [
@@ -109,15 +114,15 @@ class TestContext:
             {"key": "Project", "value": "hostfactory"},
         ]
         assert result["has_custom_tags"] is True
-        assert len(result["all_tags"]) == 7
+        assert len(result["all_tags"]) == 11
 
     def test_standard_tags_without_custom_tags(self):
         result = _builder(_config_port())._prepare_standard_tags(_template(tags=None), "req-1")
 
-        assert len(result["base_tags"]) == 5
+        assert len(result["base_tags"]) == 9
         assert result["custom_tags"] == []
         assert result["has_custom_tags"] is False
-        assert len(result["all_tags"]) == 5
+        assert len(result["all_tags"]) == 9
 
     def test_reserved_user_tag_keys_are_dropped(self):
         result = _builder(_config_port())._prepare_standard_tags(

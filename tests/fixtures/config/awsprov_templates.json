@@ -61,7 +61,7 @@
               "Tags": [
                 {"Key": "Name", "Value": "custom-instance-{{ request_id }}"},
                 {"Key": "Environment", "Value": "test"},
-                {"Key": "orb:request-id", "Value": "{{ request_id }}"}
+                {"Key": "RequestId", "Value": "{{ request_id }}"}
               ]
             }
           ]
@@ -102,7 +102,7 @@
             "Tags": [
               {"Key": "Name", "Value": "custom-fleet-{{ request_id }}"},
               {"Key": "FleetType", "Value": "spot-optimized"},
-              {"Key": "orb:request-id", "Value": "{{ request_id }}"}
+              {"Key": "RequestId", "Value": "{{ request_id }}"}
             ]
           }
         ]
@@ -147,7 +147,7 @@
               "Tags": [
                 {"Key": "Name", "Value": "advanced-instance-{{ request_id }}"},
                 {"Key": "Tier", "Value": "production"},
-                {"Key": "orb:request-id", "Value": "{{ request_id }}"}
+                {"Key": "RequestId", "Value": "{{ request_id }}"}
               ]
             }
           ]
@@ -171,7 +171,7 @@
               {"Key": "Name", "Value": "advanced-fleet-{{ request_id }}"},
               {"Key": "FleetType", "Value": "on-demand-optimized"},
               {"Key": "Environment", "Value": "production"},
-              {"Key": "orb:request-id", "Value": "{{ request_id }}"}
+              {"Key": "RequestId", "Value": "{{ request_id }}"}
             ]
           }
         ]

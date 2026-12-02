@@ -326,7 +326,7 @@ class AwsCloud(Cloud):
         for reservation in resp.get("Reservations", []):
             for inst in reservation.get("Instances", []):
                 tags = {t["Key"]: t["Value"] for t in inst.get("Tags", [])}
-                owner = tags.get("orb:request-id")
+                owner = tags.get("RequestId")
                 if request_id is not None and owner != request_id:
                     continue
                 out.append(

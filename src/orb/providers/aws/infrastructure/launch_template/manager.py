@@ -621,7 +621,6 @@ class AWSLaunchTemplateManager:
 
     def _prepare_template_context(self, template: AWSTemplate, request: Request) -> dict[str, Any]:
         """Prepare context with all computed values for template rendering."""
-
         # Get package name for CreatedBy tag
         created_by = "open-resource-broker"
         if self.config_port:
@@ -631,8 +630,9 @@ class AWSLaunchTemplateManager:
             except Exception as e:
                 self._logger.debug("Could not get package name from config port: %s", e)
 
+        ids = (str(request.request_id), str(template.template_id))
         base_tags, custom_tags = tag_context(
-            str(request.request_id), str(template.template_id), "LaunchTemplate", template.tags
+            *ids, "LaunchTemplate", template.tags, created_by=created_by
         )
 
         # Get instance name

@@ -259,7 +259,7 @@ class K8sWatcher:
             try:
                 # ``Watch.stop`` does its own socket shutdown -- protect
                 # against the unlikely case where the SDK raises.
-                stop_fn = getattr(watch, "stop", None)  # getattr: empty list or watch
+                stop_fn = getattr(watch, "stop", None)
                 if callable(stop_fn):
                     stop_fn()
             except Exception as exc:  # pragma: no cover -- defensive
@@ -519,7 +519,7 @@ class K8sWatcher:
                         self._namespace,
                         exc,
                         exc_info=True,
-                    )  # getattr: empty list or watch
+                    )
             # Stream ended cleanly (timeout / stop).  Return the
             # resource_version the SDK recorded so the next session
             # resumes correctly.
@@ -624,7 +624,7 @@ class K8sWatcher:
 
         # Collect the (request_id, pod_name) pairs returned by the LIST.
         # These are the pods that should remain in the cache after reconcile.
-        seen_keys: set[tuple[str, str]] = set()  # getattr: empty list or watch; unset k8s section
+        seen_keys: set[tuple[str, str]] = set()
         for pod in getattr(pod_list, "items", []) or []:
             metadata = getattr(pod, "metadata", None)
             if metadata is None:
@@ -706,7 +706,7 @@ class K8sWatcher:
             return False
         if not isinstance(exc, ApiException):
             return False
-        return getattr(exc, "status", None) == 410  # getattr: ApiException status
+        return getattr(exc, "status", None) == 410
 
     # ------------------------------------------------------------------
     # Event translation
@@ -721,7 +721,7 @@ class K8sWatcher:
         pod = event.get("object")
         if pod is None:
             return
-        metadata = getattr(pod, "metadata", None)  # getattr: unset k8s section
+        metadata = getattr(pod, "metadata", None)
         if metadata is None:
             return
         pod_name = getattr(metadata, "name", None)
@@ -768,7 +768,7 @@ class K8sWatcher:
         the cache-fed and list-fed code paths produce identical
         per-instance dicts downstream.
         """
-        metadata = getattr(pod, "metadata", None)  # getattr: unset k8s section
+        metadata = getattr(pod, "metadata", None)
         status = getattr(pod, "status", None)
         spec = getattr(pod, "spec", None)
 

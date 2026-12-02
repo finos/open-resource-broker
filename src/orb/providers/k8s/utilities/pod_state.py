@@ -40,7 +40,7 @@ FATAL_WAITING_REASONS: frozenset[str] = frozenset(
 def is_pod_ready(conditions: list[Any]) -> bool:
     """Return ``True`` iff ``conditions`` has a ``Ready=True`` entry."""
     for cond in conditions:
-        ctype = getattr(cond, "type", None)  # getattr: unset k8s section
+        ctype = getattr(cond, "type", None)
         cstatus = getattr(cond, "status", None)
         if ctype == "Ready" and cstatus == "True":
             return True
@@ -106,7 +106,7 @@ def extract_status_reason(
     4. ``PodScheduled=False`` condition reason.
     """
     for cs in container_statuses:
-        state = getattr(cs, "state", None)  # getattr: unset k8s section
+        state = getattr(cs, "state", None)
         if state is None:
             continue
         terminated = getattr(state, "terminated", None)
@@ -182,7 +182,7 @@ def is_crash_loop_or_repeated_failure(
     """
     skip_restart_count = restart_policy == "OnFailure"
     for cs in container_statuses:
-        restart_count = int(getattr(cs, "restart_count", 0) or 0)  # getattr: unset k8s section
+        restart_count = int(getattr(cs, "restart_count", 0) or 0)
 
         # Fast path: current state is already CrashLoopBackOff.  Always fatal.
         state = getattr(cs, "state", None)

@@ -318,22 +318,19 @@ def test_spot_fleet_status_checks_never_tag(moto_vpc_resources):
 # ---------------------------------------------------------------------------
 
 
-@pytest.fixture(autouse=True)
-def _fresh_permission_cache():
+def _module_state() -> list[Any]:
     from orb.providers.aws.infrastructure.handlers.shared import resource_id_tags
 
-    for store in (
-        resource_id_tags._denied,
-        resource_id_tags._tagged,
-        resource_id_tags._lookup_warned,
-    ):
+    names = ("_denied", "_tagged", "_lookup_warned")
+    return [getattr(resource_id_tags, n) for n in names if hasattr(resource_id_tags, n)]
+
+
+@pytest.fixture(autouse=True)
+def _fresh_permission_cache():
+    for store in _module_state():
         store.clear()
     yield
-    for store in (
-        resource_id_tags._denied,
-        resource_id_tags._tagged,
-        resource_id_tags._lookup_warned,
-    ):
+    for store in _module_state():
         store.clear()
 
 
@@ -392,6 +389,41 @@ def test_maintain_fleet_instances_and_volumes_are_tagged_by_the_sync(moto_vpc_re
     calls = _tagged(spy)
     assert all(r.startswith("vol-") for r in calls[0])
     assert all(r.startswith("i-") for r in calls[-1])
+
+
+def test_pending_instances_are_left_alone_until_their_volumes_are_reported(moto_vpc_resources):
+    from orb.providers.aws.infrastructure.handlers.shared import handler_outcomes
+    from orb.providers.aws.infrastructure.handlers.shared.resource_id_tags import (
+        tag_launched_resources,
+    )
+
+    handler, fleet_ids = _maintain_fleet(moto_vpc_resources)
+    ec2 = handler.aws_client.ec2_client
+    outcome = handler.check_hosts_status(_make_request(resource_ids=fleet_ids))
+    details, _ = handler_outcomes.status_payload(outcome)
+    real = ec2.describe_instances
+
+    def pending(**kwargs: Any) -> Any:
+        response = real(**kwargs)
+        for reservation in response["Reservations"]:
+            for instance in reservation["Instances"]:
+                instance["State"] = {"Code": 0, "Name": "pending"}
+                instance["BlockDeviceMappings"] = []
+        return response
+
+    with patch.object(ec2, "describe_instances", side_effect=pending), _spy_tags(ec2) as spy:
+        tag_launched_resources(handler, "EC2Fleet", details)
+    spy.assert_not_called()
+    for detail in details:
+        assert TAG_KEY not in _instance_tags(detail["instance_id"])
+
+    with _spy_tags(ec2) as spy:
+        tag_launched_resources(handler, "EC2Fleet", details)
+    calls = _tagged(spy)
+    assert all(r.startswith("vol-") for r in calls[0])
+    assert all(r.startswith("i-") for r in calls[-1])
+    for detail in details:
+        assert _instance_tags(detail["instance_id"])[TAG_KEY] == fleet_ids[0]
 
 
 def test_second_sync_makes_no_create_tags_call(moto_vpc_resources):

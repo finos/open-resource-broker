@@ -140,7 +140,7 @@ class K8sHandlerRegistry:
         Defaults to :attr:`KubernetesProviderApi.POD` when the request
         carries no ``provider_api`` field.
         """
-        api = getattr(request, "provider_api", None)  # getattr: optional field
+        api = getattr(request, "provider_api", None)
         if api:
             raw = str(api)
             return self._api_aliases.get(raw, raw)
@@ -164,7 +164,7 @@ class K8sHandlerRegistry:
         """
         cfg = self._config
         return {
-            "max_retries": getattr(cfg, "max_retries", 3),  # getattr: unset k8s section
+            "max_retries": getattr(cfg, "max_retries", 3),
             "base_delay": getattr(cfg, "retry_base_delay", 1.0),
             "max_delay": getattr(cfg, "retry_max_delay", 30.0),
             "circuit_breaker_failure_threshold": getattr(
@@ -252,7 +252,7 @@ class K8sHandlerRegistry:
         *,
         plugin_factories: Optional[dict[str, Callable[..., K8sHandlerBase]]] = None,
         handler_classes: Optional[Mapping[str, type[K8sHandlerBase]]] = None,
-    ) -> list[Any]:  # getattr: unset k8s section
+    ) -> list[Any]:
         """Return example templates contributed by every registered handler.
 
         Iterates the handler-class table (the built-in kinds unless
@@ -319,7 +319,7 @@ class K8sHandlerRegistry:
         request: Request,
         provider_data_overrides: Optional[dict[str, Any]] = None,
         machine_coordinates: Optional[dict[str, dict[str, Any]]] = None,
-    ) -> OperationOutcome:  # getattr: optional field
+    ) -> OperationOutcome:
         """Delete the named resources via the per-API handler.
 
         ``machine_coordinates`` (per machine id, as persisted at acquire time)
@@ -491,7 +491,7 @@ class K8sHandlerRegistry:
         resource_ids: list[str],
         request: Request,
         machine_coordinates: Optional[dict[str, dict[str, Any]]] = None,
-    ) -> OperationOutcome:  # getattr: optional field
+    ) -> OperationOutcome:
         """Poll the per-API handler's ``check_hosts_status`` for a verdict.
 
         Returns ``Completed`` when fulfilment is terminal (``fulfilled``,
@@ -700,7 +700,7 @@ class K8sHandlerRegistry:
         The age is measured from the creation of the return request. A request
         without a creation time never times out.
         """
-        created = getattr(request, "created_at", None)  # getattr: optional field
+        created = getattr(request, "created_at", None)
         if created is None:
             self._logger.warning(
                 "Kubernetes return has no creation time, so its unreadable wait cannot end: "
@@ -753,7 +753,7 @@ class K8sHandlerRegistry:
         )
 
         template_class = self._template_class
-        meta = getattr(request, "metadata", None) or {}  # getattr: optional field
+        meta = getattr(request, "metadata", None) or {}
         if isinstance(meta, dict):
             template_payload = meta.get("template")
             if isinstance(template_payload, template_class):

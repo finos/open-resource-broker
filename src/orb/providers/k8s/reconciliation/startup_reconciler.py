@@ -412,7 +412,7 @@ class StartupReconciler:
                 exc_info=True,
             )
             return []
-        return list(getattr(response, "items", []) or [])  # getattr: empty list or watch
+        return list(getattr(response, "items", []) or [])
 
     def _classify_pod(
         self,
@@ -423,7 +423,7 @@ class StartupReconciler:
         request_id_label: str,
     ) -> Optional[_Classified]:
         """Return whether ``pod`` is adopted into the cache or an orphan."""
-        metadata = getattr(pod, "metadata", None)  # getattr: unset k8s section
+        metadata = getattr(pod, "metadata", None)
         if metadata is None:
             return None
         pod_name = getattr(metadata, "name", None)
@@ -480,7 +480,7 @@ class _Classified:
 
 
 def _pod_to_state(pod: V1Pod, *, request_id: str, namespace: str) -> PodState:
-    metadata = getattr(pod, "metadata", None)  # getattr: unset k8s section
+    metadata = getattr(pod, "metadata", None)
     status = getattr(pod, "status", None)
     spec = getattr(pod, "spec", None)
 
@@ -523,7 +523,7 @@ def _pod_to_state(pod: V1Pod, *, request_id: str, namespace: str) -> PodState:
 
 def _is_pod_ready(conditions: list[Any]) -> bool:
     for cond in conditions:
-        ctype = getattr(cond, "type", None)  # getattr: unset k8s section
+        ctype = getattr(cond, "type", None)
         cstatus = getattr(cond, "status", None)
         if ctype == "Ready" and cstatus == "True":
             return True
@@ -542,7 +542,7 @@ def _extract_status_reason(
     conditions: list[Any],
 ) -> Optional[str]:
     for cs in container_statuses:
-        state = getattr(cs, "state", None)  # getattr: unset k8s section
+        state = getattr(cs, "state", None)
         if state is None:
             continue
         terminated = getattr(state, "terminated", None)

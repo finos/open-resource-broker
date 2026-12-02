@@ -143,7 +143,7 @@ class TestTerminateParity:
 
     @pytest.mark.asyncio
     async def test_count_mismatch_is_reported_terminating(self):
-        """Pins today's behaviour for #1033; the fix changes this row on purpose."""
+        """A terminate that handled fewer ids than requested still reports all of them terminating."""
         result = ProviderResult(**TERMINATE_ROWS["count mismatch (data.success false)"]["result"])
         group = await orchestrator_terminate(result, DEFAULT_REQUESTED)
         outcome = await strategy_terminate(result, DEFAULT_REQUESTED)
