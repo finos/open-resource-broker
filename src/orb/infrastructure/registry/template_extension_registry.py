@@ -138,7 +138,7 @@ class TemplateExtensionRegistry:
         # Try extension instance first
         extension_instance = cls.get_extension_instance(provider_type)
         if extension_instance:
-            return extension_instance.to_template_defaults()  # type: ignore[attr-defined]
+            return extension_instance.to_template_defaults()
 
         # Try creating from extension class
         if config_data:

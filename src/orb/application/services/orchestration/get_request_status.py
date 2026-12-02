@@ -35,7 +35,7 @@ class GetRequestStatusOrchestrator(OrchestratorBase[GetRequestStatusInput, GetRe
         self._query_bus = query_bus
         self._logger = logger
 
-    async def execute(self, input: GetRequestStatusInput) -> GetRequestStatusOutput:  # type: ignore[return]
+    async def execute(self, input: GetRequestStatusInput) -> GetRequestStatusOutput:
         self._logger.info("GetRequestStatusOrchestrator: all=%s", input.all_requests)
 
         if input.all_requests:
@@ -73,7 +73,7 @@ class GetRequestStatusOrchestrator(OrchestratorBase[GetRequestStatusInput, GetRe
                 # stuck on stale IN_PROGRESS even after a successful sync.
                 # Non-verbose callers (lightweight list rows, etc.) can
                 # still hit the cache for speed.
-                query = SyncAndGetRequestQuery(  # type: ignore[assignment]
+                query = SyncAndGetRequestQuery(
                     request_id=request_id,
                     verbose=input.verbose,
                     skip_cache=bool(input.verbose),

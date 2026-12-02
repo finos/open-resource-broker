@@ -32,7 +32,7 @@ class AcquireMachinesOrchestrator(OrchestratorBase[AcquireMachinesInput, Acquire
         self._query_bus = query_bus
         self._logger = logger
 
-    async def execute(self, input: AcquireMachinesInput) -> AcquireMachinesOutput:  # type: ignore[return]
+    async def execute(self, input: AcquireMachinesInput) -> AcquireMachinesOutput:
         self._logger.info(
             "AcquireMachinesOrchestrator: template=%s count=%d",
             input.template_id,
@@ -96,7 +96,7 @@ class AcquireMachinesOrchestrator(OrchestratorBase[AcquireMachinesInput, Acquire
                 consecutive_errors = 0
                 status_val = getattr(result, "status", None)
                 status_str = (
-                    status_val.value  # type: ignore[union-attr]
+                    status_val.value
                     if status_val is not None and hasattr(status_val, "value")
                     else str(status_val or "")
                 )

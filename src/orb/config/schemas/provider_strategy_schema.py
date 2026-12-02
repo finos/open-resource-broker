@@ -126,7 +126,7 @@ class ProviderInstanceConfig(BaseModel):
     health_check: HealthCheckConfig = Field(
         default_factory=lambda: HealthCheckConfig(
             enabled=True, interval=300, timeout=30, retry_count=3
-        ),  # type: ignore[call-arg]
+        ),
         description="Health check configuration",
     )
 

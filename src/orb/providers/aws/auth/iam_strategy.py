@@ -282,7 +282,7 @@ class IAMAuthStrategy(AuthPort):
 
             logger: LoggingPort = get_container().get(LoggingPort)
         except Exception:
-            logger = LoggingAdapter()  # type: ignore[assignment]
+            logger = LoggingAdapter()
 
         return cls(
             logger=logger,

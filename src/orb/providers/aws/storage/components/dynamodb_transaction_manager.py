@@ -590,7 +590,7 @@ class DynamoDBTransactionManager(TransactionManager):
             raise
 
     @contextmanager
-    def atomic_operation(self):  # type: ignore[override]
+    def atomic_operation(self):
         """
         Context manager for atomic DynamoDB operations.
 

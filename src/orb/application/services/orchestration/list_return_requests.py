@@ -42,7 +42,7 @@ class ListReturnRequestsOrchestrator(
         self._logger = logger
         self._default_grace_period = default_grace_period
 
-    async def execute(self, input: ListReturnRequestsInput) -> ListReturnRequestsOutput:  # type: ignore[return]
+    async def execute(self, input: ListReturnRequestsInput) -> ListReturnRequestsOutput:
         self._logger.info(
             "ListReturnRequestsOrchestrator: status=%s limit=%s provider_name=%s provider_type=%s",
             input.status,

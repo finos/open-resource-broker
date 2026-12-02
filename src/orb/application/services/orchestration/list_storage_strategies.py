@@ -21,7 +21,7 @@ class ListStorageStrategiesOrchestrator(
         self._query_bus = query_bus
         self._logger = logger
 
-    async def execute(self, input: ListStorageStrategiesInput) -> ListStorageStrategiesOutput:  # type: ignore[return]
+    async def execute(self, input: ListStorageStrategiesInput) -> ListStorageStrategiesOutput:
         self._logger.info("ListStorageStrategiesOrchestrator: executing")
         query = ListStorageStrategiesQuery()
         response = await self._dispatch("ListStorageStrategies", self._query_bus.execute(query))

@@ -21,7 +21,7 @@ class GetSchedulerConfigOrchestrator(
         self._query_bus = query_bus
         self._logger = logger
 
-    async def execute(self, input: GetSchedulerConfigInput) -> GetSchedulerConfigOutput:  # type: ignore[return]
+    async def execute(self, input: GetSchedulerConfigInput) -> GetSchedulerConfigOutput:
         self._logger.info("GetSchedulerConfigOrchestrator: executing")
         query = GetSchedulerConfigurationQuery()
         response = await self._dispatch("GetSchedulerConfig", self._query_bus.execute(query))

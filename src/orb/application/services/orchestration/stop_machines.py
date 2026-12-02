@@ -39,7 +39,7 @@ class StopMachinesOrchestrator(OrchestratorBase[StopMachinesInput, StopMachinesO
         self._logger = logger
         self._provider_registry_service = provider_registry_service
 
-    async def execute(self, input: StopMachinesInput) -> StopMachinesOutput:  # type: ignore[return]
+    async def execute(self, input: StopMachinesInput) -> StopMachinesOutput:
         self._logger.info(
             "StopMachinesOrchestrator: machine_ids=%s all=%s force=%s",
             input.machine_ids,

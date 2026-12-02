@@ -20,7 +20,7 @@ class CreateTemplateOrchestrator(OrchestratorBase[CreateTemplateInput, CreateTem
         self._query_bus = query_bus  # reserved for future query-side operations
         self._logger = logger
 
-    async def execute(self, input: CreateTemplateInput) -> CreateTemplateOutput:  # type: ignore[return]
+    async def execute(self, input: CreateTemplateInput) -> CreateTemplateOutput:
         self._logger.info("CreateTemplateOrchestrator: template_id=%s", input.template_id)
 
         command = CreateTemplateCommand(

@@ -35,18 +35,18 @@ try:
 except ImportError:
     import re as _re
 
-    class _PlainConsole:  # type: ignore[no-redef]
+    class _PlainConsole:
         def print(self, text="", **kwargs):
             print(_re.sub(r"\[.*?\]", "", str(text)))
 
-    class _PlainErrorConsole:  # type: ignore[no-redef]
+    class _PlainErrorConsole:
         def print(self, text="", **kwargs):
             import sys as _sys
 
             print(_re.sub(r"\[.*?\]", "", str(text)), file=_sys.stderr)
 
-    _console = _PlainConsole()  # type: ignore[assignment]
-    _error_console = _PlainErrorConsole()  # type: ignore[assignment]
+    _console = _PlainConsole()
+    _error_console = _PlainErrorConsole()
 
 
 # ---------------------------------------------------------------------------

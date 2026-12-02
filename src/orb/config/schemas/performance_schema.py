@@ -67,7 +67,7 @@ class PerformanceConfig(BaseModel):
     max_workers: int = Field(
         10, description="Maximum number of worker threads for parallel processing"
     )
-    caching: CachingConfig = Field(default_factory=CachingConfig)  # type: ignore[call-arg]
+    caching: CachingConfig = Field(default_factory=CachingConfig)
     sync_timeout_seconds: float = Field(
         30.0,
         description=(

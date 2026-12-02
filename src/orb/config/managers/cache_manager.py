@@ -22,7 +22,7 @@ class ConfigCacheManager:
         """Get cached configuration object."""
         with self._cache_lock:
             cached_value = self._config_cache.get(config_type)
-            return cached_value  # type: ignore
+            return cached_value
 
     def cache_config(self, config_type: type[T], config_instance: T) -> None:
         """Cache configuration object."""

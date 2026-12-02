@@ -83,7 +83,7 @@ class _OrbArgumentParser(argparse.ArgumentParser):
     top level gives every nested parser the same help layout.
     """
 
-    def __init__(self, *args, **kwargs):  # type: ignore[no-untyped-def]
+    def __init__(self, *args, **kwargs):
         kwargs.setdefault("formatter_class", HELP_FORMATTER)
         super().__init__(*args, **kwargs)
 

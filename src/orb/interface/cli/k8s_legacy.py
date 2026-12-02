@@ -38,7 +38,7 @@ _HF_SUBCOMMANDS = (
 )
 
 
-def add_k8s_legacy_subparser(subparsers) -> None:  # type: ignore[no-untyped-def]
+def add_k8s_legacy_subparser(subparsers) -> None:
     """Register the ``k8s-legacy`` subparser on *subparsers*.
 
     All trailing arguments are captured via ``argparse.REMAINDER`` and
@@ -136,7 +136,7 @@ def handle_k8s_legacy(args: argparse.Namespace) -> None:
         # orb k8s-legacy utils [opts]  →  hfutils.runserver
         # hfutils.runserver is a bare @click.command, not a group, so we
         # drop 'utils' and forward all remaining tokens directly.
-        from orb.k8s_legacy.cli.hfutils import runserver as click_entry  # type: ignore[assignment]
+        from orb.k8s_legacy.cli.hfutils import runserver as click_entry
 
         click_args = remainder[1:]  # strip 'utils'
     elif first == "events-db":
@@ -158,7 +158,7 @@ def handle_k8s_legacy(args: argparse.Namespace) -> None:
     try:
         import click
 
-        result = click_entry.main(  # type: ignore[union-attr]
+        result = click_entry.main(
             args=click_args,
             standalone_mode=False,
             prog_name=f"orb k8s-legacy{' ' + first if first not in _HF_SUBCOMMANDS else ''}",

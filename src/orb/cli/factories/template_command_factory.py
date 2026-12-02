@@ -28,8 +28,8 @@ class TemplateCommandFactory:
             provider_name=provider_name,
             active_only=active_only,
             filter_expressions=filter_expressions or [],
-            limit=min(limit or 50, 1000),  # type: ignore[arg-type]
-            offset=offset or 0,  # type: ignore[arg-type]
+            limit=min(limit or 50, 1000),
+            offset=offset or 0,
         )
 
     def create_get_template_query(

@@ -18,7 +18,7 @@ class SchedulerDirectorySource(Protocol):
     """The part of the configuration manager the loader needs: scheduler directory lookup."""
 
     def get_scheduler_directory(self, file_type: str) -> Optional[str]:
-        pass  # type: ignore[return]
+        pass
 
 
 # Use lazy import to avoid circular dependency

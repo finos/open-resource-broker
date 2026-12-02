@@ -24,5 +24,5 @@ class RetryClassifierPort(Protocol):
     classifier or the default retry behaviour.
     """
 
-    def is_non_retryable(self, exception: Exception) -> bool:  # type: ignore[return]
+    def is_non_retryable(self, exception: Exception) -> bool:  # type: ignore[return]  # protocol stub: body intentionally empty
         pass

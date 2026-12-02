@@ -64,7 +64,7 @@ class SimpleRegistry(Generic[T]):
     #: Override in each concrete registry for error-message clarity.
     _registry_name: str = "SimpleRegistry"
     #: Each concrete subclass declares its own ``_store`` class variable.
-    _store: dict[str, T] = {}  # type: ignore[assignment]
+    _store: dict[str, T] = {}
 
     @classmethod
     def register(cls, key: str, value: T) -> None:

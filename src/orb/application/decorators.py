@@ -58,7 +58,7 @@ from typing import TypeVar
 
 from orb.application.interfaces.command_query import (
     Command,
-    CommandHandler,  # type: ignore[attr-defined]
+    CommandHandler,
     Query,
     QueryHandler,
 )

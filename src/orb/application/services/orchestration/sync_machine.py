@@ -38,7 +38,7 @@ class SyncMachineOrchestrator(OrchestratorBase[SyncMachineInput, SyncMachineOutp
         self._machine_sync_service = machine_sync_service
         self._logger = logger
 
-    async def execute(self, input: SyncMachineInput) -> SyncMachineOutput:  # type: ignore[return]
+    async def execute(self, input: SyncMachineInput) -> SyncMachineOutput:
         self._logger.info("SyncMachineOrchestrator: machine_id=%s", input.machine_id)
 
         machine = None

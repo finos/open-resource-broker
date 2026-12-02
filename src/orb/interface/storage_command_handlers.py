@@ -77,7 +77,7 @@ class StorageHandlers:
         return formatter.format_storage_config(result.config)
 
     @handle_interface_exceptions(context="validate_storage_config", interface_type="cli")
-    async def validate_storage_config(  # type: ignore[return]
+    async def validate_storage_config(
         self, args: argparse.Namespace
     ) -> dict[str, Any] | InterfaceResponse:
         """Handle validate storage configuration operations."""
@@ -88,11 +88,11 @@ class StorageHandlers:
 
             result = await query_bus.execute(GetStorageHealthQuery())
             raw = result if isinstance(result, dict) else {"status": "healthy"}
-            return formatter.format_success({**raw, "message": "Storage configuration is valid"})  # type: ignore[attr-defined]
+            return formatter.format_success({**raw, "message": "Storage configuration is valid"})
         except ImportError:
             return formatter.format_success(
                 {"message": "Storage configuration is valid", "status": "ok"}
-            )  # type: ignore[attr-defined]
+            )
         except Exception as e:
             return formatter.format_error(f"Storage configuration invalid: {e}")
 
@@ -102,7 +102,7 @@ class StorageHandlers:
         query_bus = self._query_bus_provider()
         formatter = self._formatter
 
-        from orb.application.dto.queries import ValidateStorageQuery  # type: ignore[attr-defined]
+        from orb.application.dto.queries import ValidateStorageQuery
 
         query = ValidateStorageQuery(
             strategy_name=getattr(args, "strategy", None),
@@ -120,7 +120,7 @@ class StorageHandlers:
         try:
             query_bus = self._query_bus_provider()
             from orb.application.queries.storage import (
-                GetStorageHealthQuery,  # type: ignore[attr-defined]
+                GetStorageHealthQuery,
             )
 
             query = GetStorageHealthQuery(
@@ -307,7 +307,7 @@ class StorageHandlers:
         try:
             query_bus = self._query_bus_provider()
             from orb.application.queries.storage import (
-                GetStorageMetricsQuery,  # type: ignore[attr-defined]
+                GetStorageMetricsQuery,
             )
 
             query = GetStorageMetricsQuery()

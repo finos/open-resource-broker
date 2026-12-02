@@ -116,7 +116,7 @@ class ErrorMiddleware:
         return wrapped_script_handler
 
 
-def with_error_handling(error_handler: Optional[ExceptionHandler] = None) -> Callable:  # type: ignore[return]
+def with_error_handling(error_handler: Optional[ExceptionHandler] = None) -> Callable:
     """
     Add error handling to functions.
 
@@ -146,7 +146,7 @@ def with_error_handling(error_handler: Optional[ExceptionHandler] = None) -> Cal
     return decorator
 
 
-def with_api_error_handling(error_handler: Optional[ExceptionHandler] = None) -> Callable:  # type: ignore[return]
+def with_api_error_handling(error_handler: Optional[ExceptionHandler] = None) -> Callable:
     """
     Add API-specific error handling to functions.
 

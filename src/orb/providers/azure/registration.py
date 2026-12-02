@@ -43,7 +43,7 @@ T = TypeVar("T")
 class PerformanceConfigSource(Protocol):
     """Configuration source shape used to resolve shared performance settings."""
 
-    def get_typed(self, config_type: type[T]) -> T:  # type: ignore[return]
+    def get_typed(self, config_type: type[T]) -> T:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Return a typed configuration object."""
         pass
 

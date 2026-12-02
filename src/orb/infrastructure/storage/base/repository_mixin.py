@@ -10,7 +10,7 @@ class StorageBackend(Protocol):
     def find_by_id(self, entity_id: str) -> Optional[dict[str, Any]]:
         pass
 
-    def find_by_criteria(self, criteria: dict[str, Any]) -> list[dict[str, Any]]:  # type: ignore[return]
+    def find_by_criteria(self, criteria: dict[str, Any]) -> list[dict[str, Any]]:  # type: ignore[return]  # protocol stub: body intentionally empty
         pass
 
     def find_all(self) -> Optional[dict[str, Any]]:
@@ -19,7 +19,7 @@ class StorageBackend(Protocol):
     def delete(self, entity_id: str) -> None:
         pass
 
-    def exists(self, entity_id: str) -> bool:  # type: ignore[return]
+    def exists(self, entity_id: str) -> bool:  # type: ignore[return]  # protocol stub: body intentionally empty
         pass
 
 

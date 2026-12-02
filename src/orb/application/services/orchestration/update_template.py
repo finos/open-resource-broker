@@ -20,7 +20,7 @@ class UpdateTemplateOrchestrator(OrchestratorBase[UpdateTemplateInput, UpdateTem
         self._query_bus = query_bus
         self._logger = logger
 
-    async def execute(self, input: UpdateTemplateInput) -> UpdateTemplateOutput:  # type: ignore[return]
+    async def execute(self, input: UpdateTemplateInput) -> UpdateTemplateOutput:
         self._logger.info("UpdateTemplateOrchestrator: template_id=%s", input.template_id)
 
         command = UpdateTemplateCommand(

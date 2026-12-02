@@ -77,7 +77,7 @@ class DIContainer(DIContainerPort, CQRSHandlerRegistrationPort):
             "enabled" if self._lazy_config.enabled else "disabled",
         )
 
-    def is_registered(self, cls: type) -> bool:  # type: ignore[override]
+    def is_registered(self, cls: type) -> bool:
         """Check if a class is registered."""
         return self._service_registry.is_registered(cls)
 
@@ -85,26 +85,26 @@ class DIContainer(DIContainerPort, CQRSHandlerRegistrationPort):
         """Check if service type is registered."""
         return self._service_registry.has(service_type)
 
-    def register_singleton(self, cls: type[T], instance_or_factory: Any = None) -> None:  # type: ignore[override]
+    def register_singleton(self, cls: type[T], instance_or_factory: Any = None) -> None:
         """Register a singleton service."""
         with timed_operation(f"register_singleton({cls.__name__})"):
             self._service_registry.register_singleton(cls, instance_or_factory)
 
-    def register_factory(self, cls: type[T], factory) -> None:  # type: ignore[override]
+    def register_factory(self, cls: type[T], factory) -> None:
         """Register a factory for creating instances."""
         with timed_operation(f"register_factory({cls.__name__})"):
             self._service_registry.register_factory(cls, factory)
 
-    def register_instance(self, cls: type[T], instance: T) -> None:  # type: ignore[override]
+    def register_instance(self, cls: type[T], instance: T) -> None:
         """Register a specific instance."""
         with timed_operation(f"register_instance({cls.__name__})"):
             self._service_registry.register_instance(cls, instance)
 
-    def register(self, registration: DependencyRegistration) -> None:  # type: ignore[override]
+    def register(self, registration: DependencyRegistration) -> None:
         """Register a dependency registration."""
         self._service_registry.register(registration)
 
-    def register_type(  # type: ignore[override]
+    def register_type(
         self,
         interface_type: type[T],
         implementation_type: type[T],
@@ -122,7 +122,7 @@ class DIContainer(DIContainerPort, CQRSHandlerRegistrationPort):
         """Get all registrations."""
         return self._service_registry.get_registrations()
 
-    def get(  # type: ignore[override]
+    def get(
         self,
         cls: type[T],
         parent_type: Optional[type] = None,
@@ -149,7 +149,7 @@ class DIContainer(DIContainerPort, CQRSHandlerRegistrationPort):
             else:
                 raise DependencyResolutionError(cls, f"Failed to resolve {cls.__name__}: {e!s}")
 
-    def get_optional(self, dependency_type: type[T]) -> Optional[T]:  # type: ignore[override]
+    def get_optional(self, dependency_type: type[T]) -> Optional[T]:
         """Get an optional instance of the specified type."""
         try:
             return self.get(dependency_type)

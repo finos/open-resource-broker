@@ -14,7 +14,7 @@ class CommandBusPort(ABC):
     """
 
     @abstractmethod
-    async def execute(self, command: Command) -> Any:  # type: ignore[return]
+    async def execute(self, command: Command) -> Any:
         """Execute a command and return the result.
 
         Args:

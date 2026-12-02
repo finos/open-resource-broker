@@ -113,7 +113,7 @@ def injectable(cls: type[T]) -> type[T]:
             raise
 
     # Replace constructor
-    cls.__init__ = dependency_init  # type: ignore[method-assign]
+    cls.__init__ = dependency_init
     cls._injectable = True  # type: ignore[attr-defined]
     cls._original_init = original_init  # type: ignore[attr-defined]
 

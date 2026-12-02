@@ -129,7 +129,7 @@ class TemplateUpdatedEvent(TemplateEvent):
     """Event raised when a template is updated."""
 
     changes: dict[str, Any] = Field(default_factory=dict)
-    version: int = 0  # type: ignore[assignment]
+    version: int = 0
 
 
 class TemplateDeletedEvent(TemplateEvent):

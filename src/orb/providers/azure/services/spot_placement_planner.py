@@ -48,7 +48,7 @@ class PlacementPlanEntry:
 class SpotPlacementScoreAdapter(Protocol):
     """Provider-specific scoring adapter contract."""
 
-    def score_candidates(self, requested_count: int, template: Any) -> list[PlacementScore]:  # type: ignore[return]
+    def score_candidates(self, requested_count: int, template: Any) -> list[PlacementScore]:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Return normalized placement scores for the provider's candidates."""
         pass
 

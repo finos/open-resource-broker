@@ -6,7 +6,7 @@ from typing import Generic, TypeVar
 
 from pydantic import BaseModel, ConfigDict
 
-from orb.application.dto.base import PaginationMetadata  # type: ignore[attr-defined]
+from orb.application.dto.base import PaginationMetadata
 
 T = TypeVar("T")
 

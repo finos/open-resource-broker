@@ -31,7 +31,7 @@ class ListTemplatesOrchestrator(OrchestratorBase[ListTemplatesInput, ListTemplat
         self._query_bus = query_bus
         self._logger = logger
 
-    async def execute(self, input: ListTemplatesInput) -> ListTemplatesOutput:  # type: ignore[return]
+    async def execute(self, input: ListTemplatesInput) -> ListTemplatesOutput:
         self._logger.info(
             "ListTemplatesOrchestrator: active_only=%s provider=%s limit=%s",
             input.active_only,

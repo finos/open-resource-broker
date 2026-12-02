@@ -19,7 +19,7 @@ class TemplateExtensionRegistryPort(Protocol):
         self,
         provider_type: str,
         config_data: Optional[dict[str, Any]] = None,
-    ) -> dict[str, Any]:  # type: ignore[return]
+    ) -> dict[str, Any]:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Return template defaults contributed by the named provider extension.
 
         Args:
@@ -33,7 +33,7 @@ class TemplateExtensionRegistryPort(Protocol):
         """
         pass
 
-    def get_extension_class(self, provider_type: str) -> Optional[type]:  # type: ignore[return]
+    def get_extension_class(self, provider_type: str) -> Optional[type]:
         """Return the extension config *class* for *provider_type*, if registered.
 
         Used by the defaults merge to derive alias groups from the extension

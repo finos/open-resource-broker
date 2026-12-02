@@ -91,7 +91,7 @@ class BaseEventHandler(Generic[TEvent], EventHandler[TEvent], ABC):
 
             # Handle error through error handler
             if self.error_handler:
-                await self.error_handler.handle_error(  # type: ignore[misc]
+                await self.error_handler.handle_error(
                     e,
                     {
                         "event_type": event_type,

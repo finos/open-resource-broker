@@ -303,7 +303,7 @@ class ORBClient:
 
         with suppress(Exception):
             if self._app and hasattr(self._app, "cleanup"):
-                await self._app.cleanup()  # type: ignore[attr-defined]
+                await self._app.cleanup()
 
         # Flush OTel providers; idempotent, and a no-op when telemetry is not configured.
         try:
@@ -1044,12 +1044,12 @@ class ORBClient:
                 "SDK not initialized. Call initialize() or use as async context manager."
             )
 
-        return await self.get_template(template_id=template_id)  # type: ignore[attr-defined]
+        return await self.get_template(template_id=template_id)
 
     async def get_template_or_none(self, *, template_id: str, **kwargs: Any) -> Any:
         """Return template details, or None if the template does not exist."""
         try:
-            return await self.get_template(template_id=template_id, **kwargs)  # type: ignore[attr-defined]
+            return await self.get_template(template_id=template_id, **kwargs)
         except NotFoundError:
             return None
 
@@ -1064,7 +1064,7 @@ class ORBClient:
                 "SDK not initialized. Call initialize() or use as async context manager."
             )
 
-        return await self.get_provider_health()  # type: ignore[attr-defined]
+        return await self.get_provider_health()
 
     # --- CQRS method stubs (overridden at runtime by SDKMethodDiscovery) ---
     # These stubs exist solely for IDE autocompletion and static type checking.
@@ -1397,7 +1397,7 @@ class ORBClient:
             )
             try:
                 if RequestStatus(status_str).is_terminal():
-                    return result  # type: ignore[return-value]
+                    return result
             except ValueError:
                 # Invalid or unknown status string; treat as non-terminal and continue polling.
                 pass

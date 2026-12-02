@@ -12,15 +12,15 @@ class TemplateFactoryPort(Protocol):
 
     def create_template(
         self, template_data: dict[str, Any], provider_type: Optional[str] = None
-    ) -> Template:  # type: ignore[return]
+    ) -> Template:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Create appropriate template type based on provider."""
         pass
 
-    def supports_provider(self, provider_type: str) -> bool:  # type: ignore[return]
+    def supports_provider(self, provider_type: str) -> bool:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Check if factory supports a provider type."""
         pass
 
-    def get_registered_template_classes(self) -> dict[str, type]:  # type: ignore[return]
+    def get_registered_template_classes(self) -> dict[str, type]:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Return the provider-type -> template class map known to the factory."""
         pass
 

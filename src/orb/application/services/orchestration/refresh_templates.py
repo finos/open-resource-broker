@@ -24,7 +24,7 @@ class RefreshTemplatesOrchestrator(OrchestratorBase[RefreshTemplatesInput, Refre
         self._query_bus = query_bus
         self._logger = logger
 
-    async def execute(self, input: RefreshTemplatesInput) -> RefreshTemplatesOutput:  # type: ignore[return]
+    async def execute(self, input: RefreshTemplatesInput) -> RefreshTemplatesOutput:
         self._logger.info(
             "RefreshTemplatesOrchestrator: provider_name=%s",
             input.provider_name,

@@ -64,7 +64,7 @@ class StorageRegistry(BaseRegistry):
         # Storage is SINGLE_CHOICE - only one storage strategy at a time
         super().__init__(mode=RegistryMode.SINGLE_CHOICE)
 
-    def register(  # type: ignore[override]
+    def register(
         self,
         storage_type: str,
         strategy_factory: Callable,
@@ -133,9 +133,7 @@ class StorageRegistry(BaseRegistry):
         except ValueError as e:
             raise ConfigurationError(str(e))
 
-    def create_strategy(  # type: ignore[override]
-        self, storage_type: str, config: Any, entity: Optional[str] = None
-    ) -> Any:
+    def create_strategy(self, storage_type: str, config: Any, entity: Optional[str] = None) -> Any:
         """
         Create a storage strategy for the given type and configuration - implements abstract method.
 

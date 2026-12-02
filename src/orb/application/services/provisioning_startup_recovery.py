@@ -76,7 +76,7 @@ class StartupRecovery:
         try:
             uow_factory = self._uow_factory
             with uow_factory.create_unit_of_work() as uow:
-                repo: RequestRepository = uow.requests  # type: ignore[assignment]
+                repo: RequestRepository = uow.requests
                 active: list[Request] = []
                 for status in _SWEEPABLE_STATUSES:
                     active.extend(repo.find_by_status(status))
@@ -174,7 +174,7 @@ class StartupRecovery:
         swept_count = 0
         try:
             with self._uow_factory.create_unit_of_work() as uow:
-                repo: RequestRepository = uow.requests  # type: ignore[assignment]
+                repo: RequestRepository = uow.requests
                 pending = [r for r in repo.find_by_status(RequestStatus.PENDING)]
             for request in pending:
                 if not request.awaiting_resources:

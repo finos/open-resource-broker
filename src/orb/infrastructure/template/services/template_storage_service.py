@@ -59,7 +59,7 @@ class TemplateStorageService:
         """
         try:
             # Get template file paths from scheduler strategy
-            template_paths = self.scheduler_strategy.get_template_paths()  # type: ignore[attr-defined]
+            template_paths = self.scheduler_strategy.get_template_paths()
             if not template_paths:
                 raise ValueError("No template paths available from scheduler strategy")
 
@@ -142,7 +142,7 @@ class TemplateStorageService:
                     raise EntityNotFoundError("Template", template_id)
             else:
                 # Search all paths for the template
-                template_paths = self.scheduler_strategy.get_template_paths()  # type: ignore[attr-defined]
+                template_paths = self.scheduler_strategy.get_template_paths()
                 if not template_paths:
                     raise ValueError("No template paths available from scheduler strategy")
 

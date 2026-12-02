@@ -64,7 +64,7 @@ class AzureResourceManagerProtocol(Protocol):
 
     async def get_vmss_capacity_async(
         self, resource_group: str, vmss_name: str
-    ) -> VmssCapacityInfo:  # type: ignore[return]
+    ) -> VmssCapacityInfo:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Return VMSS capacity details for one scale set via the async SDK."""
         pass
 
@@ -86,7 +86,7 @@ class AzureDeploymentStatusServiceProtocol(Protocol):
         *,
         resource_group: str,
         resources: list[SingleVmDeploymentResource],
-    ) -> FailedDeploymentCleanupResult:  # type: ignore[return]
+    ) -> FailedDeploymentCleanupResult:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Remove provider-owned resources left by a failed deployment."""
         pass
 

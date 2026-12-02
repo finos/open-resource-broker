@@ -186,22 +186,22 @@ def _apply_proxy_to_default_configuration(
     if proxy_url is None and no_proxy is None:
         return
 
-    cfg = Configuration.get_default_copy()  # type: ignore[attr-defined]
+    cfg = Configuration.get_default_copy()
     if proxy_url is not None:
-        cfg.proxy = proxy_url  # type: ignore[attr-defined]
+        cfg.proxy = proxy_url
         if logger is not None:
             logger.debug(
                 "K8s in-cluster: applying HTTP proxy from environment: %s",
                 _redact_proxy_url(proxy_url),
             )
     if no_proxy is not None:
-        cfg.no_proxy = no_proxy  # type: ignore[attr-defined]
+        cfg.no_proxy = no_proxy
         if logger is not None:
             logger.debug(
                 "K8s in-cluster: NO_PROXY exclusion list from environment: %s",
                 no_proxy,
             )
-    Configuration.set_default(cfg)  # type: ignore[attr-defined]
+    Configuration.set_default(cfg)
 
 
 def is_in_cluster(sentinel: Path | None = None) -> bool:

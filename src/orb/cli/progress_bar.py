@@ -36,7 +36,7 @@ class DotPreciseBar(BarColumn):
     def __init__(self, bar_width: int = 40) -> None:
         super().__init__(bar_width=bar_width)
 
-    def render(self, task) -> Text:  # type: ignore[override]
+    def render(self, task) -> Text:
         width = self.bar_width or 40
         total_dots = width * DOTS_PER_CHAR
         total = int(task.total) if task.total else total_dots

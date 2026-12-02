@@ -17,7 +17,7 @@ from orb.domain.machine.repository import MachineRepository
 from orb.domain.machine.value_objects import MachineStatus
 
 
-@command_handler(UpdateMachineStatusCommand)  # type: ignore[arg-type]
+@command_handler(UpdateMachineStatusCommand)
 class UpdateMachineStatusHandler(BaseCommandHandler[UpdateMachineStatusCommand, None]):
     """Handler for updating machine status."""
 
@@ -53,14 +53,14 @@ class UpdateMachineStatusHandler(BaseCommandHandler[UpdateMachineStatusCommand, 
             # Machine is an immutable aggregate: update_status returns a NEW machine
             # (with the status change and its MachineStatusChangedEvent) rather than
             # mutating in place. Persist the returned instance, not the original.
-            return self._machine_repository.save(machine.update_status(new_status))  # type: ignore[arg-type]
+            return self._machine_repository.save(machine.update_status(new_status))
 
         events = retry_on_concurrency(write)
         for event in events or []:
             self.event_publisher.publish(event)  # type: ignore[union-attr]
 
 
-@command_handler(CleanupMachineResourcesCommand)  # type: ignore[arg-type]
+@command_handler(CleanupMachineResourcesCommand)
 class CleanupMachineResourcesHandler(BaseCommandHandler[CleanupMachineResourcesCommand, None]):
     """Handler for cleaning up machine resources."""
 
@@ -150,7 +150,7 @@ class CleanupMachineResourcesHandler(BaseCommandHandler[CleanupMachineResourcesC
                 if current is None:
                     return
                 self._machine_repository.save(
-                    current.model_copy(  # type: ignore[attr-defined]
+                    current.model_copy(
                         update={
                             "status": MachineStatus.TERMINATED,
                             "status_reason": "Terminated",
@@ -171,7 +171,7 @@ class CleanupMachineResourcesHandler(BaseCommandHandler[CleanupMachineResourcesC
             )
 
 
-@command_handler(UpdateMachineProviderDataCommand)  # type: ignore[arg-type]
+@command_handler(UpdateMachineProviderDataCommand)
 class UpdateMachineProviderDataHandler(BaseCommandHandler[UpdateMachineProviderDataCommand, None]):
     """Merge *updates* into a machine's provider_data without clobbering other keys."""
 

@@ -712,3 +712,79 @@ def test_patch_own_module_counter_flags_functions_and_classes_of_the_module(line
 )
 def test_patch_own_module_counter_ignores_collaborators_and_opt_outs(line: str) -> None:
     assert _patched_own_symbols_in_source(line + "\n", "m", _fake_names) == 0
+
+
+_STUB_REASON = "# protocol stub: body intentionally empty"
+_ABSTRACT_BASES = frozenset({"Protocol", "ABC"})
+
+
+def _base_name(base: ast.expr) -> str | None:
+    if isinstance(base, ast.Subscript):
+        base = base.value
+    if isinstance(base, ast.Attribute):
+        return base.attr
+    return base.id if isinstance(base, ast.Name) else None
+
+
+def _stub_reasons_on_non_stubs(source: str) -> list[int]:
+    """Lines carrying the stub reason on a function that is not an empty Protocol/ABC stub."""
+    tree = ast.parse(source)
+    parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+    lines = source.splitlines()
+    bad = []
+    for fn in ast.walk(tree):
+        if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        header = range(fn.lineno, fn.body[0].lineno)
+        marked = [n for n in header if _STUB_REASON in lines[n - 1]]
+        if not marked:
+            continue
+        empty = all(
+            isinstance(stmt, ast.Pass)
+            or (isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant))
+            for stmt in fn.body
+        )
+        owner = parents.get(fn)
+        in_abstract_class = isinstance(owner, ast.ClassDef) and any(
+            _base_name(base) in _ABSTRACT_BASES for base in owner.bases
+        )
+        abstract = any(_base_name(d) == "abstractmethod" for d in fn.decorator_list)
+        if not (empty and (in_abstract_class or abstract)):
+            bad.extend(marked)
+    return bad
+
+
+@pytest.mark.unit
+@pytest.mark.architecture
+def test_stub_reason_only_on_empty_protocol_or_abstract_methods() -> None:
+    """The bulk stub reason must not be pasted onto methods that do real work."""
+    offenders = []
+    for f in collect_python_files(SRC_ORB):
+        source = f.read_text(encoding="utf-8")
+        if _STUB_REASON in source:
+            offenders += [f"{f}:{n}" for n in _stub_reasons_on_non_stubs(source)]
+    assert offenders == []
+
+
+@pytest.mark.unit
+@pytest.mark.architecture
+def test_stub_reason_check_rejects_a_method_with_a_real_body() -> None:
+    source = (
+        "from typing import Protocol\n"
+        "class P(Protocol):\n"
+        f"    def f(self) -> int:  # type: ignore[return]  {_STUB_REASON}\n"
+        "        return compute()\n"
+    )
+    assert _stub_reasons_on_non_stubs(source) == [3]
+
+
+@pytest.mark.unit
+@pytest.mark.architecture
+def test_stub_reason_check_accepts_an_empty_protocol_method() -> None:
+    source = (
+        "from typing import Protocol\n"
+        "class P(Protocol):\n"
+        f"    def f(self) -> int:  # type: ignore[return]  {_STUB_REASON}\n"
+        '        """Doc."""\n'
+    )
+    assert _stub_reasons_on_non_stubs(source) == []

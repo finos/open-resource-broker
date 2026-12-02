@@ -50,7 +50,7 @@ class ReturnMachinesOrchestrator(OrchestratorBase[ReturnMachinesInput, ReturnMac
         self._query_bus = query_bus
         self._logger = logger
 
-    async def execute(self, input: ReturnMachinesInput) -> ReturnMachinesOutput:  # type: ignore[return]
+    async def execute(self, input: ReturnMachinesInput) -> ReturnMachinesOutput:
         self._logger.info(
             "ReturnMachinesOrchestrator: machines=%s all=%s request_id=%s force=%s",
             input.machine_ids,
@@ -167,7 +167,7 @@ class ReturnMachinesOrchestrator(OrchestratorBase[ReturnMachinesInput, ReturnMac
                 consecutive_errors = 0
                 status_val = getattr(result, "status", None)
                 status_str = (
-                    status_val.value  # type: ignore[union-attr]
+                    status_val.value
                     if status_val is not None and hasattr(status_val, "value")
                     else str(status_val or "")
                 )

@@ -36,7 +36,7 @@ class MachineSerializer(BaseEntitySerializer):
         super().__init__()
         self._storage_backend = storage_backend
 
-    def to_dict(self, machine: Machine) -> dict[str, Any]:  # type: ignore[override]
+    def to_dict(self, machine: Machine) -> dict[str, Any]:
         """Serialize Machine to a storage-compatible dict."""
         try:
             data = machine.model_dump(mode="json", exclude=self._DUMP_EXCLUDED)
@@ -291,11 +291,11 @@ class StorageMachineRepository(StorageRepositoryMixin, MachineRepository):
             if save_many(self.storage_strategy, entries):
                 pass
             elif hasattr(self.storage_strategy, "save_batch"):
-                self.storage_strategy.save_batch(entity_batch)  # type: ignore[attr-defined]
+                self.storage_strategy.save_batch(entity_batch)
             else:
                 # Fallback for storage strategies without batch support.
                 for entity_id, machine_data in entity_batch.items():
-                    self.storage_strategy.save(entity_id, machine_data)  # type: ignore[call-arg]
+                    self.storage_strategy.save(entity_id, machine_data)
 
             # Clear domain events only after a successful storage call.
             for machine in machines:
@@ -317,7 +317,7 @@ class StorageMachineRepository(StorageRepositoryMixin, MachineRepository):
         """Get machine by ID using storage strategy."""
         try:
             id_str = str(machine_id.value) if isinstance(machine_id, MachineId) else str(machine_id)
-            return self._load_by_id(id_str)  # type: ignore[return-value]
+            return self._load_by_id(id_str)
         except Exception as e:
             self.logger.error("Failed to get machine %s: %s", machine_id, e)
             raise
@@ -332,7 +332,7 @@ class StorageMachineRepository(StorageRepositoryMixin, MachineRepository):
         """Find machine by instance ID (backward compatibility)."""
         try:
             results = self._load_by_criteria({"machine_id": str(instance_id.value)})
-            return results[0] if results else None  # type: ignore[return-value]
+            return results[0] if results else None
         except Exception as e:
             self.logger.error("Failed to find machine by instance_id %s: %s", instance_id, e)
             raise
@@ -342,7 +342,7 @@ class StorageMachineRepository(StorageRepositoryMixin, MachineRepository):
         """Find machine by machine ID."""
         try:
             results = self._load_by_criteria({"machine_id": str(machine_id.value)})
-            return results[0] if results else None  # type: ignore[return-value]
+            return results[0] if results else None
         except Exception as e:
             self.logger.error("Failed to find machine by machine_id %s: %s", machine_id, e)
             raise
@@ -351,7 +351,7 @@ class StorageMachineRepository(StorageRepositoryMixin, MachineRepository):
     def find_by_template_id(self, template_id: str) -> list[Machine]:
         """Find machines by template ID."""
         try:
-            return self._load_by_criteria({"template_id": template_id})  # type: ignore[return-value]
+            return self._load_by_criteria({"template_id": template_id})
         except Exception as e:
             self.logger.error("Failed to find machines by template_id %s: %s", template_id, e)
             raise
@@ -360,7 +360,7 @@ class StorageMachineRepository(StorageRepositoryMixin, MachineRepository):
     def find_by_status(self, status: MachineStatus) -> list[Machine]:
         """Find machines by status."""
         try:
-            return self._load_by_criteria({"status": status.value})  # type: ignore[return-value]
+            return self._load_by_criteria({"status": status.value})
         except Exception as e:
             self.logger.error("Failed to find machines by status %s: %s", status, e)
             raise
@@ -426,7 +426,7 @@ class StorageMachineRepository(StorageRepositoryMixin, MachineRepository):
                 for d in self._get_storage().find_by_criteria({"request_id": request_id})
                 if "machine_id" in d
             ]
-            return list(self._safe_deserialize_iter(data_list))  # type: ignore[return-value]
+            return list(self._safe_deserialize_iter(data_list))
         except Exception as e:
             self.logger.error("Failed to find machines by request_id %s: %s", request_id, e)
             raise
@@ -457,7 +457,7 @@ class StorageMachineRepository(StorageRepositoryMixin, MachineRepository):
                 )
                 if "machine_id" in d
             ]
-            return list(self._iter_deserialized_strict(data_list))  # type: ignore[return-value]
+            return list(self._iter_deserialized_strict(data_list))
         except Exception as e:
             self.logger.error(
                 "Failed to find machines by return_request_id %s: %s", return_request_id, e
@@ -501,7 +501,7 @@ class StorageMachineRepository(StorageRepositoryMixin, MachineRepository):
     def find_all(self) -> list[Machine]:
         """Find all machines."""
         try:
-            return self._load_all()  # type: ignore[return-value]
+            return self._load_all()
         except Exception as e:
             self.logger.error("Failed to find all machines: %s", e)
             raise

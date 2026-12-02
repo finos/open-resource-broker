@@ -252,7 +252,7 @@ def install_middleware(app: Any, server_config: Any, logger: Any) -> Any:
             "empty" if not server_config.trusted_hosts else "['*']",
         )
     else:
-        app.add_middleware(TrustedHostMiddleware, allowed_hosts=server_config.trusted_hosts)  # type: ignore[arg-type]
+        app.add_middleware(TrustedHostMiddleware, allowed_hosts=server_config.trusted_hosts)
 
     # Add CORS middleware last so it is the outermost layer in the effective
     # request order (see the note above). This lets CORSMiddleware answer a
@@ -261,7 +261,7 @@ def install_middleware(app: Any, server_config: Any, logger: Any) -> Any:
     # non-excluded route is authenticated like any other request and gets
     # rejected with 401 instead of a CORS response.
     if server_config.cors.enabled:
-        app.add_middleware(  # type: ignore[arg-type]
+        app.add_middleware(
             cast(Any, CORSMiddleware),
             allow_origins=server_config.cors.origins,
             allow_credentials=server_config.cors.credentials,

@@ -17,5 +17,5 @@ class TemplateExampleGeneratorPort(Protocol):
         self,
         provider_name: str,
         provider_api: Optional[str] = None,
-    ) -> list[Any]:  # type: ignore[return]
+    ) -> list[Any]:  # type: ignore[return]  # protocol stub: body intentionally empty
         pass

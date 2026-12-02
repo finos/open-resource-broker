@@ -34,7 +34,7 @@ class AppConfig(BaseModel):
     version: str = Field("2.0.0", description="Configuration version")
     provider: ProviderConfig
     scheduler: SchedulerConfig = Field(default_factory=SchedulerConfig)  # type: ignore[call-arg]
-    naming: NamingConfig = Field(default_factory=NamingConfig)  # type: ignore[call-arg]
+    naming: NamingConfig = Field(default_factory=NamingConfig)
     logging: LoggingConfig = Field(default_factory=LoggingConfig)  # type: ignore[call-arg]
     metrics: MetricsConfig = Field(default_factory=MetricsConfig)  # type: ignore[call-arg]
     observability: OtelConfig = Field(default_factory=OtelConfig)  # type: ignore[call-arg]

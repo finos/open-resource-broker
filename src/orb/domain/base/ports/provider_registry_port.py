@@ -72,22 +72,22 @@ class ProviderRegistryPort(ABC):
     @abstractmethod
     def is_provider_registered(self, provider_type: str) -> bool:
         """Check if a provider type is registered."""
-        pass  # type: ignore[return]
+        pass
 
     @abstractmethod
     def is_provider_instance_registered(self, instance_name: str) -> bool:
         """Check if a provider instance is registered."""
-        pass  # type: ignore[return]
+        pass
 
     @abstractmethod
     def ensure_provider_instance_registered_from_config(self, provider_instance: Any) -> bool:
         """Ensure provider instance is registered from config."""
-        pass  # type: ignore[return]
+        pass
 
     @abstractmethod
     def create_strategy_by_type(self, provider_type: str, config: Any = None) -> Any:
         """Create a provider strategy directly by type, bypassing the instance cache."""
-        pass  # type: ignore[return]
+        pass
 
     @abstractmethod
     def create_validator(self, provider_type: str, config: Any = None) -> Optional[Any]:
@@ -95,7 +95,7 @@ class ProviderRegistryPort(ABC):
 
         ``config`` is the provider instance configuration; ``None`` calls the factory with no argument.
         """
-        pass  # type: ignore[return]
+        pass
 
     @abstractmethod
     def get_default_api(self, provider_type: str) -> Optional[str]:
@@ -103,7 +103,7 @@ class ProviderRegistryPort(ABC):
 
         Returns None if the provider type is not registered or has no default API.
         """
-        pass  # type: ignore[return]
+        pass
 
     def get_template_row_migration(self, provider_type: str) -> Optional[Callable[..., Any]]:
         """Return the template row migration contributed by *provider_type*, or None.
@@ -117,7 +117,7 @@ class ProviderRegistryPort(ABC):
     @abstractmethod
     def list_all_provider_apis(self) -> list[str]:
         """Return a deduplicated sorted list of all provider API names from registered strategies."""
-        pass  # type: ignore[return]
+        pass
 
     @abstractmethod
     def get_strategy(self, provider_identifier: str) -> Optional[Any]:
@@ -125,9 +125,9 @@ class ProviderRegistryPort(ABC):
 
         Unlike get_or_create_strategy, this does not trigger strategy creation.
         """
-        pass  # type: ignore[return]
+        pass
 
     @abstractmethod
     def get_fallback_strategy(self) -> Optional[Any]:
         """Return the registered fallback strategy, or None if not set."""
-        pass  # type: ignore[return]
+        pass

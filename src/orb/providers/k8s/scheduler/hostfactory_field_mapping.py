@@ -119,4 +119,4 @@ class K8sFieldMapping:
 
 
 # Verify the class satisfies the protocol at import time.
-_: FieldMappingPort = K8sFieldMapping()  # type: ignore[assignment]
+_: FieldMappingPort = K8sFieldMapping()

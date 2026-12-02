@@ -257,7 +257,7 @@ def create_k8s_strategy(
                 )
 
         if provider_name:
-            strategy._provider_name = provider_name  # type: ignore[assignment]
+            strategy._provider_name = provider_name
 
         return strategy
 

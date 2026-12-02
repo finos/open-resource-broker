@@ -52,7 +52,7 @@ class HTTPErrorResponseHandler:
     def __init__(self) -> None:
         """Initialize HTTP error response handler."""
         self._logger = get_logger(__name__)
-        self._http_handlers: dict[type[Exception], Callable[[Exception], ErrorResponse]] = {}  # type: ignore[misc]
+        self._http_handlers: dict[type[Exception], Callable[[Exception], ErrorResponse]] = {}
         self._register_http_handlers()
 
     def handle_error_for_http(self, exception: Exception) -> ErrorResponse:

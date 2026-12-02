@@ -16,7 +16,7 @@ class ListProvidersOrchestrator(OrchestratorBase[ListProvidersInput, ListProvide
         self._query_bus = query_bus
         self._logger = logger
 
-    async def execute(self, input: ListProvidersInput) -> ListProvidersOutput:  # type: ignore[return]
+    async def execute(self, input: ListProvidersInput) -> ListProvidersOutput:
         self._logger.info("ListProvidersOrchestrator: provider_name=%s", input.provider_name)
         query = ListAvailableProvidersQuery(
             provider_name=input.provider_name,

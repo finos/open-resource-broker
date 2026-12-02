@@ -27,10 +27,10 @@ class NativeSpecServiceProtocol(Protocol):
     logger: Any
 
     def is_native_spec_enabled(self) -> bool:  # pyright: ignore[reportReturnType]
-        pass  # type: ignore[empty-body]
+        pass
 
     def render_spec(self, spec: dict, context: dict) -> dict:  # pyright: ignore[reportReturnType]
-        pass  # type: ignore[empty-body]
+        pass
 
 
 __all__ = ["NativeSpecServiceProtocol"]

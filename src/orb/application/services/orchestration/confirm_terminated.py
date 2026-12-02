@@ -69,7 +69,7 @@ class ConfirmTerminatedOrchestrator(
         self._provider_registry_service = provider_registry_service
         self._logger = logger
 
-    async def execute(self, input: ConfirmTerminatedInput) -> ConfirmTerminatedOutput:  # type: ignore[return]
+    async def execute(self, input: ConfirmTerminatedInput) -> ConfirmTerminatedOutput:
         machine_ids = normalize_machine_ids(input.machine_ids)
         reason = sanitize_reason(input.reason)
         operator = sanitize_identity(input.operator)

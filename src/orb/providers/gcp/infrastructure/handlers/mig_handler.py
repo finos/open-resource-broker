@@ -37,15 +37,15 @@ class _GCPOperationWithName(Protocol):
     """Methods supplied by the SDK operation, not implemented by this protocol."""
 
     @property
-    def name(self) -> str | None:  # type: ignore[return]
+    def name(self) -> str | None:
         """Return the provider operation name."""
         pass
 
-    def done(self) -> bool:  # type: ignore[return]
+    def done(self) -> bool:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Refresh the operation once and report whether it completed."""
         pass
 
-    def result(self, timeout: float | None = None) -> object:  # type: ignore[return]
+    def result(self, timeout: float | None = None) -> object:
         """Return the completed operation result or raise its failure."""
         pass
 

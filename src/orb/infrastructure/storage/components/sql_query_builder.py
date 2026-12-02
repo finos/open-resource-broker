@@ -136,7 +136,7 @@ class SQLQueryBuilder(QueryManager):
         elif criteria:
             return self.build_select_by_criteria(criteria)
         else:
-            return self.build_select_all(), {}  # type: ignore[return-value]
+            return self.build_select_all(), {}
 
     def build_update_query(
         self, data: dict[str, Any], entity_id: str, id_column: str = "id", **kwargs

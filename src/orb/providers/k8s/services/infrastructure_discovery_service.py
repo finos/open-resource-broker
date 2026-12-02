@@ -253,10 +253,7 @@ class K8sInfrastructureDiscoveryService:
                 is_current=(name == current_name),
             )
 
-        all_contexts: list[KubeContextInfo] = [
-            _parse(dict(r))  # type: ignore[arg-type]
-            for r in (raw_contexts or [])
-        ]
+        all_contexts: list[KubeContextInfo] = [_parse(dict(r)) for r in (raw_contexts or [])]
         current_ctx: Optional[KubeContextInfo] = next(
             (c for c in all_contexts if c.is_current), None
         )
@@ -285,7 +282,7 @@ class K8sInfrastructureDiscoveryService:
             client = get_shared_api_client(context=context)
             # kubernetes-stubs-elephant-fork omits the `configuration`
             # attribute from ApiClient; it exists at runtime.
-            host: str = client.configuration.host or "unknown"  # type: ignore[attr-defined]
+            host: str = client.configuration.host or "unknown"
             return host
         except ImportError:
             self._logger.warning("discover_cluster_endpoint: kubernetes SDK not installed.")
@@ -770,9 +767,7 @@ class K8sInfrastructureDiscoveryService:
             effective_context = (
                 chosen_context_name
                 or self._config.context
-                or (
-                    current_context.name if current_context is not None else None  # type: ignore[possibly-undefined]
-                )
+                or (current_context.name if current_context is not None else None)
             )
             cluster_endpoint = self.discover_cluster_endpoint(context=effective_context)
             self._console.info(f"  Cluster endpoint: {cluster_endpoint}")

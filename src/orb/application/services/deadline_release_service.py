@@ -427,7 +427,7 @@ class DeadlineReleaseService:
     # Storage
     # ------------------------------------------------------------------
 
-    def _load(self, request_id: str):  # type: ignore[no-untyped-def]
+    def _load(self, request_id: str):
         with self._uow_factory.create_unit_of_work() as uow:
             request = uow.requests.get_by_id(RequestId(value=request_id))
             machines = (

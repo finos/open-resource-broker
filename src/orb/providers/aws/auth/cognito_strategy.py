@@ -397,7 +397,7 @@ class CognitoAuthStrategy(AuthPort):
             _container = get_container()
             logger: LoggingPort = _container.get(LoggingPort)
         except Exception:
-            logger = LoggingAdapter()  # type: ignore[assignment]
+            logger = LoggingAdapter()
             _container = None
 
         # Resolve a TokenDenylistPort from the container so that access-token
@@ -504,12 +504,12 @@ class CognitoAuthStrategy(AuthPort):
         if cached is not None:
             age = time.monotonic() - cached["fetched_at"]
             if age < self._cache_ttl_seconds:
-                return cached["jwks"]  # type: ignore[return-value]
+                return cached["jwks"]
 
         def _do_fetch() -> dict[str, Any]:
             response = requests.get(self.jwks_url, timeout=30)
             response.raise_for_status()
-            return response.json()  # type: ignore[no-any-return]
+            return response.json()
 
         jwks: dict[str, Any] = await asyncio.to_thread(_do_fetch)
         self._jwks_cache[self.jwks_url] = {"fetched_at": time.monotonic(), "jwks": jwks}

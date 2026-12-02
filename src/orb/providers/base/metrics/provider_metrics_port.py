@@ -68,7 +68,7 @@ class ProviderMetricsPort(ABC):
             success: ``True`` if the operation completed without error.
             error_code: Optional error code string when ``success=False``.
         """
-        pass  # type: ignore[return]
+        pass
 
     @abstractmethod
     def record_counter(self, name: str, labels: Optional[dict[str, str]] = None) -> None:
@@ -78,7 +78,7 @@ class ProviderMetricsPort(ABC):
             name: Instrument name (dot-separated, e.g. ``"circuit_breaker.opened"``).
             labels: Optional label set attached to the data point.
         """
-        pass  # type: ignore[return]
+        pass
 
     @abstractmethod
     def record_gauge(
@@ -96,7 +96,7 @@ class ProviderMetricsPort(ABC):
             value: Absolute value to record.
             labels: Optional label set.
         """
-        pass  # type: ignore[return]
+        pass
 
     @abstractmethod
     def record_histogram(
@@ -113,7 +113,7 @@ class ProviderMetricsPort(ABC):
                 ``"duration_seconds"`` → seconds).
             labels: Optional label set.
         """
-        pass  # type: ignore[return]
+        pass
 
 
 class NoOpProviderMetrics(ProviderMetricsPort):
@@ -332,13 +332,13 @@ def _to_otel_name(name: str) -> str:
 class _NoOpMeter:
     """Fallback no-op meter when opentelemetry-api is not installed."""
 
-    def create_counter(self, *a, **kw) -> "_NoOpInstrument":  # type: ignore[return]
+    def create_counter(self, *a, **kw) -> "_NoOpInstrument":
         return _NoOpInstrument()
 
-    def create_up_down_counter(self, *a, **kw) -> "_NoOpInstrument":  # type: ignore[return]
+    def create_up_down_counter(self, *a, **kw) -> "_NoOpInstrument":
         return _NoOpInstrument()
 
-    def create_histogram(self, *a, **kw) -> "_NoOpInstrument":  # type: ignore[return]
+    def create_histogram(self, *a, **kw) -> "_NoOpInstrument":
         return _NoOpInstrument()
 
 

@@ -208,7 +208,7 @@ class HostFactoryFieldMapper(SchedulerFieldMapper):
         if adapter is not None:
             result = adapter.derive_attributes(instance_type)
             if result is not None:
-                return result  # type: ignore[return-value]
+                return result
 
         # Fallback: return a minimal attributes object so HF spec is still satisfied.
         return {

@@ -129,7 +129,7 @@ class TTLTemplateCacheService(TemplateCacheService):
         if hasattr(result, "__await__"):
             templates = await result  # type: ignore[misc]
         else:
-            templates = result  # type: ignore[assignment]
+            templates = result
 
         with self._lock:
             self._cached_templates = templates  # type: ignore[assignment]
@@ -223,7 +223,7 @@ class AutoRefreshTemplateCacheService(TTLTemplateCacheService):
         Returns:
             List of templates from cache or freshly loaded
         """
-        self._loader_func = loader_func  # type: ignore[assignment]
+        self._loader_func = loader_func
 
         templates = await super().get_or_load(loader_func)
 

@@ -60,7 +60,7 @@ class ListRequestsOrchestrator(OrchestratorBase[ListRequestsInput, ListRequestsO
         self._query_bus = query_bus
         self._logger = logger
 
-    async def execute(self, input: ListRequestsInput) -> ListRequestsOutput:  # type: ignore[return]
+    async def execute(self, input: ListRequestsInput) -> ListRequestsOutput:
         self._logger.info(
             "ListRequestsOrchestrator: status=%s limit=%s sync=%s",
             input.status,
@@ -111,7 +111,7 @@ class ListRequestsOrchestrator(OrchestratorBase[ListRequestsInput, ListRequestsO
                 filter_expressions=input.filter_expressions,
             )
         else:
-            query = ListRequestsQuery(  # type: ignore[assignment]
+            query = ListRequestsQuery(
                 status=input.status,
                 limit=input.limit,
                 offset=offset,

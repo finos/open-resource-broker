@@ -38,11 +38,11 @@ class AsyncAzureCredentialProtocol(Protocol):
 class AzureAccessTokenProviderProtocol(Protocol):
     """Short-lived Azure token provider used by auth flows."""
 
-    def get_access_token(self, scope: str) -> str:  # type: ignore[return]
+    def get_access_token(self, scope: str) -> str:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Return a raw access-token string for the given scope."""
         pass
 
-    def get_auth_error_types(self) -> tuple[type[Exception], ...]:  # type: ignore[return]
+    def get_auth_error_types(self) -> tuple[type[Exception], ...]:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Return exception types that signal authentication failures."""
         pass
 
@@ -50,11 +50,11 @@ class AzureAccessTokenProviderProtocol(Protocol):
 class AsyncAzureAccessTokenProviderProtocol(Protocol):
     """Async short-lived Azure token provider used by native async auth flows."""
 
-    async def get_access_token(self, scope: str) -> str:  # type: ignore[return]
+    async def get_access_token(self, scope: str) -> str:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Return a raw access-token string for the given scope."""
         pass
 
-    def get_auth_error_types(self) -> tuple[type[Exception], ...]:  # type: ignore[return]
+    def get_auth_error_types(self) -> tuple[type[Exception], ...]:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Return exception types that signal authentication failures."""
         pass
 

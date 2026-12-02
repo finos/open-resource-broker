@@ -403,7 +403,7 @@ class ServerConfig(BaseModel):
     # AND a real strategy name in their config file.  A bare ServerConfig()
     # therefore boots with auth off (honest posture) rather than appearing to
     # have auth on while enforcing nothing.
-    auth: AuthConfig = Field(  # type: ignore[arg-type]
+    auth: AuthConfig = Field(
         default_factory=lambda: AuthConfig(enabled=False),  # type: ignore[call-arg]
         description="Authentication configuration",
     )
