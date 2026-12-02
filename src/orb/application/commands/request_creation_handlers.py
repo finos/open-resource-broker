@@ -19,11 +19,11 @@ from orb.application.services.provisioning_orchestration_service import (
     ProvisioningOrchestrationService,
 )
 from orb.application.services.provisioning_writes import (
-    retry_on_concurrency,
     save_provisioning_state,
 )
 from orb.application.services.return_machine_writes import (
     clear_return_request_ids,
+    force_request_failed,
     mark_machines_shutting_down,
     persist_return_request,
 )
@@ -664,7 +664,8 @@ class CreateReturnRequestHandler(BaseCommandHandler[CreateReturnRequestCommand, 
 
         Machines already in a terminal state keep it.
         """
-        mark_machines_shutting_down(self.uow_factory, machine_ids)
+        for event in mark_machines_shutting_down(self.uow_factory, machine_ids):
+            self.event_publisher.publish(event)  # type: ignore[union-attr]  # injected publisher
 
     def _clear_return_request_id(
         self, machine_ids: list[str], request_id: str | None = None
@@ -709,21 +710,8 @@ class CreateReturnRequestHandler(BaseCommandHandler[CreateReturnRequestCommand, 
             if status == RequestStatus.FAILED:
                 # Force-write terminal status directly to prevent permanent stuck state
                 try:
-                    with self.uow_factory.create_unit_of_work() as uow:
-
-                        def force_failed() -> None:
-                            """Re-read the request and save it as failed."""
-                            stuck_request = uow.requests.get_by_id(request.request_id)
-                            if stuck_request:
-                                uow.requests.save(
-                                    stuck_request.update_status(
-                                        RequestStatus.FAILED,
-                                        "System error: failed to update status after double failure",
-                                        force=True,
-                                    )
-                                )
-
-                        retry_on_concurrency(force_failed)
+                    for event in force_request_failed(self.uow_factory, request.request_id):
+                        self.event_publisher.publish(event)  # type: ignore[union-attr]  # injected publisher
                 except Exception as final_error:
                     self.logger.error(
                         "Failed to mark return request %s as failed after double failure; "

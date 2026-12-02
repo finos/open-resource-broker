@@ -55,6 +55,7 @@ def _register_application_services(container: DIContainer) -> None:
         from orb.application.services.provider_registry_service import ProviderRegistryService
         from orb.domain.base import UnitOfWorkFactory
         from orb.domain.base.clock import Clock
+        from orb.domain.base.ports.event_publisher_port import EventPublisherPort
 
         command_bus = c.get(CommandBus)
         uow_factory = c.get(UnitOfWorkFactory)
@@ -68,6 +69,7 @@ def _register_application_services(container: DIContainer) -> None:
             logger,
             provider_registry_service,
             clock=c.get_optional(Clock),
+            event_publisher=c.get_optional(EventPublisherPort),
         )
 
     container.register_singleton(MachineSyncService, create_machine_sync_service)

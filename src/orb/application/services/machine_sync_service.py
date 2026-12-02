@@ -12,6 +12,7 @@ from orb.application.services.machine_coordinates import load_machine_coordinate
 from orb.domain.base import UnitOfWorkFactory
 from orb.domain.base.clock import Clock, SystemClock
 from orb.domain.base.exceptions import ConcurrencyError
+from orb.domain.base.ports.event_publisher_port import EventPublisherPort
 from orb.domain.base.ports.logging_port import LoggingPort
 from orb.domain.base.ports.provider_config_port import ProviderConfigPort
 from orb.domain.machine.aggregate import Machine
@@ -44,8 +45,10 @@ class MachineSyncService:
         logger: LoggingPort,
         provider_registry_service: Optional["ProviderRegistryService"] = None,
         clock: Optional[Clock] = None,
+        event_publisher: Optional[EventPublisherPort] = None,
     ) -> None:
         self._clock: Clock = clock or SystemClock()
+        self._event_publisher = event_publisher
         self.command_bus = command_bus
         self.uow_factory = uow_factory
         self._config_port = config_port
@@ -339,11 +342,33 @@ class MachineSyncService:
                     else:
                         saved = self._apply_provider_state(current, provider_machine)
                     uow.machines.save(saved)
+                if current is not None:
+                    self._publish_status_change(current, saved)
                 return saved
             except ConcurrencyError:
                 if attempt == 1:
                     raise
         raise AssertionError("unreachable")  # pragma: no cover
+
+    def _publish_status_change(self, before: Machine, after: Machine) -> None:
+        """Publish the status change a committed write made, if it made one."""
+        if self._event_publisher is None or before.status == after.status:
+            return
+        from orb.domain.base.events.domain_events import MachineStatusChangedEvent
+
+        try:
+            self._event_publisher.publish(
+                MachineStatusChangedEvent(
+                    aggregate_id=str(after.machine_id),
+                    aggregate_type="Machine",
+                    machine_id=str(after.machine_id),
+                    old_status=before.status.value,
+                    new_status=after.status.value,
+                    reason=after.status_reason,
+                )
+            )
+        except Exception as e:
+            self.logger.warning("Could not publish status change of %s: %s", after.machine_id, e)
 
     def _create_machine_from_processed_data(
         self, processed_data: dict, request: Request
