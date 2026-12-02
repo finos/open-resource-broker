@@ -6402,7 +6402,21 @@ for all values.</p>
 <ul>
 <li><strong>Storage.</strong> <code>json</code> and <code>sqlite</code> keep state in files on one volume and allow a single writer,
   so the chart fixes <code>replicaCount</code> to 1, uses the <code>Recreate</code> update strategy and fails to render
-  when <code>replicaCount</code> is greater than 1. The claim is kept when the release is uninstalled.</li>
+  when <code>replicaCount</code> is greater than 1. The claim is kept when the release is uninstalled.
+  <code>dynamodb</code> storage rejects a write made from a stale read, so with leader election it accepts a
+  <code>replicaCount</code> above 1.</li>
+<li><strong>Leader election.</strong> <code>leaderElection.enabled</code> (off by default) runs the request reconciler, the
+  background sync of in-flight requests with the provider, only on the replica that holds a
+  Kubernetes Lease, and with the Kubernetes provider the same replica runs the startup reconciler
+  and the orphan collector. With <code>storage.type: dynamodb</code>, <code>rbac.create: true</code> and a ServiceAccount
+  it permits <code>replicaCount</code> above 1; another replica takes over when the holder stops. Enabling it mounts the ServiceAccount token into
+  the pod for every provider and adds a Role limited to <code>get</code> and <code>update</code> on one named Lease in
+  the release namespace plus <code>create</code> on Leases. The default Lease name is
+  <code>&lt;fullname&gt;-reconciler</code>, shortened to fit 63 characters. With <code>serviceAccount.create: false</code> the
+  election uses the token of the ServiceAccount named in <code>serviceAccount.name</code>, with every
+  permission that account already has. With <code>rbac.create: false</code> you grant the Lease rule
+  yourself; until you do, every Lease call is refused, the reconciler does not run and ORB logs the
+  missing rule at error level.</li>
 <li><strong>Health probes.</strong> Liveness and startup use <code>/livez</code>; readiness uses <code>/readyz</code>. In embedded UI
   mode (the default) the paths are <code>/orb/livez</code> and <code>/orb/readyz</code>. Set <code>ui.mode</code> to <code>split</code> or
   <code>disabled</code> for API-only deployments, which serve the probes at the root.</li>
