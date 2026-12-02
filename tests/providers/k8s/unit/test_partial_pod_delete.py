@@ -65,7 +65,10 @@ async def test_bridge_exposes_ids_where_the_orchestrator_reads_them() -> None:
     strategy = _strategy(_PARTIAL)
     operation = ProviderOperation(
         operation_type=ProviderOperationType.TERMINATE_INSTANCES,
-        parameters={"instance_ids": ["pod-a", "pod-b"], "request": _REQUEST},
+        parameters={
+            "instance_ids": ["pod-a", "pod-b"],
+        },
+        request=_REQUEST,
     )
 
     result = await strategy._handle_terminate_instances(operation)

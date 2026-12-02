@@ -4,10 +4,7 @@ Single source of truth for the status→result translation used across the
 application layer (DTOs, query handlers) and infrastructure formatters.
 """
 
-import logging
 from enum import Enum
-
-logger = logging.getLogger(__name__)
 
 
 class ResultStatus(str, Enum):
@@ -27,7 +24,10 @@ def map_machine_status_to_result(status: str | None, request_type: str | None = 
             and stopped states map to ``"succeed"`` rather than ``"fail"``.
 
     Returns:
-        One of ``"succeed"``, ``"executing"``, or ``"fail"``.
+        One of ``"succeed"``, ``"executing"``, or ``"fail"``. A status that no
+        rule names, such as ``"stopped"`` on an acquire request, maps to
+        ``"executing"``: the machine is not failed, so the request is not
+        reported as failed.
     """
     if request_type == "return":
         if status in ["terminated", "stopped"]:
@@ -43,5 +43,4 @@ def map_machine_status_to_result(status: str | None, request_type: str | None = 
     elif status in ["terminated", "failed", "error"]:
         return ResultStatus.FAIL
     else:
-        logger.warning("Unknown machine status %r; defaulting result to 'executing'", status)
         return ResultStatus.EXECUTING

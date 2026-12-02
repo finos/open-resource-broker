@@ -106,10 +106,10 @@ def test_termination_fulfils_return_instead_of_failing_acquisition():
             operation_type=ProviderOperationType.GET_INSTANCE_STATUS,
             parameters={
                 "instance_ids": ["instance-1"],
-                "request": SimpleNamespace(
-                    requested_count=1, request_type=SimpleNamespace(value="return")
-                ),
             },
+            request=SimpleNamespace(
+                requested_count=1, request_type=SimpleNamespace(value="return")
+            ),
         )
     )
     fulfilment = result.metadata["provider_fulfilment"]

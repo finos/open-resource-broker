@@ -5,7 +5,7 @@ from typing import Any, Optional
 from orb.domain.base.pagination import Position, SortSpec, StoragePage
 from orb.domain.machine.aggregate import Machine
 from orb.domain.machine.machine_identifiers import MachineId
-from orb.domain.machine.repository import MachineRepository as MachineRepositoryInterface
+from orb.domain.machine.repository import MachineRepository
 from orb.domain.machine.value_objects import MachineStatus
 from orb.infrastructure.error.decorators import handle_infrastructure_exceptions
 from orb.infrastructure.logging.logger import get_logger
@@ -210,7 +210,7 @@ class MachineSerializer(BaseEntitySerializer):
         recovered value or None when no source is available.
 
         Requires a ``storage_backend`` reference injected at construction
-        time (set by ``MachineRepositoryImpl``).  When no backend is
+        time (set by ``StorageMachineRepository``).  When no backend is
         available the method returns None and the caller logs a WARNING.
 
         This is a read-time best-effort heuristic; the canonical fix is to
@@ -236,7 +236,7 @@ class MachineSerializer(BaseEntitySerializer):
         return None
 
 
-class MachineRepositoryImpl(StorageRepositoryMixin, MachineRepositoryInterface):
+class StorageMachineRepository(StorageRepositoryMixin, MachineRepository):
     """Single machine repository implementation using storage strategy composition."""
 
     def __init__(self, storage_strategy: BaseStorageStrategy) -> None:

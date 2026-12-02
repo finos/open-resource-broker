@@ -150,7 +150,6 @@ class MachineSyncService:
         try:
             from orb.domain.base.operations import Operation as ProviderOperation
 
-            parameters = {**parameters, "request": request}
             operation = ProviderOperation(
                 operation_type=operation_type,
                 parameters=parameters,
@@ -158,6 +157,7 @@ class MachineSyncService:
                     "correlation_id": str(request.request_id),
                     "request_id": str(request.request_id),
                 },
+                request=request,
             )
 
             # Get provider configuration

@@ -816,21 +816,21 @@ class K8sProviderStrategy(ProviderStrategy):
     async def _handle_create_instances(self, operation: ProviderOperation) -> ProviderResult:
         """Dispatch a ``CREATE_INSTANCES`` operation to the typed :meth:`acquire`.
 
-        Threads the live :class:`Template` from ``operation.parameters`` into
+        Threads the live :class:`Template` from ``operation.template`` into
         ``request.metadata['template']`` where ``K8sHandlerRegistry.build_
         template_for_request`` looks for it.  The provisioning service does
         not put the template on the request itself today; doing so here keeps
         the change local to the kubernetes bridge instead of mutating shared
         request-creation code.
         """
-        request = operation.parameters.get("request")
+        request = operation.request
         if request is None:
             return ProviderResult.error_result(
-                "CREATE_INSTANCES requires the typed 'request' object in "
-                "operation.parameters for the kubernetes provider.",
+                "CREATE_INSTANCES requires the typed request in "
+                "Operation.request for the kubernetes provider.",
                 "MISSING_REQUEST",
             )
-        template = operation.parameters.get("template")
+        template = operation.template
         if template is not None:
             existing_meta = dict(getattr(request, "metadata", None) or {})
             if "template" not in existing_meta:
@@ -843,11 +843,11 @@ class K8sProviderStrategy(ProviderStrategy):
 
     async def _handle_terminate_instances(self, operation: ProviderOperation) -> ProviderResult:
         """Dispatch a ``TERMINATE_INSTANCES`` operation to :meth:`return_machines`."""
-        request = operation.parameters.get("request")
+        request = operation.request
         if request is None:
             return ProviderResult.error_result(
-                "TERMINATE_INSTANCES requires the typed 'request' object in "
-                "operation.parameters for the kubernetes provider.",
+                "TERMINATE_INSTANCES requires the typed request in "
+                "Operation.request for the kubernetes provider.",
                 "MISSING_REQUEST",
             )
         machine_ids = list(
@@ -883,11 +883,11 @@ class K8sProviderStrategy(ProviderStrategy):
 
     async def _handle_get_instance_status(self, operation: ProviderOperation) -> ProviderResult:
         """Dispatch a ``GET_INSTANCE_STATUS`` operation to :meth:`get_status`."""
-        request = operation.parameters.get("request")
+        request = operation.request
         if request is None:
             return ProviderResult.error_result(
-                "GET_INSTANCE_STATUS requires the typed 'request' object in "
-                "operation.parameters for the kubernetes provider.",
+                "GET_INSTANCE_STATUS requires the typed request in "
+                "Operation.request for the kubernetes provider.",
                 "MISSING_REQUEST",
             )
         resource_ids = list(
@@ -916,11 +916,11 @@ class K8sProviderStrategy(ProviderStrategy):
         surfaced as ``provider_fulfilment`` in metadata so callers can
         distinguish in-progress from terminal states.
         """
-        request = operation.parameters.get("request")
+        request = operation.request
         if request is None:
             return ProviderResult.error_result(
-                "DESCRIBE_RESOURCE_INSTANCES requires the typed 'request' object in "
-                "operation.parameters for the kubernetes provider.",
+                "DESCRIBE_RESOURCE_INSTANCES requires the typed request in "
+                "Operation.request for the kubernetes provider.",
                 "MISSING_REQUEST",
             )
         resource_ids = list(
@@ -965,7 +965,7 @@ class K8sProviderStrategy(ProviderStrategy):
         request_id = operation.parameters.get("request_id") or (
             str(
                 getattr(
-                    operation.parameters.get("request"),
+                    operation.request,
                     "request_id",
                     "",
                 )

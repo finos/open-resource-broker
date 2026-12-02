@@ -518,7 +518,7 @@ def register_k8s_provider_instance(provider_instance, logger=None) -> bool:
     """Register a configured Kubernetes provider instance with the registry.
 
     Called by
-    :meth:`orb.providers.registry.provider_registry.ProviderRegistryImpl.ensure_provider_instance_registered_from_config`
+    :meth:`orb.providers.registry.provider_registry.ProviderRegistry.ensure_provider_instance_registered_from_config`
     when the application starts up and finds a configured ``k8s`` provider
     entry under ``config.json``.  Mirrors
     :func:`orb.providers.aws.registration.register_aws_provider_instance`.

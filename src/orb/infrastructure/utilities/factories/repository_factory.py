@@ -16,9 +16,9 @@ from orb.domain.base.domain_interfaces import UnitOfWork
 from orb.domain.base.ports import LoggingPort
 
 # Import repository interfaces
-from orb.domain.machine.repository import MachineRepository as MachineRepositoryInterface
-from orb.domain.request.repository import RequestRepository as RequestRepositoryInterface
-from orb.domain.template.repository import TemplateRepository as TemplateRepositoryInterface
+from orb.domain.machine.repository import MachineRepository
+from orb.domain.request.repository import RequestRepository
+from orb.domain.template.repository import TemplateRepository
 from orb.infrastructure.di.injectable import injectable
 from orb.infrastructure.storage.registry import get_storage_registry
 
@@ -46,10 +46,10 @@ class RepositoryFactory:
             self._storage_registry = get_storage_registry()
         return self._storage_registry
 
-    def create_machine_repository(self) -> MachineRepositoryInterface:
+    def create_machine_repository(self) -> MachineRepository:
         """Create machine repository with injected storage strategy."""
         from orb.infrastructure.storage.repositories.machine_repository import (
-            MachineRepositoryImpl as MachineRepository,
+            StorageMachineRepository,
         )
 
         try:
@@ -58,16 +58,16 @@ class RepositoryFactory:
             storage_strategy = self.storage_registry.create_strategy(
                 storage_type, config, entity="machines"
             )
-            return MachineRepository(storage_strategy)
+            return StorageMachineRepository(storage_strategy)
 
         except Exception as e:
             self.logger.error("Failed to create machine repository: %s", e)
             raise
 
-    def create_request_repository(self) -> RequestRepositoryInterface:
+    def create_request_repository(self) -> RequestRepository:
         """Create request repository with injected storage strategy."""
         from orb.infrastructure.storage.repositories.request_repository import (
-            RequestRepositoryImpl as RequestRepository,
+            StorageRequestRepository,
         )
 
         try:
@@ -76,16 +76,16 @@ class RepositoryFactory:
             storage_strategy = self.storage_registry.create_strategy(
                 storage_type, config, entity="requests"
             )
-            return RequestRepository(storage_strategy, event_publisher=self.event_bus)
+            return StorageRequestRepository(storage_strategy, event_publisher=self.event_bus)
 
         except Exception as e:
             self.logger.error("Failed to create request repository: %s", e)
             raise
 
-    def create_template_repository(self) -> TemplateRepositoryInterface:
+    def create_template_repository(self) -> TemplateRepository:
         """Create template repository with injected storage strategy."""
         from orb.infrastructure.storage.repositories.template_repository import (
-            TemplateRepositoryImpl as TemplateRepository,
+            StorageTemplateRepository,
         )
 
         storage_type = self.config_manager.get_storage_strategy()
@@ -96,7 +96,7 @@ class RepositoryFactory:
 
         try:
             # Create repository with strategy injection
-            return TemplateRepository(storage_strategy)
+            return StorageTemplateRepository(storage_strategy)
 
         except Exception as e:
             self.logger.error("Failed to create template repository: %s", e)

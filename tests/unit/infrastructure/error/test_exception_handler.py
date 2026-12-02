@@ -437,9 +437,7 @@ class TestPerformanceAndThreadSafety:
         assert len(validation_results) == 5
 
 
-# =============================================================================
 # PYTHON BUILT-IN EXCEPTION WRAPPING TESTS
-# =============================================================================
 
 
 class TestPythonBuiltinExceptionWrapping:

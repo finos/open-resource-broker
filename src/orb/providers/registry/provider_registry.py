@@ -674,9 +674,7 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
         """Thin delegator kept for backward-compatibility; logic lives in ProviderSelectionService."""
         return self._get_selection_service()._provider_supports_api(provider, api)
 
-    # ============================================================================
     # PROVIDER SELECTION — delegated to ProviderSelectionService
-    # ============================================================================
     # Selection policy (load-balancing, API-capability matching, etc.) now lives
     # in ProviderSelectionService (orb.infrastructure.services).  That service
     # depends only on ProviderRegistryPort and ConfigurationPort — both are domain
@@ -688,7 +686,6 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
     # (see bootstrap/provider_services.py).  In the rare case it is not yet wired
     # (e.g. tests that construct ProviderRegistry directly), the methods fall back
     # to a local ProviderSelectionService constructed on-demand.
-    # ============================================================================
 
     def _get_selection_service(self) -> "ProviderSelectionService":
         """Return the injected selection service, constructing one lazily if needed."""

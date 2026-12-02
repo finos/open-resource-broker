@@ -47,13 +47,13 @@ class TemplateConfigurationManager:
 - Maintain template metadata and validation
 - Publish domain events for template lifecycle operations (optional)
 
-### TemplateRepositoryImpl
+### ConfiguredTemplateRepository
 
 Repository pattern implementation for template persistence:
 
 ```python
 @injectable
-class TemplateRepositoryImpl(TemplateRepositoryPort):
+class ConfiguredTemplateRepository(TemplateRepositoryPort):
     """Template repository implementation using configuration manager."""
 
     def __init__(self, config_manager: TemplateConfigurationManager, logger: LoggingPort):

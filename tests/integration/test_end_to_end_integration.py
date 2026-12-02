@@ -17,13 +17,13 @@ from orb.domain.request.aggregate import Request
 from orb.domain.request.request_types import RequestStatus, RequestType
 from orb.domain.request.value_objects import RequestId
 from orb.infrastructure.storage.repositories.machine_repository import (
-    MachineRepositoryImpl,
+    StorageMachineRepository,
 )
 from orb.infrastructure.storage.repositories.request_repository import (
-    RequestRepositoryImpl,
+    StorageRequestRepository,
 )
 from orb.infrastructure.storage.repositories.template_repository import (
-    TemplateRepositoryImpl,
+    StorageTemplateRepository,
 )
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.infrastructure.handlers.ec2_fleet.handler import EC2FleetHandler
@@ -68,9 +68,9 @@ class TestAdditionalEndToEnd:
         )
 
         # Create repositories with mocked storage
-        self.template_repository = TemplateRepositoryImpl(self.mock_storage_strategy)
-        self.request_repository = RequestRepositoryImpl(self.mock_storage_strategy)
-        self.machine_repository = MachineRepositoryImpl(self.mock_storage_strategy)
+        self.template_repository = StorageTemplateRepository(self.mock_storage_strategy)
+        self.request_repository = StorageRequestRepository(self.mock_storage_strategy)
+        self.machine_repository = StorageMachineRepository(self.mock_storage_strategy)
 
         # Create launch template manager (no config parameter needed)
         mock_config_port = Mock()
@@ -421,9 +421,9 @@ class TestAdditionalEndToEnd:
         json_storage.save.return_value = None
         json_storage.find_by_id.return_value = None
 
-        json_template_repo = TemplateRepositoryImpl(json_storage)
-        json_request_repo = RequestRepositoryImpl(json_storage)
-        json_machine_repo = MachineRepositoryImpl(json_storage)
+        json_template_repo = StorageTemplateRepository(json_storage)
+        json_request_repo = StorageRequestRepository(json_storage)
+        json_machine_repo = StorageMachineRepository(json_storage)
 
         # Patch template repo save to avoid get_domain_events call on Pydantic model
         from unittest.mock import patch as _patch

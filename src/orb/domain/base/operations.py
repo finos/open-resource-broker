@@ -6,7 +6,11 @@ Infrastructure implementations can map these to concrete provider operations.
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, Optional
+
+if TYPE_CHECKING:
+    from orb.domain.request.aggregate import Request
+    from orb.domain.template.template_aggregate import Template
 
 
 class OperationType(str, Enum):
@@ -39,11 +43,19 @@ class Operation:
     operation_type: OperationType
     parameters: dict[str, Any]
     context: Optional[dict[str, Any]] = None
+    request: Optional["Request"] = None
+    template: Optional["Template"] = None
 
     def __post_init__(self) -> None:
         """Validate operation parameters after initialization."""
         if not isinstance(self.parameters, dict):
             raise ValueError("Operation parameters must be a dictionary")
+
+        if "request" in self.parameters:
+            raise ValueError("Pass the request as Operation.request, not as a parameters entry")
+
+        if not isinstance(self.parameters.get("template", {}), dict):
+            raise ValueError("Pass the template aggregate as Operation.template")
 
         if self.context is not None and not isinstance(self.context, dict):
             raise ValueError("Operation context must be a dictionary or None")

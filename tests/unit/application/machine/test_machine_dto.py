@@ -162,3 +162,12 @@ class TestMachineDTOFromDomain:
             "return_request_id",
         ):
             assert field in MachineDTO.model_fields, f"Missing field: {field}"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("request_type", [None, "acquire", "return"])
+@pytest.mark.parametrize("status", [s.value for s in MachineStatus])
+def test_every_machine_status_maps_to_a_result(status: str, request_type: str | None) -> None:
+    from orb.application.machine.result_mapping import ResultStatus, map_machine_status_to_result
+
+    assert map_machine_status_to_result(status, request_type) in set(ResultStatus)

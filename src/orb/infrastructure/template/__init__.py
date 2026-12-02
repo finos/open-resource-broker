@@ -6,7 +6,7 @@ from .template_cache_service import (
     TemplateCacheService,
     create_template_cache_service,
 )
-from .template_repository_impl import TemplateRepositoryImpl
+from .configured_template_repository import ConfiguredTemplateRepository
 
 __all__: list[str] = [
     "NoOpTemplateCacheService",
@@ -15,6 +15,6 @@ __all__: list[str] = [
     # Core template system
     "TemplateConfigurationManager",
     # Repository implementation
-    "TemplateRepositoryImpl",
+    "ConfiguredTemplateRepository",
     "create_template_cache_service",
 ]

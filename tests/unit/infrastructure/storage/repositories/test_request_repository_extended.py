@@ -1,4 +1,4 @@
-"""Extended unit tests for RequestRepositoryImpl covering uncovered branches."""
+"""Extended unit tests for StorageRequestRepository covering uncovered branches."""
 
 from datetime import datetime, timezone
 from unittest.mock import MagicMock
@@ -9,7 +9,7 @@ from orb.domain.base.exceptions import InfrastructureError
 from orb.domain.request.aggregate import Request
 from orb.domain.request.value_objects import RequestId, RequestStatus, RequestType
 from orb.infrastructure.storage.repositories.request_repository import (
-    RequestRepositoryImpl,
+    StorageRequestRepository,
     RequestSerializer,
 )
 
@@ -52,7 +52,7 @@ def _make_repo(storage: MagicMock | None = None, publisher: MagicMock | None = N
         storage.find_by_criteria.return_value = []
         storage.find_all.return_value = {}
         storage.exists.return_value = False
-    return RequestRepositoryImpl(storage, event_publisher=publisher), storage
+    return StorageRequestRepository(storage, event_publisher=publisher), storage
 
 
 # ---------------------------------------------------------------------------
@@ -96,7 +96,7 @@ class TestRequestSerializerFromDictEdgeCases:
 
 
 # ---------------------------------------------------------------------------
-# RequestRepositoryImpl — save
+# StorageRequestRepository — save
 # ---------------------------------------------------------------------------
 
 
@@ -135,7 +135,7 @@ class TestRequestRepositoryImplSave:
 
 
 # ---------------------------------------------------------------------------
-# RequestRepositoryImpl — get_by_id / find_by_id
+# StorageRequestRepository — get_by_id / find_by_id
 # ---------------------------------------------------------------------------
 
 
@@ -176,7 +176,7 @@ class TestRequestRepositoryImplGetById:
 
 
 # ---------------------------------------------------------------------------
-# RequestRepositoryImpl — find_by_status / find_by_template_id / find_by_type
+# StorageRequestRepository — find_by_status / find_by_template_id / find_by_type
 # ---------------------------------------------------------------------------
 
 
@@ -226,7 +226,7 @@ class TestRequestRepositoryImplFindByCriteria:
 
 
 # ---------------------------------------------------------------------------
-# RequestRepositoryImpl — find_pending / find_active / find_by_date_range
+# StorageRequestRepository — find_pending / find_active / find_by_date_range
 # ---------------------------------------------------------------------------
 
 
@@ -294,7 +294,7 @@ class TestRequestRepositoryImplFindActive:
 
 
 # ---------------------------------------------------------------------------
-# RequestRepositoryImpl — find_all / delete / find_by_ids / exists
+# StorageRequestRepository — find_all / delete / find_by_ids / exists
 # ---------------------------------------------------------------------------
 
 
@@ -370,7 +370,7 @@ class TestRequestRepositoryImplFindAllDeleteExists:
 
 
 # ---------------------------------------------------------------------------
-# RequestRepositoryImpl — count_by_status
+# StorageRequestRepository — count_by_status
 # ---------------------------------------------------------------------------
 
 

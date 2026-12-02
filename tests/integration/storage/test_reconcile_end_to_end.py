@@ -68,8 +68,8 @@ class _Factory:
 @pytest.fixture(params=["json", "sql"])
 def uow(request, tmp_path) -> _Uow:
     from orb.infrastructure.storage.json.strategy import JSONStorageStrategy
-    from orb.infrastructure.storage.repositories.machine_repository import MachineRepositoryImpl
-    from orb.infrastructure.storage.repositories.request_repository import RequestRepositoryImpl
+    from orb.infrastructure.storage.repositories.machine_repository import StorageMachineRepository
+    from orb.infrastructure.storage.repositories.request_repository import StorageRequestRepository
     from orb.infrastructure.storage.sql.models import MachineModel, RequestModel
     from orb.infrastructure.storage.sql.strategy import SQLStorageStrategy
 
@@ -84,27 +84,27 @@ def uow(request, tmp_path) -> _Uow:
             columns=columns,
         )
 
-    other_requests: Callable[[], RequestRepositoryImpl]
+    other_requests: Callable[[], StorageRequestRepository]
     if request.param == "json":
 
-        def other_requests() -> RequestRepositoryImpl:
-            return RequestRepositoryImpl(
+        def other_requests() -> StorageRequestRepository:
+            return StorageRequestRepository(
                 JSONStorageStrategy(str(tmp_path / "requests.json"), entity_type="requests")
             )
 
-        requests = RequestRepositoryImpl(
+        requests = StorageRequestRepository(
             JSONStorageStrategy(str(tmp_path / "requests.json"), entity_type="requests")
         )
-        machines = MachineRepositoryImpl(
+        machines = StorageMachineRepository(
             JSONStorageStrategy(str(tmp_path / "machines.json"), entity_type="machines")
         )
     else:
 
-        def other_requests() -> RequestRepositoryImpl:
-            return RequestRepositoryImpl(sql(RequestModel, "requests"))
+        def other_requests() -> StorageRequestRepository:
+            return StorageRequestRepository(sql(RequestModel, "requests"))
 
-        requests = RequestRepositoryImpl(sql(RequestModel, "requests"))
-        machines = MachineRepositoryImpl(sql(MachineModel, "machines"))
+        requests = StorageRequestRepository(sql(RequestModel, "requests"))
+        machines = StorageMachineRepository(sql(MachineModel, "machines"))
     result = _Uow(requests, machines)
     result.kind = request.param
     result.other_requests = other_requests  # a second writer on the same storage

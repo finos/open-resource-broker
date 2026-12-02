@@ -355,11 +355,11 @@ class TestProductionWiring:
 
     def test_other_strategies_keep_the_plain_save(self):
         from orb.infrastructure.storage.repositories.request_repository import (
-            RequestRepositoryImpl,
+            StorageRequestRepository,
         )
 
         strategy = MagicMock()
-        repository = RequestRepositoryImpl(strategy)
+        repository = StorageRequestRepository(strategy)
 
         repository.save(_new_request())
 

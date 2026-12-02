@@ -140,7 +140,8 @@ async def test_create_uses_serialized_config_when_domain_template_is_also_provid
     result = await strategy.execute_operation(
         ProviderOperation(
             operation_type=ProviderOperationType.CREATE_INSTANCES,
-            parameters={"template": template, "template_config": template.model_dump(), "count": 1},
+            parameters={"template_config": template.model_dump(), "count": 1},
+            template=template,
             context={"dry_run": True},
         )
     )

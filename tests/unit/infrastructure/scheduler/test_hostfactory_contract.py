@@ -41,7 +41,6 @@ MACHINE_RESULT_ALLOWED = {"executing", "fail", "succeed"}
 def hf_strategy():
     s = HostFactorySchedulerStrategy()
     s._config_manager = None
-    s._logger = None
     return s
 
 

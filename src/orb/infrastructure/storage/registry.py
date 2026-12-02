@@ -14,7 +14,7 @@ class UnsupportedStorageError(Exception):
     """Exception raised when an unsupported storage type is requested."""
 
 
-class StorageFactoryInterface(ABC):
+class StorageFactoryBase(ABC):
     """Interface for storage factory functions."""
 
     @abstractmethod

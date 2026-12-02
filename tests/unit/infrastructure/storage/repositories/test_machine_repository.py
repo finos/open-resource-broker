@@ -1,4 +1,4 @@
-"""Unit tests for machine_repository: MachineSerializer and MachineRepositoryImpl."""
+"""Unit tests for machine_repository: MachineSerializer and StorageMachineRepository."""
 
 from unittest.mock import MagicMock
 
@@ -10,7 +10,7 @@ from orb.domain.machine.aggregate import Machine
 from orb.domain.machine.machine_identifiers import MachineId
 from orb.domain.machine.value_objects import MachineStatus
 from orb.infrastructure.storage.repositories.machine_repository import (
-    MachineRepositoryImpl,
+    StorageMachineRepository,
     MachineSerializer,
 )
 
@@ -46,7 +46,7 @@ def _make_machine(machine_id: str = _MACHINE_ID, status: str = "running") -> Mac
 def _make_repo(storage: MagicMock | None = None):
     if storage is None:
         storage = MagicMock()
-    return MachineRepositoryImpl(storage), storage
+    return StorageMachineRepository(storage), storage
 
 
 # ---------------------------------------------------------------------------
@@ -274,7 +274,7 @@ class TestMachineSerializerRoundTrip:
 
 
 # ---------------------------------------------------------------------------
-# MachineRepositoryImpl — save
+# StorageMachineRepository — save
 # ---------------------------------------------------------------------------
 
 
@@ -313,7 +313,7 @@ class TestMachineRepositoryImplSave:
 
 
 # ---------------------------------------------------------------------------
-# MachineRepositoryImpl — save_batch
+# StorageMachineRepository — save_batch
 # ---------------------------------------------------------------------------
 
 
@@ -340,7 +340,7 @@ class TestMachineRepositoryImplSaveBatch:
         storage = MagicMock(
             spec=["find_by_id", "find_by_criteria", "find_all", "delete", "exists", "save"]
         )
-        repo = MachineRepositoryImpl(storage)
+        repo = StorageMachineRepository(storage)
         repo.save_batch(self._two_machines())
         assert storage.save.call_count == 2
 
@@ -359,7 +359,7 @@ class TestMachineRepositoryImplSaveBatch:
 
 
 # ---------------------------------------------------------------------------
-# MachineRepositoryImpl — get_by_id / find_by_id
+# StorageMachineRepository — get_by_id / find_by_id
 # ---------------------------------------------------------------------------
 
 
@@ -394,7 +394,7 @@ class TestMachineRepositoryImplGetById:
 
 
 # ---------------------------------------------------------------------------
-# MachineRepositoryImpl — find_by_status / find_by_statuses
+# StorageMachineRepository — find_by_status / find_by_statuses
 # ---------------------------------------------------------------------------
 
 
@@ -438,7 +438,7 @@ class TestMachineRepositoryImplFindByStatus:
 
 
 # ---------------------------------------------------------------------------
-# MachineRepositoryImpl — find_by_request_id (safe skip)
+# StorageMachineRepository — find_by_request_id (safe skip)
 # ---------------------------------------------------------------------------
 
 
@@ -470,7 +470,7 @@ class TestMachineRepositoryImplFindByRequestId:
 
 
 # ---------------------------------------------------------------------------
-# MachineRepositoryImpl — find_by_return_request_id (strict)
+# StorageMachineRepository — find_by_return_request_id (strict)
 # ---------------------------------------------------------------------------
 
 
@@ -505,7 +505,7 @@ class TestMachineRepositoryImplFindByReturnRequestId:
 
 
 # ---------------------------------------------------------------------------
-# MachineRepositoryImpl — count_by_status
+# StorageMachineRepository — count_by_status
 # ---------------------------------------------------------------------------
 
 
@@ -524,7 +524,7 @@ class TestMachineRepositoryImplCountByStatus:
             spec=["find_by_id", "find_by_criteria", "find_all", "delete", "exists", "save"]
         )
         storage.find_all.return_value = []
-        repo = MachineRepositoryImpl(storage)
+        repo = StorageMachineRepository(storage)
         counts = repo.count_by_status()
         assert isinstance(counts, dict)
 
@@ -537,7 +537,7 @@ class TestMachineRepositoryImplCountByStatus:
 
 
 # ---------------------------------------------------------------------------
-# MachineRepositoryImpl — delete / exists / find_by_ids / find_all
+# StorageMachineRepository — delete / exists / find_by_ids / find_all
 # ---------------------------------------------------------------------------
 
 
@@ -586,7 +586,7 @@ class TestMachineRepositoryImplDeleteAndExists:
 
 
 # ---------------------------------------------------------------------------
-# MachineRepositoryImpl — find_by_machine_id / find_by_instance_id
+# StorageMachineRepository — find_by_machine_id / find_by_instance_id
 # ---------------------------------------------------------------------------
 
 

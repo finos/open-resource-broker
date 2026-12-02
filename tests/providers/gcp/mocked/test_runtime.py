@@ -1143,7 +1143,10 @@ def test_status_parameters_use_persisted_request_provider_context() -> None:
     params = GCPMutationParameters.from_operation(
         ProviderOperation(
             operation_type=ProviderOperationType.GET_INSTANCE_STATUS,
-            parameters={"instance_ids": ["vm-a"], "request": request},
+            parameters={
+                "instance_ids": ["vm-a"],
+            },
+            request=request,
         )
     )
 

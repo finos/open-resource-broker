@@ -11,9 +11,7 @@ from orb.domain.base.events.base_events import (
     TimedEvent,
 )
 
-# =============================================================================
 # SYSTEM-WIDE EVENTS
-# =============================================================================
 
 
 class SystemEvent(InfrastructureEvent):

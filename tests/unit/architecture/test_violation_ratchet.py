@@ -370,10 +370,6 @@ def _count_stdlib_logger_files() -> int:
     Code should receive a ``LoggingPort`` rather than build its own logger.
     ``api/`` and ``cli/`` are process entry points, ``infrastructure/logging``
     implements the port, and ``k8s_legacy`` is maintenance-mode.
-
-    ``application/machine/result_mapping.py`` is a pure static mapping module
-    with no injected dependencies. It is counted on the baseline; migrating it
-    means passing a ``LoggingPort`` through its four DTO and formatter callers.
     """
     count = 0
     for f in collect_python_files(SRC_ORB):

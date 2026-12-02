@@ -53,11 +53,11 @@ async def test_terminate_threads_acquire_name_into_release() -> None:
         operation_type=ProviderOperationType.TERMINATE_INSTANCES,
         parameters={
             "machine_ids": ["m-0"],
-            "request": return_request,
             # deprovisioning supplies the acquire-time controller name + origin id
             "resource_id": "orb-ACQUIRE-abc123",
             "request_id": "req-ACQUIRE-abc123",
         },
+        request=return_request,
     )
 
     result = await strategy._handle_terminate_instances(op)
@@ -81,7 +81,10 @@ async def test_terminate_without_resource_id_leaves_provider_data_from_request()
     )
     op = ProviderOperation(
         operation_type=ProviderOperationType.TERMINATE_INSTANCES,
-        parameters={"machine_ids": ["m-0"], "request": return_request},
+        parameters={
+            "machine_ids": ["m-0"],
+        },
+        request=return_request,
     )
     result = await strategy._handle_terminate_instances(op)
     assert result.success
@@ -103,9 +106,9 @@ async def test_status_forwards_machine_coordinates() -> None:
             operation_type=ProviderOperationType.GET_INSTANCE_STATUS,
             parameters={
                 "instance_ids": ["m-0"],
-                "request": request,
                 "machine_coordinates": coordinates,
             },
+            request=request,
         )
     )
 
@@ -128,9 +131,9 @@ async def test_terminate_forwards_machine_coordinates() -> None:
             operation_type=ProviderOperationType.TERMINATE_INSTANCES,
             parameters={
                 "machine_ids": ["m-0"],
-                "request": SimpleNamespace(request_id="req-RET", provider_data={}),
                 "machine_coordinates": coordinates,
             },
+            request=SimpleNamespace(request_id="req-RET", provider_data={}),
         )
     )
 

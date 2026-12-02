@@ -15,9 +15,7 @@ from orb.domain.base.ports import (
     TemplateConfigurationPort,
 )
 
-# ============================================================================
 # Provider Configuration Management Handlers
-# ============================================================================
 
 
 @command_handler(ReloadProviderConfigCommand)  # type: ignore[arg-type]

@@ -808,14 +808,14 @@ class ProvisioningOrchestrationService:
                     "count": count,
                     "request_id": str(request.request_id),
                     "request_metadata": dict(request.metadata),
-                    "request": request,
-                    "template": template,
                 },
                 context={
                     "correlation_id": str(request.request_id),
                     "request_id": str(request.request_id),
                     "dry_run": request.metadata.get("dry_run", False),
                 },
+                request=request,
+                template=template,
             )
 
             self._provider_config_port.get_provider_instance_config(selection_result.provider_name)

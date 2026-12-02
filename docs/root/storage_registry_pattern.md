@@ -162,7 +162,7 @@ def _register_repository_services(container: DIContainer) -> None:
 
     # Register repositories using the factory
     container.register_singleton(
-        RequestRepositoryInterface, lambda c: c.get(RepositoryFactory).create_request_repository()
+        RequestRepository, lambda c: c.get(RepositoryFactory).create_request_repository()
     )
 ```
 

@@ -112,7 +112,7 @@ class _StubRegistry:
         self._handler = handler
 
     async def execute_operation(self, provider_name: str, operation: object) -> ProviderResult:
-        request = operation.parameters["request"]  # type: ignore[attr-defined]
+        request = operation.request  # type: ignore[attr-defined]
         try:
             instances = await self._handler.check_hosts_status_async(request)  # type: ignore[attr-defined]
         except Exception as exc:

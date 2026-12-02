@@ -722,13 +722,13 @@ class OCIComputeHandler:
             return self._probe_visibility(operation, machine_ids)
 
         # getattr: direct status calls need not carry a request aggregate.
-        request_type = getattr(params.get("request"), "request_type", None)
+        request_type = getattr(operation.request, "request_type", None)
         # getattr: adapters may pass an enum or a string request type.
         is_return = getattr(request_type, "value", request_type) == "return"
         # Machines an operator has confirmed terminated; honoured below only
         # when OCI itself answers 404 for them.
         confirmed = (
-            confirmed_machine_ids(getattr(params.get("request"), "metadata", None))
+            confirmed_machine_ids(getattr(operation.request, "metadata", None))
             if is_return
             else set()
         )
@@ -869,7 +869,7 @@ class OCIComputeHandler:
         target = params.get("requested_count")
         if target is None:
             # getattr: direct status calls omit the optional request aggregate.
-            target = getattr(params.get("request"), "requested_count", len(machine_ids))
+            target = getattr(operation.request, "requested_count", len(machine_ids))
         running = sum(instance["status"] == "running" for instance in instances)
         failed = sum(
             instance["status"] in {"stopped", "terminated", "failed"} for instance in instances
@@ -992,5 +992,7 @@ class OCIComputeHandler:
                 operation_type=operation.operation_type,
                 parameters={**params, "instance_ids": resource_ids},
                 context=operation.context,
+                request=operation.request,
+                template=operation.template,
             ),
         )

@@ -100,8 +100,8 @@ class PopulateMachineIdsHandler(BaseCommandHandler[PopulateMachineIdsCommand, No
                     "resource_ids": request.resource_ids,
                     "provider_api": request.provider_api,
                     "template_id": request.template_id,
-                    "request": request,
                 },
+                request=request,
             )
 
             result = await self._provider_selection_port.execute_operation(

@@ -214,7 +214,7 @@ class DIContainer(DIContainerPort, CQRSHandlerRegistrationPort):
         if hasattr(cls, "_event_type"):
             self.register_event_handler(cls._event_type, cls)  # type: ignore[attr-defined]
 
-    # ========== LAZY LOADING METHODS ==========
+    # LAZY LOADING METHODS
 
     def register_lazy_factory(self, cls: type[T], factory) -> None:
         """Register a lazy factory that creates instances on first access."""

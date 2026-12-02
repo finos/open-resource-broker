@@ -43,9 +43,7 @@ def _make_registry(plugin_factories: dict | None = None) -> K8sHandlerRegistry:
     )
 
 
-# ===========================================================================
 # Fix 1: Instance-level handler registries
-# ===========================================================================
 
 
 class TestInstanceLevelHandlerRegistries:
@@ -107,9 +105,7 @@ class TestInstanceLevelHandlerRegistries:
         assert set(K8sHandlerRegistry._DEFAULT_HANDLER_CLASSES.keys()) == original_keys
 
 
-# ===========================================================================
 # Fix 2: Independent try-blocks in cleanup()
-# ===========================================================================
 
 
 class TestCleanupIndependentStages:
@@ -215,9 +211,7 @@ class TestCleanupIndependentStages:
         assert strategy._initialized is False
 
 
-# ===========================================================================
 # Fix 3: Idempotency guard on start_daemon_services()
-# ===========================================================================
 
 
 class TestStartDaemonServicesIdempotency:
@@ -280,9 +274,7 @@ class TestStartDaemonServicesIdempotency:
         # does NOT re-run reconciliation with stale state.
 
 
-# ===========================================================================
 # Fix 4: Plugin factories receive native_spec_service + node_state_cache
-# ===========================================================================
 
 
 class TestPluginFactoryKwargs:
@@ -337,9 +329,7 @@ class TestPluginFactoryKwargs:
             assert key in received_kwargs, f"plugin factory must receive {key!r}"
 
 
-# ===========================================================================
 # Fix 5: check_health() enrichment
-# ===========================================================================
 
 
 class TestCheckHealthEnrichment:
@@ -463,9 +453,7 @@ class TestCheckHealthEnrichment:
             strategy.check_health()
 
 
-# ===========================================================================
 # Cross-instance daemon services isolation
-# ===========================================================================
 
 
 class TestDaemonServicesStartedCrossInstance:

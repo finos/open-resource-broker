@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import time
-
 from orb.domain.base.ports import LoggingPort
 from orb.providers.azure.configuration.config import AzureProviderConfig
 from orb.providers.azure.infrastructure.credential_factory import (
     AsyncDefaultAzureAccessTokenProvider,
     DefaultAzureAccessTokenProvider,
 )
+from orb.providers.base.health import run_health_check, run_health_check_async
 from orb.providers.base.strategy import ProviderHealthStatus
 
 
@@ -24,68 +23,33 @@ class AzureHealthCheckService:
 
     def check_health(self) -> ProviderHealthStatus:
         """Perform a synchronous health check with short-lived Azure credentials."""
-        start_time = time.time()
 
-        try:
-            from orb.infrastructure.mocking.dry_run_context import is_dry_run_active
-
-            if is_dry_run_active():
-                response_time_ms = (time.time() - start_time) * 1000
-                return ProviderHealthStatus.healthy(
-                    f"Azure provider healthy (DRY-RUN) - Region: {self._config.region}",
-                    response_time_ms,
-                )
-
-            token_provider = DefaultAzureAccessTokenProvider(
+        def probe() -> None:
+            DefaultAzureAccessTokenProvider(
                 client_id=self._config.client_id,
                 logger=self._logger,
-            )
-            token_provider.get_access_token(self._MANAGEMENT_SCOPE)
+            ).get_access_token(self._MANAGEMENT_SCOPE)
 
-            response_time_ms = (time.time() - start_time) * 1000
-            return ProviderHealthStatus.healthy(
-                f"Azure provider healthy - Token fetched successfully in {response_time_ms}, "
-                f"Region: {self._config.region}",
-                response_time_ms,
-            )
-        except Exception as exc:
-            self._logger.warning("Azure health check failed: %s", exc, exc_info=True)
-            response_time_ms = (time.time() - start_time) * 1000
-            return ProviderHealthStatus.unhealthy(
-                f"Health check error: {exc!s}",
-                {"error": str(exc), "response_time_ms": response_time_ms},
-            )
+        return run_health_check(probe, **self._report_arguments())
 
     async def check_health_async(self) -> ProviderHealthStatus:
         """Perform an async health check with short-lived async Azure credentials."""
-        start_time = time.time()
 
-        try:
-            from orb.infrastructure.mocking.dry_run_context import is_dry_run_active
-
-            if is_dry_run_active():
-                response_time_ms = (time.time() - start_time) * 1000
-                return ProviderHealthStatus.healthy(
-                    f"Azure provider healthy (DRY-RUN) - Region: {self._config.region}",
-                    response_time_ms,
-                )
-
-            token_provider = AsyncDefaultAzureAccessTokenProvider(
+        async def probe() -> None:
+            await AsyncDefaultAzureAccessTokenProvider(
                 client_id=self._config.client_id,
                 logger=self._logger,
-            )
-            await token_provider.get_access_token(self._MANAGEMENT_SCOPE)
+            ).get_access_token(self._MANAGEMENT_SCOPE)
 
-            response_time_ms = (time.time() - start_time) * 1000
-            return ProviderHealthStatus.healthy(
-                f"Azure provider healthy - Token fetched successfully in {response_time_ms}, "
-                f"Region: {self._config.region}",
-                response_time_ms,
-            )
-        except Exception as exc:
-            self._logger.warning("Azure health check failed: %s", exc, exc_info=True)
-            response_time_ms = (time.time() - start_time) * 1000
-            return ProviderHealthStatus.unhealthy(
-                f"Health check error: {exc!s}",
-                {"error": str(exc), "response_time_ms": response_time_ms},
-            )
+        return await run_health_check_async(probe, **self._report_arguments())
+
+    def _report_arguments(self) -> dict:
+        return {
+            "dry_run_message": f"Azure provider healthy (DRY-RUN) - Region: {self._config.region}",
+            "healthy_message": lambda _result, elapsed: (
+                f"Azure provider healthy - Token fetched successfully in {elapsed}, "
+                f"Region: {self._config.region}"
+            ),
+            "logger": self._logger,
+            "log_label": "Azure health check",
+        }

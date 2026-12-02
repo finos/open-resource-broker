@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import time
 from typing import Optional
 
 from orb.domain.base.ports import LoggingPort
 from orb.infrastructure.mocking.dry_run_context import is_dry_run_active
+from orb.providers.base.health import run_health_check
 from orb.providers.base.strategy import ProviderHealthStatus
 from orb.providers.gcp.configuration.config import GCPProviderConfig
 
@@ -20,37 +20,23 @@ class GCPHealthCheckService:
 
     def check_health(self) -> ProviderHealthStatus:
         """Verify GCP credentials by refreshing the ADC token."""
-        start_time = time.time()
-        if is_dry_run_active():
-            response_time_ms = (time.time() - start_time) * 1000
-            return ProviderHealthStatus.healthy(
-                f"GCP provider healthy (DRY-RUN) - Project: {self._config.project_id}",
-                response_time_ms,
-            )
-
-        try:
-            project = self.authenticate()
-
-            response_time_ms = (time.time() - start_time) * 1000
-            return ProviderHealthStatus.healthy(
-                f"GCP provider healthy - Project: {project or self._config.project_id}",
-                response_time_ms,
-            )
-        except Exception as exc:
-            self._logger.warning("GCP health check failed: %s", exc, exc_info=True)
-            response_time_ms = (time.time() - start_time) * 1000
-            return ProviderHealthStatus.unhealthy(
-                f"GCP credential check failed: {exc!s}",
-                {
-                    "error": str(exc),
-                    "project_id": self._config.project_id,
-                    "response_time_ms": response_time_ms,
-                    "hint": (
-                        "Set GOOGLE_APPLICATION_CREDENTIALS or run under workload identity / gcloud ADC "
-                        "(https://cloud.google.com/docs/authentication/application-default-credentials)"
-                    ),
-                },
-            )
+        return run_health_check(
+            self.authenticate,
+            dry_run_message=f"GCP provider healthy (DRY-RUN) - Project: {self._config.project_id}",
+            healthy_message=lambda project, _elapsed: (
+                f"GCP provider healthy - Project: {project or self._config.project_id}"
+            ),
+            failure_message="GCP credential check failed",
+            failure_details={
+                "project_id": self._config.project_id,
+                "hint": (
+                    "Set GOOGLE_APPLICATION_CREDENTIALS or run under workload identity / gcloud ADC "
+                    "(https://cloud.google.com/docs/authentication/application-default-credentials)"
+                ),
+            },
+            logger=self._logger,
+            log_label="GCP health check",
+        )
 
     @staticmethod
     def authenticate() -> str | None:

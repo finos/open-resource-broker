@@ -210,13 +210,8 @@ class RequestDTO(BaseDTO):
                             running_count=int(float(pd_top.get("running_count") or 0)),
                             pending_count=int(float(pd_top.get("pending_count") or 0)),
                         )
-                    except (TypeError, ValueError) as exc:
-                        import logging as _logging
-
-                        _logging.getLogger(__name__).debug(
-                            "ProviderFulfilment parse failed (%s); falling back to legacy view",
-                            exc,
-                        )
+                    except (TypeError, ValueError):
+                        # Unparseable fulfilment values fall back to the legacy view.
                         resolved_fulfilment = None
 
         # Serialise the fulfilment diagnostic only when it is a real value
