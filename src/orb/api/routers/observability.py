@@ -146,7 +146,7 @@ async def get_request_timeline(
         entries = await asyncio.to_thread(event_log.list_for, "request", request_id)
     except Exception as e:
         # The log is diagnostic: an unreadable log leaves the synthesised timeline.
-        get_logger(__name__).warning("Event log unreadable for %s: %s", request_id, e)
+        get_logger(__name__).warning("Event log unreadable: %s", e)
         entries = []
     return JSONResponse(
         content={"request_id": request_id, "events": build_request_timeline(req, entries)}

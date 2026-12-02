@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -211,16 +212,21 @@ print(json.dumps(out))
 
 
 def _build_probe() -> dict:
-    """Build a real list view in a fresh interpreter (this suite stubs reflex)."""
+    """Build a real list view in a fresh interpreter (this suite stubs reflex).
+
+    The CI job installs the ``ui`` extra, so an unusable reflex there is a
+    failure; elsewhere the probe is skipped.
+    """
+    unusable = pytest.fail if os.environ.get("CI") else pytest.skip
     try:
-        done = subprocess.run(
+        result = subprocess.run(
             [sys.executable, "-c", _PROBE], capture_output=True, text=True, timeout=120
         )
-    except subprocess.TimeoutExpired:  # pragma: no cover
-        pytest.skip("reflex probe timed out")
-    if done.returncode != 0:
-        pytest.skip(f"reflex is not usable here: {done.stderr[-200:]}")
-    return json.loads(done.stdout.strip().splitlines()[-1])
+    except subprocess.TimeoutExpired:
+        unusable("reflex probe timed out")
+    if result.returncode != 0:
+        unusable(f"reflex is not usable here: {result.stderr[-200:]}")
+    return json.loads(result.stdout.strip().splitlines()[-1])
 
 
 def test_every_column_header_carries_its_key() -> None:
