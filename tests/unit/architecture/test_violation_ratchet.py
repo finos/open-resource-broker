@@ -340,6 +340,70 @@ def _count_reasonless_suppressions() -> int:
     return count
 
 
+_PATCH_OK = re.compile(r"#\s*patch-ok:\s*\S")
+_TESTS_ROOT = SRC_ORB.parents[1] / "tests"
+
+
+def _module_level_names(dotted: str) -> frozenset[str] | None:
+    """Functions and classes defined at module level in ``dotted``, or ``None`` if not a module."""
+    base = SRC_ORB.parent.joinpath(*dotted.split("."))
+    for candidate in (base.with_suffix(".py"), base / "__init__.py"):
+        if candidate.is_file():
+            tree = ast.parse(candidate.read_text(encoding="utf-8"))
+            return frozenset(
+                node.name
+                for node in tree.body
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+            )
+    return None
+
+
+def _patched_own_symbols_in_source(
+    source: str, module_stem: str, names_of=_module_level_names
+) -> int:
+    """Count ``patch("orb.<...>.<module_stem>.<name>")`` where ``name`` is defined in that module.
+
+    Patching a function or class of the module under test replaces the thing the
+    test is meant to exercise. Collaborators imported into the module are not
+    counted, and a ``# patch-ok: <reason>`` comment on the call's line opts a
+    site out.
+    """
+    lines = source.splitlines()
+    count = 0
+    for node in ast.walk(ast.parse(source)):
+        if not (isinstance(node, ast.Call) and node.args):
+            continue
+        func = node.func
+        if not (
+            (isinstance(func, ast.Name) and func.id == "patch")
+            or (isinstance(func, ast.Attribute) and func.attr == "patch")
+        ):
+            continue
+        target = node.args[0]
+        if not (isinstance(target, ast.Constant) and isinstance(target.value, str)):
+            continue
+        parts = target.value.split(".")
+        if len(parts) < 3 or parts[0] != "orb" or parts[-2] != module_stem:
+            continue
+        if _PATCH_OK.search(lines[node.lineno - 1]):
+            continue
+        defined = names_of(".".join(parts[:-1]))
+        if defined is not None and parts[-1] in defined:
+            count += 1
+    return count
+
+
+def _count_tests_patching_module_under_test() -> int:
+    files = [
+        *(_TESTS_ROOT / "unit").rglob("test_*.py"),
+        *_TESTS_ROOT.glob("providers/*/unit/**/test_*.py"),
+    ]
+    return sum(
+        _patched_own_symbols_in_source(f.read_text(encoding="utf-8"), f.stem.removeprefix("test_"))
+        for f in files
+    )
+
+
 _STDLIB_LOGGER_EXEMPT = (
     SRC_ORB / "api",
     SRC_ORB / "cli",
@@ -435,6 +499,7 @@ _COUNTERS = {
     "interface_container_parameters": _count_interface_container_parameters,
     "interface_args_container_reads": _count_interface_args_container_reads,
     "reasonless_suppressions": _count_reasonless_suppressions,
+    "tests_patching_module_under_test": _count_tests_patching_module_under_test,
 }
 
 
@@ -610,3 +675,40 @@ def test_reasonless_suppression_counter_ignores_explained_and_non_comments(line:
 def test_reasonless_suppression_counter_raises_on_untokenizable_source() -> None:
     with pytest.raises((tokenize.TokenError, IndentationError, SyntaxError)):
         _reasonless_suppressions_in_source("x = (1,\n")
+
+
+_FAKE_MODULE_NAMES = {"orb.pkg.m": frozenset({"f", "Klass"})}
+
+
+def _fake_names(dotted: str) -> frozenset[str] | None:
+    return _FAKE_MODULE_NAMES.get(dotted)
+
+
+@pytest.mark.unit
+@pytest.mark.architecture
+@pytest.mark.parametrize(
+    "line",
+    [
+        'with patch("orb.pkg.m.f"):\n    pass',
+        'with mock.patch("orb.pkg.m.Klass"):\n    pass',
+        '@patch("orb.pkg.m.f")\ndef test_x(m):\n    pass',
+    ],
+)
+def test_patch_own_module_counter_flags_functions_and_classes_of_the_module(line: str) -> None:
+    assert _patched_own_symbols_in_source(line + "\n", "m", _fake_names) == 1
+
+
+@pytest.mark.unit
+@pytest.mark.architecture
+@pytest.mark.parametrize(
+    "line",
+    [
+        'with patch("orb.pkg.m.imported_collaborator"):\n    pass',
+        'with patch("orb.pkg.other.f"):\n    pass',
+        'with patch("orb.pkg.m.f"):  # patch-ok: the test targets the caller, not f\n    pass',
+        'with patch("os.path.exists"):\n    pass',
+        'with patch.object(obj, "f"):\n    pass',
+    ],
+)
+def test_patch_own_module_counter_ignores_collaborators_and_opt_outs(line: str) -> None:
+    assert _patched_own_symbols_in_source(line + "\n", "m", _fake_names) == 0
