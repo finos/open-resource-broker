@@ -1,6 +1,7 @@
 """Port for resolving application directory paths."""
 
 from abc import ABC, abstractmethod
+from pathlib import Path
 
 
 class PathResolutionPort(ABC):
@@ -11,16 +12,16 @@ class PathResolutionPort(ABC):
     """
 
     @abstractmethod
-    def get_config_dir(self) -> str:
+    def get_config_dir(self) -> Path:
         """Get the configuration directory path."""
         pass
 
     @abstractmethod
-    def get_work_dir(self) -> str:
+    def get_work_dir(self) -> Path:
         """Get the work directory path."""
         pass
 
     @abstractmethod
-    def get_logs_dir(self) -> str:
+    def get_logs_dir(self) -> Path:
         """Get the logs directory path."""
         pass

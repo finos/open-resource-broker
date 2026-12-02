@@ -323,15 +323,15 @@ class BaseSchedulerStrategy(SchedulerPort, ABC):
 
     def _get_platform_config_dir(self) -> str:
         """Get platform default config directory."""
-        return self._get_path_resolver().get_config_dir()
+        return str(self._get_path_resolver().get_config_dir())
 
     def _get_platform_work_dir(self) -> str:
         """Get platform default work directory."""
-        return self._get_path_resolver().get_work_dir()
+        return str(self._get_path_resolver().get_work_dir())
 
     def _get_platform_logs_dir(self) -> str:
         """Get platform default logs directory."""
-        return self._get_path_resolver().get_logs_dir()
+        return str(self._get_path_resolver().get_logs_dir())
 
     @abstractmethod
     def get_scripts_directory(self) -> Path | None:

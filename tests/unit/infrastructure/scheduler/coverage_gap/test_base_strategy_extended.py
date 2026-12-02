@@ -8,6 +8,7 @@ Coverage targets from strategy.py: lines 71-73,84-86,99-101,105,107-108,117,
 
 from __future__ import annotations
 
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -383,7 +384,7 @@ class TestDirectoryResolution:
         strategy = make_strategy_with_config(config_dir=None)
         # None config_dir → try env var → fall to path resolver
         mock_resolver = MagicMock()
-        mock_resolver.get_config_dir.return_value = "/platform/config"
+        mock_resolver.get_config_dir.return_value = Path("/platform/config")
         strategy._path_resolver = mock_resolver
 
         with patch.dict("os.environ", {}, clear=False):
@@ -424,7 +425,7 @@ class TestDirectoryResolution:
         strategy._config_manager = None
 
         mock_resolver = MagicMock()
-        mock_resolver.get_config_dir.return_value = "/default_dir"
+        mock_resolver.get_config_dir.return_value = Path("/default_dir")
         strategy._path_resolver = mock_resolver
 
         # Override _get_scheduler_env_var to return the env value
