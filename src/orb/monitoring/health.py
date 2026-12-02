@@ -11,7 +11,7 @@ from typing import Any, Callable
 
 # Optional monitoring dependencies
 try:
-    import psutil  # type: ignore[import-not-found]
+    import psutil  # type: ignore[import-not-found]  # optional dependency, absent in some installs
 
     PSUTIL_AVAILABLE = True
     # Seed psutil.cpu_percent so subsequent ``interval=None`` calls return
@@ -336,8 +336,8 @@ class HealthCheck(HealthCheckPort):
             )
 
         try:
-            cpu_percent = psutil.cpu_percent(interval=0.1)  # type: ignore[union-attr]
-            memory = psutil.virtual_memory()  # type: ignore[union-attr]
+            cpu_percent = psutil.cpu_percent(interval=0.1)  # type: ignore[union-attr]  # declared Optional; cpu_percent is only reached once the value is set
+            memory = psutil.virtual_memory()  # type: ignore[union-attr]  # declared Optional; virtual_memory is only reached once the value is set
 
             status = "healthy"
             if cpu_percent > 90 or memory.percent > 90:

@@ -32,9 +32,9 @@ def create_dynamodb_strategy(config: Any) -> Any:
 
     if isinstance(config, ConfigurationManager):
         aws_cfg = config.get_typed(AWSProviderConfig)
-        dynamodb_cfg = aws_cfg.storage.dynamodb or DynamodbStrategyConfig()  # type: ignore[call-arg]
+        dynamodb_cfg = aws_cfg.storage.dynamodb or DynamodbStrategyConfig()  # type: ignore[call-arg]  # every field has a default; the checker's generated __init__ asks for the aliased names
     else:
-        dynamodb_cfg = DynamodbStrategyConfig(**(config if isinstance(config, dict) else {}))  # type: ignore[call-arg]
+        dynamodb_cfg = DynamodbStrategyConfig(**(config if isinstance(config, dict) else {}))
 
     region = dynamodb_cfg.region
     profile = dynamodb_cfg.profile
@@ -87,12 +87,12 @@ def create_dynamodb_unit_of_work(config: Any) -> Any:
         from orb.providers.aws.infrastructure.aws_client import AWSClient
 
         aws_cfg = config.get_typed(AWSProviderConfig)
-        dynamodb_config = aws_cfg.storage.dynamodb or DynamodbStrategyConfig()  # type: ignore[call-arg]
+        dynamodb_config = aws_cfg.storage.dynamodb or DynamodbStrategyConfig()  # type: ignore[call-arg]  # every field has a default; the checker's generated __init__ asks for the aliased names
 
         # ORB AWS wrapper exposes dynamodb_client/dynamodb_resource (lazy boto3),
         # which DynamoDBClientManager consumes directly. ConfigurationManager
         # provides the configuration access AWSClient needs at runtime.
-        aws_client = AWSClient(config=config, logger=_logger)  # type: ignore[arg-type]
+        aws_client = AWSClient(config=config, logger=_logger)  # type: ignore[arg-type]  # __init__ declares config as ConfigurationPort; the value passed is ConfigurationManager
 
         collections = config.app_config.naming.collections
         machine_name = collections.get("machines", "machines")

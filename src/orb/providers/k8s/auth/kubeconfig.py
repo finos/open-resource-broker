@@ -134,7 +134,7 @@ def _force_non_interactive_exec() -> Iterator[None]:
         # Already guarded (re-entrant call) — do not double-wrap.
         yield
         return
-    sys.stdout = _NonTtyStdoutProxy(original)  # type: ignore[assignment]
+    sys.stdout = _NonTtyStdoutProxy(original)
     try:
         yield
     finally:
@@ -203,7 +203,7 @@ def _install_non_interactive_refresh_hook_on(client_configuration: Optional[obje
         return
 
     try:
-        from kubernetes.client import Configuration  # type: ignore[reportAttributeAccessIssue]
+        from kubernetes.client import Configuration  # type: ignore[reportAttributeAccessIssue]  # Configuration is not exported by the package stubs
     except ImportError:
         return
 
@@ -332,7 +332,7 @@ def _apply_proxy_to_default_configuration(
             ``NO_PROXY`` / ``no_proxy`` environment variables.
     """
     try:
-        from kubernetes.client import Configuration  # type: ignore[reportAttributeAccessIssue]
+        from kubernetes.client import Configuration  # type: ignore[reportAttributeAccessIssue]  # Configuration is not exported by the package stubs
     except ImportError:
         return
 
@@ -343,22 +343,22 @@ def _apply_proxy_to_default_configuration(
         return
 
     # Retrieve the current default, patch it, and promote it back.
-    cfg = Configuration.get_default_copy()  # type: ignore[attr-defined]
+    cfg = Configuration.get_default_copy()
     if proxy_url is not None:
-        cfg.proxy = proxy_url  # type: ignore[attr-defined]
+        cfg.proxy = proxy_url
         if logger is not None:
             logger.debug(
                 "K8s kubeconfig: applying HTTP proxy from environment: %s",
                 _redact_proxy_url(proxy_url),
             )
     if no_proxy is not None:
-        cfg.no_proxy = no_proxy  # type: ignore[attr-defined]
+        cfg.no_proxy = no_proxy
         if logger is not None:
             logger.debug(
                 "K8s kubeconfig: NO_PROXY exclusion list from environment: %s",
                 no_proxy,
             )
-    Configuration.set_default(cfg)  # type: ignore[attr-defined]
+    Configuration.set_default(cfg)
 
 
 def _sanitise_load_error(exc: Exception, config_file: Optional[str]) -> str:
@@ -569,7 +569,7 @@ def load_kubeconfig(
                 _k8s_config.load_kube_config(
                     config_file=config_file,
                     context=context,
-                    client_configuration=client_configuration,  # type: ignore[arg-type]
+                    client_configuration=client_configuration,  # type: ignore[arg-type]  # load_kube_config declares client_configuration as Configuration | None; the value passed is object
                 )
             else:
                 _k8s_config.load_kube_config(config_file=config_file, context=context)

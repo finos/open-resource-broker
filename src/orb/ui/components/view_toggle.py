@@ -48,7 +48,7 @@ def view_toggle(
         rx.tooltip(
             rx.icon_button(
                 rx.icon("list", size=16, aria_hidden="true"),
-                variant=list_variant,  # type: ignore[arg-type]
+                variant=list_variant,  # type: ignore[arg-type]  # Reflex props accept a Var or a value; the stubs declare only the plain value
                 size="2",
                 color_scheme="gray",
                 on_click=on_change("list"),
@@ -60,7 +60,7 @@ def view_toggle(
         rx.tooltip(
             rx.icon_button(
                 rx.icon("layout-grid", size=16, aria_hidden="true"),
-                variant=grid_variant,  # type: ignore[arg-type]
+                variant=grid_variant,  # type: ignore[arg-type]  # Reflex props accept a Var or a value; the stubs declare only the plain value
                 size="2",
                 color_scheme="gray",
                 on_click=on_change("grid"),

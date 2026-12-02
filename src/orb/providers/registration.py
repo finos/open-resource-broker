@@ -106,7 +106,7 @@ def discover_provider_plugins(
         # Python <3.10 selectable-entry-points API differences.  ORB's
         # supported Python range is 3.10+, so this branch is defensive.
         try:
-            entry_points = importlib.metadata.entry_points().get(entry_point_group, ())  # type: ignore[attr-defined]
+            entry_points = importlib.metadata.entry_points().get(entry_point_group, ())  # type: ignore[attr-defined]  # get is not declared on EntryPoints; it exists on the runtime object
         except Exception as exc:  # pragma: no cover — extremely defensive
             _logger.error("Failed to query entry points for group %r: %s", entry_point_group, exc)
             return loaded

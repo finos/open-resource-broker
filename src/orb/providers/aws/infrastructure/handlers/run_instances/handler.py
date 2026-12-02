@@ -87,9 +87,9 @@ class RunInstancesHandler(AWSHandler, BaseContextMixin):
         logger: LoggingPort,
         aws_ops: AWSOperations,
         launch_template_manager: AWSLaunchTemplateManager,
-        request_adapter: RequestAdapterPort = None,  # type: ignore[assignment]
+        request_adapter: RequestAdapterPort = None,  # type: ignore[assignment]  # default None does not match the annotation RequestAdapterPort
         machine_adapter: Optional[AWSMachineAdapter] = None,
-        error_handler: ErrorHandlingPort = None,  # type: ignore[assignment]
+        error_handler: ErrorHandlingPort = None,  # type: ignore[assignment]  # default None does not match the annotation ErrorHandlingPort
         aws_native_spec_service=None,
         config_port: Optional[ConfigurationPort] = None,
         provider_name: Optional[str] = None,
@@ -480,7 +480,7 @@ class RunInstancesHandler(AWSHandler, BaseContextMixin):
             params["InstanceMarketOptions"] = {"MarketType": "spot"}
 
             if aws_template.max_price is not None:
-                params["InstanceMarketOptions"]["SpotOptions"] = {  # type: ignore[index]
+                params["InstanceMarketOptions"]["SpotOptions"] = {  # type: ignore[index]  # __setitem__ declares value as str; the value passed is dict[str, str]
                     "MaxPrice": str(aws_template.max_price)
                 }
 

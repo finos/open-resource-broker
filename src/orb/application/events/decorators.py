@@ -60,7 +60,7 @@ class EventHandlerRegistry:
                 )
             cls._handlers[event_type] = handler_class
             # Add event_type as class attribute for introspection
-            handler_class._event_type = event_type  # type: ignore[attr-defined]
+            handler_class._event_type = event_type  # type: ignore[attr-defined]  # _event_type is set on type[EventHandler] dynamically, outside its declared attributes
             return handler_class
 
         return decorator

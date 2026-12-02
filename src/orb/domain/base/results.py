@@ -12,7 +12,7 @@ class ProviderSelectionResult:
     provider_name: str
     selection_reason: str
     confidence: float = 1.0
-    alternatives: list[str] = None  # type: ignore[assignment]
+    alternatives: list[str] = None  # type: ignore[assignment]  # assigns None to a name declared list[str]
 
     def __post_init__(self) -> None:
         if self.alternatives is None:

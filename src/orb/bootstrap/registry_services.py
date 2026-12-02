@@ -16,7 +16,7 @@ def register_registry_services(container: DIContainer) -> None:
     container.register_singleton(
         SchedulerRegistryService,
         lambda c: SchedulerRegistryService(
-            registry=get_scheduler_registry(),  # type: ignore[arg-type]
+            registry=get_scheduler_registry(),
             logger=c.get(LoggingPort),
         ),
     )
@@ -25,7 +25,7 @@ def register_registry_services(container: DIContainer) -> None:
     container.register_singleton(
         StorageRegistryService,
         lambda c: StorageRegistryService(
-            registry=get_storage_registry(),  # type: ignore[arg-type]
+            registry=get_storage_registry(),
             logger=c.get(LoggingPort),
             config=c.get(ConfigurationPort),
         ),

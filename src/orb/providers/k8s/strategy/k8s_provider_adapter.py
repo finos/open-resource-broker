@@ -116,7 +116,7 @@ class K8sResourceValidator:
             return False
         return True
 
-    def validate_launch_template(self, template: Any) -> bool:  # type: ignore[override]
+    def validate_launch_template(self, template: Any) -> bool:
         """Not applicable for Kubernetes — always returns False."""
         return False
 
@@ -138,7 +138,7 @@ class K8sProviderAdapter:
     @property
     def state_mapper(self) -> ProviderStateMapper:
         """Return the k8s → domain state mapper."""
-        return self._state_mapper  # type: ignore[return-value]
+        return self._state_mapper  # type: ignore[return-value]  # returns K8sStateMapper where the declared type is ProviderStateMapper
 
     @property
     def resource_validator(self) -> ProviderResourceValidator:

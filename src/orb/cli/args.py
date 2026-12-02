@@ -51,8 +51,8 @@ __all__ = [
 ]
 
 try:
-    import rich.console as _rich_console  # type: ignore[import-untyped,import-not-found]
-    from rich_argparse import (  # type: ignore[import-untyped,import-not-found]
+    import rich.console as _rich_console  # type: ignore[import-untyped,import-not-found]  # optional dependency, absent in some installs
+    from rich_argparse import (  # type: ignore[import-untyped,import-not-found]  # optional dependency, absent in some installs
         RawDescriptionRichHelpFormatter as _RichHelpFormatter,
     )
 

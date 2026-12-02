@@ -1108,7 +1108,7 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
         return self._API_ALIASES.get(raw_api, raw_api)
 
     @classmethod
-    def get_ui_column_schema(cls) -> list:  # type: ignore[override]
+    def get_ui_column_schema(cls) -> list:
         """Return k8s-specific UI column descriptors for machines, requests, and templates.
 
         Delegates to :class:`K8sCapabilityService` which owns the descriptor
@@ -1162,7 +1162,7 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
     @classmethod
     def get_available_credential_sources(cls) -> list[dict]:
         """Return Kubernetes credential sources visible to ORB."""
-        return K8sCapabilityService(logger=_logger).get_available_credential_sources()  # type: ignore[arg-type]
+        return K8sCapabilityService(logger=_logger).get_available_credential_sources()  # type: ignore[arg-type]  # __init__ declares logger as LoggingPort; the value passed is ContextLogger
 
     @classmethod
     def test_credentials(cls, credential_source: Optional[str] = None, **kwargs: Any) -> dict:

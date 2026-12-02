@@ -129,7 +129,7 @@ def _truncate_id(row: Any) -> rx.Component:
     """Truncate a long ID string (e.g. AMI IDs) to the first 12 chars."""
     val = row["image_id"]
     return rx.text(
-        rx.cond(val, val, "—"),  # type: ignore[arg-type]
+        rx.cond(val, val, "—"),  # type: ignore[arg-type]  # Reflex props accept a Var or a value; the stubs declare only the plain value
         size="1",
         font_family="monospace",
         color=rx.color("gray", 11),
@@ -149,7 +149,7 @@ MAX_VISIBLE_COLUMNS = 5
 
 def _id_code_machine(row: Any) -> rx.Component:
     return rx.button(
-        rx.code(row["machine_id"], size="1"),  # type: ignore[index]
+        rx.code(row["machine_id"], size="1"),  # type: ignore[index]  # Reflex Var indexing resolves at render time; the stubs type the row as a plain value
         on_click=MachinesState.open_drawer(row),
         variant="ghost",
         size="1",
@@ -160,17 +160,17 @@ def _id_code_machine(row: Any) -> rx.Component:
 def _id_code_request(row: Any) -> rx.Component:
     return rx.cond(
         row["request_id"],
-        rx.code(row["request_id"], size="1"),  # type: ignore[index]
+        rx.code(row["request_id"], size="1"),  # type: ignore[index]  # Reflex Var indexing resolves at render time; the stubs type the row as a plain value
         rx.text("—", size="1", color=rx.color("gray", 11)),
     )
 
 
 def _uptime_text(row: Any) -> rx.Component:
-    return rx.text(row["uptime_human"], size="2", color=rx.color("gray", 11))  # type: ignore[index]
+    return rx.text(row["uptime_human"], size="2", color=rx.color("gray", 11))  # type: ignore[index]  # Reflex Var indexing resolves at render time; the stubs type the row as a plain value
 
 
 def _machine_status_cell(row: Any) -> rx.Component:
-    return machine_status_badge(row["status"])  # type: ignore[index]
+    return machine_status_badge(row["status"])  # type: ignore[index]  # Reflex Var indexing resolves at render time; the stubs type the row as a plain value
 
 
 def _checkbox_formatter_machines(row: Any) -> rx.Component:
@@ -850,7 +850,7 @@ class MachinesState(AppState):
         self.status_filter = value
         self.next_cursor = ""
         self.api_total_count = 0
-        await self.load()  # type: ignore[misc]
+        await self.load()  # type: ignore[misc]  # Reflex wraps event handlers; the checker sees the unwrapped coroutine
 
     @rx.event
     async def set_provider_filter(self, value: str) -> None:
@@ -863,7 +863,7 @@ class MachinesState(AppState):
         self.provider_filter = value
         self.next_cursor = ""
         self.api_total_count = 0
-        await self.load()  # type: ignore[misc]
+        await self.load()  # type: ignore[misc]  # Reflex wraps event handlers; the checker sees the unwrapped coroutine
 
     @rx.event
     def set_search_text(self, value: str) -> None:
@@ -1219,7 +1219,7 @@ class MachinesState(AppState):
         if not machine_id:
             return
         self.drawer_open = False
-        await self.return_one(machine_id)  # type: ignore[misc]
+        await self.return_one(machine_id)  # type: ignore[misc]  # Reflex wraps event handlers; the checker sees the unwrapped coroutine
 
 
 # ---------------------------------------------------------------------------
@@ -1502,7 +1502,7 @@ def _filter_row() -> rx.Component:
     Layout:
         [Status pills] [Provider dropdown] [Search input] <spacer> [refresh_control]
     """
-    provider_options = rx.Var.create(["All"]) + AppState.provider_schemas.keys().to(list)  # type: ignore[attr-defined]
+    provider_options = rx.Var.create(["All"]) + AppState.provider_schemas.keys().to(list)  # type: ignore[attr-defined]  # Reflex Var methods such as contains exist at render time; the stubs type this as a plain value
     return rx.hstack(
         # Status filter pills (replaces rx.select dropdown)
         rx.hstack(

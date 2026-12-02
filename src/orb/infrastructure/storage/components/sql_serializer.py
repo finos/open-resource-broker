@@ -64,8 +64,8 @@ class SQLSerializer(DataConverter):
             # Add timestamps
             now = datetime.now(timezone.utc)
             if "created_at" not in serialized:
-                serialized["created_at"] = now  # type: ignore[assignment]
-            serialized["updated_at"] = now  # type: ignore[assignment]
+                serialized["created_at"] = now  # type: ignore[assignment]  # __setitem__ declares value as str; the value passed is datetime
+            serialized["updated_at"] = now  # type: ignore[assignment]  # __setitem__ declares value as str; the value passed is datetime
 
             self.logger.debug("Serialized data for INSERT: %s", entity_id)
             return serialized

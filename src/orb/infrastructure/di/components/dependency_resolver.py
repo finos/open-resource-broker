@@ -120,7 +120,7 @@ class DependencyResolver:
                 # Factory functions expect the container as their parameter: lambda c:
                 # SomeClass(c.get(...))
                 container = self._get_container_instance()
-                return registration.factory(container)  # type: ignore[call-arg]
+                return registration.factory(container)  # type: ignore[call-arg]  # callee is declared without parameters but is called with arguments here
             except Exception as e:
                 raise FactoryError(
                     registration.dependency_type,

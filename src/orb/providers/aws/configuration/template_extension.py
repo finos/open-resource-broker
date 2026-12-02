@@ -24,7 +24,7 @@ class AWSTemplateExtensionConfig(ProviderTemplateExtensionBase):
 
     # AMI resolution configuration
     ami_resolution: AMIResolutionConfig = Field(
-        default_factory=AMIResolutionConfig,  # type: ignore[arg-type]
+        default_factory=AMIResolutionConfig,  # type: ignore[arg-type]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
         description="AMI resolution configuration",
     )
 

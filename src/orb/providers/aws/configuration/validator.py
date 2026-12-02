@@ -101,7 +101,7 @@ class AWSConfigManager:
         """Return naming config from provider config if available, else defaults."""
         if self._provider_config is not None:
             return self._provider_config.naming
-        return AWSNamingConfig()  # type: ignore[call-arg]
+        return AWSNamingConfig()  # type: ignore[call-arg]  # every field has a default; the checker's generated __init__ asks for the aliased names
 
     def configure(self, provider_config: AWSProviderConfig) -> None:
         """Update the provider config that ``get_typed`` serves.

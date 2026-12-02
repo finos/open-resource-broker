@@ -277,7 +277,7 @@ def get_logger(name: str) -> ContextLogger:
     Returns:
         Logger instance
     """
-    return logging.getLogger(name)  # type: ignore[return-value]
+    return logging.getLogger(name)  # type: ignore[return-value]  # returns Logger where the declared type is ContextLogger
 
 
 class LoggerAdapter(logging.LoggerAdapter):

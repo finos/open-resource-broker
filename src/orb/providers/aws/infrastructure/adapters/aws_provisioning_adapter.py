@@ -68,7 +68,7 @@ class AWSProvisioningAdapter(ResourceProvisioningPort):
         """Get the AWS client instance."""
         return self._aws_client
 
-    async def provision_resources(self, request: Request, template: Template) -> dict[str, Any]:  # type: ignore[override]
+    async def provision_resources(self, request: Request, template: Template) -> dict[str, Any]:
         """
         Provision AWS resources based on the request and template.
 
@@ -132,7 +132,7 @@ class AWSProvisioningAdapter(ResourceProvisioningPort):
 
         try:
             # Acquire hosts using the handler — raises typed exception on failure
-            result: dict[str, Any] = handler.acquire_hosts(request, aws_template)  # type: ignore[arg-type]
+            result: dict[str, Any] = handler.acquire_hosts(request, aws_template)
 
             # Some handler paths swallow exceptions and return a failure dict
             # (``{"success": False, "error_message": ...}``) instead of raising.
@@ -205,7 +205,7 @@ class AWSProvisioningAdapter(ResourceProvisioningPort):
         machine_ids: list[str],
         template_id: str,
         provider_api: str,
-        context: dict = None,  # type: ignore[assignment]
+        context: dict = None,  # type: ignore[assignment]  # default None does not match the annotation dict[Unknown, Unknown]
         resource_mapping: Optional[dict[str, tuple[Optional[str], int]]] = None,
         request_id: str = "",
     ) -> None:
@@ -249,7 +249,7 @@ class AWSProvisioningAdapter(ResourceProvisioningPort):
         try:
             handler.release_hosts(
                 machine_ids, resource_mapping=resource_mapping, request_id=request_id
-            )  # type: ignore[call-arg]
+            )
 
         except PartialTerminateError:
             raise

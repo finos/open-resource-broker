@@ -180,7 +180,7 @@ class ProviderApi(str, Enum):
 
         if value in known_values:
             new_member = str.__new__(cls, value)
-            new_member._name_ = value  # type: ignore[misc]
+            new_member._name_ = value
             new_member._value_ = value
             return new_member
 
@@ -211,7 +211,7 @@ class AWSFleetType(str, Enum):
 
         if value in known_values:
             new_member = str.__new__(cls, value)
-            new_member._name_ = value.upper()  # type: ignore[misc]
+            new_member._name_ = value.upper()
             new_member._value_ = value
             return new_member
 

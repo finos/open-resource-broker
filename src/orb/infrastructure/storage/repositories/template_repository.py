@@ -285,7 +285,7 @@ class StorageTemplateRepository(StorageRepositoryMixin, TemplateRepository):
         """Save template using storage strategy."""
         try:
             template_id_str = (
-                str(template.template_id.value)  # type: ignore[union-attr]
+                str(template.template_id.value)  # type: ignore[union-attr]  # value is not declared on str; it exists on the runtime object
                 if hasattr(template.template_id, "value")
                 else str(template.template_id)
             )
@@ -297,9 +297,9 @@ class StorageTemplateRepository(StorageRepositoryMixin, TemplateRepository):
 
             self.cache.put(template_id_str, template)
 
-            events = template.get_domain_events() if hasattr(template, "get_domain_events") else []  # type: ignore[attr-defined]
+            events = template.get_domain_events() if hasattr(template, "get_domain_events") else []  # type: ignore[attr-defined]  # get_domain_events is not declared on Template; it exists on the runtime object
             if hasattr(template, "clear_domain_events"):
-                template.clear_domain_events()  # type: ignore[attr-defined]
+                template.clear_domain_events()  # type: ignore[attr-defined]  # clear_domain_events is not declared on Template; it exists on the runtime object
 
             if events:
                 self.event_publisher.publish_events(events)

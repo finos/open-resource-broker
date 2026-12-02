@@ -70,7 +70,7 @@ class K8sHealthCheckService:
             cluster_endpoint: Optional[str] = None
             try:
                 cluster_endpoint = getattr(
-                    kubernetes_client.api_client.configuration,  # type: ignore[union-attr]
+                    kubernetes_client.api_client.configuration,  # type: ignore[union-attr]  # configuration is not declared on ApiClient; it exists on the runtime object
                     "host",
                     None,
                 )

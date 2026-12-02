@@ -423,7 +423,7 @@ def _discover_infrastructure(
 
         if hasattr(strategy, "discover_infrastructure_interactive"):
             full_config = {"type": provider_type, "config": provider_config}
-            return strategy.discover_infrastructure_interactive(full_config)  # type: ignore[union-attr]
+            return strategy.discover_infrastructure_interactive(full_config)
         else:
             logger.info(
                 "Infrastructure discovery not supported for provider type: %s", provider_type

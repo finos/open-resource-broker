@@ -150,7 +150,7 @@ def is_azure_not_found(exc: BaseException) -> bool:
         seen.add(id(current))
         if _NOT_FOUND_TYPE_NAMES.intersection(cls.__name__ for cls in type(current).__mro__):
             return True
-        details = extract_azure_error_details(current)  # type: ignore[arg-type]
+        details = extract_azure_error_details(current)  # type: ignore[arg-type]  # extract_azure_error_details declares exc as Exception; the value passed is BaseException
         if details["status_code"] == 404 or details["raw_error_code"] in _NOT_FOUND_CODES:
             return True
         current = current.__cause__

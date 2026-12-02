@@ -208,11 +208,11 @@ class DIContainer(DIContainerPort, CQRSHandlerRegistrationPort):
         self._service_registry.register_injectable_class(cls)
 
         if hasattr(cls, "_command_type"):
-            self.register_command_handler(cls._command_type, cls)  # type: ignore[attr-defined]
+            self.register_command_handler(cls._command_type, cls)  # type: ignore[attr-defined]  # receiver is typed object, so _command_type is not known to the checker
         if hasattr(cls, "_query_type"):
-            self.register_query_handler(cls._query_type, cls)  # type: ignore[attr-defined]
+            self.register_query_handler(cls._query_type, cls)  # type: ignore[attr-defined]  # receiver is typed object, so _query_type is not known to the checker
         if hasattr(cls, "_event_type"):
-            self.register_event_handler(cls._event_type, cls)  # type: ignore[attr-defined]
+            self.register_event_handler(cls._event_type, cls)  # type: ignore[attr-defined]  # receiver is typed object, so _event_type is not known to the checker
 
     # LAZY LOADING METHODS
 

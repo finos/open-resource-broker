@@ -210,7 +210,7 @@ class ProviderStrategy(ABC):
         # Run sync version in thread pool to avoid blocking event loop
         loop = asyncio.get_running_loop()
         with concurrent.futures.ThreadPoolExecutor() as executor:
-            return await loop.run_in_executor(executor, self.execute_operation, operation)  # type: ignore[arg-type]
+            return await loop.run_in_executor(executor, self.execute_operation, operation)  # type: ignore[arg-type]  # returns CoroutineType[Any, Any, ProviderResult] where the declared type is ProviderResult
 
     async def start_daemon_services(self) -> None:
         """Start background services that require an asyncio event loop.

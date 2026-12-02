@@ -89,8 +89,8 @@ def format_generic_table(items: list[dict], title: str = "Items") -> str:
 
         # Capture output using shared console
         console = get_console()
-        with console.capture() as capture:  # type: ignore[union-attr]
-            console.print(table)  # type: ignore[arg-type]
+        with console.capture() as capture:  # type: ignore[union-attr]  # capture is not declared on _PlainConsole; it exists on the runtime object
+            console.print(table)  # type: ignore[arg-type]  # print declares text as str; the value passed is Table
         return capture.get()
 
     except ImportError:

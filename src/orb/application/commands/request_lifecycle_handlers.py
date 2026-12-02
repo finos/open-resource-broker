@@ -89,7 +89,7 @@ def _apply_status_via_state_machine(
     if verdict_state is None:
         # PENDING or anything unmapped — no state-machine event; return as-is.
         return request
-    verdict = ProviderFulfilment(state=verdict_state, message=message or "")  # type: ignore[arg-type]
+    verdict = ProviderFulfilment(state=verdict_state, message=message or "")  # type: ignore[arg-type]  # __init__ declares state as FulfilmentState; the value passed is str
     return state_machine.apply(
         request,
         FulfilmentEvent.PROVIDER_VERDICT,
@@ -99,8 +99,8 @@ def _apply_status_via_state_machine(
     )
 
 
-@command_handler(UpdateRequestStatusCommand)  # type: ignore[arg-type]
-class UpdateRequestStatusHandler(BaseCommandHandler[UpdateRequestStatusCommand, None]):  # type: ignore[type-var]
+@command_handler(UpdateRequestStatusCommand)
+class UpdateRequestStatusHandler(BaseCommandHandler[UpdateRequestStatusCommand, None]):  # type: ignore[type-var]  # UpdateRequestStatusCommand is accepted at runtime but does not satisfy the bound declared for TCommand
     """Handler for updating request status."""
 
     def __init__(
@@ -156,7 +156,7 @@ class UpdateRequestStatusHandler(BaseCommandHandler[UpdateRequestStatusCommand, 
                 # Publish only after the unit of work has committed so a failed
                 # commit or an OCC retry never emits events for discarded state.
                 for event in events:
-                    self.event_publisher.publish(event)  # type: ignore[union-attr]
+                    self.event_publisher.publish(event)  # type: ignore[union-attr]  # declared Optional; publish is only reached once the value is set
 
                 self.logger.info(
                     "Request status updated: %s -> %s", command.request_id, command.status
@@ -203,8 +203,8 @@ class UpdateRequestStatusHandler(BaseCommandHandler[UpdateRequestStatusCommand, 
                 raise
 
 
-@command_handler(CancelRequestCommand)  # type: ignore[arg-type]
-class CancelRequestHandler(BaseCommandHandler[CancelRequestCommand, None]):  # type: ignore[type-var]
+@command_handler(CancelRequestCommand)
+class CancelRequestHandler(BaseCommandHandler[CancelRequestCommand, None]):
     """Handler for canceling requests."""
 
     def __init__(
@@ -267,7 +267,7 @@ class CancelRequestHandler(BaseCommandHandler[CancelRequestCommand, None]):  # t
 
                 # Publish only after the unit of work has committed.
                 for event in events or []:
-                    self.event_publisher.publish(event)  # type: ignore[union-attr]
+                    self.event_publisher.publish(event)  # type: ignore[union-attr]  # declared Optional; publish is only reached once the value is set
 
                 self.logger.info("Request canceled: %s", command.request_id)
                 command.cancelled = True
@@ -312,8 +312,8 @@ class CancelRequestHandler(BaseCommandHandler[CancelRequestCommand, None]):  # t
                 raise
 
 
-@command_handler(CompleteRequestCommand)  # type: ignore[arg-type]
-class CompleteRequestHandler(BaseCommandHandler[CompleteRequestCommand, None]):  # type: ignore[type-var]
+@command_handler(CompleteRequestCommand)
+class CompleteRequestHandler(BaseCommandHandler[CompleteRequestCommand, None]):  # type: ignore[type-var]  # CompleteRequestCommand is accepted at runtime but does not satisfy the bound declared for TCommand
     """Handler for completing requests."""
 
     def __init__(
@@ -360,7 +360,7 @@ class CompleteRequestHandler(BaseCommandHandler[CompleteRequestCommand, None]): 
 
                 events = self._request_repository.save(completed)
                 for event in events or []:
-                    self.event_publisher.publish(event)  # type: ignore[union-attr]
+                    self.event_publisher.publish(event)  # type: ignore[union-attr]  # declared Optional; publish is only reached once the value is set
 
                 self.logger.info("Request completed: %s", command.request_id)
                 return

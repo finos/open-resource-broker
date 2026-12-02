@@ -408,7 +408,7 @@ class DynamoDBTransactionManager(TransactionManager):
                         self.max_commit_attempts,
                         self._describe(e),
                     )
-                    self._sleep(delay + random.uniform(0, delay))  # nosec B311
+                    self._sleep(delay + random.uniform(0, delay))  # nosec B311  # backoff jitter, not a security value
                     continue
                 raise
 

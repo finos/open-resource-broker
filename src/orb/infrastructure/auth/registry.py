@@ -112,8 +112,8 @@ def get_auth_registry() -> AuthRegistry:
     """
     registry = AuthRegistry()
     # Ensure default strategies are registered
-    _register_default_strategies(registry)  # type: ignore[arg-type]
-    return registry  # type: ignore[return-value]
+    _register_default_strategies(registry)  # type: ignore[arg-type]  # _register_default_strategies declares registry as AuthRegistry; the value passed is BaseRegistry
+    return registry  # type: ignore[return-value]  # returns BaseRegistry where the declared type is AuthRegistry
 
 
 def _register_default_strategies(registry: AuthRegistry) -> None:

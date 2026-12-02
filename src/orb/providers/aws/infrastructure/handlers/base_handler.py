@@ -1012,7 +1012,7 @@ class BaseAWSHandler(BaseProviderHandler[TRequest, TResponse]):
     def should_retry(self, exception: Exception) -> bool:
         """Determine if an exception should trigger a retry."""
         if hasattr(exception, "response"):
-            error_code = exception.response.get("Error", {}).get("Code", "")  # type: ignore[union-attr]
+            error_code = exception.response.get("Error", {}).get("Code", "")  # type: ignore[union-attr]  # response is not declared on Exception; it exists on the runtime object
             retry_codes = [
                 "Throttling",
                 "ThrottlingException",

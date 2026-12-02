@@ -49,7 +49,7 @@ class AWSNativeSpecService:
             )
 
             # Use spec renderer to render from file
-            return self.spec_renderer.render_spec_from_file(spec_file_path, context)  # type: ignore[attr-defined]
+            return self.spec_renderer.render_spec_from_file(spec_file_path, context)
 
         except Exception as e:
             self.native_spec_service.logger.error(

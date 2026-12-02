@@ -681,7 +681,7 @@ class K8sProviderConfig(BaseSettings, BaseProviderConfig):
 
     # Resource naming policy
     naming: K8sNamingConfig = Field(
-        default_factory=K8sNamingConfig,  # type: ignore[call-arg]
+        default_factory=K8sNamingConfig,  # type: ignore[call-arg]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
         description=(
             "Configurable resource-naming policy.  The generated name is "
             "``<prefix>-<uuid_segment>`` for controller kinds (Deployment, "

@@ -70,9 +70,9 @@ def assert_provider_registrations_complete() -> None:
                 # TemplateExtensionRegistry uses has_extension() rather than
                 # a direct get_or_none because it manages two internal dicts
                 # (class-based and instance-based extensions).
-                registered = sat_registry.has_extension(provider_type)  # type: ignore[union-attr]
+                registered = sat_registry.has_extension(provider_type)  # type: ignore[union-attr]  # receiver is typed object, so has_extension is not known to the checker
             else:
-                registered = sat_registry.get_or_none(provider_type) is not None  # type: ignore[union-attr]
+                registered = sat_registry.get_or_none(provider_type) is not None  # type: ignore[union-attr]  # receiver is typed object, so get_or_none is not known to the checker
 
             if not registered:
                 missing.append(registry_name)

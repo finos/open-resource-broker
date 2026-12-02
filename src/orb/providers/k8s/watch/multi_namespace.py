@@ -216,7 +216,7 @@ class MultiNamespaceWatcher:
             kwargs["watch_factory"] = self._watch_factory
         if self._metrics is not None:
             kwargs["metrics"] = self._metrics
-        return K8sWatcher(**kwargs)  # type: ignore[arg-type]
+        return K8sWatcher(**kwargs)  # type: ignore[arg-type]  # __init__ declares kubernetes_client as K8sClient; the value passed is object
 
 
 __all__ = ["MultiNamespaceWatcher"]

@@ -61,7 +61,7 @@ class BaseConfigBuilder(ABC):
         if extra_context:
             context.update(extra_context)
 
-        native_spec = self._native_spec_service.process_provider_api_spec_with_merge(  # type: ignore[union-attr]
+        native_spec = self._native_spec_service.process_provider_api_spec_with_merge(  # type: ignore[union-attr]  # declared Optional; process_provider_api_spec_with_merge is only reached once the value is set
             template, request, self._api_key(), context
         )
         if native_spec:
@@ -89,7 +89,7 @@ class BaseConfigBuilder(ABC):
         context["launch_template_version"] = lt_version
         if extra_context:
             context.update(extra_context)
-        return self._native_spec_service.render_default_spec(self._api_key(), context)  # type: ignore[union-attr]
+        return self._native_spec_service.render_default_spec(self._api_key(), context)  # type: ignore[union-attr]  # declared Optional; render_default_spec is only reached once the value is set
 
     # ------------------------------------------------------------------
     # Subclass hooks

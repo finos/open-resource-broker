@@ -107,7 +107,7 @@ def _make_bus_handler(factory_method_name: str) -> Handler:
 
         container = _current_container()
         if isinstance(cqrs_obj, BaseCommand):
-            return await container.get(CommandBusPort).execute(cqrs_obj)  # type: ignore[arg-type]
+            return await container.get(CommandBusPort).execute(cqrs_obj)
         else:
             return await container.get(QueryBusPort).execute(cqrs_obj)
 

@@ -107,9 +107,9 @@ def handle_k8s_legacy(args: argparse.Namespace) -> None:
     # here is if argparse swallowed nothing and we want the legacy group help.
     if not remainder:
         # Show our argparse-level help (re-invoke with --help).
-        import subprocess  # nosec B404
+        import subprocess  # nosec B404  # fixed argv, re-invokes this interpreter
 
-        subprocess.run(  # nosec B603
+        subprocess.run(  # nosec B603  # fixed argv, no user-controlled command
             [sys.executable, "-m", "orb", "k8s-legacy", "--help"],
             check=False,
         )

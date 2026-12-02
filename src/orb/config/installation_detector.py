@@ -21,7 +21,7 @@ def detect_installation_mode(package_name: str = "orb-py") -> Tuple[str, Optiona
         import site
 
         dist = importlib.metadata.distribution(package_name)
-        dist_path = Path(dist._path) if hasattr(dist, "_path") else None  # type: ignore[attr-defined]
+        dist_path = Path(dist._path) if hasattr(dist, "_path") else None  # type: ignore[attr-defined]  # _path is not declared on Distribution; it exists on the runtime object
 
         if not dist_path:
             return "development", None

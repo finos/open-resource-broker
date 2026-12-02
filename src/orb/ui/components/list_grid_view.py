@@ -117,7 +117,7 @@ def _cell_content(col: ColumnDef, row: rx.Var) -> rx.Component:
     """
     if col.formatter is not None:
         return col.formatter(row)
-    return rx.text(row[col.key], size="2")  # type: ignore[index]
+    return rx.text(row[col.key], size="2")  # type: ignore[index]  # Reflex Var indexing resolves at render time; the stubs type the row as a plain value
 
 
 _ALIGN_TO_TEXT_ALIGN = {"start": "left", "center": "center", "end": "right"}
@@ -236,7 +236,7 @@ def _list_view(
                 # visible_columns is stored as ",key1,key2,...,key_n,".
                 cells.append(
                     rx.cond(
-                        visible_columns.contains("," + col.key + ","),  # type: ignore[attr-defined]
+                        visible_columns.contains("," + col.key + ","),  # type: ignore[attr-defined]  # Reflex Var methods such as contains exist at render time; the stubs type this as a plain value
                         cell,
                         rx.fragment(),
                     )
@@ -259,7 +259,7 @@ def _list_view(
             # Fenced search: ",key," avoids substring false-positives.
             header_cells.append(
                 rx.cond(
-                    visible_columns.contains("," + col.key + ","),  # type: ignore[attr-defined]
+                    visible_columns.contains("," + col.key + ","),  # type: ignore[attr-defined]  # Reflex Var methods such as contains exist at render time; the stubs type this as a plain value
                     hcell,
                     rx.fragment(),
                 )

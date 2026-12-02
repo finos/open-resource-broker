@@ -363,7 +363,7 @@ def get_k8s_extension_defaults() -> dict[str, Any]:
     docs generation, CLI introspection) can introspect the baseline without
     materialising an instance manually.
     """
-    return K8sTemplateExtensionConfig().to_template_defaults()  # type: ignore[call-arg]
+    return K8sTemplateExtensionConfig().to_template_defaults()  # type: ignore[call-arg]  # every field has a default; the checker's generated __init__ asks for the aliased names
 
 
 def register_k8s_auth_strategies(

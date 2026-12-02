@@ -104,7 +104,7 @@ def register_core_services(container: DIContainer) -> None:
                 handler invocation.
                 """
 
-                async def process_event(self, event: DomainEvent) -> None:  # type: ignore[override]
+                async def process_event(self, event: DomainEvent) -> None:
                     event_type = getattr(event, "event_type", event.__class__.__name__)
                     try:
                         payload = (
@@ -162,11 +162,11 @@ def register_core_services(container: DIContainer) -> None:
     if not container.is_lazy_loading_enabled():
         container.register_factory(
             CommandBus,
-            lambda c: CommandBus(container=c, logger=c.get(LoggingPort)),  # type: ignore[call-arg]
+            lambda c: CommandBus(container=c, logger=c.get(LoggingPort)),
         )
         container.register_factory(
             QueryBus,
-            lambda c: QueryBus(container=c, logger=c.get(LoggingPort)),  # type: ignore[call-arg]
+            lambda c: QueryBus(container=c, logger=c.get(LoggingPort)),
         )
 
     # Register native spec service

@@ -386,12 +386,12 @@ class ServerConfig(BaseModel):
     redoc_url: str = Field("/redoc", description="ReDoc URL")
     openapi_url: str = Field("/openapi.json", description="OpenAPI schema URL")
     docs: DocsConfig = Field(
-        default_factory=DocsConfig,  # type: ignore[call-arg]
+        default_factory=DocsConfig,  # type: ignore[call-arg]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
         description="Documentation endpoint security settings",
     )
 
     leader_election: LeaderElectionConfig = Field(
-        default_factory=LeaderElectionConfig,  # type: ignore[call-arg]
+        default_factory=LeaderElectionConfig,  # type: ignore[call-arg]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
         description="Kubernetes Lease leader election for the request reconciler",
     )
 
@@ -404,10 +404,10 @@ class ServerConfig(BaseModel):
     # therefore boots with auth off (honest posture) rather than appearing to
     # have auth on while enforcing nothing.
     auth: AuthConfig = Field(
-        default_factory=lambda: AuthConfig(enabled=False),  # type: ignore[call-arg]
+        default_factory=lambda: AuthConfig(enabled=False),  # type: ignore[call-arg]  # every field has a default; the checker's generated __init__ asks for the aliased names
         description="Authentication configuration",
     )
-    cors: CORSConfig = Field(default_factory=CORSConfig, description="CORS configuration")  # type: ignore[arg-type]
+    cors: CORSConfig = Field(default_factory=CORSConfig, description="CORS configuration")  # type: ignore[arg-type]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
 
     # Security
     require_https: bool = Field(False, description="Require HTTPS for all requests")
@@ -459,7 +459,7 @@ class ServerConfig(BaseModel):
 
     # Rate limiting
     rate_limiting: RateLimitConfig = Field(
-        default_factory=RateLimitConfig,  # type: ignore[arg-type]
+        default_factory=RateLimitConfig,  # type: ignore[arg-type]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
         description="Token-bucket rate limiter configuration",
     )
 

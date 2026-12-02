@@ -218,7 +218,7 @@ class ConfigurationManager:
             # Force loader-level reload if the loader supports it.
             if self._loader and hasattr(self._loader, "reload"):
                 try:
-                    self._loader.reload()  # type: ignore[attr-defined]
+                    self._loader.reload()  # type: ignore[attr-defined]  # reload is not declared on ConfigurationLoader; it exists on the runtime object
                 except Exception as loader_exc:
                     logger.warning("Loader reload hook failed: %s", loader_exc)
 

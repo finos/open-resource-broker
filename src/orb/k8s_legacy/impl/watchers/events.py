@@ -134,7 +134,7 @@ class KubeState:
             labels=(*self.common_labels, "type"),
         )
         for _, obj in self.objs.values():
-            obj_labels = tuple(  # type: ignore
+            obj_labels = tuple(  # type: ignore  # legacy code is outside the pyright run; tuple() takes the label items here
                 (getattr(obj, label) or "") for label in self.common_labels
             )
             cpu_gauge.add_metric(obj_labels, obj.cpu)

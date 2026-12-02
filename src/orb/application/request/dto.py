@@ -237,7 +237,7 @@ class RequestDTO(BaseDTO):
             status=cls.serialize_enum(request.status) or "",
             template_id=str(request.template_id) if request.template_id else None,
             requested_count=request.requested_count,
-            created_at=request.created_at,  # type: ignore[arg-type]
+            created_at=request.created_at,  # type: ignore[arg-type]  # __init__ declares created_at as datetime; the value passed is datetime | None
             last_status_check=request.last_status_check,
             first_status_check=request.first_status_check,
             machine_references=machine_refs,

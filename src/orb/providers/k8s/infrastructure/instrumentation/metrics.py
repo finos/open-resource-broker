@@ -241,7 +241,7 @@ def _get_default_meter() -> Meter:
         return metrics.get_meter(__name__)
     except ImportError:
         # opentelemetry-api not installed; return a local no-op stand-in.
-        return _NoOpMeter()  # type: ignore[return-value]
+        return _NoOpMeter()  # type: ignore[return-value]  # returns _NoOpMeter where the declared type is Meter
 
 
 class _NoOpCounter:

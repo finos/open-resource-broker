@@ -856,7 +856,7 @@ def _validate_cli_operational_params(
     validate = getattr(strategy_class, "validate_operational_param", None)
     if validate is None or strategy_class is None:
         return
-    for param in strategy_class.get_operational_requirements():  # type: ignore[attr-defined]
+    for param in strategy_class.get_operational_requirements():
         value = provider_config.get(param)
         if value in (None, ""):
             continue

@@ -176,7 +176,7 @@ def _apply_proxy_to_default_configuration(
             ``NO_PROXY`` / ``no_proxy`` environment variables.
     """
     try:
-        from kubernetes.client import Configuration  # type: ignore[reportAttributeAccessIssue]
+        from kubernetes.client import Configuration  # type: ignore[reportAttributeAccessIssue]  # Configuration is not exported by the package stubs
     except ImportError:
         return
 
@@ -272,7 +272,7 @@ def load_in_cluster_config(
 
     try:
         if client_configuration is not None:
-            _k8s_config.load_incluster_config(client_configuration=client_configuration)  # type: ignore[arg-type]
+            _k8s_config.load_incluster_config(client_configuration=client_configuration)  # type: ignore[arg-type]  # load_incluster_config declares client_configuration as Configuration | None; the value passed is object
         else:
             _k8s_config.load_incluster_config()
     except Exception as exc:

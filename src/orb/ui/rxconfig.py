@@ -69,7 +69,7 @@ _ORB_UI_BACKEND_PORT = int(os.getenv("ORB_UI_BACKEND_PORT", "8000"))
 _frontend_port_env = os.getenv("ORB_UI_FRONTEND_PORT")
 
 try:
-    import reflex as rx  # pyright: ignore[reportMissingImports]
+    import reflex as rx  # pyright: ignore[reportMissingImports]  # reflex is installed only with the ui extra
 
     _plugins = [
         rx.plugins.SitemapPlugin(),

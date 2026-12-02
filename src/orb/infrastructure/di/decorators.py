@@ -114,8 +114,8 @@ def injectable(cls: type[T]) -> type[T]:
 
     # Replace constructor
     cls.__init__ = dependency_init
-    cls._injectable = True  # type: ignore[attr-defined]
-    cls._original_init = original_init  # type: ignore[attr-defined]
+    cls._injectable = True  # type: ignore[attr-defined]  # _injectable is set on type[object] dynamically, outside its declared attributes
+    cls._original_init = original_init  # type: ignore[attr-defined]  # _original_init is set on type[object] dynamically, outside its declared attributes
 
     logger.debug("Made %s injectable", cls.__name__)
     return cls

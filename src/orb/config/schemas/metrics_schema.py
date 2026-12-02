@@ -32,6 +32,6 @@ class MetricsConfig(BaseModel):
     trace_buffer_size: int = Field(1000, description="Trace buffer size")
     trace_file_max_size_mb: int = Field(10, description="Maximum trace file size in MB")
     provider_metrics: ProviderMetricsConfig = Field(
-        default_factory=ProviderMetricsConfig,  # type: ignore[arg-type]
+        default_factory=ProviderMetricsConfig,  # type: ignore[arg-type]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
         description="Provider-specific metrics configuration",
     )

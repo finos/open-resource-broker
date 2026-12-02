@@ -242,7 +242,7 @@ class StorageMachineRepository(StorageRepositoryMixin, MachineRepository):
     def __init__(self, storage_strategy: BaseStorageStrategy) -> None:
         """Initialize repository with storage strategy."""
         if hasattr(storage_strategy, "entity_type"):
-            storage_strategy.entity_type = "machines"  # type: ignore[attr-defined]
+            storage_strategy.entity_type = "machines"  # type: ignore[attr-defined]  # entity_type is set on BaseStorageStrategy[Unknown] dynamically, outside its declared attributes
 
         self.storage_strategy = storage_strategy
         # Pass the storage backend so the serializer can backfill

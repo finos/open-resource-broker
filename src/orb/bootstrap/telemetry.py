@@ -220,7 +220,7 @@ def configure_telemetry(container: DIContainerPort) -> None:
         from orb.domain.base.ports.configuration_port import ConfigurationPort
 
         config_port = container.get(ConfigurationPort)
-        app_config: AppConfig = config_port.get_typed(AppConfig)  # type: ignore[arg-type]
+        app_config: AppConfig = config_port.get_typed(AppConfig)  # type: ignore[arg-type]  # ConfigurationPort.get_typed(key, expected_type) differs from the concrete get_typed(config_type) called here
         otel_config = app_config.observability
     except Exception:
         # Config resolution failed; stay no-op rather than crash.
@@ -246,7 +246,7 @@ def configure_telemetry(container: DIContainerPort) -> None:
     for exporter_name in otel_config.metrics_exporters:
         if exporter_name == "prometheus":
             try:
-                from opentelemetry.exporter.prometheus import (  # type: ignore[import-not-found]
+                from opentelemetry.exporter.prometheus import (  # type: ignore[import-not-found]  # optional dependency, absent in some installs
                     PrometheusMetricReader,
                 )
 
@@ -256,7 +256,7 @@ def configure_telemetry(container: DIContainerPort) -> None:
 
         elif exporter_name == "otlp":
             try:
-                from opentelemetry.exporter.otlp.proto.grpc.metric_exporter import (  # type: ignore[import-not-found]
+                from opentelemetry.exporter.otlp.proto.grpc.metric_exporter import (  # type: ignore[import-not-found]  # optional dependency, absent in some installs
                     OTLPMetricExporter,
                 )
                 from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
@@ -282,7 +282,7 @@ def configure_telemetry(container: DIContainerPort) -> None:
                 # "opentelemetry-exporter-otlp-json-file>=0.64b0,<1.0" to the
                 # [monitoring] extra in pyproject.toml once proto-json is on
                 # PyPI, and this guard will transparently prefer it.
-                from opentelemetry.exporter.otlp.json.file import (  # type: ignore[import-not-found]
+                from opentelemetry.exporter.otlp.json.file import (  # type: ignore[import-not-found]  # optional dependency, absent in some installs
                     FileMetricExporter,
                 )
 
@@ -316,10 +316,10 @@ def configure_telemetry(container: DIContainerPort) -> None:
                 _state.metrics_file_handle = _metrics_fh
 
             metric_readers.append(
-                PeriodicExportingMetricReader(_metric_file_exporter)  # type: ignore[arg-type]
+                PeriodicExportingMetricReader(_metric_file_exporter)  # type: ignore[arg-type]  # __init__ declares exporter as MetricExporter; the value passed is Unknown | object | ConsoleMetricExporter
             )
 
-    meter_provider = MeterProvider(resource=resource, metric_readers=metric_readers)  # type: ignore[arg-type]
+    meter_provider = MeterProvider(resource=resource, metric_readers=metric_readers)  # type: ignore[arg-type]  # __init__ declares metric_readers as Sequence[MetricReader]; the value passed is list[object]
     metrics.set_meter_provider(meter_provider)
     _state.meter_provider = meter_provider
 
@@ -333,7 +333,7 @@ def configure_telemetry(container: DIContainerPort) -> None:
 
         if otel_config.traces_exporter == "otlp":
             try:
-                from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import (  # type: ignore[import-not-found]
+                from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import (  # type: ignore[import-not-found]  # optional dependency, absent in some installs
                     OTLPSpanExporter,
                 )
                 from opentelemetry.sdk.trace.export import BatchSpanProcessor
@@ -355,7 +355,7 @@ def configure_telemetry(container: DIContainerPort) -> None:
                 # Preferred: dedicated OTLP-JSON file exporter.
                 # See the metrics "file" branch above for the note on why
                 # opentelemetry-exporter-otlp-json-file is guarded here.
-                from opentelemetry.exporter.otlp.json.file import (  # type: ignore[import-not-found]
+                from opentelemetry.exporter.otlp.json.file import (  # type: ignore[import-not-found]  # optional dependency, absent in some installs
                     FileSpanExporter,
                 )
 
@@ -385,7 +385,7 @@ def configure_telemetry(container: DIContainerPort) -> None:
                 _state.traces_file_handle = _traces_fh
 
             tracer_provider.add_span_processor(
-                BatchSpanProcessor(_span_file_exporter)  # type: ignore[arg-type]
+                BatchSpanProcessor(_span_file_exporter)  # type: ignore[arg-type]  # __init__ declares span_exporter as SpanExporter; the value passed is Unknown | object | ConsoleSpanExporter
             )
 
         trace.set_tracer_provider(tracer_provider)
@@ -399,7 +399,7 @@ def configure_telemetry(container: DIContainerPort) -> None:
     # log records from the very first log statement after bootstrap.
     if otel_config.instrument_logging:
         try:
-            from opentelemetry.instrumentation.logging import (  # type: ignore[import-not-found]
+            from opentelemetry.instrumentation.logging import (  # type: ignore[import-not-found]  # optional dependency, absent in some installs
                 LoggingInstrumentor,
             )
 
@@ -410,7 +410,7 @@ def configure_telemetry(container: DIContainerPort) -> None:
     # SQLAlchemyInstrumentor: wire before engines are built (bootstrap order).
     if otel_config.instrument_sqlalchemy:
         try:
-            from opentelemetry.instrumentation.sqlalchemy import (  # type: ignore[import-not-found]
+            from opentelemetry.instrumentation.sqlalchemy import (  # type: ignore[import-not-found]  # optional dependency, absent in some installs
                 SQLAlchemyInstrumentor,
             )
 
@@ -423,7 +423,7 @@ def configure_telemetry(container: DIContainerPort) -> None:
     # does NOT replace it.
     if otel_config.instrument_botocore:
         try:
-            from opentelemetry.instrumentation.botocore import (  # type: ignore[import-not-found]
+            from opentelemetry.instrumentation.botocore import (  # type: ignore[import-not-found]  # optional dependency, absent in some installs
                 BotocoreInstrumentor,
             )
 
@@ -434,7 +434,7 @@ def configure_telemetry(container: DIContainerPort) -> None:
     # ClickInstrumentor: span per Click CLI command invocation.
     if otel_config.instrument_click:
         try:
-            from opentelemetry.instrumentation.click import (  # type: ignore[import-not-found]
+            from opentelemetry.instrumentation.click import (  # type: ignore[import-not-found]  # optional dependency, absent in some installs
                 ClickInstrumentor,
             )
 
@@ -447,7 +447,7 @@ def configure_telemetry(container: DIContainerPort) -> None:
     # were previously emitted by the homegrown metrics stack.
     if otel_config.instrument_system_metrics:
         try:
-            from opentelemetry.instrumentation.system_metrics import (  # type: ignore[import-not-found]
+            from opentelemetry.instrumentation.system_metrics import (  # type: ignore[import-not-found]  # optional dependency, absent in some installs
                 SystemMetricsInstrumentor,
             )
 
@@ -480,7 +480,7 @@ def shutdown_telemetry() -> None:
 
     if _state.meter_provider is not None:
         try:
-            _state.meter_provider.shutdown()  # type: ignore[union-attr]
+            _state.meter_provider.shutdown()  # type: ignore[union-attr]  # receiver is typed object, so shutdown is not known to the checker
         except Exception:  # Shutdown errors must never interrupt process teardown.
             from orb.infrastructure.logging.logger import get_logger
 
@@ -488,7 +488,7 @@ def shutdown_telemetry() -> None:
 
     if _state.tracer_provider is not None:
         try:
-            _state.tracer_provider.shutdown()  # type: ignore[union-attr]
+            _state.tracer_provider.shutdown()  # type: ignore[union-attr]  # receiver is typed object, so shutdown is not known to the checker
         except Exception:  # Shutdown errors must never interrupt process teardown.
             from orb.infrastructure.logging.logger import get_logger
 

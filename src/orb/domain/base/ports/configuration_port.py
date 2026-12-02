@@ -97,11 +97,11 @@ class ConfigurationPort(ProviderConfigPort):
         """Get configuration value by key."""
         return self.get_configuration_value(key, default)
 
-    def get_typed(self, key: str, expected_type: type, default: Any = None) -> Any:  # pyright: ignore[reportUnusedParameter]
+    def get_typed(self, key: str, expected_type: type, default: Any = None) -> Any:
         """Get typed configuration value."""
         return self.get_configuration_value(key, default)
 
-    def get_typed_with_defaults(self, key: str, expected_type: type, default: Any = None) -> Any:  # pyright: ignore[reportUnusedParameter]
+    def get_typed_with_defaults(self, key: str, expected_type: type, default: Any = None) -> Any:
         """Get typed configuration value with defaults."""
         return self.get_configuration_value(key, default)
 
@@ -117,7 +117,7 @@ class ConfigurationPort(ProviderConfigPort):
         """Get the configured storage strategy."""
         return "default"
 
-    def override_scheduler_strategy(self, strategy: str) -> None:  # pyright: ignore[reportUnusedParameter]
+    def override_scheduler_strategy(self, strategy: str) -> None:
         """Override the scheduler strategy."""
 
     def restore_scheduler_strategy(self) -> None:

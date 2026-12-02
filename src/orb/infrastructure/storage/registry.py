@@ -226,7 +226,7 @@ class StorageRegistry(BaseRegistry):
                 f"Storage type '{storage_type}' has no SQL schema to migrate"
             )
         factory = self._get_type_registration(storage_type).get_factory("migration_url_factory")
-        return factory(config)  # type: ignore[misc]
+        return factory(config)  # type: ignore[misc]  # name is bound to None when the optional import fails; guarded before use
 
     def get_display_name(self, storage_type: str) -> str:
         """Return the human-readable display name for *storage_type*.
@@ -281,7 +281,7 @@ class StorageRegistry(BaseRegistry):
 
 def get_storage_registry() -> "StorageRegistry":
     """Get the singleton storage registry instance."""
-    return StorageRegistry()  # type: ignore[return-value]
+    return StorageRegistry()  # type: ignore[return-value]  # returns BaseRegistry where the declared type is StorageRegistry
 
 
 def reset_storage_registry() -> None:

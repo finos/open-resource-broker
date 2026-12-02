@@ -536,7 +536,7 @@ class RequestStatusService:
         mapped = state_map.get(target)
         if mapped is None:
             return None
-        return ProviderFulfilment(state=mapped, message=message)  # type: ignore[arg-type]
+        return ProviderFulfilment(state=mapped, message=message)  # type: ignore[arg-type]  # __init__ declares state as FulfilmentState; the value passed is str
 
     def map_machine_status_to_result(self, status: str, request_type: RequestType) -> str:
         """Map machine status to result code."""

@@ -320,7 +320,7 @@ def build_container_volume_mounts(k8s_template: K8sTemplate) -> Optional[list[An
                     )
                 )
         else:
-            out.append(entry)  # type: ignore[arg-type]
+            out.append(entry)
     return out or None
 
 

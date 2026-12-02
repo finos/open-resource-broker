@@ -69,7 +69,7 @@ class AWSNamingConfig(BaseModel):
         description="Regex pattern for AWS region names (e.g. us-east-1, eu-west-2)",
     )
     limits: AWSLimitsConfig = Field(
-        default_factory=AWSLimitsConfig,  # type: ignore[call-arg]
+        default_factory=AWSLimitsConfig,  # type: ignore[call-arg]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
         description="AWS service limits and constraints",
     )
 

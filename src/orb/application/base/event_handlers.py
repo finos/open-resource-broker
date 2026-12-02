@@ -153,7 +153,7 @@ class BaseEventHandler(Generic[TEvent], EventHandler[TEvent], ABC):
         if self.event_publisher and events:
             for cascading_event in events:
                 try:
-                    await self.event_publisher.publish(cascading_event)  # type: ignore[misc]
+                    await self.event_publisher.publish(cascading_event)  # type: ignore[misc]  # the port declares a synchronous publish; the concrete publisher is awaitable
                     if self.logger:
                         self.logger.debug(
                             "Published cascading event: %s",

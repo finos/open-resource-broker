@@ -57,7 +57,7 @@ _RELEASING_STATUSES = frozenset({"failed", "timeout", "cancelled", "partial"})
 def _get_meter():
     """Return an OTel Meter (or a no-op object when SDK is absent)."""
     try:
-        from opentelemetry import metrics as otel_metrics  # type: ignore[import-not-found]
+        from opentelemetry import metrics as otel_metrics  # type: ignore[import-not-found]  # optional dependency, absent in some installs
 
         return otel_metrics.get_meter(__name__)
     except ImportError:

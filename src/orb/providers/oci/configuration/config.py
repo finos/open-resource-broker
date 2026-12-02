@@ -14,10 +14,10 @@ from orb.providers.oci.configuration.realms import (
 )
 
 
-class OCIProviderConfig(BaseSettings, BaseProviderConfig):  # type: ignore[misc]
+class OCIProviderConfig(BaseSettings, BaseProviderConfig):
     """Base OCI provider configuration for strategy construction."""
 
-    model_config = SettingsConfigDict(  # type: ignore[assignment]
+    model_config = SettingsConfigDict(
         env_prefix="ORB_OCI_",
         case_sensitive=False,
         populate_by_name=True,
@@ -26,7 +26,7 @@ class OCIProviderConfig(BaseSettings, BaseProviderConfig):  # type: ignore[misc]
     )
 
     provider_type: str = "oci"
-    region: str = Field(default="us-phoenix-1", description="OCI region")  # type: ignore[assignment]
+    region: str = Field(default="us-phoenix-1", description="OCI region")
     realm_domain_component: str = Field(
         default="oraclecloud.com",
         pattern=REALM_DOMAIN_PATTERN.pattern,

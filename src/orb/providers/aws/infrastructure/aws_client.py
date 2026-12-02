@@ -382,7 +382,7 @@ class AWSClient:
 
         # Fallback: try legacy AWSProviderConfig approach
         try:
-            aws_provider_config = self._config_manager.get_typed(AWSProviderConfig)  # type: ignore[call-arg]
+            aws_provider_config = self._config_manager.get_typed(AWSProviderConfig)  # type: ignore[call-arg]  # ConfigurationPort.get_typed(key, expected_type) differs from the concrete get_typed(config_type) called here
             self._aws_config = aws_provider_config
             return aws_provider_config
         except Exception as e:
@@ -402,7 +402,7 @@ class AWSClient:
         from orb.providers.aws.configuration.batch_sizes_config import AWSBatchSizesConfig
 
         # Resolve batch sizes from AWSProviderConfig if available, else use defaults
-        batch_sizes: dict[str, int] = AWSBatchSizesConfig().model_dump()  # type: ignore[call-arg]
+        batch_sizes: dict[str, int] = AWSBatchSizesConfig().model_dump()  # type: ignore[call-arg]  # every field has a default; the checker's generated __init__ asks for the aliased names
         aws_provider_config = self.get_selected_aws_provider_config()
         if aws_provider_config is not None and hasattr(aws_provider_config, "batch_sizes"):
             batch_sizes = aws_provider_config.batch_sizes.model_dump()
@@ -410,7 +410,7 @@ class AWSClient:
         try:
             from orb.config import PerformanceConfig
 
-            perf_config = self._config_manager.get_typed(PerformanceConfig)  # type: ignore[call-arg]
+            perf_config = self._config_manager.get_typed(PerformanceConfig)  # type: ignore[call-arg]  # ConfigurationPort.get_typed(key, expected_type) differs from the concrete get_typed(config_type) called here
             if perf_config:
                 self._logger.debug("Loaded performance configuration from ConfigurationManager")
                 return {

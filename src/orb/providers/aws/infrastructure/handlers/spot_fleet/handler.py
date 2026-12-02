@@ -79,7 +79,7 @@ class SpotFleetHandler(AWSHandler, FleetGroupingMixin):
         logger: LoggingPort,
         aws_ops: AWSOperations,
         launch_template_manager: AWSLaunchTemplateManager,
-        request_adapter: RequestAdapterPort = None,  # type: ignore[assignment]
+        request_adapter: RequestAdapterPort = None,  # type: ignore[assignment]  # default None does not match the annotation RequestAdapterPort
         machine_adapter: Optional[AWSMachineAdapter] = None,
         aws_native_spec_service=None,
         config_port: Optional[ConfigurationPort] = None,
@@ -181,7 +181,7 @@ class SpotFleetHandler(AWSHandler, FleetGroupingMixin):
 
         # Store launch template info in request (if request has this method)
         if hasattr(request, "set_launch_template_info"):
-            request.set_launch_template_info(  # type: ignore[attr-defined]
+            request.set_launch_template_info(  # type: ignore[attr-defined]  # set_launch_template_info is not declared on Request; it exists on the runtime object
                 launch_template_result.template_id, launch_template_result.version
             )
 
@@ -522,7 +522,7 @@ class SpotFleetHandler(AWSHandler, FleetGroupingMixin):
     def _get_spot_fleet_instances(
         self,
         fleet_id: str,
-        request_id: str = "",  # type: ignore[assignment]
+        request_id: str = "",
     ) -> list[dict[str, Any]]:
         """Get raw instance list for a specific spot fleet (legacy helper — use _get_spot_fleet_status for new code)."""
         result = self._get_spot_fleet_status(fleet_id, request_id=request_id)

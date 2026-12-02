@@ -117,7 +117,7 @@ class EC2FleetConfigBuilder(BaseConfigBuilder):
                 }
             ],
             "TargetCapacitySpecification": {"TotalTargetCapacity": request.requested_count},
-            "Type": template.fleet_type.value  # type: ignore[union-attr]
+            "Type": template.fleet_type.value  # type: ignore[union-attr]  # declared Optional; value is only reached once the value is set
             if hasattr(template.fleet_type, "value")
             else str(template.fleet_type),
             "TagSpecifications": [],
@@ -278,7 +278,7 @@ class EC2FleetConfigBuilder(BaseConfigBuilder):
         )
 
         return {
-            "fleet_type": template.fleet_type.value,  # type: ignore[union-attr]
+            "fleet_type": template.fleet_type.value,  # type: ignore[union-attr]  # declared Optional; value is only reached once the value is set
             "fleet_name": f"{self._config_port.get_resource_prefix('fleet')}{request.request_id}",
             "target_capacity": request.requested_count,
             "instance_overrides": instance_overrides,

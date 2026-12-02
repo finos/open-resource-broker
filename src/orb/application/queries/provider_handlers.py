@@ -24,7 +24,7 @@ from orb.domain.services.generic_filter_service import GenericFilterService
 from orb.domain.services.timestamp_service import TimestampService
 
 
-@query_handler(GetProviderHealthQuery)  # type: ignore[arg-type]
+@query_handler(GetProviderHealthQuery)
 class GetProviderHealthHandler(BaseQueryHandler[GetProviderHealthQuery, dict[str, Any]]):
     """Handler for retrieving provider health status."""
 
@@ -104,7 +104,7 @@ class GetProviderHealthHandler(BaseQueryHandler[GetProviderHealthQuery, dict[str
             }
 
 
-@query_handler(ListAvailableProvidersQuery)  # type: ignore[arg-type]
+@query_handler(ListAvailableProvidersQuery)
 class ListAvailableProvidersHandler(BaseQueryHandler[ListAvailableProvidersQuery, dict[str, Any]]):
     """Handler for listing available providers."""
 
@@ -201,7 +201,7 @@ class ListAvailableProvidersHandler(BaseQueryHandler[ListAvailableProvidersQuery
             raise ConfigurationError("Failed to read provider configuration") from e
 
 
-@query_handler(GetProviderCapabilitiesQuery)  # type: ignore[arg-type]
+@query_handler(GetProviderCapabilitiesQuery)
 class GetProviderCapabilitiesHandler(
     BaseQueryHandler[GetProviderCapabilitiesQuery, dict[str, Any]]
 ):
@@ -251,7 +251,7 @@ class GetProviderCapabilitiesHandler(
             raise
 
 
-@query_handler(GetProviderMetricsQuery)  # type: ignore[arg-type]
+@query_handler(GetProviderMetricsQuery)
 class GetProviderMetricsHandler(BaseQueryHandler[GetProviderMetricsQuery, ProviderMetricsDTO]):
     """Handler for retrieving provider metrics."""
 
@@ -309,7 +309,7 @@ class GetProviderMetricsHandler(BaseQueryHandler[GetProviderMetricsQuery, Provid
             try:
                 provider_config = self._config_port.get_provider_config()
                 if provider_config and hasattr(provider_config, "get_active_providers"):
-                    active_providers = provider_config.get_active_providers()  # type: ignore[union-attr]
+                    active_providers = provider_config.get_active_providers()
                     self.logger.debug(
                         "Provider metrics covering %d active providers", len(active_providers)
                     )
@@ -351,7 +351,7 @@ class GetProviderMetricsHandler(BaseQueryHandler[GetProviderMetricsQuery, Provid
             raise
 
 
-@query_handler(GetProviderStrategyConfigQuery)  # type: ignore[arg-type]
+@query_handler(GetProviderStrategyConfigQuery)
 class GetProviderStrategyConfigHandler(
     BaseQueryHandler[GetProviderStrategyConfigQuery, dict[str, Any]]
 ):

@@ -41,14 +41,14 @@ from orb.domain.base.ports import LoggingPort
 # Matches the silent-skip pattern in core_services.py.
 # ---------------------------------------------------------------------------
 try:
-    from opentelemetry import metrics as _otel_metrics  # type: ignore[import-not-found]
+    from opentelemetry import metrics as _otel_metrics  # type: ignore[import-not-found]  # optional dependency, absent in some installs
 
     _OTEL_AVAILABLE = True
 except ImportError:  # pragma: no cover
     _OTEL_AVAILABLE = False
 
 
-def _get_meter(name: str):  # type: ignore[return]
+def _get_meter(name: str):
     """Return an OTel Meter, or a no-op stub when the API is absent."""
     if _OTEL_AVAILABLE:
         return _otel_metrics.get_meter(name)
@@ -72,10 +72,10 @@ class _NoOpHistogram:
 class _NoOpMeter:
     """Stub meter returned when opentelemetry-api is not installed."""
 
-    def create_counter(self, name: str, **kwargs) -> _NoOpCounter:  # type: ignore[return]
+    def create_counter(self, name: str, **kwargs) -> _NoOpCounter:
         return _NoOpCounter()
 
-    def create_histogram(self, name: str, **kwargs) -> _NoOpHistogram:  # type: ignore[return]
+    def create_histogram(self, name: str, **kwargs) -> _NoOpHistogram:
         return _NoOpHistogram()
 
 

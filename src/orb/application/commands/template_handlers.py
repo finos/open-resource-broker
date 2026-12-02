@@ -208,7 +208,7 @@ class UpdateTemplateHandler(BaseCommandHandler[UpdateTemplateCommand, None]):
         if existing is not None:
             candidate = existing.model_copy(update=update_fields).model_dump()
         else:
-            candidate = {**rejection.row, **update_fields}  # type: ignore[union-attr]
+            candidate = {**rejection.row, **update_fields}  # type: ignore[union-attr]  # declared Optional; row is only reached once the value is set
 
         # Validate the fully-merged template (not the raw partial patch)
         validation_errors = self._template_port.validate_template_config(

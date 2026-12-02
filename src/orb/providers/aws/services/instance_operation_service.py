@@ -135,7 +135,7 @@ class AWSInstanceOperationService:
                 provider_type=self._provider_type,
                 provider_name=self._provider_name,
                 metadata=operation.parameters.get("request_metadata", {}),
-                request_id=operation.parameters.get("request_id"),  # type: ignore[arg-type]
+                request_id=operation.parameters.get("request_id"),
             )
             request.provider_api = provider_api
 

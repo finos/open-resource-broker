@@ -70,7 +70,7 @@ class AWSHandlerFactory:
         self,
         native_spec_service: Optional["NativeSpecServiceProtocol"],
         config_port: Optional[ConfigurationPort],
-    ) -> Optional["AWSNativeSpecService"]:  # type: ignore[name-defined]
+    ) -> Optional["AWSNativeSpecService"]:
         """Resolve AWSNativeSpecService once at factory init time.
 
         Emits at most one warning if jinja2 / the DI container is unavailable.
@@ -207,7 +207,7 @@ class AWSHandlerFactory:
         handler_type = template.provider_api
 
         # Create the handler
-        return self.create_handler(handler_type or "")  # type: ignore[arg-type]
+        return self.create_handler(handler_type or "")
 
     def _register_handler_classes(self) -> None:
         """Register handler classes for different AWS resource types."""

@@ -35,7 +35,7 @@ class StampTypeResolver:
             return None
         try:
             provider_config = self._config_manager.get_provider_config()
-            admitted = {p.type for p in provider_config.get_active_providers()}  # type: ignore[union-attr]
+            admitted = {p.type for p in provider_config.get_active_providers()}  # type: ignore[union-attr]  # declared Optional; get_active_providers is only reached once the value is set
         except Exception as e:
             self._logger.debug("Could not read active provider types: %s", e)
             return candidate

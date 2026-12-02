@@ -164,7 +164,7 @@ class StorageHandlers:
                 "history": ["history"],
             }
 
-            alembic_args = alembic_cmd_map.get(subcommand)  # type: ignore[assignment]
+            alembic_args = alembic_cmd_map.get(subcommand)  # type: ignore[assignment]  # assigns list[str] | None to a name declared list[str]
             if alembic_args is None:
                 return formatter.format_error(
                     f"Unknown migrate subcommand '{subcommand}'. "

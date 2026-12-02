@@ -5,8 +5,8 @@ from typing import TYPE_CHECKING, Any, cast
 from orb.application.base.handlers import BaseQueryHandler
 from orb.application.decorators import query_handler
 from orb.application.dto.queries import (
-    ValidateMCPQuery,  # type: ignore[attr-defined]
-    ValidateStorageQuery,  # type: ignore[attr-defined]
+    ValidateMCPQuery,
+    ValidateStorageQuery,
 )
 from orb.application.dto.system import (
     CircuitBreakerSectionDTO,
@@ -120,11 +120,9 @@ class GetProviderConfigHandler(BaseQueryHandler[GetProviderConfigQuery, Provider
 
             # Determine default provider
             active_providers = (
-                provider_config.get_active_providers()  # type: ignore[union-attr]
-                if provider_config is not None
-                else []
+                provider_config.get_active_providers() if provider_config is not None else []
             )
-            default_provider = active_providers[0].name if active_providers else None  # type: ignore[union-attr]
+            default_provider = active_providers[0].name if active_providers else None
 
             # Get last updated time from config file
             last_updated = None
@@ -143,11 +141,9 @@ class GetProviderConfigHandler(BaseQueryHandler[GetProviderConfigQuery, Provider
 
             return ProviderConfigDTO(
                 provider_mode=(
-                    provider_config.get_mode().value  # type: ignore[union-attr]
-                    if provider_config is not None
-                    else "legacy"
+                    provider_config.get_mode().value if provider_config is not None else "legacy"
                 ),
-                active_providers=([p.name for p in active_providers]),  # type: ignore[union-attr]
+                active_providers=([p.name for p in active_providers]),
                 provider_count=len(active_providers),
                 default_provider=default_provider,
                 configuration_source=config_sources["primary_source"]
@@ -195,7 +191,7 @@ class ValidateProviderConfigHandler(
         super().__init__(logger, error_handler)
         self._config_manager = config_manager
 
-    async def execute_query(self, query: ValidateProviderConfigQuery) -> ValidationResultDTO:  # type: ignore[override]
+    async def execute_query(self, query: ValidateProviderConfigQuery) -> ValidationResultDTO:
         """Execute provider configuration validation query."""
         self.logger.info("Validating provider configuration")
 
@@ -215,7 +211,7 @@ class ValidateProviderConfigHandler(
             try:
                 provider_config = config_manager.get_provider_config()
                 if provider_config is not None:
-                    active_providers = provider_config.get_active_providers()  # type: ignore[union-attr]
+                    active_providers = provider_config.get_active_providers()
                     if not active_providers:
                         warnings.append("No active providers configured")
                 else:
@@ -265,7 +261,7 @@ class GetSystemStatusHandler(BaseQueryHandler[GetSystemStatusQuery, SystemStatus
         self.timestamp_service = timestamp_service
         self._system_info = system_info
 
-    async def execute_query(self, query: GetSystemStatusQuery) -> SystemStatusDTO:  # type: ignore[override]
+    async def execute_query(self, query: GetSystemStatusQuery) -> SystemStatusDTO:
         """Execute system status query."""
         self.logger.info("Getting system status")
 
@@ -563,7 +559,7 @@ class GetSystemConfigHandler(BaseQueryHandler[GetSystemConfigQuery, SystemConfig
         circuit_breaker: CircuitBreakerSectionDTO | None = None
         if query.verbose:
             try:
-                cb = cfg.app_config.circuit_breaker  # type: ignore[union-attr]
+                cb = cfg.app_config.circuit_breaker
                 circuit_breaker = CircuitBreakerSectionDTO(
                     enabled=cb.enabled,
                     failure_threshold=cb.failure_threshold,

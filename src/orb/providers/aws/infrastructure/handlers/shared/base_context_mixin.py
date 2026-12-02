@@ -32,9 +32,9 @@ class BaseContextMixin:
 
     def _get_package_name(self) -> str:
         """Integrated package name retrieval."""
-        if hasattr(self, "config_port") and self.config_port:  # type: ignore[attr-defined]
+        if hasattr(self, "config_port") and self.config_port:  # type: ignore[attr-defined]  # config_port is not declared on BaseContextMixin; it exists on the runtime object
             try:
-                package_info = self.config_port.get_package_info()  # type: ignore[attr-defined]
+                package_info = self.config_port.get_package_info()  # type: ignore[attr-defined]  # config_port is not declared on BaseContextMixin; it exists on the runtime object
                 return package_info.get("name", "open-resource-broker")
             except Exception as e:
                 _logger.debug("Could not get package name from config port: %s", e)
@@ -78,7 +78,7 @@ class BaseContextMixin:
             "has_instance_profile": hasattr(template, "machine_role")
             and bool(template.machine_role),
             "has_ebs_optimized": hasattr(template, "ebs_optimized")
-            and template.ebs_optimized is not None,  # type: ignore[attr-defined]
+            and template.ebs_optimized is not None,  # type: ignore[attr-defined]  # ebs_optimized is not declared on AWSTemplate; it exists on the runtime object
             "has_monitoring": hasattr(template, "monitoring_enabled")
             and template.monitoring_enabled is not None,
         }

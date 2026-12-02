@@ -254,7 +254,7 @@ class SpotFleetConfigBuilder(BaseConfigBuilder):
         )
 
         fleet_type_value = (
-            template.fleet_type.value  # type: ignore[union-attr]
+            template.fleet_type.value  # type: ignore[union-attr]  # declared Optional; value is only reached once the value is set
             if hasattr(template.fleet_type, "value")
             else template.fleet_type
         )

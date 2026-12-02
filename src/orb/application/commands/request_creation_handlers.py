@@ -55,7 +55,7 @@ def _format_id_list(ids: list[str], cap: int = _MAX_IDS_IN_MESSAGE) -> str:
     return f"{', '.join(unique[:cap])}, +{len(unique) - cap} more"
 
 
-@command_handler(CreateRequestCommand)  # type: ignore[arg-type]
+@command_handler(CreateRequestCommand)
 class CreateMachineRequestHandler(BaseCommandHandler[CreateRequestCommand, None]):
     """Handler for creating machine requests.
 
@@ -278,7 +278,7 @@ class CreateMachineRequestHandler(BaseCommandHandler[CreateRequestCommand, None]
             last_exc: Exception | None = None
             for attempt in range(1, _max_attempts + 1):
                 try:
-                    self.event_publisher.publish(event)  # type: ignore[union-attr]
+                    self.event_publisher.publish(event)  # type: ignore[union-attr]  # declared Optional; publish is only reached once the value is set
                     last_exc = None
                     break
                 except Exception as exc:
@@ -296,7 +296,7 @@ class CreateMachineRequestHandler(BaseCommandHandler[CreateRequestCommand, None]
                 )
 
 
-@command_handler(CreateReturnRequestCommand)  # type: ignore[arg-type]
+@command_handler(CreateReturnRequestCommand)
 class CreateReturnRequestHandler(BaseCommandHandler[CreateReturnRequestCommand, None]):
     """Handler for creating return requests.
 
@@ -512,7 +512,7 @@ class CreateReturnRequestHandler(BaseCommandHandler[CreateReturnRequestCommand, 
 
         # Publish only after the unit of work has committed.
         for event in events or []:
-            self.event_publisher.publish(event)  # type: ignore[union-attr]
+            self.event_publisher.publish(event)  # type: ignore[union-attr]  # declared Optional; publish is only reached once the value is set
 
     async def _update_request_to_in_progress(self, request: Any) -> None:
         """Update return request status to in_progress."""

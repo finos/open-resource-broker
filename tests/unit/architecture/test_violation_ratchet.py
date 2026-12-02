@@ -799,3 +799,52 @@ def test_stub_reason_check_accepts_an_empty_protocol_method() -> None:
         '        """Doc."""\n'
     )
     assert _stub_reasons_on_non_stubs(source) == []
+
+
+def _suppression_reasons_in_source(source: str) -> list[tuple[int, str, str]]:
+    """Return (line, directive, reason) for each suppression comment in the source."""
+    found = []
+    for tok in tokenize.generate_tokens(io.StringIO(source).readline):
+        if tok.type != tokenize.COMMENT:
+            continue
+        match = _SUPPRESSION.search(tok.string)
+        if match:
+            directive = tok.string[: match.start("rest")]
+            found.append((tok.start[0], directive, match.group("rest").strip(" \t#-:;,–—")))
+    return found
+
+
+def _weak_suppression_reasons(source: str) -> list[int]:
+    """Lines whose reason is shorter than 10 characters or only repeats the directive."""
+    weak = []
+    for line, directive, reason in _suppression_reasons_in_source(source):
+        codes = re.findall(
+            r"[\w-]+", directive.split("ignore")[-1] if "ignore" in directive else directive
+        )
+        if len(reason) < 10 or reason.lower() in {c.lower() for c in codes}:
+            weak.append(line)
+    return weak
+
+
+@pytest.mark.unit
+@pytest.mark.architecture
+def test_every_suppression_reason_explains_something() -> None:
+    offenders = []
+    for f in collect_python_files(SRC_ORB):
+        source = f.read_text(encoding="utf-8")
+        offenders += [f"{f}:{n}" for n in _weak_suppression_reasons(source)]
+    assert not offenders, f"suppression reasons must be at least 10 characters: {offenders}"
+
+
+@pytest.mark.unit
+@pytest.mark.architecture
+@pytest.mark.parametrize(
+    "line",
+    [
+        "x = 1  # type: ignore[attr-defined]  # stub",
+        "x = 1  # type: ignore[attr-defined]  # attr-defined",
+        "x = 1  # noqa: E402  # E402",
+    ],
+)
+def test_weak_suppression_reason_is_detected(line: str) -> None:
+    assert _weak_suppression_reasons(line + "\n") == [1]

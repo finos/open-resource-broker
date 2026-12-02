@@ -57,7 +57,7 @@ class UpdateMachineStatusHandler(BaseCommandHandler[UpdateMachineStatusCommand, 
 
         events = retry_on_concurrency(write)
         for event in events or []:
-            self.event_publisher.publish(event)  # type: ignore[union-attr]
+            self.event_publisher.publish(event)  # type: ignore[union-attr]  # declared Optional; publish is only reached once the value is set
 
 
 @command_handler(CleanupMachineResourcesCommand)

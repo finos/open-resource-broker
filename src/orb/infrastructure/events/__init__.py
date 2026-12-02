@@ -84,7 +84,7 @@ def get_event_bus():
         container = get_container()
 
         # Try to get EventBus from container
-        event_bus = container.get_optional(EventBus)  # type: ignore[arg-type]
+        event_bus = container.get_optional(EventBus)  # type: ignore[arg-type]  # get_optional declares dependency_type as type[T@get_optional]; the value passed is type[EventBus] | None
         if event_bus is not None:
             return event_bus
 
@@ -94,7 +94,7 @@ def get_event_bus():
             "EventBus not registered in DI container; creating a transient instance. "
             "Events published to this instance will not reach subscribers."
         )
-        return create_event_bus(logger)  # type: ignore[misc]
+        return create_event_bus(logger)  # type: ignore[misc]  # name is bound to None when the optional import fails; guarded before use
     except Exception as e:
         # Final fallback to legacy system
         from orb.infrastructure.logging.logger import get_logger

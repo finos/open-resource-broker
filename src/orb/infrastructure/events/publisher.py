@@ -141,7 +141,7 @@ class ConfigurableEventPublisher(EventPublisher):
         if home_live:
             # A thread without a loop, or one running its own loop: the bus
             # subscribers belong to the home loop, so deliver there.
-            self._hand_off(home, event)  # type: ignore[arg-type]
+            self._hand_off(home, event)  # type: ignore[arg-type]  # _hand_off declares home as AbstractEventLoop; the value passed is AbstractEventLoop | None
             return
 
         # No loop anywhere (CLI/script): nothing can be subscribed to a live
@@ -190,7 +190,7 @@ class ConfigurableEventPublisher(EventPublisher):
             await asyncio.wait({prev})
         token = _in_delivery.set(True)
         try:
-            await self._event_bus.publish(event)  # type: ignore[union-attr]
+            await self._event_bus.publish(event)  # type: ignore[union-attr]  # declared Optional; publish is only reached once the value is set
         except Exception as e:
             self._logger.error("Event bus delivery failed for %s: %s", event.event_type, e)
         finally:

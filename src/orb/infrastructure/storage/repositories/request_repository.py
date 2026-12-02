@@ -229,7 +229,7 @@ class RequestSerializer(BaseEntitySerializer):
                 "error_details": request.error_details or {},
                 "provider_data": request.provider_data or {},
                 # Timestamps
-                "created_at": request.created_at.isoformat(),  # type: ignore[union-attr]
+                "created_at": request.created_at.isoformat(),  # type: ignore[union-attr]  # declared Optional; isoformat is only reached once the value is set
                 "started_at": self._dt.serialize_datetime(request.started_at),
                 "completed_at": self._dt.serialize_datetime(request.completed_at),
                 "first_status_check": self._dt.serialize_datetime(request.first_status_check),

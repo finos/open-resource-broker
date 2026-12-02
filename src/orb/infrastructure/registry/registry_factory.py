@@ -15,7 +15,7 @@ class RegistryFactory:
         self,
         name: str,
         constructor: Callable,
-        dependencies: Dict[str, Any] = None,  # type: ignore[assignment]
+        dependencies: Dict[str, Any] = None,  # type: ignore[assignment]  # default None does not match the annotation Dict[str, Any]
     ) -> None:
         """Register a constructor with its dependencies.
 

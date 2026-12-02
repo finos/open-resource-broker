@@ -13,7 +13,7 @@ from orb.domain.base.events import DomainEvent
 from orb.domain.base.ports import ErrorHandlingPort, EventPublisherPort, LoggingPort
 
 
-@event_handler("RequestCreatedEvent")  # type: ignore[arg-type]
+@event_handler("RequestCreatedEvent")  # type: ignore[arg-type]  # decorator declares handler_class as type[EventHandler]; the value passed is type[RequestCreatedHandler]
 class RequestCreatedHandler(BaseLoggingEventHandler[DomainEvent]):
     """Handle request creation events using BaseEventHandler pattern."""
 
@@ -38,7 +38,7 @@ class RequestCreatedHandler(BaseLoggingEventHandler[DomainEvent]):
         )
 
 
-@event_handler("RequestStatusChangedEvent")  # type: ignore[arg-type]
+@event_handler("RequestStatusChangedEvent")  # type: ignore[arg-type]  # decorator declares handler_class as type[EventHandler]; the value passed is type[RequestStatusChangedHandler]
 class RequestStatusChangedHandler(BaseLoggingEventHandler[DomainEvent]):
     """Handle request status update events using BaseEventHandler pattern."""
 
@@ -62,7 +62,7 @@ class RequestStatusChangedHandler(BaseLoggingEventHandler[DomainEvent]):
         )
 
 
-@event_handler("RequestCompletedEvent")  # type: ignore[arg-type]
+@event_handler("RequestCompletedEvent")  # type: ignore[arg-type]  # decorator declares handler_class as type[EventHandler]; the value passed is type[RequestCompletedHandler]
 class RequestCompletedHandler(BaseLoggingEventHandler[DomainEvent]):
     """Handle request completion events using BaseEventHandler pattern."""
 
@@ -87,7 +87,7 @@ class RequestCompletedHandler(BaseLoggingEventHandler[DomainEvent]):
         )
 
 
-@event_handler("RequestFailedEvent")  # type: ignore[arg-type]
+@event_handler("RequestFailedEvent")  # type: ignore[arg-type]  # decorator declares handler_class as type[EventHandler]; the value passed is type[RequestFailedHandler]
 class RequestFailedHandler(BaseLoggingEventHandler[DomainEvent]):
     """Handle request failure events using BaseEventHandler pattern."""
 
@@ -114,7 +114,7 @@ class RequestFailedHandler(BaseLoggingEventHandler[DomainEvent]):
         return "error"
 
 
-@event_handler("RequestTimeoutEvent")  # type: ignore[arg-type]
+@event_handler("RequestTimeoutEvent")  # type: ignore[arg-type]  # decorator declares handler_class as type[EventHandler]; the value passed is type[RequestTimeoutHandler]
 class RequestTimeoutHandler(BaseLoggingEventHandler[DomainEvent]):
     """Handle request timeout events using BaseEventHandler pattern."""
 
