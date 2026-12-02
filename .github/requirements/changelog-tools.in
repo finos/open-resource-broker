@@ -1,4 +1,5 @@
 # python-version: 3.10
 # Changelog generator installed by dev-tools/setup/setup_changelog.sh.
 git-changelog
+# semver 3.1.3 fixes a ReDoS in 3.1.0 (transitive of git-changelog).
 semver>=3.1.3
