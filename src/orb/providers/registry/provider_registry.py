@@ -206,9 +206,8 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
             else:
                 if self._logger:
                     self._logger.warning(
-                        "Provider registration function '%s' not found in module '%s'",
-                        register_function_name,
-                        module_name,
+                        "Provider registration function not found for provider type '%s'",
+                        log_type,
                         exc_info=True,
                     )
                 return False
@@ -216,8 +215,8 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
         except ImportError as e:
             if self._logger:
                 self._logger.warning(
-                    "Failed to import provider registration module '%s': %s",
-                    module_name,
+                    "Failed to import registration module for provider type '%s': %s",
+                    log_type,
                     e,
                     exc_info=True,
                 )
