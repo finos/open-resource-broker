@@ -147,9 +147,10 @@ log "INFO: Building UI static bundle..."
 # incremental dev builds are fast.  If neither exists, create an ephemeral
 # venv, install .[ui] into it, run the build, and delete it afterward.
 #
-# The [ui] extra (reflex→click>=8.2) conflicts with the dev/ci groups
-# (semgrep→click<8.2), so we NEVER sync from the full lockfile — we always
-# install .[ui] directly into whichever venv we end up using.
+# The [ui] extra needs click>=8.2 (reflex); no dependency group caps click,
+# so it can be combined with the dev/ci groups.  This script still installs
+# .[ui] directly into whichever venv it ends up using, to keep the build
+# independent of the full lockfile.
 # ---------------------------------------------------------------------------
 
 _phase_start "SPA: venv/ui install"
