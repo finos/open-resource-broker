@@ -193,7 +193,11 @@ test_server_functionality() {
 
     # Wait for container to start
     log_info "Waiting for server to start..."
-    sleep 10
+    docker wait "${container_id}" >/dev/null 2>&1 &
+    local waiter_pid=$!
+    bash "${PROJECT_ROOT}/ci/wait_for_http.sh" \
+        "http://localhost:${TEST_PORT}/health" 30 "${waiter_pid}" || true
+    kill "${waiter_pid:?}" 2>/dev/null || true
 
     # Check if container is still running
     if ! docker ps -q -f id="${container_id}" | grep -q .; then

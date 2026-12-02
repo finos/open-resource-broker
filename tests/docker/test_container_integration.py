@@ -1,13 +1,21 @@
 """Integration tests for Docker container functionality."""
 
 import subprocess
-import time
 from pathlib import Path
 
 import pytest
 
 pytestmark = pytest.mark.slow
 import requests
+
+from tests.docker.readiness import wait_until_ready
+
+
+def _health_ok() -> bool:
+    try:
+        return requests.get("http://localhost:8003/health", timeout=2).status_code == 200
+    except requests.exceptions.RequestException:
+        return False
 
 
 class TestContainerIntegration:
@@ -228,8 +236,8 @@ class TestContainerIntegration:
 
             container_id = result.stdout.strip()
 
-            # Wait for server to start
-            time.sleep(15)
+            # Wait for the server to answer, or the container to exit
+            wait_until_ready(container_id, _health_ok)
 
             # Check if container is still running
             status_result = subprocess.run(

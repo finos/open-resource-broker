@@ -247,8 +247,12 @@ test_image() {
     local container_id
     container_id=$(docker run -d -p 8001:8000 "${test_image}")
 
-    # Wait for container to start
-    sleep 10
+    # Wait until the health endpoint answers, or the container exits
+    docker wait "${container_id}" >/dev/null 2>&1 &
+    local waiter_pid=$!
+    bash "$(dirname "${BASH_SOURCE[0]}")/../ci/wait_for_http.sh" \
+        http://localhost:8001/health 60 "${waiter_pid}" || true
+    kill "${waiter_pid:?}" 2>/dev/null || true
 
     # Check health
     if curl -f http://localhost:8001/health; then
