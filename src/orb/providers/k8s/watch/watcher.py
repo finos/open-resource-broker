@@ -768,28 +768,43 @@ class K8sWatcher:
         the cache-fed and list-fed code paths produce identical
         per-instance dicts downstream.
         """
+        # getattr: metadata: None on a partial event
         metadata = getattr(pod, "metadata", None)
+        # getattr: status: None on a partial event
         status = getattr(pod, "status", None)
+        # getattr: spec: None on a partial event
         spec = getattr(pod, "spec", None)
 
+        # getattr: name: absent on a partial event
         name = getattr(metadata, "name", "")
+        # getattr: labels: None when unset
         labels = dict(getattr(metadata, "labels", None) or {})
+        # getattr: phase: None before scheduling
         phase = getattr(status, "phase", None)
+        # getattr: pod_ip: None until assigned
         pod_ip = getattr(status, "pod_ip", None)
+        # getattr: host_ip: None until scheduled
         host_ip = getattr(status, "host_ip", None)
+        # getattr: node_name: None until scheduled
         node_name = getattr(spec, "node_name", None)
+        # getattr: start_time: None until started
         start_time = getattr(status, "start_time", None)
+        # getattr: conditions: None when unset
         conditions = list(getattr(status, "conditions", None) or [])
+        # getattr: container_statuses: None when unset
         container_statuses = list(getattr(status, "container_statuses", None) or [])
 
         # Capture the primary container's image so the cache-fed code path
         # can populate image_id on the instance dict (mirrors instance_dict_for_pod).
+        # getattr: containers: None on a partial event
         containers = list(getattr(spec, "containers", None) or [])
+        # getattr: image: None when unset
         raw_image = getattr(containers[0], "image", None) if containers else None
         image_id: Optional[str] = str(raw_image) if raw_image else None
 
         # The pod's restartPolicy governs whether repeated restarts are a crash
         # loop (Always/Never) or intended retry semantics (OnFailure).
+        # getattr: restart_policy: None when unset
         restart_policy = getattr(spec, "restart_policy", None)
 
         # Read the provider-API type from the pod label so the Succeeded
@@ -834,17 +849,22 @@ class K8sWatcher:
         disrupted_reason: Optional[str] = None
         disrupted_message: Optional[str] = None
         for cond in conditions:
-            if (
-                getattr(cond, "type", None) == "DisruptionTarget"
-                and getattr(cond, "status", None) == "True"
-            ):
+            # getattr: type: absent on malformed conditions
+            cond_type = getattr(cond, "type", None)
+            # getattr: status: absent on malformed conditions
+            cond_status = getattr(cond, "status", None)
+            if cond_type == "DisruptionTarget" and cond_status == "True":
+                # getattr: reason: None when unset
                 disrupted_reason = str(getattr(cond, "reason", None) or "")
+                # getattr: message: None when unset
                 disrupted_message = str(getattr(cond, "message", None) or "")
                 break
 
         # Sum restart_count across all containers.
         restart_count: int = sum(
-            int(getattr(cs, "restart_count", 0) or 0) for cs in container_statuses
+            # getattr: restart_count: None when unset
+            int(getattr(cs, "restart_count", 0) or 0)
+            for cs in container_statuses
         )
 
         return PodState(

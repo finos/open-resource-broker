@@ -141,7 +141,7 @@ def instance_dict_for_pod(
     name = getattr(metadata, "name", "") if metadata is not None else ""
     # getattr: V1ObjectMeta.labels is Optional and None when the API server omits it
     labels = dict(getattr(metadata, "labels", None) or {}) if metadata is not None else {}
-    # getattr: V1PodStatus.phase is Optional and None when the API server omits it
+    # getattr: V1PodStatus.phase: Optional, None when the API server omits it
     phase = getattr(status, "phase", None) if status is not None else None
     # getattr: V1PodStatus.pod_ip is Optional and None when the API server omits it
     pod_ip = getattr(status, "pod_ip", None) if status is not None else None
