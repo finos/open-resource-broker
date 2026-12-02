@@ -36,6 +36,7 @@ class _ProbeResult:
     namespace: Optional[str]
 
     def message_parts(self) -> list[str]:
+        """Return the summary fragments for the health message."""
         parts = [f"Kubernetes API server reachable; {self.resource_count} core/v1 resources"]
         for label, value in (
             ("endpoint", self.cluster_endpoint),
@@ -47,6 +48,7 @@ class _ProbeResult:
         return parts
 
     def details(self, response_time_ms: float) -> dict[str, Any]:
+        """Return the health details, omitting values the probe could not read."""
         details: dict[str, Any] = {"response_time_ms": response_time_ms}
         for key, value in (
             ("cluster_endpoint", self.cluster_endpoint),
@@ -108,10 +110,12 @@ class K8sHealthCheckService:
         resources = kubernetes_client.core_v1.get_api_resources(
             _request_timeout=_PROBE_TIMEOUT_SECONDS
         )
+        # getattr: the API response may omit the resources list
         resource_count = len(getattr(resources, "resources", []) or [])
 
         cluster_endpoint: Optional[str] = None
         try:
+            # getattr: the configuration may not expose a host
             cluster_endpoint = getattr(
                 kubernetes_client.api_client.configuration,  # type: ignore[union-attr]  # configuration is not declared on ApiClient; it exists on the runtime object
                 "host",
@@ -127,6 +131,7 @@ class K8sHealthCheckService:
             version_info = VersionApi(api_client=kubernetes_client.api_client).get_code(
                 _request_timeout=_PROBE_TIMEOUT_SECONDS
             )
+            # getattr: the version payload may lack git_version
             server_version = getattr(version_info, "git_version", None)
         except Exception as exc:
             self._logger.debug("Could not read server version from VersionApi: %s", exc)
