@@ -169,5 +169,8 @@ async def test_an_invalid_stored_namespace_is_never_used() -> None:
     assert set(client.custom_objects_api.sandboxes()) == {bad}
 
     status = await strategy.get_status(names, request, machine_coordinates=coordinates)
-    assert status.metadata["unreadable_resource_ids"] == [bad]  # type: ignore[union-attr]
+    metadata = status.metadata  # type: ignore[union-attr]
+    assert metadata["invalid_placement_resource_ids"] == [bad]
+    assert "unreadable_resource_ids" not in metadata
+    assert {i["resource_id"]: i["status"] for i in metadata["instances"]}[bad] == "failed"
     assert client.calls == []
