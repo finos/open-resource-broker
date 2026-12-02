@@ -1,9 +1,14 @@
 """Host Factory lifecycle integration tests."""
 
+import copy
 import uuid
+from unittest.mock import MagicMock
 
 import pytest
 
+from orb.infrastructure.scheduler.hostfactory.hostfactory_strategy import (
+    HostFactorySchedulerStrategy,
+)
 from tests.fixtures.mock_provider import create_mock_provider
 from tests.fixtures.provider_scenarios import (
     HostFactoryFormatValidator,
@@ -12,10 +17,16 @@ from tests.fixtures.provider_scenarios import (
 
 
 class FakeAppService:
-    """Thin adapter wrapping FakeProvider with Host Factory-style API."""
+    """Thin adapter wrapping FakeProvider with Host Factory-style API.
+
+    Request state is kept in domain form and every request, status and return
+    response goes through the real HostFactory scheduler strategy, so a broken
+    formatter fails these tests.
+    """
 
     def __init__(self, provider):
         self._provider = provider
+        self._formatter = HostFactorySchedulerStrategy(logger=MagicMock())
         self._requests = {}  # request_id -> request state
 
     def get_available_templates(self):
@@ -38,35 +49,37 @@ class FakeAppService:
             for mid in instance_ids:
                 machines.append(
                     {
-                        "machineId": str(mid.value),
+                        "machine_id": str(mid.value),
                         "name": str(mid.value),
-                        "result": "succeed",
                         "status": "running",
-                        "privateIpAddress": "10.0.1.1",
-                        "publicIpAddress": "",
-                        "launchtime": 1640995200,
+                        "private_ip_address": "10.0.1.1",
+                        "launch_time": 1640995200,
                         "message": "",
                     }
                 )
             self._requests[req_id] = {
-                "requestId": req_id,
+                "request_id": req_id,
+                "request_type": "acquire",
                 "status": "complete",
                 "machines": machines,
                 "message": "",
             }
         except Exception as e:
             self._requests[req_id] = {
-                "requestId": req_id,
-                "status": "complete_with_error",
+                "request_id": req_id,
+                "request_type": "acquire",
+                "status": "failed",
                 "machines": [],
                 "message": str(e),
             }
-        return {"requestId": req_id, "message": "Request VM success."}
+        return self._formatter.format_request_response({"request_id": req_id, "status": "pending"})
 
     def get_request_status(self, req_id):
         if req_id not in self._requests:
             raise ValueError(f"Request not found: {req_id}")
-        return {"requests": [self._requests[req_id]]}
+        return self._formatter.format_request_status_response(
+            [copy.deepcopy(self._requests[req_id])]
+        )
 
     def request_return_machines(self, machine_ids):
         req_id = f"ret-{uuid.uuid4().hex[:8]}"
@@ -74,27 +87,25 @@ class FakeAppService:
 
         ids = [MachineId(value=m["machineId"]) for m in machine_ids]
         success = self._provider.terminate_instances(ids)
-        result = "succeed" if success else "fail"
         machines = [
             {
-                "machineId": m["machineId"],
+                "machine_id": m["machineId"],
                 "name": m.get("name", m["machineId"]),
-                "result": result,
                 "status": "terminated",
-                "privateIpAddress": "",
-                "publicIpAddress": "",
-                "launchtime": 0,
+                "launch_time": 0,
+                "request_id": req_id,
                 "message": "",
             }
             for m in machine_ids
         ]
         self._requests[req_id] = {
-            "requestId": req_id,
-            "status": "complete" if success else "complete_with_error",
+            "request_id": req_id,
+            "request_type": "return",
+            "status": "complete" if success else "failed",
             "machines": machines,
             "message": "Delete VM success." if success else "Delete VM failed.",
         }
-        return {"requestId": req_id, "message": "Delete VM success."}
+        return self._formatter.format_request_response({"request_id": req_id, "status": "pending"})
 
 
 @pytest.mark.integration

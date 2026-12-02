@@ -2,6 +2,8 @@
 
 from unittest.mock import Mock
 
+import pytest
+
 from orb.infrastructure.registry.base_registry import BaseRegistry, RegistryMode
 from orb.infrastructure.registry.registry_factory import RegistryFactory
 
@@ -28,11 +30,8 @@ class ConcreteRegistry(BaseRegistry):
 class TestBaseRegistryWithFactory:
     """Test BaseRegistry with RegistryFactory integration."""
 
-    def setup_method(self):
-        """Set up test fixtures."""
-        # Clear singleton instances to avoid interference
-        ConcreteRegistry._instances.clear()
-
+    @pytest.fixture(autouse=True)
+    def _registry(self, reset_registries):
         self.factory = RegistryFactory()
         self.registry = ConcreteRegistry(mode=RegistryMode.SINGLE_CHOICE, factory=self.factory)
 
