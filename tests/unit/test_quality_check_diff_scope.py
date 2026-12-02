@@ -145,3 +145,20 @@ def test_unused_import_added_mid_file_blocks(repo):
     assert proc.returncode == 1
     assert "Unused imports detected" in _out(proc)
     assert "Line 9: Unused imports" in _out(proc)
+
+
+def test_import_checker_skips_used_quoted_noqa_and_reexported(qc):
+    code = (
+        "from __future__ import annotations\n"
+        "import os\n"
+        "import json  # noqa: F401\n"
+        "import sys as sys\n"
+        "from typing import TYPE_CHECKING\n"
+        "if TYPE_CHECKING:\n"
+        "    from decimal import Decimal\n"
+        "import re\n"
+        "def f(x: 'Decimal'):\n"
+        "    return os.name\n"
+    )
+    found = qc.ImportChecker().check_content("src/m.py", code)
+    assert [v.line_num for v in found] == [8]

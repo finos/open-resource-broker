@@ -493,47 +493,45 @@ class DocstringChecker(FileChecker):
 
 
 class ImportChecker(FileChecker):
-    """Report unused imports on their own line, using Ruff's F401 rule."""
+    """Report unused imports on the import's own line.
+
+    Conservative on purpose: a name counts as used if it appears as a Name in
+    code, in ``__all__`` or inside any string (quoted annotations). Re-export
+    forms (``import x as x``), ``__future__``, star imports, ``__init__.py``
+    and ``# noqa`` lines are skipped. Ruff F401 remains the strict gate.
+    """
 
     def check_content(self, file_path: str, content: str) -> list[Violation]:
-        if not file_path.endswith(".py"):
+        if not file_path.endswith(".py") or file_path.endswith("__init__.py"):
             return []
-
-        import json
-        import shutil
-        import subprocess
-
-        ruff = [
-            shutil.which("ruff") or sys.executable,
-            *([] if shutil.which("ruff") else ["-m", "ruff"]),
-        ]
         try:
-            result = subprocess.run(
-                [
-                    *ruff,
-                    "check",
-                    "--select",
-                    "F401",
-                    "--no-cache",
-                    "--output-format",
-                    "json",
-                    file_path,
-                ],
-                check=False,
-                capture_output=True,
-                text=True,
-                cwd=".",
-            )
-            findings = json.loads(result.stdout or "[]")
-        except (subprocess.SubprocessError, FileNotFoundError, ValueError):
-            # Skip if ruff is unavailable; the Ruff job still enforces F401
+            tree = ast.parse(content)
+        except SyntaxError:
             return []
 
-        return [
-            UnusedImportViolation(file_path, f["location"]["row"], f["message"])
-            for f in findings
-            if f.get("code") == "F401"
-        ]
+        used: set[str] = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Name):
+                used.add(node.id)
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+                used.update(re.findall(r"[A-Za-z_]\w*", node.value))
+
+        lines = content.splitlines()
+        violations: list[Violation] = []
+        for node in ast.walk(tree):
+            if not isinstance(node, (ast.Import, ast.ImportFrom)):
+                continue
+            if isinstance(node, ast.ImportFrom) and node.module == "__future__":
+                continue
+            for alias in node.names:
+                if alias.name == "*" or alias.asname == alias.name:
+                    continue
+                name = alias.asname or alias.name.split(".")[0]
+                line = lines[alias.lineno - 1] if alias.lineno - 1 < len(lines) else ""
+                if name in used or "noqa" in line:
+                    continue
+                violations.append(UnusedImportViolation(file_path, alias.lineno, f"'{name}'"))
+        return violations
 
 
 class GetattrJustificationChecker(FileChecker):
