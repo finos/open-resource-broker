@@ -1,12 +1,12 @@
 """Template infrastructure components."""
 
 from .configuration_manager import TemplateConfigurationManager
+from .configured_template_repository import ConfiguredTemplateRepository
 from .template_cache_service import (
     NoOpTemplateCacheService,
     TemplateCacheService,
     create_template_cache_service,
 )
-from .configured_template_repository import ConfiguredTemplateRepository
 
 __all__: list[str] = [
     "NoOpTemplateCacheService",

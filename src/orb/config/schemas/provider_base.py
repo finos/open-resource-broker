@@ -9,4 +9,3 @@ class BaseProviderConfig(BaseModel):
     model_config = ConfigDict(extra="allow")  # Allow provider-specific config fields
 
     provider_type: str
-

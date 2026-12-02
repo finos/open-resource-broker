@@ -234,8 +234,10 @@ def _redact_proxy_url(url: str) -> str:
             parsed = parsed._replace(netloc=redacted_netloc)
             return urllib.parse.urlunparse(parsed)
         return _redact_schemeless_userinfo(url)
-    except Exception:  # noqa: S110  # pragma: no cover — malformed URLs passed through unredacted
-        pass
+    except Exception as exc:  # pragma: no cover — malformed URLs passed through unredacted
+        from orb.infrastructure.logging.logger import get_logger
+
+        get_logger(__name__).debug("URL redaction failed: %s", type(exc).__name__)
     return url
 
 

@@ -37,8 +37,8 @@ def _flush_telemetry() -> None:
         from orb.bootstrap.telemetry import shutdown_telemetry
 
         shutdown_telemetry()
-    except Exception:  # noqa: S110  # Telemetry flush must never abort the CLI exit path.
-        pass
+    except Exception:  # Telemetry flush must never abort the CLI exit path.
+        get_logger(__name__).debug("Telemetry flush failed on exit", exc_info=True)
 
 
 async def _drain_events() -> None:

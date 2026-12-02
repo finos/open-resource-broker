@@ -27,9 +27,9 @@ def create_symphony_hostfactory_strategy(config: Any) -> "SchedulerPort":
     from orb.application.services.provider_registry_service import ProviderRegistryService
     from orb.domain.base.ports.configuration_port import ConfigurationPort
     from orb.domain.base.ports.logging_port import LoggingPort
-    from orb.infrastructure.logging.logger import get_logger
     from orb.domain.base.ports.path_resolution_port import PathResolutionPort
     from orb.domain.template.ports.template_defaults_port import TemplateDefaultsPort
+    from orb.infrastructure.logging.logger import get_logger
     from orb.infrastructure.scheduler.hostfactory.hostfactory_strategy import (
         HostFactorySchedulerStrategy,
     )
@@ -98,9 +98,9 @@ def create_default_strategy(config: Any) -> "SchedulerPort":
     from orb.application.services.provider_registry_service import ProviderRegistryService
     from orb.domain.base.ports.configuration_port import ConfigurationPort
     from orb.domain.base.ports.logging_port import LoggingPort
-    from orb.infrastructure.logging.logger import get_logger
     from orb.domain.base.ports.path_resolution_port import PathResolutionPort
     from orb.domain.template.ports.template_defaults_port import TemplateDefaultsPort
+    from orb.infrastructure.logging.logger import get_logger
     from orb.infrastructure.scheduler.default.default_strategy import DefaultSchedulerStrategy
 
     template_defaults_service = None
@@ -163,9 +163,9 @@ def create_slurm_strategy(config: Any) -> "SchedulerPort":
     from orb.application.services.provider_registry_service import ProviderRegistryService
     from orb.domain.base.ports.configuration_port import ConfigurationPort
     from orb.domain.base.ports.logging_port import LoggingPort
-    from orb.infrastructure.logging.logger import get_logger
     from orb.domain.base.ports.path_resolution_port import PathResolutionPort
     from orb.domain.template.ports.template_defaults_port import TemplateDefaultsPort
+    from orb.infrastructure.logging.logger import get_logger
     from orb.infrastructure.scheduler.slurm.slurm_strategy import SlurmSchedulerStrategy
 
     template_defaults_service = None

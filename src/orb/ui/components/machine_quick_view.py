@@ -187,9 +187,13 @@ class MachineQuickViewState(rx.State):
                             and not self.syncing_drawer
                         ):
                             self.selected_machine = {**_EMPTY_MACHINE, **full}
-            except Exception:  # noqa: S110 - stale drawer data is acceptable; the next poll retries
+            except Exception:  # stale drawer data is acceptable; the next poll retries
                 # API error during background poll — keep polling; drawer will show stale data
-                pass
+                from orb.infrastructure.logging.logger import get_logger
+
+                get_logger(__name__).debug(
+                    "Drawer refresh failed; the next poll retries", exc_info=True
+                )
             async with self:
                 status = str((self.selected_machine or {}).get("status") or "").lower()
             if status in ("terminated", "failed"):

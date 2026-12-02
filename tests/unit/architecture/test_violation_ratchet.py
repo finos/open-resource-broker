@@ -348,6 +348,38 @@ _STDLIB_LOGGER_EXEMPT = (
 )
 
 
+def _silent_broad_handlers(source: str) -> int:
+    """Count ``except Exception``, ``except BaseException`` and bare ``except`` handlers
+    whose body is only ``pass`` or ``continue``."""
+    count = 0
+    for node in ast.walk(ast.parse(source)):
+        if not isinstance(node, ast.ExceptHandler):
+            continue
+        broad = node.type is None or (
+            isinstance(node.type, ast.Name) and node.type.id in {"Exception", "BaseException"}
+        )
+        if broad and all(isinstance(stmt, (ast.Pass, ast.Continue)) for stmt in node.body):
+            count += 1
+    return count
+
+
+def _count_silent_broad_handlers() -> int:
+    """Count broad handlers that swallow an error without logging it.
+
+    The remaining baseline sits in the configuration layer, which cannot import
+    infrastructure logging.
+    """
+    total = 0
+    for f in collect_python_files(SRC_ORB):
+        if f.is_relative_to(SRC_ORB / "k8s_legacy"):
+            continue
+        try:
+            total += _silent_broad_handlers(f.read_text(encoding="utf-8"))
+        except (SyntaxError, UnicodeDecodeError):
+            continue
+    return total
+
+
 def _uses_stdlib_logging(source: str) -> bool:
     """True when *source* imports ``logging`` (at any depth) or calls ``getLogger``."""
     for node in ast.walk(ast.parse(source)):
@@ -398,6 +430,7 @@ _COUNTERS = {
     "cli_infrastructure_direct_imports": _count_cli_infrastructure,
     "application_service_locator_sites": _count_application_service_locators,
     "stdlib_logger_files_outside_boundary": _count_stdlib_logger_files,
+    "silent_broad_handlers": _count_silent_broad_handlers,
     "interface_service_locator_sites": _count_interface_service_locators,
     "interface_container_parameters": _count_interface_container_parameters,
     "interface_args_container_reads": _count_interface_args_container_reads,
@@ -498,6 +531,35 @@ class Handler:
 )
 def test_stdlib_logger_counter_detects_each_form(source: str) -> None:
     assert _uses_stdlib_logging(source)
+
+
+@pytest.mark.unit
+@pytest.mark.architecture
+@pytest.mark.parametrize(
+    "source",
+    [
+        "try:\n    f()\nexcept Exception:\n    pass\n",
+        "try:\n    f()\nexcept BaseException:\n    pass\n",
+        "try:\n    f()\nexcept:\n    pass\n",
+        "for x in y:\n    try:\n        f()\n    except Exception:\n        continue\n",
+    ],
+)
+def test_silent_broad_handler_counter_detects_each_form(source: str) -> None:
+    assert _silent_broad_handlers(source) == 1
+
+
+@pytest.mark.unit
+@pytest.mark.architecture
+@pytest.mark.parametrize(
+    "source",
+    [
+        "try:\n    f()\nexcept ValueError:\n    pass\n",
+        "try:\n    f()\nexcept Exception:\n    log.debug('x')\n",
+        "try:\n    f()\nexcept Exception:\n    raise\n",
+    ],
+)
+def test_silent_broad_handler_counter_ignores_specific_or_logged_handlers(source: str) -> None:
+    assert _silent_broad_handlers(source) == 0
 
 
 @pytest.mark.unit

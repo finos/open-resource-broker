@@ -311,8 +311,10 @@ class ORBClient:
             from orb.bootstrap.telemetry import shutdown_telemetry
 
             shutdown_telemetry()
-        except Exception:  # noqa: S110  # Never let telemetry flush abort SDK cleanup.
-            pass
+        except Exception:  # Never let telemetry flush abort SDK cleanup.
+            from orb.infrastructure.logging.logger import get_logger
+
+            get_logger(__name__).debug("Telemetry flush failed on SDK cleanup", exc_info=True)
 
         # Always clean up state
         self._initialized = False

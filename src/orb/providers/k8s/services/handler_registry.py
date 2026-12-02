@@ -276,7 +276,10 @@ class K8sHandlerRegistry:
                 continue
             try:
                 examples.extend(getter())
-            except Exception:  # noqa: S112  # a handler failing to produce examples must not block the others
+            except Exception:  # a handler failing to produce examples must not block the others
+                from orb.infrastructure.logging.logger import get_logger
+
+                get_logger(__name__).debug("Handler example generation failed", exc_info=True)
                 continue
         return examples
 
