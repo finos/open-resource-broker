@@ -16,7 +16,7 @@ router = APIRouter(prefix="/me", tags=["Auth"])
     "/",
     operation_id="getCurrentUser",
     summary="Current user identity and role",
-    response_description="The authenticated caller's username, role, and derived permissions.",
+    response_description="The authenticated caller's username, role, and permissions (informational).",
 )
 async def get_me(current_user: CurrentUser = Depends(get_current_user)) -> dict[str, Any]:
     """
@@ -32,6 +32,9 @@ async def get_me(current_user: CurrentUser = Depends(get_current_user)) -> dict[
             "role": "operator",
             "permissions": ["read", "request_machines", "return_machines", "cancel_request"]
         }
+
+    ``permissions`` is informational and derived from the role. Authorization is
+    decided by the role (``require_role``), not by this list.
 
     Roles and their permissions:
 

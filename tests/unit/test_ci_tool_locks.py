@@ -8,6 +8,7 @@ its ``.in`` source.
 """
 
 import fnmatch
+import json
 import re
 import shutil
 import subprocess
@@ -381,3 +382,163 @@ def test_csharp_restore_is_not_locked_and_ci_runs_the_guard() -> None:
         in makefile.split("sdk-csharp-check-drift:")[1].split("sdk-check-drift:")[0]
     )
     assert "check_csharp_lock_selftest.sh" in (GITHUB / "workflows" / "sdk.yml").read_text()
+
+
+NPM_GUARD_IF = "matrix.destination != 'github' && inputs.auth-mode != 'token'"
+GLOBAL_NPM_INSTALL = re.compile(r"\bnpm\s+(install|i|add)\b[^\n]*(\s-g\b|--global\b)")
+
+
+@pytest.mark.unit
+def test_no_global_npm_installs() -> None:
+    offenders = [name for name, script in _run_scripts() if GLOBAL_NPM_INSTALL.search(script)]
+    assert offenders == []
+
+
+def _npm_guard_step() -> dict:
+    data = yaml.safe_load((GITHUB / "workflows" / "reusable-sdk-publish.yml").read_text())
+    steps = [
+        step
+        for job in data["jobs"].values()
+        for step in job.get("steps", [])
+        if "inputs.auth-mode != 'token'" in str(step.get("if", ""))
+        and "matrix.destination != 'github'" in str(step.get("if", ""))
+    ]
+    assert len(steps) == 1
+    return steps[0]
+
+
+@pytest.mark.unit
+@pytest.mark.skipif(shutil.which("bash") is None, reason="bash required")
+@pytest.mark.parametrize(
+    ("reported", "ok"),
+    [
+        ("11.5.0", False),
+        ("11.5.1", True),
+        ("11.21.3", True),
+        ("12.0.0", True),
+        ("10.9.9", False),
+        ("", False),
+        ("garbage", False),
+        ("11.5", False),
+        ("11.6.0-beta.1", False),
+    ],
+)
+def test_npm_guard_fails_closed(tmp_path: Path, reported: str, ok: bool) -> None:
+    step = _npm_guard_step()
+    assert step["if"] == NPM_GUARD_IF
+    shim = tmp_path / "npm"
+    shim.write_text(f'#!/bin/sh\n[ "$1" = "--version" ] || exit 2\nprintf "%s" "{reported}"\n')
+    shim.chmod(0o755)
+    # The Actions shell is `bash -e {0}`; a failing `$(npm --version)` must fail the step.
+    result = subprocess.run(
+        ["bash", "-e", "-c", step["run"]],
+        env={"PATH": f"{tmp_path}:/usr/bin:/bin"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert (result.returncode == 0) is ok, result.stdout + result.stderr
+    if not ok:
+        assert "::error::" in result.stdout
+
+
+@pytest.mark.unit
+def test_npm_guard_fails_when_npm_itself_fails(tmp_path: Path) -> None:
+    shim = tmp_path / "npm"
+    shim.write_text("#!/bin/sh\nexit 1\n")
+    shim.chmod(0o755)
+    result = subprocess.run(
+        ["bash", "-e", "-c", _npm_guard_step()["run"]],
+        env={"PATH": f"{tmp_path}:/usr/bin:/bin"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode != 0
+
+
+@pytest.mark.unit
+def test_go_sdk_has_no_third_party_requires() -> None:
+    # No dependencies means nothing to licence-check; a first `require` must
+    # come with a licence step for Go.
+    go_mod = (ROOT / "sdk" / "go" / "go.mod").read_text()
+    assert not re.search(r"^\s*require\b", go_mod, re.MULTILINE)
+
+
+@pytest.mark.unit
+def test_benchmark_job_gates_pull_requests() -> None:
+    data = yaml.safe_load((GITHUB / "workflows" / "ci-tests.yml").read_text())
+    job = data["jobs"]["benchmarks"]
+    assert "benchmarks" in data["jobs"]["ci-passed"]["needs"]
+    assert job["if"] == "github.event_name == 'pull_request'"
+    assert "continue-on-error" not in job
+    assert job["permissions"] == {"contents": "read"}
+    assert job["timeout-minutes"] == 30
+    checkout = job["steps"][0]
+    assert re.fullmatch(r"actions/checkout@[0-9a-f]{40}", checkout["uses"])
+    assert checkout["with"]["persist-credentials"] is False
+    restore = next(s for s in job["steps"] if s.get("name") == "Restore pull request code")
+    assert restore["if"] == "always()"
+    base_run = next(s for s in job["steps"] if s.get("id") == "base_run")
+    assert base_run["continue-on-error"] is True
+
+
+def test_benchmark_rerun_selection_is_written_by_the_comparison() -> None:
+    data = yaml.safe_load((GITHUB / "workflows" / "ci-tests.yml").read_text())
+    compare = next(s for s in data["jobs"]["benchmarks"]["steps"] if s.get("id") == "compare")
+    script = compare["run"]
+    assert "--k-out slow-k.txt" in script
+    assert "paste" not in script and "sed " not in script
+    assert "[ ! -s slow-k.txt ]" in script
+
+
+def _gate_step() -> dict:
+    data = yaml.safe_load((GITHUB / "workflows" / "ci-tests.yml").read_text())
+    return next(s for s in data["jobs"]["ci-passed"]["steps"] if "run" in s)
+
+
+def _run_gate(results: dict[str, str]) -> int:
+    step = _gate_step()
+    needed = {name: {"result": result} for name, result in results.items()}
+    env = {
+        "PATH": "/usr/bin:/bin",
+        "NEEDED_JOBS": json.dumps(needed),
+        "ALLOWED_SKIPS": step["env"]["ALLOWED_SKIPS"],
+    }
+    return subprocess.run(["bash", "-c", step["run"]], env=env, capture_output=True).returncode
+
+
+@pytest.mark.unit
+@pytest.mark.skipif(shutil.which("jq") is None, reason="jq required")
+@pytest.mark.parametrize(
+    ("benchmarks", "expected"),
+    [("success", 0), ("skipped", 0), ("failure", 1), ("cancelled", 1)],
+)
+def test_ci_passed_gate_handles_benchmark_results(benchmarks: str, expected: int) -> None:
+    assert _run_gate({"config": "success", "benchmarks": benchmarks}) == expected
+
+
+@pytest.mark.unit
+@pytest.mark.skipif(shutil.which("jq") is None, reason="jq required")
+def test_ci_passed_gate_does_not_allow_other_skips() -> None:
+    assert _run_gate({"config": "skipped", "benchmarks": "skipped"}) == 1
+
+
+# First releases without the published advisories for the TypeScript SDK's
+# transitive dependencies; compared as int tuples so 11.0.10 > 11.0.8.
+NPM_FLOORS = {"minimatch": (11, 0, 8), "cross-spawn": (7, 1, 0)}
+
+
+def _version_tuple(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("-")[0].split("."))
+
+
+@pytest.mark.parametrize("package", sorted(NPM_FLOORS))
+def test_typescript_sdk_lock_is_at_or_above_advisory_floor(package: str) -> None:
+    lock = json.loads((ROOT / "sdk/typescript/package-lock.json").read_text())
+    locked = lock["packages"][f"node_modules/{package}"]["version"]
+    assert _version_tuple(locked) >= NPM_FLOORS[package]
+
+
+def test_version_tuple_compares_numerically() -> None:
+    assert _version_tuple("11.0.10") > _version_tuple("11.0.8")

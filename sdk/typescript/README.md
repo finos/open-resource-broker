@@ -1,7 +1,7 @@
 # @finos/open-resource-broker
 
 TypeScript / Node.js client SDK for the
-[Open Resource Broker](https://github.com/finos/open-resource-broker) (ORB),
+[Open Resource Broker](https://github.com/finos/open-resource-broker) (ORB), a unified API for orchestrating and provisioning compute capacity,
 published on npm as `@finos/open-resource-broker`.
 
 ## Prerequisites

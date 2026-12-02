@@ -1,7 +1,7 @@
 # open-resource-broker-kotlin
 
 Kotlin client SDK for the
-[Open Resource Broker](https://github.com/finos/open-resource-broker) (ORB),
+[Open Resource Broker](https://github.com/finos/open-resource-broker) (ORB), a unified API for orchestrating and provisioning compute capacity,
 published as `org.finos.open-resource-broker:open-resource-broker-kotlin`.
 
 ## Prerequisites

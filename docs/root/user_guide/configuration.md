@@ -703,10 +703,19 @@ ORB_RETRY__JITTER=true                 # Add random jitter to delays (boolean)
 ```
 
 #### Rate Limiting Configuration
-```bash
-ORB_RATE_LIMIT__REQUESTS_PER_MINUTE=100              # Requests per minute limit (integer)
-ORB_RATE_LIMIT__BURST_SIZE=20                        # Burst request allowance (integer)
-ORB_RATE_LIMIT__ENABLED=true                         # Enable rate limiting (boolean)
+The API rate limiter is configured under `server.rate_limiting` in the configuration file, not through environment variables:
+
+```json
+{
+  "server": {
+    "rate_limiting": {
+      "enabled": true,
+      "requests_per_minute": 300,
+      "burst": 60,
+      "max_buckets": 10000
+    }
+  }
+}
 ```
 
 ### Scheduler-Specific Variables

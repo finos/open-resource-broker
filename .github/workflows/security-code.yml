@@ -459,17 +459,15 @@ jobs:
   # (enforced in the script), plus PyPI for the hash-locked defusedxml install.
   # The resolved set per SDK is written to the job summary.
   #
-  # Advisory (job-level continue-on-error): findings do not block merges.
-  # Promotion: one run on main with zero violations and a non-empty resolved
-  # set for all three SDKs, then a follow-up change that removes
-  # continue-on-error and adds this job to the required checks.
+  # Blocking on the workflow run: a violation or a metadata fetch error fails
+  # this job. It is not yet a required status check; that is a repository
+  # ruleset setting.
   sdk-license-gate:
-    name: SDK Runtime License Gate (advisory)
+    name: SDK Runtime License Gate
     needs: [config, changes]
     if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.relevant == 'true' && needs.config.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    continue-on-error: true
     permissions:
       contents: read
     steps:

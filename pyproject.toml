@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "orb-py"
 version = "1.11.0"
-description = "Open Resource Broker (ORB) — dynamic cloud resource provisioning via CLI and REST API"
+description = "Open Resource Broker (ORB) — unified API for orchestrating and provisioning compute capacity"
 readme = "README.md"
 license = "Apache-2.0"
 authors = [

@@ -292,3 +292,38 @@ class TestPyPiFixesNeedingNewerPython:
         with patch("check_security_exceptions.fetch_requires_python") as fetch:
             assert find_fixes(_record("Debian:13", "acl", "2.3.2-3")) == [("acl", "2.3.2-3")]
         fetch.assert_not_called()
+
+
+EXPIRY_WARNING_DAYS = 14
+
+
+def test_trivyignore_vulnerability_exceptions_are_well_formed():
+    """Each exception carries a typed expiry date and a statement saying why it is ignored.
+
+    Trivy itself stops honouring an entry once expired_at passes, so this test
+    does not fail on dates (that would turn every unrelated pull request red on
+    the expiry day). It warns from EXPIRY_WARNING_DAYS before, so the entry can
+    be re-checked in time.
+    """
+    import datetime
+    import warnings
+
+    import yaml
+
+    root = Path(__file__).parents[2]
+    data = yaml.safe_load((root / ".trivyignore.yaml").read_text())
+    warn_from = datetime.date.today() + datetime.timedelta(days=EXPIRY_WARNING_DAYS)
+    # Only vulnerability exceptions expire; the secrets entry is a path-scoped
+    # test fixture with no CVE to re-check.
+    for entry in data["vulnerabilities"]:
+        expiry = entry.get("expired_at")
+        label = f"vulnerabilities:{entry.get('id')}"
+        # PyYAML parses an ISO date to datetime.date; a quoted string is a
+        # different type that Trivy may not honour.
+        assert type(expiry) is datetime.date, f"{label}: expired_at must be a date"
+        statement = entry.get("statement")
+        assert isinstance(statement, str) and statement.strip(), f"{label}: statement is required"
+        if expiry <= warn_from:
+            warnings.warn(
+                f"{label}: expired_at {expiry} is within {EXPIRY_WARNING_DAYS} days", stacklevel=1
+            )

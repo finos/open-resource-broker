@@ -1,6 +1,6 @@
 # github.com/finos/open-resource-broker/sdk/go
 
-Go client SDK for the [Open Resource Broker](https://github.com/finos/open-resource-broker) (ORB), a Python service for provisioning cloud compute resources.
+Go client SDK for the [Open Resource Broker](https://github.com/finos/open-resource-broker) (ORB), a unified API for orchestrating and provisioning compute capacity.
 
 ## Prerequisites
 

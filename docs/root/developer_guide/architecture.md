@@ -97,7 +97,7 @@ graph TB
 
 ## Layer Architecture
 
-### Interface Layer (`src/interface/`)
+### Interface Layer (`src/orb/interface/`)
 
 The interface layer handles command processing and application coordination:
 
@@ -112,7 +112,7 @@ The interface layer handles command processing and application coordination:
 
 **Note**: This layer coordinates between the CLI entry point (run.py) and the application services, handling the translation of command-line inputs into application operations.
 
-### Application Layer (`src/application/`)
+### Application Layer (`src/orb/application/`)
 
 The application layer orchestrates business operations:
 
@@ -133,7 +133,7 @@ The application layer orchestrates business operations:
 - `base/queries.py` - Query bus implementation
 - `dto/` - Data transfer objects
 
-### Domain Layer (`src/domain/`)
+### Domain Layer (`src/orb/domain/`)
 
 The domain layer contains pure business logic:
 
@@ -160,7 +160,7 @@ The domain layer contains pure business logic:
 - **Domain Events**: Event base classes
 - **Exceptions**: Domain-specific exceptions
 
-### Infrastructure Layer (`src/infrastructure/`)
+### Infrastructure Layer (`src/orb/infrastructure/`)
 
 The infrastructure layer provides technical services:
 
@@ -173,15 +173,15 @@ The infrastructure layer provides technical services:
 
 **Key Files:**
 - `logging/logger.py` - Logging configuration
-- `config/` - Configuration management
+- `src/orb/config/` - Configuration management (a top-level package, not under `infrastructure/`)
 - `events/` - Event infrastructure
 - `di/container.py` - Dependency injection
 
-### Provider Layer (`src/providers/`)
+### Provider Layer (`src/orb/providers/`)
 
-The provider layer implements cloud-specific functionality:
+The provider layer implements cloud-specific functionality. Each provider lives in its own package under `src/orb/providers/`, with its documentation under `docs/root/providers/<provider>/`.
 
-**AWS Provider (`providers/aws/`):**
+**Example: AWS Provider (`providers/aws/`):**
 - **Domain Extensions**: AWS-specific domain logic
 - **Application Services**: AWS operation handlers
 - **Infrastructure**: AWS API clients and utilities
