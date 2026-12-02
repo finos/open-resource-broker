@@ -1,5 +1,8 @@
 """Bootstrap the real providers plus ``fakecr`` through ORB's own loops, then undo all of it.
 
+``fakecr`` is an out-of-tree provider type: it ships no ``orb.providers.fakecr``
+modules and is found only through a patched ``orb.providers`` entry point.
+
 The provider registry is a process-wide singleton and so are the satellite
 registries, the discovery list and the initialised-provider guard.  Everything
 the bootstrap loops write is restored on exit, so nothing leaks into a test
@@ -8,12 +11,12 @@ that expects only the known providers on the same xdist worker.
 
 from __future__ import annotations
 
-import sys
+import importlib.metadata
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 from orb.bootstrap import infrastructure_services
 from orb.bootstrap.provider_services import _register_provider_utility_services
@@ -27,14 +30,11 @@ from orb.infrastructure.registry.template_extension_registry import TemplateExte
 from orb.infrastructure.scheduler.hostfactory.field_mapping_registry import FieldMappingRegistry
 from orb.providers import registration as provider_registration
 from orb.providers.base import provider_plugin
+from orb.providers.registry import plugin_instances
 from orb.providers.registry.defaults_loader_registry import DefaultsLoaderRegistry
 from orb.providers.registry.provider_registry import ProviderRegistry
 from tests.providers.contract.fresh_registry import freshly_registered_providers
-from tests.providers.k8s.extension.fakecr_provider import (
-    PROVIDER_TYPE,
-    build_package_module,
-    build_registration_module,
-)
+from tests.providers.k8s.extension.fakecr_provider import PROVIDER_TYPE, FakeCrPlugin
 
 _STORES: tuple[type, ...] = (
     CLISpecRegistry,
@@ -42,10 +42,15 @@ _STORES: tuple[type, ...] = (
     DefaultsLoaderRegistry,
     TemplateExampleGeneratorRegistry,
 )
-_MODULE_NAMES = (
-    f"orb.providers.{PROVIDER_TYPE}",
-    f"orb.providers.{PROVIDER_TYPE}.registration",
-)
+
+
+class _EntryPoint:
+    def __init__(self, name: str, target: Any) -> None:
+        self.name = name
+        self._target = target
+
+    def load(self) -> Any:
+        return self._target
 
 
 @dataclass
@@ -61,8 +66,8 @@ def _snapshot() -> dict[str, Any]:
         "extension_instances": dict(TemplateExtensionRegistry._extension_instances),
         "settings": dict(ProviderSettingsRegistry._settings_classes),
         "registered": list(provider_registration._REGISTERED_PROVIDERS),
+        "plugins": dict(plugin_instances._PLUGINS),
         "initialized": set(provider_plugin._initialized_providers),
-        "modules": {name: sys.modules.get(name) for name in _MODULE_NAMES},
     }
 
 
@@ -77,13 +82,10 @@ def _restore(saved: dict[str, Any]) -> None:
     ProviderSettingsRegistry._settings_classes.clear()
     ProviderSettingsRegistry._settings_classes.update(saved["settings"])
     provider_registration._REGISTERED_PROVIDERS[:] = saved["registered"]
+    plugin_instances._PLUGINS.clear()
+    plugin_instances._PLUGINS.update(saved["plugins"])
     provider_plugin._initialized_providers.clear()
     provider_plugin._initialized_providers.update(saved["initialized"])
-    for name, module in saved["modules"].items():
-        if module is None:
-            sys.modules.pop(name, None)
-        else:
-            sys.modules[name] = module
 
 
 def _build_template_factory() -> TemplateFactory:
@@ -100,21 +102,28 @@ def _build_template_factory() -> TemplateFactory:
     return factory
 
 
-@contextmanager
-def bootstrapped_with_fakecr() -> Iterator[Bootstrapped]:
+def bootstrapped_with_fakecr_entry_point_only() -> AbstractContextManager[Bootstrapped]:
     """Register every real provider and ``fakecr`` through bootstrap's loops."""
+    return bootstrapped_with_entry_point_only(PROVIDER_TYPE, FakeCrPlugin.register_plugin)
+
+
+@contextmanager
+def bootstrapped_with_entry_point_only(name: str, target: Any) -> Iterator[Bootstrapped]:
+    """Register every real provider and the plugin entry point ``name = target``."""
     saved = _snapshot()
-    sys.modules[_MODULE_NAMES[0]] = build_package_module()
-    sys.modules[_MODULE_NAMES[1]] = build_registration_module()
-    if PROVIDER_TYPE not in provider_registration._REGISTERED_PROVIDERS:
-        provider_registration._REGISTERED_PROVIDERS.append(PROVIDER_TYPE)
+    real_entry_points = importlib.metadata.entry_points
+
+    def entry_points(**kwargs: Any) -> list[Any]:
+        return [*real_entry_points(**kwargs), _EntryPoint(name, target)]
+
     try:
-        # ``register_all_providers`` runs inside the context: it registers the
-        # real providers by discovery and ``fakecr`` from the module above.
-        with freshly_registered_providers() as registry:
-            # The satellite registries, DI services and template factory are
-            # populated by the same loops the application runs at startup.
-            _register_provider_utility_services(MagicMock())
-            yield Bootstrapped(registry, _build_template_factory())
+        # ``register_all_providers`` runs inside the context: it discovers the
+        # real providers and ``fakecr`` through their entry points.
+        with patch.object(importlib.metadata, "entry_points", entry_points):
+            with freshly_registered_providers() as registry:
+                # The satellite registries, DI services and template factory
+                # are populated by the same loops the application runs at startup.
+                _register_provider_utility_services(MagicMock())
+                yield Bootstrapped(registry, _build_template_factory())
     finally:
         _restore(saved)

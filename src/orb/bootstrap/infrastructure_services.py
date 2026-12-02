@@ -132,19 +132,26 @@ def _register_template_services(container: DIContainer):
     # Register TemplateFactory as a singleton so handlers can receive it via DI
     def create_template_factory(c: DIContainer):
         import importlib
-        import importlib.util
 
         from orb.domain.template.factory import TemplateFactory
-        from orb.providers.registry import get_provider_registry
+        from orb.providers.registry import (
+            get_provider_registry,
+            has_registration_module,
+            registered_plugin,
+        )
 
         factory = TemplateFactory(logger=c.get(LoggingPort))
         logger_port = c.get(LoggingPort)
 
         for _name in get_provider_registry().get_registered_types():
             _mod_path = f"orb.providers.{_name}.registration"
-            if importlib.util.find_spec(_mod_path) is None:
-                continue
             try:
+                if not has_registration_module(_name):
+                    _plugin = registered_plugin(_name)
+                    _tpl = _plugin.template_class() if _plugin is not None else None
+                    if _tpl is not None:
+                        factory.register_provider_template_class(_name, _tpl)
+                    continue
                 _mod = importlib.import_module(_mod_path)
                 _reg_fn = getattr(_mod, f"register_{_name}_template_factory", None)
                 if _reg_fn is not None:

@@ -2,17 +2,15 @@
 
 ``fakecr`` creates ``widgets.fakecr.example.dev`` objects instead of pods.  It
 reuses the Kubernetes client, handler base, strategy dispatch and registration
-helpers, and overrides only what differs.  It is registered the way an in-tree
-provider is (see :func:`build_registration_module`) but sits outside
-``KNOWN_PROVIDERS`` because it only exists inside the tests.
+helpers, and overrides only what differs.  It is an out-of-tree
+provider type, registered through the ``orb.providers`` entry point, and sits
+outside ``KNOWN_PROVIDERS`` because it only exists inside the tests.
 """
 
 from __future__ import annotations
 
 import functools
 import json
-import types
-from importlib.machinery import ModuleSpec
 from importlib.resources import files
 from typing import Any, ClassVar, Optional
 
@@ -278,41 +276,3 @@ class FakeCrPlugin(ProviderPlugin):
 
     def template_example_generator(self, container: Any) -> Any:
         return KubernetesTemplateExampleGeneratorAdapter(strategy_class=FakeCrStrategy)
-
-
-_plugin = FakeCrPlugin()
-
-
-def build_registration_module() -> types.ModuleType:
-    """The ``orb.providers.fakecr.registration`` module an in-tree provider would ship.
-
-    It carries a real ``__spec__``: the bootstrap loops call ``find_spec`` and
-    silently skip a module without one.
-    """
-    module = types.ModuleType(f"orb.providers.{PROVIDER_TYPE}.registration")
-    module.__spec__ = ModuleSpec(module.__name__, loader=None)
-
-    def register_fakecr_provider(registry: Any = None, logger: Any = None, **kw: Any) -> None:
-        _plugin.register_provider(registry, logger, **kw)
-
-    def initialize_fakecr_provider(template_factory: Any = None, logger: Any = None) -> None:
-        _plugin.initialize_provider(template_factory, logger)
-
-    def register_fakecr_services_with_di(container: Any) -> None:
-        _plugin.register_services_with_di(container)
-
-    def register_fakecr_template_factory(factory: Any, logger: Any = None) -> None:
-        factory.register_provider_template_class(PROVIDER_TYPE, FakeCrTemplate)
-
-    module.register_fakecr_provider = register_fakecr_provider  # type: ignore[attr-defined]
-    module.initialize_fakecr_provider = initialize_fakecr_provider  # type: ignore[attr-defined]
-    module.register_fakecr_services_with_di = register_fakecr_services_with_di  # type: ignore[attr-defined]
-    module.register_fakecr_template_factory = register_fakecr_template_factory  # type: ignore[attr-defined]
-    return module
-
-
-def build_package_module() -> types.ModuleType:
-    package = types.ModuleType(f"orb.providers.{PROVIDER_TYPE}")
-    package.__path__ = []  # type: ignore[attr-defined]
-    package.__spec__ = ModuleSpec(package.__name__, loader=None, is_package=True)
-    return package

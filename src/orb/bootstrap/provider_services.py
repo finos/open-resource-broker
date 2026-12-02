@@ -1,5 +1,7 @@
 """Provider service registrations for dependency injection."""
 
+from typing import Any
+
 from orb.domain.base.ports import ProviderConfigPort
 from orb.infrastructure.di.container import DIContainer
 from orb.infrastructure.logging.logger import get_logger
@@ -77,12 +79,29 @@ def _register_application_services(container: DIContainer) -> None:
     container.register_singleton(MachineSyncService, create_machine_sync_service)
 
 
+def _register_plugin_utility_services(
+    name: str, plugin: Any, container: DIContainer, logger: Any
+) -> None:
+    """Wire a provider that has no registration module from its plugin instance."""
+    if plugin is None:
+        logger.debug("%s provider not available, skipping utility service registration", name)
+        return
+    try:
+        plugin.initialize_provider(template_factory=None, logger=None)
+        plugin.register_services_with_di(container)
+    except Exception as e:
+        logger.warning("Failed to register %s utility services: %s", name, e, exc_info=True)
+
+
 def _register_provider_utility_services(container: DIContainer) -> None:
     """Register provider-specific utility services for all registered providers."""
     import importlib
-    import importlib.util
 
-    from orb.providers.registry import get_provider_registry
+    from orb.providers.registry import (
+        get_provider_registry,
+        has_registration_module,
+        registered_plugin,
+    )
 
     logger = get_logger(__name__)
 
@@ -95,13 +114,8 @@ def _register_provider_utility_services(container: DIContainer) -> None:
 
     for name in registered_types:
         mod_path = f"orb.providers.{name}.registration"
-        try:
-            spec = importlib.util.find_spec(mod_path)
-        except (ImportError, ValueError) as e:
-            logger.debug("%s find_spec raised %s; skipping", name, type(e).__name__)
-            continue
-        if spec is None:
-            logger.debug("%s provider not available, skipping utility service registration", name)
+        if not has_registration_module(name):
+            _register_plugin_utility_services(name, registered_plugin(name), container, logger)
             continue
         try:
             mod = importlib.import_module(mod_path)

@@ -23,10 +23,16 @@ import importlib
 import importlib.metadata
 import importlib.util
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
+
+from orb.providers.registry.plugin_instances import (
+    _PLUGINS,
+    registered_plugin,
+)
 
 if TYPE_CHECKING:
     from orb.infrastructure.di.container import DIContainer
+    from orb.providers.base.provider_plugin import ProviderPlugin
 
 # ---------------------------------------------------------------------------
 # Live provider list — populated by entry-point discovery at startup.
@@ -42,6 +48,14 @@ bootstrap loops in :func:`register_all_providers`,
 :func:`register_all_provider_cli_specs`, and
 :func:`register_all_defaults_loaders`.
 """
+
+
+def record_plugin(instance: ProviderPlugin) -> None:
+    """Record a discovered plugin so the bootstrap loops find it (idempotent)."""
+    if instance.provider_name not in _REGISTERED_PROVIDERS:
+        _REGISTERED_PROVIDERS.append(instance.provider_name)
+    _PLUGINS[instance.provider_name] = instance
+
 
 # Entry-point group used by third-party plugins to register provider
 # extensions.  See ``discover_provider_plugins`` and
@@ -273,8 +287,12 @@ def register_all_providers(
             # find_spec can raise ModuleNotFoundError (subclass of ImportError)
             # when a parent package exists as a namespace but the child does not.
             # This can happen with test-injected provider names.
-            continue
+            spec = None
         if spec is None:
+            # No registration module: the plugin instance does the DI wiring.
+            plugin = _PLUGINS.get(name)
+            if plugin is not None and container is not None:
+                _initialize_plugin(plugin, container, config_source, configured)
             continue
         try:
             mod = importlib.import_module(module_path)
@@ -301,12 +319,36 @@ def register_all_providers(
             )
 
 
+def _initialize_plugin(
+    plugin: ProviderPlugin,
+    container: DIContainer,
+    config_source: DIContainer | None,
+    configured: dict[str, frozenset[str] | None],
+) -> None:
+    """Initialise a plugin that has no registration module, as a module would be."""
+    try:
+        plugin.initialize_provider(*_initialize_arguments(container))
+    except Exception as exc:
+        _provider_load_failure(
+            plugin.provider_name,
+            exc,
+            config_source,
+            configured,
+            optional_dependency=isinstance(exc, ImportError),
+        )
+
+
 def _initialize_provider_module(mod: object, name: str, container: DIContainer) -> None:
     """Run a provider module's ``initialize_<name>_provider`` with DI-resolved arguments."""
     init_fn = getattr(mod, f"initialize_{name}_provider", None)
     if init_fn is None:
         return
+    template_factory, logger_port = _initialize_arguments(container)
+    init_fn(template_factory=template_factory, logger=logger_port)
 
+
+def _initialize_arguments(container: DIContainer) -> tuple[Any, Any]:
+    """Return ``(template_factory, logger)`` from the container; ``None`` when unresolved."""
     # Resolve template_factory and logger from the container so each provider's
     # initialize function receives the correct typed arguments instead of the
     # container object.
@@ -321,8 +363,7 @@ def _initialize_provider_module(mod: object, name: str, container: DIContainer) 
         logger_port = container.get(LoggingPort)
     except Exception:
         logger_port = None
-
-    init_fn(template_factory=template_factory, logger=logger_port)
+    return template_factory, logger_port
 
 
 # ---------------------------------------------------------------------------
@@ -366,6 +407,11 @@ def register_all_provider_cli_specs() -> None:
     # name; this loop stays generic.
     for name in _REGISTERED_PROVIDERS:
         if CLISpecRegistry.get_or_none(name) is not None:
+            continue
+        plugin = registered_plugin(name)
+        if plugin is not None:
+            if (plugin_spec := plugin.cli_spec()) is not None:
+                CLISpecRegistry.register(name, plugin_spec)
             continue
         module_path = f"orb.providers.{name}.cli.{name}_cli_spec"
         if importlib.util.find_spec(module_path) is None:
@@ -423,6 +469,11 @@ def register_all_defaults_loaders() -> None:
 
     for name in _REGISTERED_PROVIDERS:
         if DefaultsLoaderRegistry.get_or_none(name) is not None:
+            continue
+        plugin = registered_plugin(name)
+        if plugin is not None:
+            if (plugin_loader := plugin.defaults_loader()) is not None:
+                DefaultsLoaderRegistry.register(name, plugin_loader)
             continue
         module_path = f"orb.providers.{name}.defaults_loader"
         if importlib.util.find_spec(module_path) is None:

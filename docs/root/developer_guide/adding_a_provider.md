@@ -182,7 +182,7 @@ For example, the AWS provider declares `aws = "orb.providers.aws.provider_plugin
 
 That is the complete integration point for bootstrap. No shared ORB registration or bootstrap file needs editing.
 
-When ORB starts it calls `discover_provider_plugins()` (in `src/orb/providers/registration.py`), which walks `importlib.metadata.entry_points(group="orb.providers")` and invokes each target callable. `ProviderPlugin.register_plugin` constructs an instance of your subclass, calls `register_provider()` against the live `ProviderRegistry`, and appends `provider_name` to the internal discovery list so the bootstrap loops pick up the provider.
+When ORB starts it calls `discover_provider_plugins()` (in `src/orb/providers/registration.py`), which walks `importlib.metadata.entry_points(group="orb.providers")` and invokes each target callable. `ProviderPlugin.register_plugin` constructs an instance of your subclass, calls `register_provider()` against the live `ProviderRegistry`, and appends `provider_name` to the internal discovery list so the bootstrap loops pick up the provider. A provider without an `orb.providers.<name>.registration` module is then bootstrapped from that instance: its satellite registries, DI services and template class come from the plugin, at the same startup steps that run a registration module for an in-tree provider. A legacy zero-argument callable entry point is invoked but has no instance, so it gets none of that.
 
 ### 4. Add SDK dependencies
 
