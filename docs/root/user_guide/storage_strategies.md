@@ -460,6 +460,46 @@ storage.update_entity(
 )
 ```
 
+## Event Log
+
+The event log records what happened to each request and each machine: creation, every
+status change with its time and reason, and completion. It feeds
+`GET /api/v1/requests/{request_id}/timeline`, `GET /api/v1/machines/{machine_id}/history`
+and the history lists in the request and machine drawers of the web UI. A request with
+nothing recorded keeps the timeline built from its timestamps.
+
+The log is diagnostic and best effort. It is not an audit trail:
+
+- An event the publisher drops because its backlog of undelivered events is full
+  (`max_pending`, 1000) is not logged.
+- A failed write is logged as a warning and skipped; it never fails the operation that
+  raised the event.
+
+Settings, under `events`:
+
+| Setting | Default | Meaning |
+|---------|---------|---------|
+| `enabled` | `true` | When `false` nothing is recorded. |
+| `event_retention_days` | `30` | Entries older than this are removed. |
+| `max_events_per_request` | `1000` | Newest entries kept per subject. It applies to each request id and, with the same value, to each machine id. |
+
+Retention runs inside the process that appends, at most once a minute, and reads never
+return more than the per-subject cap.
+
+| Backend | Where the log lives | Cost to know about |
+|---------|---------------------|--------------------|
+| JSON | `event_logs.json` next to the other JSON files, no backups | Every append reads, changes and rewrites the whole file under a file lock. With 20000 entries in the file an append took about 0.1 s in the measured test. Use JSON for small installs only and SQL when the log grows. The file lock does not work on network file systems. |
+| SQL | `event_logs` table, created by `orb storage migrate up` | Indexed by subject and time. |
+| DynamoDB | The generic table `<prefix>-generic` | Reading one subject is a filtered scan of that table, so its cost grows with the whole table and not with the subject. At the per-subject cap of 1000 entries the read still works. There is no index and no extra table. |
+
+## Export and Import
+
+`orb storage export --output FILE` writes the requests, machines, templates and event
+log to one JSON document and `orb storage import FILE` reads it back, which also moves
+data between backends. See the [CLI reference](../cli/cli-reference.md#storage-export)
+for the options. The export is not redacted and may contain template `user_data`, so
+the file is created readable by its owner only.
+
 ## Search Criteria Operators
 
 `find_by_criteria` takes a dict of field to value. A plain value, or a dict without
