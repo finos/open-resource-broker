@@ -61,9 +61,7 @@ from orb.providers.aws.infrastructure.handlers.spot_fleet.release_manager import
     SpotFleetReleaseManager,
 )
 from orb.providers.aws.infrastructure.handlers.spot_fleet.validator import SpotFleetValidator
-from orb.providers.aws.infrastructure.launch_template.manager import (
-    AWSLaunchTemplateManager,
-)
+from orb.providers.aws.infrastructure.launch_template.manager import AWSLaunchTemplateManager
 from orb.providers.aws.utilities.aws_operations import AWSOperations
 from orb.providers.aws.utilities.partial_terminate import GroupOutcomes, PartialTerminateError
 
@@ -134,8 +132,7 @@ class SpotFleetHandler(AWSHandler, FleetGroupingMixin):
     def _acquire_hosts_internal(
         self, request: Request, aws_template: AWSTemplate
     ) -> dict[str, Any]:
-        """
-        Create a Spot Fleet to acquire hosts.
+        """Create a Spot Fleet to acquire hosts.
         Returns structured result with resource IDs and instance data.
         """
         try:

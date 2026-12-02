@@ -41,9 +41,7 @@ from orb.infrastructure.error.decorators import handle_infrastructure_exceptions
 from orb.infrastructure.logging.logger import get_logger
 from orb.providers.aws.aws_fleet_capacity import FleetCapacityFulfilment
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
-from orb.providers.aws.exceptions.aws_exceptions import (
-    AWSInfrastructureError,
-)
+from orb.providers.aws.exceptions.aws_exceptions import AWSInfrastructureError
 from orb.providers.aws.infrastructure.adapters.machine_adapter import AWSMachineAdapter
 from orb.providers.aws.infrastructure.aws_client import AWSClient
 from orb.providers.aws.infrastructure.handlers.asg.capacity_manager import ASGCapacityManager

@@ -121,9 +121,7 @@ class EC2FleetHandler(AWSHandler, FleetGroupingMixin):
             config_sections_port=config_sections_port,
         )
         self._fleet_config_builder = fleet_config_builder or EC2FleetConfigBuilder(
-            native_spec_service=aws_native_spec_service,
-            config_port=config_sections_port,
-            logger=logger,
+            aws_native_spec_service, config_sections_port, logger
         )
         self._fleet_release_manager = fleet_release_manager or EC2FleetReleaseManager(
             aws_client=aws_client,
