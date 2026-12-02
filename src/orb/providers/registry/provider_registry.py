@@ -186,7 +186,7 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
                 self._logger.debug("Provider type '%s' already registered", log_type)
             return True
 
-        module_name = f"orb.providers.{log_type}.registration"
+        module_name = f"orb.providers.{provider_type}.registration"
         try:
             if self._logger:
                 self._logger.debug("Attempting to register provider type: %s", log_type)
@@ -195,7 +195,7 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
             registration_module = importlib.import_module(module_name)
 
             # Call the provider's registration function
-            register_function_name = f"register_{log_type}_provider"
+            register_function_name = f"register_{provider_type}_provider"
             if hasattr(registration_module, register_function_name):
                 register_function = getattr(registration_module, register_function_name)
                 register_function(self, self._logger)

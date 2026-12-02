@@ -7,7 +7,6 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 import orb.interface.init_command_handler as init_handler
-from orb.interface.init_command_handler import InitHandlers
 from orb.interface.provider_resource_release import ProviderInitResourceReleaser
 from orb.providers.base.strategy.provider_strategy import ProviderStrategy
 
@@ -27,7 +26,7 @@ def _registry(strategies: dict[str, MagicMock]) -> MagicMock:
 
 
 def _run_init(registry: MagicMock, interactive_setup, tmp_path) -> int:
-    handler = InitHandlers(
+    handler = init_handler.InitHandlers(
         console=MagicMock(),
         registry_provider=lambda: registry,
         releaser=ProviderInitResourceReleaser(lambda: registry),
@@ -39,7 +38,7 @@ def _run_init(registry: MagicMock, interactive_setup, tmp_path) -> int:
         non_interactive=False,
     )
     with (
-        patch.object(InitHandlers, "_interactive_setup", interactive_setup),
+        patch.object(init_handler.InitHandlers, "_interactive_setup", interactive_setup),
         patch.object(init_handler, "_create_directories"),
         patch.object(init_handler, "_write_config_file"),
         patch.object(init_handler, "_copy_scripts"),

@@ -9,7 +9,6 @@ from typing import Any, Callable, Optional
 from unittest.mock import MagicMock, patch
 
 import orb.interface.init_command_handler as init_handler
-from orb.interface.init_command_handler import InitHandlers
 from orb.interface.provider_resource_release import ProviderInitResourceReleaser
 from orb.providers.registry import ProviderRegistry
 
@@ -56,7 +55,7 @@ def run_interactive_init(
 
         azure_registration.strategy_class = AzureProviderStrategy
     console = console or MagicMock()
-    handler = InitHandlers(
+    handler = init_handler.InitHandlers(
         console=console,
         registry_provider=lambda: registry,
         releaser=ProviderInitResourceReleaser(lambda: registry),

@@ -4,7 +4,6 @@ from unittest.mock import MagicMock, patch
 
 import orb.interface.init_command_handler as _mod
 import orb.interface.init_provider_helpers as _helpers
-from orb.interface.init_command_handler import InitHandlers
 from tests.utilities.cli_handlers import build_handler
 
 
@@ -28,7 +27,7 @@ def _make_strategy(regions=None, default_region="us-east-1"):
 
 
 def _interactive_setup(container):
-    return build_handler(InitHandlers, container)._interactive_setup()
+    return build_handler(_mod.InitHandlers, container)._interactive_setup()
 
 
 def _mock_container():

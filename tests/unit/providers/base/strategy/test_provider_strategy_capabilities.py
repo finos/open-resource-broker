@@ -154,3 +154,23 @@ def test_omitting_an_abstract_member_still_fails_to_instantiate() -> None:
 
     with pytest.raises(TypeError):
         _NoCleanup(config=object())  # type: ignore[abstract,arg-type]
+
+
+@pytest.mark.parametrize("module", ["capabilities", "types"])
+def test_value_type_modules_do_not_import_provider_strategy(module):
+    import ast
+    from pathlib import Path
+
+    import orb.providers.base.strategy as pkg
+
+    tree = ast.parse((Path(pkg.__file__).parent / f"{module}.py").read_text())
+    named = [
+        node
+        for node in ast.walk(tree)
+        if (isinstance(node, ast.ImportFrom) and "provider_strategy" in (node.module or ""))
+        or (
+            isinstance(node, ast.Import)
+            and any("provider_strategy" in alias.name for alias in node.names)
+        )
+    ]
+    assert not named
