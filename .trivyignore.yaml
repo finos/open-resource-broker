@@ -535,6 +535,26 @@ vulnerabilities:
       package glibc, trixie 2.41-12+deb13u5: vulnerable; checked 2026-11-26).
     expired_at: 2027-01-27
 
+  - id: CVE-2026-124024
+    purls:
+      - pkg:deb/debian/libc-bin
+      - pkg:deb/debian/libc6
+    statement: >-
+      glibc: Converting crafted UCS-4 input to IBM1390 or IBM1399 can make iconv read past the end
+      of the input buffer. Debian security tracker lists no fixed version for trixie (source
+      package glibc, trixie 2.41-12+deb13u5: vulnerable, no-dsa minor issue; checked 2026-12-02).
+    expired_at: 2027-01-27
+
+  - id: CVE-2026-121758
+    purls:
+      - pkg:deb/debian/libc-bin
+      - pkg:deb/debian/libc6
+    statement: >-
+      glibc: Converting crafted ISO-2022-CN-EXT input can make iconv read past the end of the input
+      buffer. Debian security tracker lists no fixed version for trixie (source package glibc,
+      trixie 2.41-12+deb13u5: vulnerable, no-dsa minor issue; checked 2026-12-02).
+    expired_at: 2027-01-27
+
   - id: CVE-2026-125709
     purls:
       - pkg:deb/debian/gcc-14-base
