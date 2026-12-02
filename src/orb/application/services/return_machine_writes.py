@@ -35,6 +35,7 @@ def persist_return_request(
     with uow_factory.create_unit_of_work() as uow:
 
         def release_stuck_return(machine_id: str) -> None:
+            """Cancel the stuck return request holding the machine and release it."""
             machine = uow.machines.get_by_id(machine_id)
             if not machine:
                 return
@@ -60,6 +61,7 @@ def persist_return_request(
                 uow.machines.save(machine.model_copy(update={"return_request_id": None}))
 
         def claim_machine(machine_id: str) -> None:
+            """Point the machine at the new return request."""
             machine = uow.machines.get_by_id(machine_id)
             if machine:
                 uow.machines.save(
@@ -82,6 +84,7 @@ def mark_machines_shutting_down(uow_factory: UnitOfWorkFactory, machine_ids: lis
     with uow_factory.create_unit_of_work() as uow:
 
         def mark(machine_id: str) -> None:
+            """Mark one machine as shutting down."""
             machine = uow.machines.get_by_id(machine_id)
             if machine and not machine.status.is_terminal:
                 uow.machines.save(
@@ -98,6 +101,7 @@ def clear_return_request_ids(
     with uow_factory.create_unit_of_work() as uow:
 
         def clear(machine_id: str) -> None:
+            """Clear the return request id on one machine."""
             machine = uow.machines.get_by_id(machine_id)
             if machine and (
                 request_id is None

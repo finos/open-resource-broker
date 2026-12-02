@@ -110,6 +110,7 @@ def _start_leader_election(
     strategies = strategies or []
 
     def on_started() -> None:
+        """Start the reconciler and the provider leader-only services."""
         if reconciler is not None:
             reconciler.start()
         for strategy in strategies:

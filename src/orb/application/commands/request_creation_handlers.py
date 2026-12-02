@@ -712,6 +712,7 @@ class CreateReturnRequestHandler(BaseCommandHandler[CreateReturnRequestCommand, 
                     with self.uow_factory.create_unit_of_work() as uow:
 
                         def force_failed() -> None:
+                            """Re-read the request and save it as failed."""
                             stuck_request = uow.requests.get_by_id(request.request_id)
                             if stuck_request:
                                 uow.requests.save(

@@ -81,10 +81,12 @@ class K8sReconciliationLifecycle:
 
     @property
     def leader_services_running(self) -> bool:
+        """True while the leader-only services run."""
         return self._leader_services_running
 
     @property
     def startup_reconciled(self) -> bool:
+        """True once the startup reconciler has been started in this process."""
         return self._startup_reconciled
 
     # -- leader-gated services -------------------------------------------

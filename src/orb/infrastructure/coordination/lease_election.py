@@ -34,6 +34,7 @@ def micro_time() -> str:
 
 
 def in_cluster() -> bool:
+    """True when the pod has a Kubernetes service account."""
     return bool(
         os.environ.get("KUBERNETES_SERVICE_HOST")
         and (SA_DIR / "token").is_file()
@@ -42,6 +43,7 @@ def in_cluster() -> bool:
 
 
 def service_account_namespace() -> str:
+    """Return the namespace of the pod service account."""
     return (SA_DIR / "namespace").read_text().strip()
 
 
@@ -54,6 +56,7 @@ class LeaseApi:
     """
 
     def __init__(self, namespace: str, lease_name: str, timeout: float) -> None:
+        """Store the Lease location and the request timeout."""
         host = os.environ["KUBERNETES_SERVICE_HOST"]
         port = os.environ.get("KUBERNETES_SERVICE_PORT", "443")
         host = f"[{host}]" if ":" in host else host
@@ -77,6 +80,7 @@ class LeaseApi:
         return await self._call("PUT", f"{self._collection}/{self._name}", body, timeout)
 
     def close(self) -> None:
+        """Release the HTTP session."""
         self._pool.shutdown(wait=False, cancel_futures=True)
         self._session.close()
 
@@ -132,6 +136,7 @@ class LeaseElector:
         on_stopped: Callable[[bool], Awaitable[None]],
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
+        """Store the Lease settings and the leadership callbacks."""
         self._api = api
         self._identity = identity
         self._namespace = namespace
@@ -153,6 +158,7 @@ class LeaseElector:
 
     @property
     def is_leader(self) -> bool:
+        """True while this replica holds the Lease."""
         return self._leader
 
     async def run(self) -> None:

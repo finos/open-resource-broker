@@ -25,6 +25,7 @@ class AzureHealthCheckService:
         """Perform a synchronous health check with short-lived Azure credentials."""
 
         def probe() -> None:
+            """Fetch a management token."""
             DefaultAzureAccessTokenProvider(
                 client_id=self._config.client_id,
                 logger=self._logger,

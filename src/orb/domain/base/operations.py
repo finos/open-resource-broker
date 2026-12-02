@@ -6,11 +6,7 @@ Infrastructure implementations can map these to concrete provider operations.
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import TYPE_CHECKING, Any, Optional
-
-if TYPE_CHECKING:
-    from orb.domain.request.aggregate import Request
-    from orb.domain.template.template_aggregate import Template
+from typing import Any, Optional
 
 
 class OperationType(str, Enum):
@@ -100,3 +96,8 @@ class OperationResult:
             error_code=error_code,
             metadata=metadata or {},
         )
+
+
+# Imported last: the aggregates import this package, and Operation names them in annotations.
+from orb.domain.request.aggregate import Request  # noqa: E402
+from orb.domain.template.template_aggregate import Template  # noqa: E402

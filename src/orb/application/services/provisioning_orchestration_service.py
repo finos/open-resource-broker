@@ -421,6 +421,7 @@ class ProvisioningOrchestrationService(StartupRecovery):
         try:
 
             def record() -> None:
+                """Add the ids to the stored request while it is cancelled."""
                 with self._uow_factory.create_unit_of_work() as uow:
                     stored = uow.requests.find_by_id(str(request.request_id))
                     if stored is None or stored.status != RequestStatus.CANCELLED:

@@ -46,6 +46,7 @@ class UpdateMachineStatusHandler(BaseCommandHandler[UpdateMachineStatusCommand, 
         )
 
         def write():
+            """Re-read the machine and save the new status."""
             machine = self._machine_repository.find_by_id(command.machine_id)
             if not machine:
                 raise MachineNotFoundError(command.machine_id)
@@ -144,6 +145,7 @@ class CleanupMachineResourcesHandler(BaseCommandHandler[CleanupMachineResourcesC
                     continue
 
             def write(machine_id=machine_id):
+                """Re-read the machine and save it as terminated."""
                 current = self._machine_repository.find_by_id(machine_id)
                 if current is None:
                     return
@@ -191,6 +193,7 @@ class UpdateMachineProviderDataHandler(BaseCommandHandler[UpdateMachineProviderD
     async def execute_command(self, command: UpdateMachineProviderDataCommand) -> None:
 
         def write() -> None:
+            """Re-read the machine and merge the provider data."""
             machine = self._machine_repository.find_by_id(command.machine_id)
             if not machine:
                 raise MachineNotFoundError(command.machine_id)

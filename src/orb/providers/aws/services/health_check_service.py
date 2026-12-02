@@ -27,6 +27,7 @@ class AWSHealthCheckService:
             )
 
         def probe() -> str:
+            """Ask STS who the caller is."""
             from orb.providers.aws.infrastructure.dry_run_adapter import aws_dry_run_context
 
             with aws_dry_run_context():

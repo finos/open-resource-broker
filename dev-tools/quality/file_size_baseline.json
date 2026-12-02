@@ -1,9 +1,9 @@
 {
   "files": {
     "src/orb/api/routers/requests.py": 621,
-    "src/orb/application/commands/request_creation_handlers.py": 792,
+    "src/orb/application/commands/request_creation_handlers.py": 793,
     "src/orb/application/queries/request_query_handlers.py": 1037,
-    "src/orb/application/services/provisioning_orchestration_service.py": 835,
+    "src/orb/application/services/provisioning_orchestration_service.py": 836,
     "src/orb/application/services/template_defaults_service.py": 943,
     "src/orb/config/loader.py": 625,
     "src/orb/config/managers/configuration_manager.py": 653,
