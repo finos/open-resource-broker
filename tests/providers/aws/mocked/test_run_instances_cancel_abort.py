@@ -14,11 +14,9 @@ import pytest
 
 from orb.providers.aws.infrastructure.handlers.run_instances.handler import RunInstancesHandler
 from orb.providers.aws.utilities.aws_operations import AWSOperations
+from tests.providers.aws.conftest import _make_aws_client, _make_config_port, _make_logger
 from tests.providers.aws.mocked.test_run_instances_gaps import (
-    _make_aws_client,
-    _make_config_port,
     _make_launch_template_manager,
-    _make_logger,
     _make_request,
     _run_instances_template,
 )
@@ -30,7 +28,7 @@ REGION = "eu-west-2"
 def handler(moto_aws):
     aws_client = _make_aws_client()
     logger = _make_logger()
-    config_port = _make_config_port()
+    config_port = _make_config_port(cleanup_enabled=False)
     return RunInstancesHandler(
         aws_client=aws_client,
         logger=logger,

@@ -11,11 +11,10 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
 
-import boto3
 import jsonschema
 import pytest
 
-from tests.providers.aws.conftest import _make_config_port, _make_logger
+from tests.providers.aws.conftest import _make_aws_client, _make_config_port, _make_logger
 from tests.providers.aws.live.plugin_io_schemas import (
     expected_get_available_templates_schema_default,
     expected_get_available_templates_schema_hostfactory,
@@ -43,16 +42,6 @@ def _validate(response: dict, schema: dict) -> None:
             f"  path: {list(exc.absolute_path)}\n"
             f"  response snippet: {exc.instance!r}"
         ) from exc
-
-
-def _make_aws_client(region: str = REGION) -> Any:
-    from orb.providers.aws.infrastructure.aws_client import AWSClient
-
-    aws_client = MagicMock(spec=AWSClient)
-    aws_client.ec2_client = boto3.client("ec2", region_name=region)
-    aws_client.autoscaling_client = boto3.client("autoscaling", region_name=region)
-    aws_client.sts_client = boto3.client("sts", region_name=region)
-    return aws_client
 
 
 def _make_launch_template_manager(aws_client: Any, logger: Any) -> Any:

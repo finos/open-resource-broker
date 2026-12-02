@@ -22,7 +22,7 @@ from orb.providers.aws.infrastructure.launch_template.manager import (
     LaunchTemplateResult,
 )
 from orb.providers.aws.utilities.aws_operations import AWSOperations
-from tests.providers.aws.conftest import _make_logger
+from tests.providers.aws.conftest import _make_aws_client, _make_config_port, _make_logger
 
 REGION = "eu-west-2"
 
@@ -30,28 +30,6 @@ REGION = "eu-west-2"
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
-
-
-def _make_config_port() -> Any:
-    from orb.config.schemas.cleanup_schema import CleanupConfig
-    from orb.config.schemas.provider_strategy_schema import ProviderDefaults
-
-    config_port = MagicMock()
-    config_port.get_resource_prefix.return_value = ""
-    provider_defaults = ProviderDefaults(cleanup=CleanupConfig(enabled=False).model_dump())
-    provider_config = MagicMock()
-    provider_config.provider_defaults = {"aws": provider_defaults}
-    config_port.get_provider_config.return_value = provider_config
-    config_port.app_config = None
-    return config_port
-
-
-def _make_aws_client() -> AWSClient:
-    aws_client = MagicMock(spec=AWSClient)
-    aws_client.ec2_client = boto3.client("ec2", region_name=REGION)
-    aws_client.autoscaling_client = boto3.client("autoscaling", region_name=REGION)
-    aws_client.sts_client = boto3.client("sts", region_name=REGION)
-    return aws_client
 
 
 def _make_launch_template_manager(aws_client: AWSClient) -> AWSLaunchTemplateManager:
@@ -152,7 +130,7 @@ def aws_client(moto_aws) -> AWSClient:
 @pytest.fixture
 def handler(aws_client: AWSClient) -> RunInstancesHandler:
     logger = _make_logger()
-    config_port = _make_config_port()
+    config_port = _make_config_port(cleanup_enabled=False)
     lt_manager = _make_launch_template_manager(aws_client)
     aws_ops = AWSOperations(aws_client, logger, config_port)
     return RunInstancesHandler(
@@ -399,7 +377,7 @@ class TestRunInstancesGaps:
         ClientError or AWSInfrastructureError.
         """
         logger = _make_logger()
-        config_port = _make_config_port()
+        config_port = _make_config_port(cleanup_enabled=False)
         aws_ops = AWSOperations(aws_client, logger, config_port)
 
         bad_lt_manager = MagicMock(spec=AWSLaunchTemplateManager)

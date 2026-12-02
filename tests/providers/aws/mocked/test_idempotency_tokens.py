@@ -14,16 +14,14 @@ from unittest.mock import patch
 import boto3
 from botocore.exceptions import ReadTimeoutError
 
+from tests.providers.aws.conftest import _make_aws_client, _make_config_port, _make_logger
 from tests.providers.aws.mocked.test_ec2fleet_price_types import (
     _ec2_fleet_template,
     _make_handler as _make_ec2_fleet_handler,
     _make_request,
 )
 from tests.providers.aws.mocked.test_run_instances_gaps import (
-    _make_aws_client,
-    _make_config_port,
     _make_launch_template_manager,
-    _make_logger,
     _run_instances_template,
 )
 from tests.providers.aws.mocked.test_spot_fleet_gaps import (
@@ -73,7 +71,7 @@ class TestCreatingCallsReuseOneToken:
         )
         from orb.providers.aws.utilities.aws_operations import AWSOperations
 
-        config_port = _make_config_port()
+        config_port = _make_config_port(cleanup_enabled=False)
         handler = RunInstancesHandler(
             aws_client=aws_client,
             logger=logger,
@@ -119,7 +117,7 @@ class TestCreatingCallsReuseOneToken:
 
     def test_spot_fleet_token_lives_inside_the_request_config(self, moto_aws, moto_vpc_resources):
         logger = _make_logger()
-        config_port = _make_config_port()
+        config_port = _make_config_port(cleanup_enabled=False)
         aws_client = _make_moto_aws_client()
         handler = _make_spot_fleet_handler(aws_client, logger, config_port)
         template = _base_template(moto_vpc_resources["subnet_ids"][0], moto_vpc_resources["sg_id"])
