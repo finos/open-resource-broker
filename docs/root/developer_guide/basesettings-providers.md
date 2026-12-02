@@ -82,11 +82,11 @@ ProviderSettingsRegistry.register_provider_settings("provider1", Provider1Provid
 ```python
 # src/providers/provider1/provider1_provider.py
 from typing import Dict, Any
-from orb.config.schemas.provider_base import ProviderInterface
+from orb.providers.base.strategy.provider_strategy import ProviderStrategy
 from .configuration.config import Provider1ProviderConfig
 
 
-class Provider1Provider(ProviderInterface):
+class Provider1Provider(ProviderStrategy):
     """Provider1 cloud provider implementation."""
 
     def __init__(self, config: Provider1ProviderConfig):

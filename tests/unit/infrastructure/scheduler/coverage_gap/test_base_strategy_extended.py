@@ -394,6 +394,7 @@ class TestDirectoryResolution:
             os.environ.pop("HF_CONFIG_DIR", None)
             os.environ.pop("CONFIG_DIR", None)
             result = strategy.get_config_directory()
+        assert isinstance(result, str)
         assert result == "/platform/config"
 
     def test_get_log_level_uses_config_override(self):

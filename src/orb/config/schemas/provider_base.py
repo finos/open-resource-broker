@@ -10,6 +10,3 @@ class BaseProviderConfig(BaseModel):
 
     provider_type: str
 
-
-# Alias for backward compatibility
-ProviderConfig = BaseProviderConfig
