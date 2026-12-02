@@ -84,6 +84,11 @@ def register_port_adapters(container):
     # Register logging port adapter
     container.register_singleton(LoggingPort, lambda c: LoggingAdapter("application"))
 
+    # Eager, so Templates built before TemplateFactory is resolved still warn.
+    from orb.domain.template.template_aggregate import set_deprecation_reporter
+
+    set_deprecation_reporter(container.get(LoggingPort))
+
     # Register container port adapter using factory to avoid circular dependency
     container.register_singleton(ContainerPort, ContainerAdapterFactory.create_adapter)
 

@@ -1,6 +1,5 @@
 """Template configuration value object - core template domain logic."""
 
-import logging
 import warnings
 from datetime import datetime
 from typing import Any, Optional
@@ -8,7 +7,18 @@ from typing import Any, Optional
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, model_validator
 from typing_extensions import Self
 
-logger = logging.getLogger(__name__)
+from orb.domain.base.ports.logging_port import LoggingPort
+
+# Operator-facing deprecation reporter, installed once by bootstrap. Until it is
+# set only the developer DeprecationWarning is emitted.
+_deprecation_reporter: Optional[LoggingPort] = None
+
+
+def set_deprecation_reporter(reporter: Optional[LoggingPort]) -> None:
+    """Install the port that receives operator-visible deprecation warnings."""
+    global _deprecation_reporter
+    _deprecation_reporter = reporter
+
 
 # Deprecated field name -> canonical name. Single source for the operator log,
 # the developer DeprecationWarning and ``Template.model_copy`` key translation.
@@ -149,8 +159,8 @@ class Template(BaseModel):
           1. Keep ``AliasChoices("new_name", "old_name")`` on the new field so
              old data still deserializes without a hard error.
           2. Add this ``model_validator(mode="before")`` to emit
-             ``logger.warning(...)`` for each deprecated key present in the raw
-             input.  The logger message appears in server logs where operators
+             a reporter warning for each deprecated key present in the raw
+             input.  The warning appears in server logs where operators
              can see it, unlike ``warnings.warn`` which is filtered in tests and
              production by default.
           3. Mark the new field with ``Field(..., deprecated="...")`` for
@@ -162,7 +172,8 @@ class Template(BaseModel):
         if not isinstance(data, dict):
             return data
         for old, new in Template.deprecated_aliases_in(data).items():
-            logger.warning(_deprecation_message(old, new))
+            if _deprecation_reporter is not None:
+                _deprecation_reporter.warning(_deprecation_message(old, new))
         return data
 
     def __init__(self, **data: Any) -> None:
@@ -177,17 +188,17 @@ class Template(BaseModel):
             The deprecated ``instance_type`` kwarg is accepted and mapped to
             ``machine_type`` by Pydantic's AliasChoices; a DeprecationWarning
             is emitted here as a developer-visible signal (pytest.warns / -W),
-            while the operator-visible logger.warning is emitted by the
+            while the operator-visible warning is reported through the logging port by the
             ``_warn_deprecated_field_names`` model_validator above.
 
             IMPORTANT: do NOT pop the deprecated key here — popping before
             calling ``super().__init__`` would hide the key from the
-            model_validator(mode="before"), preventing the logger.warning.
+            model_validator(mode="before"), preventing the operator warning.
             AliasChoices handles the field mapping after model_validator fires.
         """
         # Emit developer-facing DeprecationWarning for deprecated kwarg names.
         # Do NOT pop the keys — leave them in data so that model_validator
-        # (mode="before") can see them and emit the operator-visible logger.warning.
+        # (mode="before") can see them and emit the operator-visible warning.
         # AliasChoices will map instance_type → machine_type and
         # instance_profile → machine_role during Pydantic's validation pass.
         for old, new in self.deprecated_aliases_in(data).items():
