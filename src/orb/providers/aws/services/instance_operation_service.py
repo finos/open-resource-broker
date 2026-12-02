@@ -48,7 +48,7 @@ class AWSInstanceOperationService:
         self._provider_type = provider_type
         self._executor = AWSCallExecutor.for_client(aws_client, "instance_operation", logger)
         self._spot_placement = AWSSpotPlacementService(aws_client, logger)
-        self._metrics_service = AWSMachineMetricsService(aws_client, logger)
+        self.get_machine_metrics = AWSMachineMetricsService(aws_client, logger).get_machine_metrics
 
     def _call(
         self,
@@ -124,9 +124,8 @@ class AWSInstanceOperationService:
 
             # Ensure machine_types is populated — use machine_type as fallback
             if not aws_template.machine_types and aws_template.machine_type:
-                aws_template = aws_template.model_copy(
-                    update={"machine_types": {aws_template.machine_type: 1}}
-                )
+                machine_types = {aws_template.machine_type: 1}
+                aws_template = aws_template.model_copy(update={"machine_types": machine_types})
 
             aws_template = await self._spot_placement.rank_subnets(aws_template, count)
 
@@ -585,10 +584,6 @@ class AWSInstanceOperationService:
             if isinstance(outcome, dict) and outcome.get("failed"):
                 failed.append(str(category))
         return failed
-
-    def get_machine_metrics(self, operation: ProviderOperation) -> ProviderResult:
-        """Return CloudWatch metrics for one machine (see AWSMachineMetricsService)."""
-        return self._metrics_service.get_machine_metrics(operation)
 
     def get_machine_health(self, operation: ProviderOperation) -> ProviderResult:
         """Perform a live health check for a single machine.
