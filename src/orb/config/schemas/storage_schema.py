@@ -27,7 +27,6 @@ class JsonStrategyConfig(BaseModel):
     )
     backup_enabled: bool = Field(True, description="Enable automatic backups")
     backup_count: int = Field(5, description="Number of backup files to keep")
-    pretty_print: bool = Field(True, description="Pretty print JSON files")
 
     @field_validator("storage_type")
     @classmethod

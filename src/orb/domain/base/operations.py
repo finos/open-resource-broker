@@ -39,11 +39,19 @@ class Operation:
     operation_type: OperationType
     parameters: dict[str, Any]
     context: Optional[dict[str, Any]] = None
+    request: Optional["Request"] = None
+    template: Optional["Template"] = None
 
     def __post_init__(self) -> None:
         """Validate operation parameters after initialization."""
         if not isinstance(self.parameters, dict):
             raise ValueError("Operation parameters must be a dictionary")
+
+        if "request" in self.parameters:
+            raise ValueError("Pass the request as Operation.request, not as a parameters entry")
+
+        if not isinstance(self.parameters.get("template", {}), dict):
+            raise ValueError("Pass the template aggregate as Operation.template")
 
         if self.context is not None and not isinstance(self.context, dict):
             raise ValueError("Operation context must be a dictionary or None")
@@ -88,3 +96,8 @@ class OperationResult:
             error_code=error_code,
             metadata=metadata or {},
         )
+
+
+# Imported last: the aggregates import this package, and Operation names them in annotations.
+from orb.domain.request.aggregate import Request  # noqa: E402
+from orb.domain.template.template_aggregate import Template  # noqa: E402

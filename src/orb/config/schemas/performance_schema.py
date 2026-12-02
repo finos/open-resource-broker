@@ -1,69 +1,8 @@
 """Performance configuration schemas."""
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator
 
 from .base_config import BaseCircuitBreakerConfig
-
-
-class AdaptiveBatchSizingConfig(BaseModel):
-    """Adaptive batch sizing configuration."""
-
-    initial_batch_size: int = Field(10, description="Initial batch size for operations")
-    min_batch_size: int = Field(5, description="Minimum batch size")
-    max_batch_size: int = Field(50, description="Maximum batch size")
-    increase_factor: float = Field(1.5, description="Factor to increase batch size on success")
-    decrease_factor: float = Field(0.5, description="Factor to decrease batch size on failure")
-    success_threshold: int = Field(
-        3, description="Number of successful batches before increasing size"
-    )
-    failure_threshold: int = Field(1, description="Number of failed batches before decreasing size")
-    history_size: int = Field(10, description="Size of history to maintain for each operation")
-
-    @field_validator("min_batch_size", "max_batch_size", "initial_batch_size")
-    @classmethod
-    def validate_batch_sizes(cls, v: int) -> int:
-        """Validate batch sizes."""
-        if v < 1:
-            raise ValueError("Batch size must be at least 1")
-        return v
-
-    @field_validator("increase_factor", "decrease_factor")
-    @classmethod
-    def validate_factors(cls, v: float) -> float:
-        """Validate increase/decrease factors."""
-        if v <= 0:
-            raise ValueError("Factor must be positive")
-        return v
-
-    @field_validator("success_threshold", "failure_threshold")
-    @classmethod
-    def validate_thresholds(cls, v: int) -> int:
-        """Validate thresholds."""
-        if v < 1:
-            raise ValueError("Threshold must be at least 1")
-        return v
-
-    @field_validator("history_size")
-    @classmethod
-    def validate_history_size(cls, v: int) -> int:
-        """Validate history size."""
-        if v < 1:
-            raise ValueError("History size must be at least 1")
-        return v
-
-    @model_validator(mode="after")
-    def validate_batch_size_relationships(self) -> "AdaptiveBatchSizingConfig":
-        """Validate relationships between batch sizes."""
-        if self.min_batch_size > self.max_batch_size:
-            raise ValueError("Minimum batch size cannot be greater than maximum batch size")
-
-        if (
-            self.initial_batch_size < self.min_batch_size
-            or self.initial_batch_size > self.max_batch_size
-        ):
-            raise ValueError("Initial batch size must be between minimum and maximum batch sizes")
-
-        return self
 
 
 class HandlerDiscoveryCacheConfig(BaseModel):
@@ -127,12 +66,6 @@ class PerformanceConfig(BaseModel):
     enable_parallel: bool = Field(True, description="Whether to enable parallel processing")
     max_workers: int = Field(
         10, description="Maximum number of worker threads for parallel processing"
-    )
-    enable_adaptive_batch_sizing: bool = Field(
-        True, description="Whether to enable adaptive batch sizing"
-    )
-    adaptive_batch_sizing: AdaptiveBatchSizingConfig = Field(
-        default_factory=AdaptiveBatchSizingConfig  # type: ignore[call-arg]
     )
     caching: CachingConfig = Field(default_factory=CachingConfig)  # type: ignore[call-arg]
     sync_timeout_seconds: float = Field(

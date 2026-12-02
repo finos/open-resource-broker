@@ -203,11 +203,12 @@ class IPAddressRange(ValueObject):
         Returns:
             True if valid CIDR format, False otherwise
         """
-        # Basic CIDR pattern validation
-        pattern = r"^(\d{1,3}\.){3}\d{1,3}/\d{1,2}$"
+        # ASCII digits only, and no leading zero in an octet (ipaddress rejects both).
+        octet = r"(?:0|[1-9]\d{0,2})"
+        pattern = rf"^({octet}\.){{3}}{octet}/\d{{1,2}}$"
 
         # First check the pattern
-        if not re.fullmatch(pattern, cidr):
+        if not re.fullmatch(pattern, cidr, re.ASCII):
             return False
 
         # Validate IP part

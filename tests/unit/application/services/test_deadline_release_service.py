@@ -786,3 +786,40 @@ async def test_requests_with_machine_ids_keep_the_machine_path():
     assert await h.service.release(h.request_id) == "pending"
     assert h.port.operations == []
     assert h.synced == []
+
+
+def _race(h: _Harness, other_writes: dict[str, Any]) -> None:
+    """Make the first mark save lose to another writer that lands ``other_writes``."""
+    requests = h.requests
+    real_save = requests.save
+    state = {"raced": False}
+
+    def save(request: Request) -> list[Any]:
+        if not state["raced"]:
+            state["raced"] = True
+            requests.rows[h.request_id] = requests.rows[h.request_id].model_copy(
+                update={"metadata": {**requests.rows[h.request_id].metadata, **other_writes}}
+            )
+            raise ConcurrencyError("lost")
+        return real_save(request)
+
+    requests.save = save  # type: ignore[method-assign]
+
+
+def test_mark_write_racing_a_writer_rereads_and_keeps_the_other_writers_metadata():
+    h = _Harness(_request())
+    _race(h, {"status_check": "stamped"})
+
+    assert h.service._write_mark(h.request_id, "done") is True
+
+    assert h.stored.metadata[STAMP] == "done"
+    assert h.stored.metadata["status_check"] == "stamped"
+
+
+def test_mark_write_racing_a_writer_that_already_recorded_the_release_does_not_overwrite_it():
+    h = _Harness(_request())
+    _race(h, {STAMP: "nothing_to_release"})
+
+    assert h.service._write_mark(h.request_id, "done") is False
+
+    assert h.stored.metadata[STAMP] == "nothing_to_release"

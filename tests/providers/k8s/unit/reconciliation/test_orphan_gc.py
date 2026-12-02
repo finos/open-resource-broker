@@ -24,6 +24,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from orb.providers.k8s.configuration.config import K8sProviderConfig
+from orb.providers.k8s.reconciliation.custom_resources import PODS
 from orb.providers.k8s.reconciliation.orphan_gc import (
     OrphanGarbageCollector,
 )
@@ -90,7 +91,8 @@ def _make_gc(
         config=cfg,
         logger=MagicMock(),
         known_request_ids=_known,
-        interval_seconds=0.01,  # Tight for periodic-loop tests.
+        interval_seconds=0.01,  # Tight for periodic-loop tests.,
+        kinds=(PODS,),
     )
     return gc, core_v1
 
@@ -325,6 +327,7 @@ async def test_run_once_calls_gc_namespace_for_all_three_namespaces() -> None:
         logger=MagicMock(),
         known_request_ids=lambda: ["r-other"],
         interval_seconds=9999,
+        kinds=(PODS,),
     )
 
     orphans = await gc.run_once()
@@ -364,6 +367,7 @@ async def test_run_once_namespace_exception_does_not_halt_other_namespaces() -> 
         logger=MagicMock(),
         known_request_ids=lambda: ["r-other"],
         interval_seconds=9999,
+        kinds=(PODS,),
     )
 
     orphans = await gc.run_once()
@@ -419,6 +423,7 @@ async def test_run_once_deletes_orphans_in_parallel() -> None:
         logger=MagicMock(),
         known_request_ids=lambda: ["r-other"],  # No pod below belongs to it.
         interval_seconds=9999,
+        kinds=(PODS,),
     )
 
     # If deletes are serial this raises BrokenBarrierError (timeout) which
@@ -480,6 +485,7 @@ async def test_run_once_deletes_orphans_in_parallel_high_concurrency() -> None:
         logger=MagicMock(),
         known_request_ids=lambda: ["r-other"],
         interval_seconds=9999,
+        kinds=(PODS,),
     )
 
     await asyncio.wait_for(gc.run_once(), timeout=15.0)
@@ -521,6 +527,7 @@ async def test_run_once_fans_out_namespaces_in_parallel() -> None:
         logger=MagicMock(),
         known_request_ids=lambda: ["r-other"],
         interval_seconds=9999,
+        kinds=(PODS,),
     )
 
     await asyncio.wait_for(gc.run_once(), timeout=10.0)

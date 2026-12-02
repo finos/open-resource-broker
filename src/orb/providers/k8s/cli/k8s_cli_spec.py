@@ -83,8 +83,14 @@ class K8sCLISpec:
             sanitized_context = re.sub(r"[^a-zA-Z0-9\-_]", "-", context)
             sanitized_namespace = re.sub(r"[^a-zA-Z0-9\-_]", "-", namespace)
             return f"kubernetes_{sanitized_context}_{sanitized_namespace}"
-        except Exception:  # noqa: S110  # best-effort name generation; fall back to "kubernetes_default" on any error
-            pass
+        except (
+            Exception
+        ):  # best-effort name generation; fall back to "kubernetes_default" on any error
+            from orb.infrastructure.logging.logger import get_logger
+
+            get_logger(__name__).debug(
+                "Provider name generation failed; using the default name", exc_info=True
+            )
         return "kubernetes_default"
 
     def format_display(self, config: dict[str, Any]) -> list[tuple[str, str]]:

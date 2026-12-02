@@ -89,5 +89,11 @@ data:
           }
           {{- end }}
         }
+        {{- if .Values.leaderElection.enabled }},
+        "leader_election": {
+          "enabled": true,
+          "lease_name": {{ include "orb.leaseName" . | quote }}
+        }
+        {{- end }}
       }
     }

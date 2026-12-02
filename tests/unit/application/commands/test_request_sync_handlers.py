@@ -193,4 +193,4 @@ class TestPopulateMachineIdsRequestContext:
         handler = _make_handler(request, provider_selection_port)
         await handler.execute_command(PopulateMachineIdsCommand(request_id=_VALID_REQUEST_ID))
 
-        assert captured_operations[0].parameters["request"] is request
+        assert captured_operations[0].request is request

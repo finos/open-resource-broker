@@ -14,13 +14,13 @@ from orb.infrastructure.storage.base.unit_of_work import BaseUnitOfWork
 
 # Import new simplified repositories
 from orb.infrastructure.storage.repositories.machine_repository import (
-    MachineRepositoryImpl as MachineRepository,
+    StorageMachineRepository as MachineRepository,
 )
 from orb.infrastructure.storage.repositories.request_repository import (
-    RequestRepositoryImpl as RequestRepository,
+    StorageRequestRepository as RequestRepository,
 )
 from orb.infrastructure.storage.repositories.template_repository import (
-    TemplateRepositoryImpl as TemplateRepository,
+    StorageTemplateRepository as TemplateRepository,
 )
 
 

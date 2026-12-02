@@ -1,4 +1,4 @@
-"""SQL round-trip tests for TemplateRepositoryImpl against a real SQLite backend.
+"""SQL round-trip tests for StorageTemplateRepository against a real SQLite backend.
 
 These tests exercise the *actual* SQL write path — ``TemplateSerializer.to_dict``
 -> ``SQLQueryBuilder.build_insert`` (which filters incoming data against the ORM
@@ -23,7 +23,7 @@ import pytest
 
 from orb.domain.template.template_aggregate import Template
 from orb.infrastructure.storage.repositories.template_repository import (
-    TemplateRepositoryImpl,
+    StorageTemplateRepository,
     TemplateSerializer,
 )
 from orb.infrastructure.storage.sql.models import TemplateModel
@@ -106,7 +106,7 @@ class TestTemplateSqlRoundTrip:
         physical column instead of silently dropping it at the allowlist."""
         template = _make_template()
         strategy = self._make_strategy(sqlite_db_path)
-        repo = TemplateRepositoryImpl(strategy)
+        repo = StorageTemplateRepository(strategy)
 
         repo.save(template)
 
@@ -125,7 +125,7 @@ class TestTemplateSqlRoundTrip:
         server_default of 1."""
         template = _make_template()
         strategy = self._make_strategy(sqlite_db_path)
-        TemplateRepositoryImpl(strategy).save(template)
+        StorageTemplateRepository(strategy).save(template)
 
         raw = strategy.find_by_id("tpl-roundtrip")
         assert raw is not None
@@ -136,7 +136,7 @@ class TestTemplateSqlRoundTrip:
         column names written by to_dict."""
         template = _make_template()
         strategy = self._make_strategy(sqlite_db_path)
-        TemplateRepositoryImpl(strategy).save(template)
+        StorageTemplateRepository(strategy).save(template)
 
         raw = strategy.find_by_id("tpl-roundtrip")
         assert raw is not None

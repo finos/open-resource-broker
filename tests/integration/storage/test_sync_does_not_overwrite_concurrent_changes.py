@@ -46,7 +46,7 @@ class _Factory:
 @pytest.fixture(params=["json", "sql"])
 def uow(request, tmp_path) -> _Uow:
     from orb.infrastructure.storage.json.strategy import JSONStorageStrategy
-    from orb.infrastructure.storage.repositories.request_repository import RequestRepositoryImpl
+    from orb.infrastructure.storage.repositories.request_repository import StorageRequestRepository
     from orb.infrastructure.storage.sql.models import RequestModel
     from orb.infrastructure.storage.sql.strategy import SQLStorageStrategy
 
@@ -62,7 +62,7 @@ def uow(request, tmp_path) -> _Uow:
             table_name="requests",
             columns=columns,
         )
-    return _Uow(RequestRepositoryImpl(strategy))
+    return _Uow(StorageRequestRepository(strategy))
 
 
 def _service(uow: _Uow) -> MachineSyncService:

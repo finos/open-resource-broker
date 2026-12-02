@@ -205,6 +205,7 @@ class Application:
             if not provider_config:
                 return True
             ok = True
+            leader_gated = self._leader_election_enabled()
             for provider_instance in provider_config.get_active_providers():
                 strategy = self._provider_registry.get_or_create_strategy(provider_instance.name)
                 if strategy is None:
@@ -215,6 +216,7 @@ class Application:
                     ok = False
                     continue
                 try:
+                    strategy.configure_leader_gating(leader_gated)
                     await strategy.start_daemon_services()
                     self.logger.info(
                         "Daemon services started for provider instance %s",
@@ -231,6 +233,17 @@ class Application:
             return ok
         except Exception as exc:
             self.logger.error("start_daemon_services failed: %s", exc, exc_info=True)
+            return False
+
+    def _leader_election_enabled(self) -> bool:
+        """True when server.leader_election.enabled decides who runs singleton work."""
+        try:
+            from orb.config.schemas.server_schema import ServerConfig
+
+            server_config = self._config_manager.get_typed(ServerConfig)
+            return bool(server_config.leader_election.enabled)
+        except Exception as exc:
+            self.logger.debug("Leader election setting unavailable: %s", exc)
             return False
 
     def _log_provider_configuration(self, config_manager) -> None:

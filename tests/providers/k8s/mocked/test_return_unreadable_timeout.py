@@ -64,8 +64,8 @@ class _Factory:
 @pytest.fixture(params=["json", "sql"])
 def uow(request: pytest.FixtureRequest, tmp_path: Any) -> _Uow:
     from orb.infrastructure.storage.json.strategy import JSONStorageStrategy
-    from orb.infrastructure.storage.repositories.machine_repository import MachineRepositoryImpl
-    from orb.infrastructure.storage.repositories.request_repository import RequestRepositoryImpl
+    from orb.infrastructure.storage.repositories.machine_repository import StorageMachineRepository
+    from orb.infrastructure.storage.repositories.request_repository import StorageRequestRepository
     from orb.infrastructure.storage.sql.models import MachineModel, RequestModel
     from orb.infrastructure.storage.sql.strategy import SQLStorageStrategy
 
@@ -82,16 +82,16 @@ def uow(request: pytest.FixtureRequest, tmp_path: Any) -> _Uow:
 
     if request.param == "json":
         return _Uow(
-            RequestRepositoryImpl(
+            StorageRequestRepository(
                 JSONStorageStrategy(str(tmp_path / "requests.json"), entity_type="requests")
             ),
-            MachineRepositoryImpl(
+            StorageMachineRepository(
                 JSONStorageStrategy(str(tmp_path / "machines.json"), entity_type="machines")
             ),
         )
     return _Uow(
-        RequestRepositoryImpl(sql(RequestModel, "requests")),
-        MachineRepositoryImpl(sql(MachineModel, "machines")),
+        StorageRequestRepository(sql(RequestModel, "requests")),
+        StorageMachineRepository(sql(MachineModel, "machines")),
     )
 
 
@@ -105,7 +105,7 @@ class _K8sProvider:
         params = operation.parameters
         outcome = await self.registry.get_status(
             list(params["instance_ids"]),
-            params["request"],
+            operation.request,
             machine_coordinates=params.get("machine_coordinates"),
         )
         return _outcome_to_provider_result(outcome, fallback_operation="get_instance_status")

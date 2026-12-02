@@ -8,8 +8,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from orb.config.schemas.provider_base import BaseProviderConfig
 from orb.domain.base.ports import LoggingPort
-from orb.infrastructure.interfaces.provider import BaseProviderConfig
 from orb.providers.base.strategy.provider_strategy import (
     ProviderCapabilities,
     ProviderHealthStatus,

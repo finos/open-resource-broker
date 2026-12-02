@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any, Optional
 
 from orb.domain.base.exceptions import ConfigurationError
-from orb.domain.template.repository import TemplateRepository as TemplateRepositoryInterface
+from orb.domain.template.repository import TemplateRepository
 from orb.domain.template.template_aggregate import Template
 from orb.domain.template.value_objects import TemplateId
 from orb.infrastructure.error.decorators import handle_infrastructure_exceptions
@@ -262,7 +262,7 @@ class TemplateSerializer(BaseEntitySerializer):
             raise
 
 
-class TemplateRepositoryImpl(StorageRepositoryMixin, TemplateRepositoryInterface):
+class StorageTemplateRepository(StorageRepositoryMixin, TemplateRepository):
     """Template repository implementation using storage strategy composition."""
 
     def __init__(
@@ -346,16 +346,6 @@ class TemplateRepositoryImpl(StorageRepositoryMixin, TemplateRepositoryInterface
             return self.get_by_id(TemplateId(value=template_id))
         except Exception as e:
             self.logger.error("Failed to find template by template_id %s: %s", template_id, e)
-            raise
-
-    @handle_infrastructure_exceptions(context="template_search")
-    def find_by_name(self, name: str) -> Optional[Template]:
-        """Find template by name."""
-        try:
-            results = self._load_by_criteria({"name": name})
-            return results[0] if results else None  # type: ignore[return-value]
-        except Exception as e:
-            self.logger.error("Failed to find template by name %s: %s", name, e)
             raise
 
     @handle_infrastructure_exceptions(context="template_search")

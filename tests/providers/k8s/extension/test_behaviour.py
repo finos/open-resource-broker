@@ -318,3 +318,53 @@ def test_the_fake_client_rejects_everything_but_discovery() -> None:
         "forbidden:apps_v1.list_namespaced_deployment",
         "forbidden:batch_v1.list_namespaced_job",
     ]
+
+
+@pytest.mark.asyncio
+async def test_orphan_gc_sweeps_the_types_custom_resources_without_touching_pods() -> None:
+    from orb.providers.k8s.reconciliation.custom_resources import (
+        K8sCustomResource,
+        OrphanCustomResource,
+    )
+    from tests.providers.k8s.extension.fakecr_provider import PLURAL, VERSION
+
+    class WithGc(FakeCrStrategy):
+        _DAEMON_SERVICES = frozenset({"orphan_gc"})
+        _ORPHAN_GC_KINDS = (K8sCustomResource(GROUP, VERSION, PLURAL),)
+
+    client = FakeK8sClient()
+    for name, request_id in (("widget-live", "req-live"), ("widget-lost", "req-lost")):
+        client.custom_objects_api.create_namespaced_custom_object(
+            group=GROUP,
+            version=VERSION,
+            namespace="ns",
+            plural=PLURAL,
+            body={
+                "metadata": {
+                    "name": name,
+                    "labels": {
+                        f"{LABEL_PREFIX}/managed": "true",
+                        f"{LABEL_PREFIX}/orb-instance": "orb-a",
+                        f"{LABEL_PREFIX}/request-id": request_id,
+                    },
+                }
+            },
+        )
+    strategy = WithGc(
+        config=FakeCrConfig(namespace="ns", orphan_min_age_seconds=0, **GC_ON),
+        logger=MagicMock(),
+        kubernetes_client=client,  # type: ignore[arg-type]
+        known_request_ids=lambda: ["req-live"],
+    )
+    assert strategy.initialize()
+    await strategy.start_daemon_services()
+    gc = strategy._orphan_gc
+    assert gc is not None
+    try:
+        orphans = await gc.run_once()
+    finally:
+        await gc.stop()
+    assert [o.name for o in orphans if isinstance(o, OrphanCustomResource)] == ["widget-lost"]
+    assert len(orphans) == 1
+    assert sorted(name for _ns, name in client.custom_objects_api.objects) == ["widget-live"]
+    assert client.forbidden_calls() == []

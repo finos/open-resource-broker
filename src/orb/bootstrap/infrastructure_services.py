@@ -206,8 +206,8 @@ def _register_repository_services(container: DIContainer) -> None:
     from orb.infrastructure.template.configuration_manager import (
         TemplateConfigurationManager,
     )
-    from orb.infrastructure.template.template_repository_impl import (
-        create_template_repository_impl,
+    from orb.infrastructure.template.configured_template_repository import (
+        create_configured_template_repository,
     )
     from orb.infrastructure.utilities.factories.repository_factory import RepositoryFactory
 
@@ -233,7 +233,7 @@ def _register_repository_services(container: DIContainer) -> None:
 
     def create_template_repository(container: DIContainer) -> TemplateRepository:
         """Create TemplateRepository."""
-        return create_template_repository_impl(
+        return create_configured_template_repository(
             template_manager=container.get(TemplateConfigurationManager),
             logger=container.get(LoggingPort),
         )

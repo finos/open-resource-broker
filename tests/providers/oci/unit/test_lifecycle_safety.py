@@ -534,7 +534,7 @@ def test_not_found_status_on_return_fails_the_call(code):
     handler = OCIComputeHandler(MagicMock(), "us-phoenix-1", run_command=MagicMock())
     handler._run_oci = MagicMock(side_effect=OCICommandError("missing", code=code, status=404))
     operation = make_operation(ProviderOperationType.GET_INSTANCE_STATUS)
-    operation.parameters["request"] = SimpleNamespace(request_type="return", requested_count=1)
+    operation.request = SimpleNamespace(request_type="return", requested_count=1)
     result = handler.get_instance_status(operation)
     assert not result.success
     assert result.error_code == "OCI_STATUS_FAILED"
@@ -546,7 +546,7 @@ def test_not_found_status_on_acquire_is_omitted():
         side_effect=OCICommandError("missing", code="NotAuthorizedOrNotFound", status=404)
     )
     operation = make_operation(ProviderOperationType.GET_INSTANCE_STATUS)
-    operation.parameters["request"] = SimpleNamespace(request_type="acquire", requested_count=1)
+    operation.request = SimpleNamespace(request_type="acquire", requested_count=1)
     result = handler.get_instance_status(operation)
     assert result.success
     assert result.data["instances"] == []

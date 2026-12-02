@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import re
 import shutil
@@ -23,6 +24,7 @@ from orb.providers.oci.mapping import OCITemplateMapper
 from orb.providers.oci.services import OCIPricingService
 from orb.providers.oci.services.launch_preflight import OCILaunchPreflight, OCIPreflightError
 
+_CAPACITY_CODES = {"OutOfHostCapacity", "OutOfCapacity", "InsufficientCapacity"}
 # The confirm-time probe batches IDs into one search per chunk and stops after
 # a fixed budget; an unfinished probe is reported unavailable.
 _PROBE_IDS_PER_QUERY = 10
@@ -463,8 +465,7 @@ class OCIComputeHandler:
                             requested_capacity_type == "preemptible"
                             and fallback_to_ondemand
                             and isinstance(launch_exc, OCICommandError)
-                            and launch_exc.code
-                            in {"OutOfHostCapacity", "OutOfCapacity", "InsufficientCapacity"}
+                            and (launch_exc.message_capacity or launch_exc.code in _CAPACITY_CODES)
                         ):
                             fallback_attempted = True
                             fallback_attempted_any = True
@@ -744,13 +745,13 @@ class OCIComputeHandler:
             return self._probe_visibility(operation, machine_ids)
 
         # getattr: direct status calls need not carry a request aggregate.
-        request_type = getattr(params.get("request"), "request_type", None)
+        request_type = getattr(operation.request, "request_type", None)
         # getattr: adapters may pass an enum or a string request type.
         is_return = getattr(request_type, "value", request_type) == "return"
         # Machines an operator has confirmed terminated; honoured below only
         # when OCI itself answers 404 for them.
         confirmed = (
-            confirmed_machine_ids(getattr(params.get("request"), "metadata", None))
+            confirmed_machine_ids(getattr(operation.request, "metadata", None))
             if is_return
             else set()
         )
@@ -891,7 +892,7 @@ class OCIComputeHandler:
         target = params.get("requested_count")
         if target is None:
             # getattr: direct status calls omit the optional request aggregate.
-            target = getattr(params.get("request"), "requested_count", len(machine_ids))
+            target = getattr(operation.request, "requested_count", len(machine_ids))
         running = sum(instance["status"] == "running" for instance in instances)
         failed = sum(
             instance["status"] in {"stopped", "terminated", "failed"} for instance in instances
@@ -1010,9 +1011,5 @@ class OCIComputeHandler:
 
         return await run_blocking_operation(
             self.get_instance_status,
-            ProviderOperation(
-                operation_type=operation.operation_type,
-                parameters={**params, "instance_ids": resource_ids},
-                context=operation.context,
-            ),
+            dataclasses.replace(operation, parameters={**params, "instance_ids": resource_ids}),
         )

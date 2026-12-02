@@ -158,3 +158,66 @@ def test_committed_baseline_matches_the_tree(runner, monkeypatch):
         runner.check_file_sizes()
     except SystemExit as exc:
         pytest.fail(f"committed baseline is out of date (exit {exc.code})")
+
+
+def _count(runner, source):
+    return runner._count_code_lines(source)
+
+
+def test_docstrings_are_not_counted(runner):
+    source = (
+        '"""Module doc.\n\nsecond line\n"""\n'
+        "\n"
+        "class A:\n"
+        '    """Class doc."""\n'
+        "\n"
+        "    def f(self):\n"
+        '        """One.\n\n        Two.\n        """\n'
+        "        return 1\n"
+        "\n"
+        "async def g():\n"
+        '    """Async doc."""\n'
+        "    return 2\n"
+    )
+    # Only the class line, the two def lines and the two return lines count.
+    assert _count(runner, source) == 5
+
+
+def test_comments_and_blank_lines_are_not_counted(runner):
+    source = "# header\n\nx = 1  # trailing\n    # indented comment\n\ny = 2\n"
+    assert _count(runner, source) == 2
+
+
+def test_non_docstring_strings_still_count(runner):
+    source = 'TEXT = """a\nb\nc"""\n\ndef f():\n    x = 1\n    "not a docstring"\n    return x\n'
+    assert _count(runner, source) == 7  # TEXT (3 lines), def, x, bare string, return
+
+
+def test_docstring_sharing_a_line_with_code_keeps_the_code_line(runner):
+    source = 'def f():\n    """doc"""; x = 1\n    return x\n'
+    assert _count(runner, source) == 3
+
+
+def test_syntax_error_falls_back_to_non_blank_non_comment_lines(runner, caplog):
+    source = "# c\n\ndef broken(:\n    x = 1\n"
+    assert _count(runner, source) == 2
+    assert "Could not tokenize" in caplog.text
+
+
+def test_docstring_growth_does_not_change_a_baselined_file(runner, tree):
+    _baseline(tree, {KEY: 650})
+    body = "x = 1\n" * 650
+    (tree / "src" / "pkg" / "big.py").write_text(
+        '"""' + "doc\n" * 100 + '"""\n' + body, encoding="utf-8"
+    )
+    assert _run(runner, tree) == 0
+
+
+def test_counter_runs_on_every_source_file(runner):
+    src = RUNNER.parents[2] / "src"
+    files = list(src.rglob("*.py"))
+    assert files
+    for path in files:
+        text = path.read_text(encoding="utf-8")
+        count = runner._count_code_lines(text)
+        assert 0 <= count <= len(text.splitlines()), path

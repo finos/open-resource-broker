@@ -14,8 +14,10 @@ Validation rules
 ----------------
 1. ``template_id`` — must be set and non-empty.
 2. ``max_machines`` — must be a positive integer (>= 1).
-3. ``provider_api`` — when set, must be one of ``{Pod, Deployment,
-   StatefulSet, Job}``; absent means the runtime default (``Pod``) is used.
+3. ``provider_api`` — when set, must be one of the supported provider APIs
+   (by default :data:`~orb.providers.k8s.value_objects.K8S_PROVIDER_APIS`:
+   Pod, Deployment, StatefulSet, Job); absent means the runtime default
+   (``Pod``) is used.
 4. ``machine_image`` — must be set and non-empty (the container image reference).
 5. ``namespace`` — when set, must conform to the DNS-1123 label pattern
    (lowercase alphanumeric, hyphens permitted but not at start/end, max 63
@@ -47,22 +49,23 @@ Validation rules
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any, Optional
+
+from pydantic import ValidationError as PydanticValidationError
 
 from orb.providers.k8s.utilities.dns_names import (
     DNS_1123_LABEL_REGEX as _DNS_1123_LABEL,
     DNS_1123_SUBDOMAIN_MAX_LEN as _DNS_1123_SUBDOMAIN_MAX_LEN,
     DNS_1123_SUBDOMAIN_REGEX as _DNS_1123_SUBDOMAIN,
 )
+from orb.providers.k8s.value_objects import K8S_PROVIDER_APIS
 
 # ---------------------------------------------------------------------------
 # Internal constants — mirrors the consts in template_adapter.py but kept
 # local so this module has no hard import dependency on the adapter.
 # ---------------------------------------------------------------------------
-
-#: kubernetes resource-API types recognised by the v1 provider.
-_SUPPORTED_PROVIDER_APIS: frozenset[str] = frozenset({"Pod", "Deployment", "StatefulSet", "Job"})
 
 #: Kubernetes resource-quantity pattern (CPU / memory / storage).
 #: Mirrors the regex in :mod:`template_adapter`.
@@ -181,7 +184,14 @@ class K8sTemplateValidator:
     typed :class:`K8sTemplate`.  When a generic template is supplied it is
     up-cast lazily so the k8s-specific fields (namespace, service_account,
     resource_requests, …) are accessible.
+
+    ``supported_apis`` defaults to the Kubernetes provider's own list; a
+    provider type built on the Kubernetes provider passes its own.
     """
+
+    def __init__(self, *, supported_apis: Iterable[str] = K8S_PROVIDER_APIS) -> None:
+        """Accept ``provider_api`` values from *supported_apis* (default: the k8s list)."""
+        self._supported_apis: tuple[str, ...] = tuple(supported_apis)
 
     def validate(self, template: Any) -> K8sTemplateValidationResult:
         """Validate *template* and return a :class:`K8sTemplateValidationResult`.
@@ -207,6 +217,11 @@ class K8sTemplateValidator:
         errors: list[str] = []
         if isinstance(template, dict):
             errors.extend(self._check_dict_only_rules(template))
+            coercion = self._coercion_errors(template)
+            if coercion:
+                # The typed rules would read a half-built object and report
+                # fields that are present in the dict; report the real cause.
+                return K8sTemplateValidationResult(valid=False, errors=errors + coercion)
 
         template = self._as_k8s_template(template)
 
@@ -246,6 +261,22 @@ class K8sTemplateValidator:
             except (TypeError, ValueError):
                 errors.append(f"max_machines must be an integer; got {raw_max!r}")
         return errors
+
+    @staticmethod
+    def _coercion_errors(config: dict[str, Any]) -> list[str]:
+        """One ``field: message`` per field the typed K8sTemplate model rejects."""
+        from orb.providers.k8s.domain.template.k8s_template_aggregate import K8sTemplate
+
+        try:
+            K8sTemplate.model_validate(_config_dict_to_k8s_fields(config))
+        except PydanticValidationError as exc:
+            return [
+                f"{'.'.join(str(p) for p in item['loc']) or 'template'}: {item['msg']}"
+                for item in exc.errors()
+            ]
+        except Exception:
+            return []
+        return []
 
     @staticmethod
     def _as_k8s_template(template: Any) -> Any:
@@ -305,12 +336,12 @@ class K8sTemplateValidator:
         return []
 
     def _check_provider_api(self, template: Any) -> list[str]:
-        """Rule 3: provider_api must be one of the four supported APIs when set."""
+        """Rule 3: provider_api must be one of the supported APIs when set."""
         provider_api = getattr(template, "provider_api", None)
         if provider_api is None:
             return []
-        if provider_api not in _SUPPORTED_PROVIDER_APIS:
-            supported = sorted(_SUPPORTED_PROVIDER_APIS)
+        if provider_api not in self._supported_apis:
+            supported = sorted(self._supported_apis)
             return [f"provider_api {provider_api!r} is not supported; must be one of {supported}"]
         return []
 

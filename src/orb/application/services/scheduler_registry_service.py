@@ -29,5 +29,6 @@ class SchedulerRegistryService:
         try:
             strategy = self._registry.create_strategy(scheduler_type, {})
             return getattr(strategy, "get_capabilities", lambda: {})()
-        except Exception:
+        except Exception as exc:
+            self._logger.debug("No capabilities for scheduler %s: %s", scheduler_type, exc)
             return {}

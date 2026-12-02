@@ -8,7 +8,6 @@ clean separation of concerns and SOLID principles compliance.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Optional
 
 if TYPE_CHECKING:
@@ -16,32 +15,16 @@ if TYPE_CHECKING:
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
-from orb.domain.base.operations import OperationType as ProviderOperationType
-from orb.infrastructure.interfaces.provider import BaseProviderConfig
+from orb.config.schemas.provider_base import BaseProviderConfig
+from orb.domain.base.operations import (
+    Operation as ProviderOperation,
+    OperationType as ProviderOperationType,
+)
 
-# ProviderOperationType is the domain OperationType re-exported under its
-# historical provider-layer name — this used to be a second, independently
-# declared enum with identical members, which risked drifting from the
-# domain enum. A single canonical enum is now defined once in
-# orb.domain.base.operations and re-exported here so every existing
-# ProviderOperationType.* call site keeps working unchanged.
-
-
-@dataclass
-class ProviderOperation:
-    """Value object representing a provider operation to be executed."""
-
-    operation_type: ProviderOperationType
-    parameters: dict[str, Any]
-    context: Optional[dict[str, Any]] = None
-
-    def __post_init__(self) -> None:
-        """Validate operation parameters after initialization."""
-        if not isinstance(self.parameters, dict):
-            raise ValueError("Operation parameters must be a dictionary")
-
-        if self.context is not None and not isinstance(self.context, dict):
-            raise ValueError("Operation context must be a dictionary or None")
+# ProviderOperation and ProviderOperationType are the domain Operation and
+# OperationType re-exported under their historical provider-layer names. Each
+# is defined once in orb.domain.base.operations, so the typed request and
+# template fields reach every provider.
 
 
 class ProviderResult(BaseModel):
@@ -247,6 +230,33 @@ class ProviderStrategy(ABC):
           background tasks to be useful and shouldn't pay the cost.
 
         Implementations must be idempotent: calling more than once is safe.
+        """
+        return
+
+    def configure_leader_gating(self, enabled: bool) -> None:
+        """Tell the provider whether leader election decides who runs singleton work.
+
+        When ``enabled``, services that must run on one replica at a time are not
+        started by :meth:`start_daemon_services`; the server starts them through
+        :meth:`start_leader_services` while this replica holds leadership.
+        Default implementation is a no-op.
+        """
+        return
+
+    def start_leader_services(self) -> None:
+        """Start the services that must run on exactly one replica.
+
+        Called synchronously from the event loop when this replica gains
+        leadership; it must not block. Default implementation is a no-op.
+        Implementations must be idempotent.
+        """
+        return
+
+    async def stop_leader_services(self) -> None:
+        """Stop the services started by :meth:`start_leader_services`.
+
+        Called when this replica loses leadership or shuts down. Default
+        implementation is a no-op. Implementations must be idempotent.
         """
         return
 

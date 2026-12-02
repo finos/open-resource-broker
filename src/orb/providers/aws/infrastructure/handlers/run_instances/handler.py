@@ -70,6 +70,7 @@ from orb.providers.aws.infrastructure.launch_template.manager import (
 from orb.providers.aws.infrastructure.tags import build_system_tags, merge_tags
 from orb.providers.aws.resilience.aws_retry_errors import AWS_SPOT_CAPACITY_ERROR_CODES
 from orb.providers.aws.utilities.aws_operations import AWSOperations
+from orb.providers.aws.utilities.partial_terminate import PartialTerminateError
 from orb.providers.aws.utilities.terminate_instances import wait_until_visible
 
 # Response key carrying a spot to on-demand fallback to the acquire result.
@@ -740,8 +741,7 @@ class RunInstancesHandler(AWSHandler, BaseContextMixin):
         resource_mapping: Optional[dict[str, tuple[Optional[str], int]]] = None,
         request_id: str = "",
     ) -> None:
-        """
-        Release hosts created by RunInstances.
+        """Release hosts created by RunInstances.
 
         Args:
             machine_ids: List of instance IDs to terminate
@@ -753,7 +753,6 @@ class RunInstancesHandler(AWSHandler, BaseContextMixin):
                 self._logger.warning("No instance IDs provided for RunInstances termination")
                 return
 
-            # Use consolidated AWS operations utility for instance termination
             self.aws_ops.terminate_instances_with_fallback(
                 machine_ids, self._request_adapter, "RunInstances instances"
             )
@@ -761,7 +760,8 @@ class RunInstancesHandler(AWSHandler, BaseContextMixin):
 
             if request_id:
                 self._cleanup_on_zero_capacity("run_instances", request_id, machine_ids)
-
+        except PartialTerminateError:
+            raise
         except ClientError as e:
             error = self._convert_client_error(e)
             self._logger.error("Failed to release RunInstances resources: %s", str(error))

@@ -11,6 +11,11 @@ Long-running asyncio task that walks the cluster every
 
 Such pods are "orphans": the controller plane has lost track of them.
 
+The collector sweeps the kinds its provider type names (``kinds``): pods,
+custom resource kinds (see :mod:`.custom_resources`), or both.  An object of
+a custom resource kind is an orphan under exactly the rules above and is
+deleted under the same guards.
+
 The collector fails safe.  It does nothing when the instance id is not
 configured, when the known-request-id lookup is missing, fails or returns
 an empty set, and it re-checks storage for the pod's request immediately
@@ -36,12 +41,19 @@ import datetime
 import threading
 import time
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Callable, Iterable, Optional
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Optional, Sequence
 
 from orb.domain.base.ports import LoggingPort
 from orb.infrastructure.di.injectable import injectable
 from orb.providers.k8s.configuration.config import K8sProviderConfig
 from orb.providers.k8s.infrastructure.k8s_client import K8sClient
+from orb.providers.k8s.reconciliation.custom_resources import (
+    PODS,
+    CustomResourceSweep,
+    K8sCustomResource,
+    OrphanCustomResource,
+    OrphanKind,
+)
 from orb.providers.k8s.reconciliation.startup_reconciler import OrphanPod
 from orb.providers.k8s.utilities.labels import (
     build_owned_pods_selector as _build_owned_pods_selector,
@@ -61,6 +73,9 @@ _LIST_TIMEOUT_SECONDS = 60
 _DELETE_CONCURRENCY = 50
 
 
+Orphan = OrphanPod | OrphanCustomResource
+
+
 @dataclass
 class OrphanGCStats:
     """Cumulative orphan-GC statistics surfaced for metrics / debug."""
@@ -75,6 +90,7 @@ class OrphanGCStats:
     skipped_recheck: int = 0
     last_error: Optional[str] = None
     namespaces_checked: list[str] = field(default_factory=list)
+    kinds_checked: list[str] = field(default_factory=list)
 
 
 @injectable
@@ -96,6 +112,9 @@ class OrphanGarbageCollector:
         interval_seconds: Override for
             :attr:`K8sProviderConfig.orphan_gc_interval_seconds`
             (tests inject a much shorter interval).
+        kinds: The kinds to sweep, from the provider type
+            (``K8sProviderStrategy._ORPHAN_GC_KINDS``): :data:`PODS` and/or
+            namespaced :class:`K8sCustomResource` kinds.
     """
 
     def __init__(
@@ -107,7 +126,12 @@ class OrphanGarbageCollector:
         known_request_ids: Optional[Callable[[], Iterable[str]]],
         existing_request_ids: Optional[Callable[[Iterable[str]], Iterable[str]]] = None,
         interval_seconds: Optional[float] = None,
+        kinds: Sequence[OrphanKind],
     ) -> None:
+        self._kinds: tuple[OrphanKind, ...] = tuple(dict.fromkeys(kinds))
+        for kind in self._kinds:
+            if kind != PODS and not isinstance(kind, K8sCustomResource):
+                raise TypeError(f"orphan GC kind must be PODS or a K8sCustomResource, got {kind!r}")
         self._client = kubernetes_client
         self._config = config
         self._logger = logger
@@ -120,8 +144,15 @@ class OrphanGarbageCollector:
 
         self._task: Optional[asyncio.Task[None]] = None
         self._stop_event = asyncio.Event()
-        self.stats = OrphanGCStats()
+        self.stats = OrphanGCStats(kinds_checked=[str(kind) for kind in self._kinds])
         self._stats_lock = threading.Lock()
+        self._custom = CustomResourceSweep(
+            client=kubernetes_client,
+            logger=logger,
+            stats=self.stats,
+            stats_lock=self._stats_lock,
+            may_delete=self._may_delete,
+        )
 
     # ------------------------------------------------------------------
     # Lifecycle
@@ -163,8 +194,8 @@ class OrphanGarbageCollector:
     # Single sweep — used by the loop and exposed for tests / cron
     # ------------------------------------------------------------------
 
-    async def run_once(self) -> list[OrphanPod]:
-        """Perform exactly one sweep across all namespaces in parallel.
+    async def run_once(self) -> list[Orphan]:
+        """Perform exactly one sweep of every kind across all namespaces in parallel.
 
         Namespace fan-out runs concurrently via :func:`asyncio.gather` so
         a slow apiserver response for one namespace does not block the
@@ -206,22 +237,35 @@ class OrphanGarbageCollector:
         label_selector = _build_owned_pods_selector(self._config.label_prefix, instance_id)
         request_id_label = f"{self._config.label_prefix}/request-id"
 
+        targets = [(kind, ns) for kind in self._kinds for ns in namespaces]
         results = await asyncio.gather(
             *[
                 self._gc_namespace(ns, label_selector, request_id_label, known_ids)
-                for ns in namespaces
+                if kind == PODS
+                else asyncio.to_thread(
+                    self._custom.collect,
+                    kind,  # type: ignore[arg-type]  # narrowed: not PODS
+                    ns,
+                    label_selector,
+                    request_id_label=request_id_label,
+                    instance_label=_instance_label_key(self._config.label_prefix),
+                    instance_id=instance_id,
+                    known_ids=known_ids,
+                )
+                for kind, ns in targets
             ],
             return_exceptions=True,
         )
 
-        orphans: list[OrphanPod] = []
-        for ns, result in zip(namespaces, results, strict=True):
+        orphans: list[Orphan] = []
+        for (kind, ns), result in zip(targets, results, strict=True):
             if isinstance(result, BaseException):
                 ns_label = ns if ns is not None else "*"
-                self.stats.last_error = f"gc_namespace failed for {ns_label}: {result}"
+                self.stats.last_error = f"gc_namespace failed for {ns_label} ({kind}): {result}"
                 self._logger.warning(
-                    "Orphan GC: namespace=%s raised an exception (continuing): %s",
+                    "Orphan GC: namespace=%s kind=%s raised an exception (continuing): %s",
                     ns_label,
+                    kind,
                     result,
                     exc_info=result,
                 )
@@ -235,6 +279,17 @@ class OrphanGarbageCollector:
             await self._delete_orphans_concurrently(orphans)
         else:
             for orphan in orphans:
+                if isinstance(orphan, OrphanCustomResource):
+                    self._logger.warning(
+                        "Orphan custom resource detected (auto_cleanup_orphans=False): "
+                        "kind=%s name=%s namespace=%s request_id=%s created=%s",
+                        orphan.resource,
+                        orphan.name,
+                        orphan.namespace,
+                        orphan.request_id,
+                        orphan.creation_timestamp,
+                    )
+                    continue
                 self._logger.warning(
                     "Orphan pod detected (auto_cleanup_orphans=False): "
                     "pod=%s namespace=%s request_id=%s created=%s",
@@ -398,7 +453,7 @@ class OrphanGarbageCollector:
             ),
         )
 
-    async def _delete_orphans_concurrently(self, orphans: list[OrphanPod]) -> None:
+    async def _delete_orphans_concurrently(self, orphans: list[Orphan]) -> None:
         """Delete *orphans* concurrently using :func:`asyncio.gather`.
 
         Each delete runs inside :func:`asyncio.to_thread` (the k8s client is
@@ -413,42 +468,54 @@ class OrphanGarbageCollector:
         """
         sem = asyncio.Semaphore(_DELETE_CONCURRENCY)
 
-        async def _bounded_delete(orphan: OrphanPod) -> None:
+        async def _bounded_delete(orphan: Orphan) -> None:
             async with sem:
-                await asyncio.to_thread(self._delete_orphan, orphan)
+                if isinstance(orphan, OrphanCustomResource):
+                    await asyncio.to_thread(self._custom.delete, orphan)
+                else:
+                    await asyncio.to_thread(self._delete_orphan, orphan)
 
         await asyncio.gather(
             *(_bounded_delete(orphan) for orphan in orphans),
             return_exceptions=True,
         )
 
-    def _delete_orphan(self, orphan: OrphanPod) -> None:
-        """Best-effort delete; swallow 404 (already gone).
+    def _may_delete(
+        self, name: str, request_id: Optional[str], creation_timestamp: Optional[str]
+    ) -> bool:
+        """Apply the guards every orphan delete must pass (pods and custom resources).
 
-        The min-age guard prevents deletion of pods whose request record may
-        not yet have been committed to storage (in-flight request commit race).
+        The min-age guard prevents deletion of objects whose request record
+        may not yet have been committed to storage (in-flight request commit
+        race); the re-check confirms the request is still missing right now.
         """
         min_age = self._config.orphan_min_age_seconds
-        if min_age > 0 and orphan.creation_timestamp is not None:
-            pod_age_seconds = _pod_age_seconds(orphan.creation_timestamp)
-            if pod_age_seconds is not None and pod_age_seconds < min_age:
+        if min_age > 0 and creation_timestamp is not None:
+            age_seconds = _pod_age_seconds(creation_timestamp)
+            if age_seconds is not None and age_seconds < min_age:
                 self._logger.debug(
                     "Skipping orphan %s; created %.1fs ago, under min-age threshold (%ds)",
-                    orphan.pod_name,
-                    pod_age_seconds,
+                    name,
+                    age_seconds,
                     min_age,
                 )
-                return
-        if not orphan.request_id:
-            return
-        if not self._request_still_unknown(orphan.request_id):
+                return False
+        if not request_id:
+            return False
+        if not self._request_still_unknown(request_id):
             with self._stats_lock:
                 self.stats.skipped_recheck += 1
             self._logger.info(
-                "Keeping pod %s: request %s exists in storage or could not be confirmed missing",
-                orphan.pod_name,
-                orphan.request_id,
+                "Keeping %s: request %s exists in storage or could not be confirmed missing",
+                name,
+                request_id,
             )
+            return False
+        return True
+
+    def _delete_orphan(self, orphan: OrphanPod) -> None:
+        """Best-effort delete of an orphan pod; swallow 404 (already gone)."""
+        if not self._may_delete(orphan.pod_name, orphan.request_id, orphan.creation_timestamp):
             return
         try:
             self._client.core_v1.delete_namespaced_pod(
@@ -509,4 +576,12 @@ def _is_not_found(exc: BaseException) -> bool:
     return getattr(exc, "status", None) == 404
 
 
-__all__ = ["OrphanGCStats", "OrphanGarbageCollector"]
+__all__ = [
+    "PODS",
+    "K8sCustomResource",
+    "Orphan",
+    "OrphanCustomResource",
+    "OrphanGCStats",
+    "OrphanGarbageCollector",
+    "OrphanKind",
+]

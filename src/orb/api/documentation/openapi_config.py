@@ -5,7 +5,7 @@ from typing import Any
 from fastapi import FastAPI
 from fastapi.openapi.utils import get_openapi
 
-from orb._package import AUTHOR, EMAIL, REPO_NAME, REPO_ORG, __version__
+from orb._package import AUTHOR, DESCRIPTION, EMAIL, REPO_NAME, REPO_ORG, __version__
 from orb.api.models.hostfactory import HF_MODELS, HF_OPERATION_MODELS
 from orb.config.schemas.server_schema import ServerConfig
 
@@ -174,10 +174,10 @@ def _add_format_schemas(openapi_schema: dict[str, Any]) -> None:
 
 def _get_api_description() -> str:
     """Get comprehensive API description."""
-    return """
+    return f"""
 ## Open Resource Broker REST API
 
-This API provides dynamic cloud resource provisioning capabilities for IBM Spectrum Symphony Host Factory.
+{DESCRIPTION}. It serves ORB's native format and the IBM Spectrum Symphony Host Factory format.
 
 ### Features
 

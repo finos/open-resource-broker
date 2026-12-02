@@ -144,6 +144,7 @@ def test_fleet_type_compare_is_exact(adapter) -> None:
 @pytest.mark.parametrize("api", ["ASG", "RunInstances", "MicroVM"])
 def test_fleet_type_on_an_api_that_ignores_it_is_a_warning(adapter, api) -> None:
     row = _row(provider_api=api, fleetType="request")
+    assert adapter.validate_template_configuration(row)["valid"] is True
     assert _errors(adapter, row) == []
     assert _warnings(adapter, row) == [f"Fleet type 'request' is ignored by AWS API '{api}'"]
 

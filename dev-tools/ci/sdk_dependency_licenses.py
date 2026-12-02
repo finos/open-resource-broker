@@ -25,14 +25,22 @@ Network egress is limited to `repo1.maven.org` and `api.nuget.org` over HTTPS,
 including every redirect hop. XML with a DOCTYPE or entity declaration is refused.
 
 Fail closed: a lockfile with no runtime packages, a package whose metadata
-cannot be fetched or has no license, and any license string that does not
-resolve to an allowed SPDX expression are all violations.
+has no license or is definitively missing, and any license string that does not
+resolve to an allowed SPDX expression are all violations (exit 1).
 
-The resolved set (name, version, license) per SDK is printed and, when
+A fetch that still fails after bounded retries (rate limiting, 5xx, timeouts,
+dropped connections) is a distinct fetch error, not a license verdict. It is
+reported as such and the run exits 3 unless a real violation makes it exit 1.
+Retries are limited per URL, and a run stops fetching from a host after three
+consecutive exhausted URLs and stops starting new fetches after a wall-clock deadline.
+A response that trickles in slowly is only stopped by the CI job timeout.
+
+The resolved set (name, version, license, status) per SDK is printed and, when
 `--summary` or `$GITHUB_STEP_SUMMARY` is set, appended there as markdown.
 """
 
 import argparse
+import http.client
 import json
 import os
 import re
@@ -58,6 +66,16 @@ MAX_BYTES = 5_000_000
 RUNTIME_NUGET_TYPES = frozenset({"Direct", "Transitive", "CentralTransitive"})
 UNRESOLVED = "UNKNOWN"
 
+FETCH_ATTEMPTS = 4
+MAX_BACKOFF = 30
+SLEEP_BUDGET = 60
+RUN_DEADLINE = 480
+BREAKER_THRESHOLD = 3
+RETRYABLE_HTTP = frozenset({403, 408, 425, 429})
+EXIT_FETCH_ERROR = 3
+STATUS_RESOLVED = "resolved"
+STATUS_FETCH_ERROR = "fetch-error"
+
 Fetcher = Callable[[str], bytes]
 Package = tuple[str, str]  # (name, version)
 
@@ -78,6 +96,7 @@ class _AllowedRedirects(urllib.request.HTTPRedirectHandler):
     """Follow redirects only to an allowlisted HTTPS host."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]
+        """Refuse a redirect to a host that is not allowlisted."""
         _require_allowed(newurl)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
@@ -85,11 +104,38 @@ class _AllowedRedirects(urllib.request.HTTPRedirectHandler):
 _OPENER = urllib.request.build_opener(_AllowedRedirects)
 
 
-def fetch_url(url: str) -> bytes:
-    """GET `url` over HTTPS from an allowlisted host, with retries and a size cap."""
+class FetchError(RuntimeError):
+    """Metadata could not be fetched after retries: not a license verdict."""
+
+
+def _retry_after(exc: urllib.error.HTTPError) -> int | None:
+    value = exc.headers.get("Retry-After") if exc.headers else None
+    # ASCII digits only: str.isdigit() accepts '²', and int() rejects over-long strings.
+    return int(value) if value and re.fullmatch(r"[0-9]{1,6}", value.strip()) else None
+
+
+def fetch_url(url: str, deadline: float | None = None) -> bytes:
+    """GET `url` over HTTPS from an allowlisted host, with retries and a size cap.
+
+    Transient failures are retried with backoff and end as `FetchError`. A
+    definitive HTTP answer (404, 401, ...) is raised as is, and so is a
+    ValueError (size cap, disallowed redirect). `deadline` is a
+    `time.monotonic()` value after which no further attempt starts.
+    """
     _require_allowed(url)
     last: Exception | None = None
-    for attempt in range(3):
+    slept = 0.0
+    for attempt in range(FETCH_ATTEMPTS):
+        if attempt:
+            hint = _retry_after(last) if isinstance(last, urllib.error.HTTPError) else None
+            wait = min(hint if hint is not None else 2 ** (attempt - 1), MAX_BACKOFF)
+            if slept >= SLEEP_BUDGET or (deadline is not None and time.monotonic() >= deadline):
+                break
+            wait = min(wait, SLEEP_BUDGET - slept)
+            time.sleep(wait)
+            slept += wait
+            if deadline is not None and time.monotonic() >= deadline:
+                break
         try:
             with _OPENER.open(url, timeout=30) as resp:
                 data = resp.read(MAX_BYTES + 1)
@@ -97,13 +143,57 @@ def fetch_url(url: str) -> bytes:
                 raise ValueError(f"response from {url} exceeds {MAX_BYTES} bytes")
             return data
         except urllib.error.HTTPError as exc:
-            if exc.code == 404:
+            if exc.code not in RETRYABLE_HTTP and not 500 <= exc.code < 600:
                 raise
             last = exc
-        except (urllib.error.URLError, TimeoutError) as exc:
+            exc.close()
+        # An SSLError is an OSError: it is retried and ends as a fetch error (still non-zero).
+        except (OSError, http.client.HTTPException) as exc:
             last = exc
-        time.sleep(2**attempt)
-    raise RuntimeError(f"could not fetch {url}: {last}")
+    raise FetchError(f"could not fetch {url}: {last}") from last
+
+
+class _FetchGuard:
+    """Per-run cache, per-host circuit breaker and wall-clock deadline around a fetcher.
+
+    A definitive HTTP answer or ValueError counts as a received response and
+    resets the host's consecutive-exhaustion count.
+    """
+
+    def __init__(self, fetch: Fetcher) -> None:
+        """Store the fetch function used for every request."""
+        self._fetch = fetch
+        self._deadline = time.monotonic() + RUN_DEADLINE
+        self._cache: dict[str, bytes | FetchError] = {}
+        self._exhausted: dict[str, int] = {}
+
+    def __call__(self, url: str) -> bytes:
+        cached = self._cache.get(url)
+        if isinstance(cached, FetchError):
+            raise cached
+        if cached is not None:
+            return cached
+        host = urllib.parse.urlsplit(url).hostname or ""
+        if time.monotonic() >= self._deadline:
+            raise FetchError(f"run deadline reached, not fetching {url}")
+        if self._exhausted.get(host, 0) >= BREAKER_THRESHOLD:
+            raise FetchError(f"too many consecutive fetch failures from {host}, skipping {url}")
+        try:
+            data = (
+                self._fetch(url, deadline=self._deadline)  # type: ignore[call-arg]
+                if self._fetch is fetch_url
+                else self._fetch(url)
+            )
+        except FetchError as exc:
+            self._exhausted[host] = self._exhausted.get(host, 0) + 1
+            self._cache[url] = exc
+            raise
+        except (urllib.error.HTTPError, ValueError):
+            self._exhausted[host] = 0
+            raise
+        self._exhausted[host] = 0
+        self._cache[url] = data
+        return data
 
 
 # ---------------------------------------------------------------------------
@@ -220,18 +310,24 @@ def to_expression(names: list[str]) -> str:
 
 
 def maven_license(group_artifact: str, version: str, fetch: Fetcher) -> str:
+    """Return the license of a Maven artifact, following parent POMs."""
     group, _, artifact = group_artifact.partition(":")
     try:
         return to_expression(pom_license_names(group, artifact, version, fetch))
+    except FetchError:
+        raise
     except (OSError, ValueError, RuntimeError):
         return UNRESOLVED
 
 
 def nuget_license(name: str, version: str, fetch: Fetcher) -> str:
+    """Return the license of a NuGet package."""
     lower = name.lower()
     url = f"{NUGET_FLAT}/{lower}/{version.lower()}/{lower}.nuspec"
     try:
         root = parse_xml(fetch(url))
+    except FetchError:
+        raise
     except (OSError, ValueError, RuntimeError):
         return UNRESOLVED
     for element in root.iter():
@@ -248,60 +344,92 @@ def nuget_license(name: str, version: str, fetch: Fetcher) -> str:
 def resolve(
     sdk: str, packages: list[Package], lookup: Callable[[str, str], str]
 ) -> list[dict[str, str]]:
-    return [
-        {"Name": name, "Version": version, "License": lookup(name, version), "SDK": sdk}
-        for name, version in packages
-    ]
+    """Look up the license of every package and return one report row each."""
+    rows = []
+    for name, version in packages:
+        row = {"Name": name, "Version": version, "SDK": sdk}
+        try:
+            row.update(License=lookup(name, version), Status=STATUS_RESOLVED)
+        except FetchError:
+            row.update(License="", Status=STATUS_FETCH_ERROR)
+        rows.append(row)
+    return rows
 
 
 def summary_markdown(sdk: str, rows: list[dict[str, str]], violations: set[str]) -> str:
+    """Render one SDK's resolved packages as a Markdown table."""
+    resolved = [r for r in rows if r["Status"] == STATUS_RESOLVED]
+    failed = len(rows) - len(resolved)
     lines = [
         f"### {sdk} runtime dependency licenses",
         "",
-        f"{len(rows)} package(s) resolved, {len(violations)} violation(s).",
+        f"{len(resolved)} package(s) resolved, {len(violations)} violation(s), "
+        f"{failed} fetch error(s).",
         "",
-        "| Package | Version | License | Allowed |",
+        "| Package | Version | License | Status |",
         "| --- | --- | --- | --- |",
     ]
     for row in rows:
-        verdict = "no" if row["Name"] in violations else "yes"
-        lines.append(f"| {row['Name']} | {row['Version']} | {row['License']} | {verdict} |")
+        if row["Status"] != STATUS_RESOLVED:
+            verdict, license_str = "fetch error", "-"
+        else:
+            verdict = "not allowed" if row["Name"] in violations else "allowed"
+            license_str = row["License"]
+        lines.append(f"| {row['Name']} | {row['Version']} | {license_str} | {verdict} |")
     return "\n".join(lines) + "\n"
 
 
 def run(sdks: dict[str, tuple[str, Path]], fetch: Fetcher, summary: Path | None) -> int:
-    """Check each SDK; `sdks` maps a label to (ecosystem, lockfile path)."""
+    """Check each SDK; `sdks` maps a label to (ecosystem, lockfile path).
+
+    Exit 1 for a license violation or an empty lockfile, else 3 if any package
+    could not be fetched, else 0.
+    """
     exit_code = 0
+    fetch_failed = False
+    guarded = _FetchGuard(fetch)
     for sdk, (ecosystem, lockfile) in sdks.items():
         if ecosystem == "maven":
             packages = parse_gradle_lockfile(lockfile)
-            rows = resolve(sdk, packages, lambda n, v: maven_license(n, v, fetch))
+            rows = resolve(sdk, packages, lambda n, v: maven_license(n, v, guarded))
         else:
             packages = parse_nuget_lockfile(lockfile)
-            rows = resolve(sdk, packages, lambda n, v: nuget_license(n, v, fetch))
+            rows = resolve(sdk, packages, lambda n, v: nuget_license(n, v, guarded))
         if not rows:
-            print(f"{sdk}: no runtime packages found in {lockfile}", file=sys.stderr)
+            print(f"{sdk}: no runtime packages found in {lockfile}", file=sys.stderr)  # noqa: T201 CLI output
             exit_code = 1
             continue
-        _, violations = check(rows, ignore_packages=set())
+        ok_rows = [r for r in rows if r["Status"] == STATUS_RESOLVED]
+        violations = check(ok_rows, ignore_packages=set())[1] if ok_rows else []
         bad = {name for name, _ in violations}
         for name, license_str in violations:
-            print(
+            print(  # noqa: T201 CLI output
                 f"{sdk}: license {license_str!r} not in the FINOS runtime allowlist "
                 f"for package {name}",
                 file=sys.stderr,
             )
+        for row in rows:
+            if row["Status"] != STATUS_RESOLVED:
+                fetch_failed = True
+                print(  # noqa: T201 CLI output
+                    f"{sdk}: could not fetch metadata for {row['Name']} "
+                    "(fetch error, not a license verdict)",
+                    file=sys.stderr,
+                )
         report = summary_markdown(sdk, rows, bad)
-        print(report)
+        print(report)  # noqa: T201 CLI output
         if summary:
             with summary.open("a") as handle:
                 handle.write(report + "\n")
         if bad:
             exit_code = 1
+    if exit_code == 0 and fetch_failed:
+        return EXIT_FETCH_ERROR
     return exit_code
 
 
 def main() -> int:
+    """Check every SDK lockfile and return the process exit code."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--java", type=Path, help="Java gradle.lockfile")
     parser.add_argument("--kotlin", type=Path, help="Kotlin gradle.lockfile")

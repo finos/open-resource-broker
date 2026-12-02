@@ -296,10 +296,12 @@ class ConfigState(rx.State):
 
     @rx.var
     def file_row_count(self) -> int:
+        """Number of settings read from the config file."""
         return len(self.flat_rows_file)
 
     @rx.var
     def default_row_count(self) -> int:
+        """Number of settings that come from built-in defaults."""
         return len(self.flat_rows_defaults)
 
     @rx.var
@@ -329,6 +331,7 @@ class ConfigState(rx.State):
 
     @rx.var
     def visible_row_count(self) -> int:
+        """Number of settings shown after filtering."""
         return len(self.visible_rows)
 
     @rx.var
@@ -938,6 +941,7 @@ def _config_table_section() -> rx.Component:
 
 
 def config_page() -> rx.Component:
+    """Build the Configuration page."""
     return page(
         "Configuration",
         # ── Ephemeral-edits banner ─────────────────────────────────────────

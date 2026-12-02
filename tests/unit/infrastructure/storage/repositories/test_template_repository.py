@@ -1,4 +1,4 @@
-"""Unit tests for template_repository: TemplateSerializer and TemplateRepositoryImpl."""
+"""Unit tests for template_repository: TemplateSerializer and StorageTemplateRepository."""
 
 from datetime import datetime, timezone
 from unittest.mock import MagicMock
@@ -8,7 +8,7 @@ import pytest
 from orb.domain.template.template_aggregate import Template
 from orb.domain.template.value_objects import TemplateId
 from orb.infrastructure.storage.repositories.template_repository import (
-    TemplateRepositoryImpl,
+    StorageTemplateRepository,
     TemplateSerializer,
 )
 
@@ -47,7 +47,7 @@ def _make_template(template_id: str = _TEMPLATE_ID) -> Template:
 def _make_repo(storage: MagicMock | None = None):
     if storage is None:
         storage = MagicMock()
-    return TemplateRepositoryImpl(storage), storage
+    return StorageTemplateRepository(storage), storage
 
 
 # ---------------------------------------------------------------------------
@@ -322,7 +322,7 @@ class TestTemplateSerializerFromDict:
 
 
 # ---------------------------------------------------------------------------
-# TemplateRepositoryImpl — save
+# StorageTemplateRepository — save
 # ---------------------------------------------------------------------------
 
 
@@ -366,7 +366,7 @@ class TestTemplateRepositoryImplSave:
 
 
 # ---------------------------------------------------------------------------
-# TemplateRepositoryImpl — get_by_id / find_by_id / find_by_template_id
+# StorageTemplateRepository — get_by_id / find_by_id / find_by_template_id
 # ---------------------------------------------------------------------------
 
 
@@ -414,26 +414,13 @@ class TestTemplateRepositoryImplGetById:
 
 
 # ---------------------------------------------------------------------------
-# TemplateRepositoryImpl — find_by_name / find_active / find_by_provider_api
+# StorageTemplateRepository — find_active / find_by_provider_api
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.unit
 class TestTemplateRepositoryImplFindByCriteria:
-    """find_by_name, find_active_templates, find_by_provider_api delegate criteria."""
-
-    def test_find_by_name_passes_name_to_storage(self):
-        repo, storage = _make_repo()
-        storage.find_by_criteria.return_value = [_minimal_data()]
-        result = repo.find_by_name("Test Template")
-        assert result is not None
-        storage.find_by_criteria.assert_called_once_with({"name": "Test Template"})
-
-    def test_find_by_name_returns_none_when_not_found(self):
-        repo, storage = _make_repo()
-        storage.find_by_criteria.return_value = []
-        result = repo.find_by_name("Ghost Template")
-        assert result is None
+    """find_active_templates and find_by_provider_api delegate criteria."""
 
     def test_find_active_templates_queries_is_active_true(self):
         repo, storage = _make_repo()
@@ -460,7 +447,7 @@ class TestTemplateRepositoryImplFindByCriteria:
 
 
 # ---------------------------------------------------------------------------
-# TemplateRepositoryImpl — find_all / get_all
+# StorageTemplateRepository — find_all / get_all
 # ---------------------------------------------------------------------------
 
 
@@ -490,7 +477,7 @@ class TestTemplateRepositoryImplFindAll:
 
 
 # ---------------------------------------------------------------------------
-# TemplateRepositoryImpl — delete / exists
+# StorageTemplateRepository — delete / exists
 # ---------------------------------------------------------------------------
 
 
@@ -525,7 +512,7 @@ class TestTemplateRepositoryImplDeleteAndExists:
 
 
 # ---------------------------------------------------------------------------
-# TemplateRepositoryImpl — count_by_provider_api
+# StorageTemplateRepository — count_by_provider_api
 # ---------------------------------------------------------------------------
 
 
@@ -545,7 +532,7 @@ class TestTemplateRepositoryImplCountByProviderApi:
             spec=["find_by_id", "find_by_criteria", "find_all", "delete", "exists", "save"]
         )
         storage.find_all.return_value = []
-        repo = TemplateRepositoryImpl(storage)
+        repo = StorageTemplateRepository(storage)
         counts = repo.count_by_provider_api()
         assert isinstance(counts, dict)
 

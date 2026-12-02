@@ -117,6 +117,7 @@ nav:
       - Provider Selection Decision Record: architecture/provider-selection-decision-record.md
       - Daemon Mode Design: architecture/daemon-mode.md
       - Field Mapping Architecture: architecture/field_mapping_architecture.md
+      - Canonical Machine Field Specification: architecture/canonical-machine-fields.md
       - Metrics Report: architecture/metrics_report.md
     - Design Patterns:
       - Strategy Pattern: patterns/strategy_pattern.md
@@ -190,6 +191,8 @@ nav:
       - Authentication: providers/k8s/auth.md
       - Migrating from k8s-legacy: providers/k8s/migrating-from-k8s-legacy.md
       - Plugin Authoring: providers/k8s/plugin-authoring.md
+    - KubeSwift (experimental):
+      - Overview: providers/kubeswift/index.md
     - Azure:
       - Overview: providers/azure/index.md
       - Configuration: providers/azure/configuration.md

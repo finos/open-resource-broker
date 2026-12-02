@@ -52,9 +52,7 @@ def _make_strategy(
     )
 
 
-# ===========================================================================
 # JWT Token Denylist – InMemory
-# ===========================================================================
 
 
 class TestInMemoryDenylistIntegration:
@@ -158,9 +156,7 @@ class TestInMemoryDenylistIntegration:
         assert await denylist.get_denylist_size() == 3
 
 
-# ===========================================================================
 # JWT Token Denylist – Redis (mocked)
-# ===========================================================================
 
 
 class TestRedisDenylistIntegration:
@@ -244,9 +240,7 @@ class TestRedisDenylistIntegration:
         assert size == 2  # matches the two keys in the mock
 
 
-# ===========================================================================
 # EnhancedBearerTokenStrategy – full flow
-# ===========================================================================
 
 
 class TestEnhancedBearerTokenStrategyIntegration:
@@ -433,9 +427,7 @@ class TestEnhancedBearerTokenStrategyIntegration:
         assert result.status == AuthStatus.INVALID
 
 
-# ===========================================================================
 # Rate Limiter
-# ===========================================================================
 
 
 class TestRateLimiterIntegration:
@@ -488,9 +480,7 @@ class TestRateLimiterIntegration:
         assert result.status == AuthStatus.FAILED
 
 
-# ===========================================================================
 # Input Validation
-# ===========================================================================
 
 
 class TestInputValidatorIntegration:
@@ -656,9 +646,7 @@ class TestInputValidatorIntegration:
             InputValidator.sanitize_input(123)  # type: ignore[arg-type]
 
 
-# ===========================================================================
 # SecurityHeadersMiddleware – security headers
-# ===========================================================================
 
 
 class TestSecurityHeadersMiddleware:

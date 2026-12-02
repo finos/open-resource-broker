@@ -257,7 +257,10 @@ class AWSValidationAdapter(BaseProviderValidationAdapter):
         """Check the fleet type against the API's capabilities.
 
         Only the fleet APIs read ``fleet_type``; on the other APIs a value is
-        ignored, so it is reported as a warning.
+        ignored, so it is reported as a warning.  It is not an error because the
+        value is harmless there and an error would reject templates that load
+        and run today; it can become one once those handlers give the field a
+        meaning.
         """
         for raw in _values(template_config, _FLEET_TYPE):
             fleet_type = str(raw.value if isinstance(raw, Enum) else raw)

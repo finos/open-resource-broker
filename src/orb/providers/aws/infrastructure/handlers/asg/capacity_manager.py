@@ -13,6 +13,8 @@ termination in an Auto Scaling Group:
 
 from typing import Any, Callable, Optional
 
+from botocore.exceptions import ClientError
+
 from orb.domain.base.ports import LoggingPort
 from orb.infrastructure.adapters.ports.request_adapter_port import RequestAdapterPort
 from orb.providers.aws.infrastructure.aws_client import AWSClient
@@ -23,6 +25,7 @@ from orb.providers.aws.infrastructure.handlers.shared.delete_outcome import (
     unwrap_aws_error,
 )
 from orb.providers.aws.utilities.aws_operations import AWSOperations
+from orb.providers.aws.utilities.partial_terminate import PartialTerminateError
 
 
 class ASGCapacityManager:
@@ -220,14 +223,37 @@ class ASGCapacityManager:
             )
             return
 
+        accepted: list[str] = []  # every id AWS accepted for termination
+        via_asg: list[str] = []  # the subset accepted through the ASG API (capacity decremented)
+        failed: list[str] = []
+        reasons: dict[str, str] = {}
+
+        def terminate_directly(ids: list[str], label: str) -> None:
+            # Idempotent and leaves ASG capacity alone, so it cannot double-decrement.
+            try:
+                self._aws_ops.terminate_instances_with_fallback(
+                    ids, self._request_adapter, f"ASG {asg_name} instances ({label})"
+                )
+                accepted.extend(ids)
+            except PartialTerminateError as partial:
+                accepted.extend(partial.successful_ids)
+                failed.extend(partial.failed_ids)
+                reasons.update(partial.reasons)
+            except Exception as exc:
+                failed.extend(ids)
+                reasons.update({i: str(exc) for i in ids})
+
         skipped = [i for i in instance_ids if i not in instances_to_terminate]
         if skipped:
+            # Skipped members may still run (Pending, or detached and standalone), so
+            # they are terminated and verified rather than assumed gone.
             self._logger.info(
-                "ASG %s: %d instance(s) already terminated/detached (skipping): %s",
+                "ASG %s: %d instance(s) not detachable (terminating directly): %s",
                 asg_name,
                 len(skipped),
                 skipped,
             )
+            terminate_directly(skipped, "not detachable")
 
         # Use terminate_instance_in_auto_scaling_group (one instance per API call).
         # Unlike detach_instances — which decrements DesiredCapacity by the *count*
@@ -237,21 +263,36 @@ class ASGCapacityManager:
         # both the termination and the capacity decrement atomically, so no
         # separate EC2 terminate step is needed.
         for instance_id in instances_to_terminate:
-            self._retry_with_backoff(
-                self._aws_client.autoscaling_client.terminate_instance_in_auto_scaling_group,
-                operation_type="critical",
-                operation_name="terminate_instance_in_auto_scaling_group",
-                InstanceId=instance_id,
-                ShouldDecrementDesiredCapacity=True,
-            )
+            try:
+                self._retry_with_backoff(
+                    self._aws_client.autoscaling_client.terminate_instance_in_auto_scaling_group,
+                    operation_type="critical",
+                    operation_name="terminate_instance_in_auto_scaling_group",
+                    preserve_client_error=True,
+                    InstanceId=instance_id,
+                    ShouldDecrementDesiredCapacity=True,
+                )
+            except ClientError as exc:
+                if exc.response.get("Error", {}).get("Code") != "ValidationError":
+                    failed.append(instance_id)
+                    reasons[instance_id] = str(exc)
+                    continue
+                # The instance is not (or no longer) a member of the group: terminate it
+                # directly instead of failing it on every retry.
+                terminate_directly([instance_id], "not an ASG member")
+                continue
+            except Exception as exc:
+                failed.append(instance_id)
+                reasons[instance_id] = str(exc)
+                continue
+            accepted.append(instance_id)
+            via_asg.append(instance_id)
             self._logger.debug(
                 "Terminated instance %s in ASG %s with weight-aware capacity decrement",
                 instance_id,
                 asg_name,
             )
-        self._logger.info(
-            "Terminated instances in ASG %s (weight-aware): %s", asg_name, instances_to_terminate
-        )
+        self._logger.info("Terminated instances in ASG %s (weight-aware): %s", asg_name, via_asg)
 
         # Re-describe the ASG to get live state after termination.
         # terminate_instance_in_auto_scaling_group decrements DesiredCapacity by
@@ -273,7 +314,7 @@ class ASGCapacityManager:
                 asg_name,
                 exc,
             )
-            live_desired = max(0, asg_details["DesiredCapacity"] - len(instances_to_terminate))
+            live_desired = max(0, asg_details["DesiredCapacity"] - len(via_asg))
 
         new_capacity = max(0, live_desired)
 
@@ -286,6 +327,11 @@ class ASGCapacityManager:
                 MinSize=new_capacity,
             )
             self._logger.info("Reduced ASG %s MinSize to %s", asg_name, new_capacity)
+
+        if failed:
+            # Keep the group and its template: the unterminated instances still run, and
+            # the retry of the failed ids finishes the cleanup.
+            raise PartialTerminateError(accepted, failed, reasons)
 
         if new_capacity == 0:
             self._logger.info("ASG %s is empty, deleting ASG", asg_name)

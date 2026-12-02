@@ -34,7 +34,7 @@ oci://ghcr.io/finos/charts/orb --version <version> --set image.tag=<version>`).
 |---|---|---|
 | `image.repository` | `ghcr.io/finos/open-resource-broker` | Container image |
 | `image.tag` | `""` (required) | Image tag; must be newer than 1.9.2 |
-| `replicaCount` | `1` | Pod replicas; the chart refuses to render more than 1 |
+| `replicaCount` | `1` | Pod replicas; more than 1 renders only with `storage.type: dynamodb`, `leaderElection.enabled: true` and `rbac.create: true` |
 | `storage.type` | `json` | `json`, `sqlite` or `dynamodb` (`sql` is not available yet) |
 | `storage.persistence.enabled` | `true` | Keep `/app/data` on a PersistentVolumeClaim |
 | `storage.persistence.size` | `1Gi` | Claim size |
@@ -48,8 +48,10 @@ oci://ghcr.io/finos/charts/orb --version <version> --set image.tag=<version>`).
 | `auth.enabled` | `false` | Enable authentication |
 | `auth.strategy` | `none` | `none` or `bearer_token` |
 | `auth.existingSecret` | `""` | Secret holding the JWT signing key (`bearer_token`) |
-| `rbac.create` | `true` | Create a Role/RoleBinding in each managed namespace |
+| `rbac.create` | `true` | Create the Roles/RoleBindings the chart needs (k8s provider namespaces, Lease) |
 | `rbac.clusterScoped` | `false` | Also create ClusterRole/ClusterRoleBinding |
+| `leaderElection.enabled` | `false` | Run the request reconciler only on the Lease holder; mounts the ServiceAccount token. With `storage.type: dynamodb` it allows `replicaCount` above 1 |
+| `leaderElection.leaseName` | `""` | Lease name; empty uses `<fullname>-reconciler` shortened to 63 characters |
 
 ## Authentication
 
@@ -108,16 +110,39 @@ This grants nodes `get/list/watch` cluster-wide. Review with your security team 
 The chart refuses to render `namespaces: ["*"]` or `nodeWatchEnabled: true` without
 `rbac.clusterScoped: true`, unless `rbac.create` is false and you manage RBAC yourself.
 
+## Leader election
+
+`leaderElection.enabled: true` runs the request reconciler, and the Kubernetes provider's
+startup reconciler and orphan collector, only on the replica that holds a
+`coordination.k8s.io` Lease. It is off by default. When the Lease holder stops, another
+replica takes over.
+
+More than one replica renders only with `storage.type: dynamodb`, `leaderElection.enabled: true`,
+`rbac.create: true` and a ServiceAccount (`serviceAccount.create: true` or
+`serviceAccount.name`). DynamoDB rejects a write made from a stale read, so a paused former
+leader cannot overwrite what the new leader saved. `json` and `sqlite` storage keep a single
+replica. `storage.type: dynamodb` needs `provider.type: aws`, so the Kubernetes provider's
+leader-only services are covered by the gate but are not reachable from a multi-replica chart
+install.
+
+Enabling it mounts the ServiceAccount token into the pod for every provider and, when
+`rbac.create` is true, adds a Role in the release namespace with `get` and `update` on the one
+Lease and `create` on Leases. With `serviceAccount.create: false` the token belongs to the
+ServiceAccount named in `serviceAccount.name`, with all of its existing permissions. With
+`rbac.create: false` grant that ServiceAccount the same rule; until then every Lease call is
+refused, the reconciler does not run and ORB logs the missing rule at error level.
+
 ## Storage
 
 `json` and `sqlite` store state in files under `/app/data` and support a single writer. The chart
 therefore:
 
-- renders `replicaCount` greater than 1 as an error (for every backend, until shared storage detects
-  conflicting writes),
+- renders `replicaCount` greater than 1 as an error (DynamoDB with leader election is the exception,
+  see Leader election),
 - rejects `ReadWriteMany` volumes: the single-writer guarantee needs `ReadWriteOnce` block storage,
   not a network filesystem,
-- uses the `Recreate` update strategy so the old pod releases the volume before the new one starts,
+- uses the `Recreate` update strategy so the old pod releases the volume before the new one starts
+  (DynamoDB storage has no volume and uses `RollingUpdate`),
 - mounts a PersistentVolumeClaim at `/app/data` and annotates it `helm.sh/resource-policy: keep`
   so `helm uninstall` does not delete request and machine data.
 
@@ -225,7 +250,8 @@ Writable paths are `/app/data` (volume), `/app/logs`, `/app/tmp`, `/app/work` an
 
 Requires `provider.type: aws`. Set `storage.dynamodb.tablePrefix` and optionally `region`, and grant
 table access to the pod through `serviceAccount.annotations` (IRSA). There is no PVC: `/app/data`
-is an `emptyDir` for scratch files and nothing in it is authoritative. `replicaCount` stays at 1.
+is an `emptyDir` for scratch files and nothing in it is authoritative. `replicaCount` above 1 needs
+`leaderElection.enabled: true` and `rbac.create: true`.
 
 ### PostgreSQL
 

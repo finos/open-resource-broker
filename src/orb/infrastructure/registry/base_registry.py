@@ -5,6 +5,8 @@ from abc import ABC, abstractmethod
 from enum import Enum
 from typing import Any, Callable, Optional
 
+from orb.infrastructure.logging.logger import get_logger
+
 
 class RegistryMode(Enum):
     """Registry operation modes."""
@@ -278,7 +280,8 @@ class BaseRegistry(ABC):
             else:
                 component = factory()
             return component
-        except Exception:
+        except Exception as exc:
+            get_logger(__name__).warning("Could not build registered component: %s", exc)
             return None
 
     def ensure_types_registered(self, register_function: Callable) -> None:

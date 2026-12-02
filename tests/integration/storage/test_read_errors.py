@@ -106,9 +106,9 @@ def _request():
 
 @pytest.fixture
 def request_repository(dynamodb_strategy):
-    from orb.infrastructure.storage.repositories.request_repository import RequestRepositoryImpl
+    from orb.infrastructure.storage.repositories.request_repository import StorageRequestRepository
 
-    return RequestRepositoryImpl(dynamodb_strategy)
+    return StorageRequestRepository(dynamodb_strategy)
 
 
 def test_list_read_skips_a_row_that_fails_validation(request_repository, dynamodb_strategy) -> None:

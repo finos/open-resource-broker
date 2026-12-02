@@ -385,6 +385,7 @@ class MachinesState(AppState):
 
     @rx.var
     def filtered_machines(self) -> list[dict[str, Any]]:
+        """Machines matching the search text."""
         result = self.machines
         q = self.search_text.lower().strip()
         if q:
@@ -406,6 +407,7 @@ class MachinesState(AppState):
 
     @rx.var
     def filtered_count(self) -> int:
+        """Number of rows left after filtering."""
         return len(self.filtered_machines)
 
     @rx.var
@@ -415,10 +417,12 @@ class MachinesState(AppState):
 
     @rx.var
     def selected_count(self) -> int:
+        """Number of rows currently selected."""
         return len(self.selected_ids)
 
     @rx.var
     def has_selection(self) -> bool:
+        """Whether at least one row is selected."""
         return len(self.selected_ids) > 0
 
     @rx.var
@@ -446,6 +450,7 @@ class MachinesState(AppState):
 
     @rx.var
     def all_filtered_selected(self) -> bool:
+        """Whether every filtered machine is selected."""
         if not self.filtered_machines:
             return False
         filtered_ids = {m.get("machine_id", "") for m in self.filtered_machines}
@@ -593,14 +598,17 @@ class MachinesState(AppState):
 
     @rx.var
     def selected_machine_launch_fmt(self) -> str:
+        """Launch time of the selected machine, formatted."""
         return _fmt_unix_ts(self.selected_machine.get("launch_time"))
 
     @rx.var
     def selected_machine_term_fmt(self) -> str:
+        """Termination time of the selected machine, formatted."""
         return _fmt_unix_ts(self.selected_machine.get("termination_time"))
 
     @rx.var
     def selected_machine_tags_text(self) -> str:
+        """Tags of the selected machine as indented JSON."""
         tags = self.selected_machine.get("tags")
         if not tags:
             return "{}"
@@ -611,6 +619,7 @@ class MachinesState(AppState):
 
     @rx.var
     def selected_machine_health_text(self) -> str:
+        """Health checks of the selected machine as indented JSON."""
         hc = self.selected_machine.get("health_checks")
         if hc is None:
             return "null"
@@ -621,6 +630,7 @@ class MachinesState(AppState):
 
     @rx.var
     def selected_machine_provider_data_text(self) -> str:
+        """Provider data of the selected machine as indented JSON."""
         pd = self.selected_machine.get("provider_data")
         if not pd:
             return "{}"
@@ -631,6 +641,7 @@ class MachinesState(AppState):
 
     @rx.var
     def selected_machine_sg_text(self) -> str:
+        """Security group IDs of the selected machine, comma separated."""
         sgs = self.selected_machine.get("security_group_ids") or []
         return ", ".join(sgs) if sgs else "—"
 
@@ -724,10 +735,12 @@ class MachinesState(AppState):
 
     @rx.event
     def set_auto_refresh_enabled(self, value: str) -> None:
+        """Set whether the page refreshes itself on a timer."""
         self.auto_refresh_enabled = value
 
     @rx.event
     def set_auto_refresh_interval(self, value: str) -> None:
+        """Set the seconds between automatic refreshes."""
         self.auto_refresh_interval = value
 
     @rx.event
@@ -809,19 +822,19 @@ class MachinesState(AppState):
                         full = full["machines"][0]
                     async with self:
                         # Don't trample a concurrent Sync click. ``sync_drawer_machine``
-                        # sets ``syncing_drawer=True`` for the duration of its API
-                        # call; the poll's pure-read response would otherwise race
-                        # the sync's provider-side fetch and overwrite the fresher
-                        # data with the stale local view.
+                        # sets ``syncing_drawer=True`` for the duration of its API call;
+                        # the poll's pure-read response would otherwise race the sync's
+                        # provider-side fetch and overwrite the fresher data with stale data.
                         if (
                             self.drawer_open
                             and str((self.selected_machine or {}).get("machine_id") or "") == mid
                             and not self.syncing_drawer
                         ):
                             self.selected_machine = {**_EMPTY_MACHINE, **full}
-            except Exception:  # noqa: S110 - stale drawer data is acceptable; the next poll retries
-                # API error during background poll — keep polling; drawer will retry on next tick
-                pass
+            except Exception:  # stale drawer data is acceptable; the next poll retries
+                from orb.infrastructure.logging.logger import get_logger
+
+                get_logger(__name__).debug("Drawer refresh failed", exc_info=True)
             async with self:
                 status = str((self.selected_machine or {}).get("status") or "").lower()
             if status in ("terminated", "failed"):
@@ -854,6 +867,7 @@ class MachinesState(AppState):
 
     @rx.event
     def set_search_text(self, value: str) -> None:
+        """Store the search box text used to filter the list."""
         self.search_text = value
 
     # -----------------------------------------------------------------------
@@ -862,6 +876,7 @@ class MachinesState(AppState):
 
     @rx.event
     def toggle_select(self, machine_id: str) -> None:
+        """Add the machine to the selection, or remove it when already selected."""
         ids = list(self.selected_ids)
         if machine_id in ids:
             ids.remove(machine_id)
@@ -871,6 +886,7 @@ class MachinesState(AppState):
 
     @rx.event
     def toggle_select_all(self) -> None:
+        """Select every filtered machine, or deselect them when all are selected."""
         filtered_ids = [m.get("machine_id", "") for m in self.filtered_machines]
         if self.all_filtered_selected:
             # Deselect all filtered
@@ -883,6 +899,7 @@ class MachinesState(AppState):
 
     @rx.event
     def clear_selection(self) -> None:
+        """Deselect every row."""
         self.selected_ids = []
 
     # -----------------------------------------------------------------------
@@ -891,11 +908,13 @@ class MachinesState(AppState):
 
     @rx.event
     def set_view_mode(self, mode: str) -> None:
+        """Switch between the table and card layouts."""
         self.view_mode = mode
 
     @rx.event
     def toggle_column(self, key: str, checked: bool) -> None:
         # visible_columns is stored as ",k1,k2,...,kN," (fenced format).
+        """Show or hide a column, keeping locked columns and the visible-column limit."""
         keys = [k for k in self.visible_columns.split(",") if k]
         locked_keys = {c.key for c in ALL_MACHINE_COLUMNS_WITH_ACTIONS if c.lockable}
         visible_non_locked = [k for k in keys if k not in locked_keys]
@@ -910,6 +929,7 @@ class MachinesState(AppState):
 
     @rx.event
     def set_sort(self, key: str) -> None:
+        """Sort by the given column, flipping the direction when it is already the sort key."""
         if self.sort_key == key:
             self.sort_dir = "desc" if self.sort_dir == "asc" else "asc"
         else:
@@ -922,10 +942,12 @@ class MachinesState(AppState):
 
     @rx.event
     def open_confirm_return(self) -> None:
+        """Ask for confirmation to return the selected machines."""
         self.confirm_return_open = True
 
     @rx.event
     def close_confirm_return(self) -> None:
+        """Dismiss the return confirmation."""
         self.confirm_return_open = False
 
     @rx.event(background=True)
@@ -988,10 +1010,12 @@ class MachinesState(AppState):
 
     @rx.event
     def open_confirm_return_all(self) -> None:
+        """Ask for confirmation to return all visible machines."""
         self.confirm_return_all_open = True
 
     @rx.event
     def dismiss_return_all(self) -> None:
+        """Dismiss the return-all confirmation."""
         self.confirm_return_all_open = False
 
     @rx.event(background=True)
@@ -1114,10 +1138,12 @@ class MachinesState(AppState):
 
     @rx.event
     def close_drawer(self) -> None:
+        """Close the detail drawer."""
         self.drawer_open = False
 
     @rx.event
     def set_drawer_open(self, value: bool) -> None:
+        """Open or close the detail drawer."""
         self.drawer_open = value
 
     @rx.event

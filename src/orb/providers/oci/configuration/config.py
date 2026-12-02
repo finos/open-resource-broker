@@ -6,7 +6,7 @@ from typing import Any, Optional
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from orb.infrastructure.interfaces.provider import BaseProviderConfig
+from orb.config.schemas.provider_base import BaseProviderConfig
 from orb.providers.oci.configuration.realms import (
     REALM_DOMAIN_PATTERN,
     is_allowed_realm_domain,

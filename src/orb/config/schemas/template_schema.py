@@ -23,12 +23,6 @@ class TemplateConfig(BaseModel):
     max_number: int = Field(10, description="Maximum number of instances per request")
 
     # Generic template metadata
-    default_attributes: dict[str, list[str]] = Field(
-        default_factory=dict, description="Default attributes for templates"
-    )
-    default_instance_tags: dict[str, str] = Field(
-        default_factory=dict, description="Default instance tags"
-    )
     tags: dict[str, str] = Field(default_factory=dict, description="Tags for templates")
 
     # Multi-provider template defaults (generic)

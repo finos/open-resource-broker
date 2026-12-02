@@ -875,34 +875,20 @@ orb templates migrate --from templates.json --to-provider aws-us-east-1 --dry-ru
 ## Rate Limiting
 
 ### API Rate Limits
-- **Provider operations**: 100 requests/minute per client
-- **Template operations**: 200 requests/minute per client
-- **Request creation**: 50 requests/minute per client
-- **Validation operations**: 500 requests/minute per client
+ORB applies one token-bucket limiter to all API requests, keyed on the authenticated user (or the client IP for anonymous callers). It is configured under `server.rate_limiting` (`requests_per_minute`, default 300; `burst`, default 60). There are no separate per-operation limits.
 
-### Rate Limit Headers
-```http
-X-RateLimit-Limit: 100
-X-RateLimit-Remaining: 95
-X-RateLimit-Reset: 1642248600
-X-RateLimit-Window: 60
-```
+When the bucket is empty the server returns HTTP 429 with a `Retry-After` header giving the seconds until the next request is accepted. No `X-RateLimit-*` headers are sent.
 
 ## Authentication
 
-### API Key Authentication
+### Bearer Token Authentication
+When `server.auth` is enabled with the `bearer_token` or `bearer_token_enhanced` strategy, send a signed JWT:
+
 ```http
-Authorization: Bearer <api-key>
+Authorization: Bearer <token>
 ```
 
-### CLI Authentication
-```bash
-# Set API key
-export ORB_API_KEY=<api-key>
-
-# Or use config file
-orb config set api-key <api-key>
-```
+Access is decided by the token's `roles` claim; see [Authorization Claims](../security/authorization.md).
 
 ## Pagination
 

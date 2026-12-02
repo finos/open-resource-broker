@@ -1,4 +1,4 @@
-"""Extended unit tests for MachineRepositoryImpl covering uncovered branches."""
+"""Extended unit tests for StorageMachineRepository covering uncovered branches."""
 
 from unittest.mock import MagicMock
 
@@ -9,7 +9,7 @@ from orb.domain.machine.aggregate import Machine
 from orb.domain.machine.machine_identifiers import MachineId
 from orb.domain.machine.value_objects import MachineStatus
 from orb.infrastructure.storage.repositories.machine_repository import (
-    MachineRepositoryImpl,
+    StorageMachineRepository,
 )
 
 _MACHINE_ID = "i-0abc12345678def01"
@@ -44,7 +44,7 @@ def _make_repo(storage: MagicMock | None = None):
         storage.find_by_criteria.return_value = []
         storage.find_all.return_value = {}
         storage.exists.return_value = False
-    return MachineRepositoryImpl(storage), storage
+    return StorageMachineRepository(storage), storage
 
 
 # ---------------------------------------------------------------------------
@@ -340,7 +340,7 @@ class TestMachineRepositoryCountByStatus:
             spec=["find_by_id", "find_by_criteria", "find_all", "delete", "exists", "save"]
         )
         storage.find_all.return_value = {_MACHINE_ID: _good_row(status="running")}
-        repo = MachineRepositoryImpl(storage)
+        repo = StorageMachineRepository(storage)
         result = repo.count_by_status()
         assert "running" in result
 

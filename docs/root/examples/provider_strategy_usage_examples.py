@@ -68,7 +68,7 @@ class Provider1Strategy(ProviderStrategy):
 
     def __init__(self, config: Provider1Config, logger=None):
         """Initialize Provider1Strategy with configuration and logger."""
-        from orb.infrastructure.interfaces.provider import BaseProviderConfig
+        from orb.config.schemas.provider_base import BaseProviderConfig
 
         super().__init__(BaseProviderConfig(provider_type="provider1"))
         self._config = config

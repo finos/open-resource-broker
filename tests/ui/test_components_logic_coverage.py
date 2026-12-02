@@ -67,9 +67,7 @@ def _testable(StateClass):
     return _T
 
 
-# ===========================================================================
 # machine_quick_view.py — _fmt_unix_ts formatter
-# ===========================================================================
 
 
 class TestFmtUnixTs:
@@ -101,9 +99,7 @@ class TestFmtUnixTs:
         assert _fmt_unix_ts("not-a-date") == "not-a-date"
 
 
-# ===========================================================================
 # machine_quick_view.py — computed vars (rx.var decorator stripped by stub)
-# ===========================================================================
 
 
 class TestMachineQuickViewComputedVars:
@@ -166,9 +162,7 @@ class TestMachineQuickViewComputedVars:
         assert s.selected_machine_sg_text() == "—"
 
 
-# ===========================================================================
 # machine_quick_view.py — synchronous event handlers
-# ===========================================================================
 
 
 class TestMachineQuickViewSyncHandlers:
@@ -212,9 +206,7 @@ class TestMachineQuickViewSyncHandlers:
         assert s.drawer_open is False
 
 
-# ===========================================================================
 # machine_quick_view.py — async event handlers
-# ===========================================================================
 
 
 class TestMachineQuickViewOpenDrawer:
@@ -413,9 +405,7 @@ class TestMachineQuickViewPoll:
         api.get_machine.assert_not_called()
 
 
-# ===========================================================================
 # request_modal.py — event handlers, computed var
-# ===========================================================================
 
 
 class TestRequestModalOpenHandlers:
@@ -600,9 +590,7 @@ class TestRequestModalSubmit:
         assert s.loading is False
 
 
-# ===========================================================================
 # list_grid_view.py — ColumnDef + internal cell/header helpers
-# ===========================================================================
 
 
 class TestColumnDef:
@@ -833,9 +821,7 @@ class TestListGridViewComposition:
         )
 
 
-# ===========================================================================
 # column_picker.py — grouping and toggle wiring
-# ===========================================================================
 
 
 class TestColumnPicker:
@@ -919,9 +905,7 @@ class TestColumnPicker:
         assert set(toggled_keys) == {"status", "aws_price"}
 
 
-# ===========================================================================
 # view_prefs.py — LocalStorage default factories
-# ===========================================================================
 
 
 class TestViewPrefs:
@@ -970,9 +954,7 @@ class TestViewPrefs:
         assert str(sd) == "asc"
 
 
-# ===========================================================================
 # virtualized_list.py — JS builders, threshold constants, state setters
-# ===========================================================================
 
 
 class TestVirtualizedListJs:
@@ -1117,9 +1099,7 @@ class TestVirtualizedListComponent:
         assert _near_bottom_js("big") in script_js
 
 
-# ===========================================================================
 # layout.py — nav config
-# ===========================================================================
 
 
 class TestLayoutNavConfig:

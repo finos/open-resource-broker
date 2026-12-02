@@ -6,7 +6,7 @@ ensuring consistent interface implementation across different scheduler types.
 
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable
+from typing import TYPE_CHECKING, Any, Callable, Optional
 
 from orb.application.ports.scheduler_port import SchedulerPort
 from orb.application.request.dto import RequestDTO
@@ -41,9 +41,17 @@ class BaseSchedulerStrategy(SchedulerPort, ABC):
         provider_registry_service: "ProviderRegistryService | None" = None,
         path_resolver: "PathResolutionPort | None" = None,
     ) -> None:
-        """Initialise base dependencies. Call from subclass __init__."""
+        """Initialise base dependencies. Call from subclass __init__.
+
+        The logger is resolved once here, so a strategy built without one still logs.
+        """
+        resolved: Any = logger
+        if resolved is None:
+            from orb.infrastructure.logging.logger import get_logger
+
+            resolved = get_logger(type(self).__module__)
         self._config_manager = config_port
-        self._logger = logger
+        self._logger = resolved
         self._provider_registry_service = provider_registry_service
         self._path_resolver = path_resolver
 
@@ -54,11 +62,7 @@ class BaseSchedulerStrategy(SchedulerPort, ABC):
 
     @property
     def logger(self) -> Any:
-        """Logger instance, with fallback to module logger when not injected."""
-        if self._logger is None:
-            from orb.infrastructure.logging.logger import get_logger
-
-            return get_logger(__name__)
+        """Logger instance resolved at construction."""
         return self._logger
 
     def _get_provider_name(self) -> str:
@@ -323,15 +327,15 @@ class BaseSchedulerStrategy(SchedulerPort, ABC):
 
     def _get_platform_config_dir(self) -> str:
         """Get platform default config directory."""
-        return self._get_path_resolver().get_config_dir()
+        return str(self._get_path_resolver().get_config_dir())
 
     def _get_platform_work_dir(self) -> str:
         """Get platform default work directory."""
-        return self._get_path_resolver().get_work_dir()
+        return str(self._get_path_resolver().get_work_dir())
 
     def _get_platform_logs_dir(self) -> str:
         """Get platform default logs directory."""
-        return self._get_path_resolver().get_logs_dir()
+        return str(self._get_path_resolver().get_logs_dir())
 
     @abstractmethod
     def get_scripts_directory(self) -> Path | None:
@@ -401,6 +405,32 @@ class BaseSchedulerStrategy(SchedulerPort, ABC):
             paths.append(generic_path)
 
         return paths
+
+    def template_file_type(self, path: str) -> Optional[str]:
+        """Provider type the templates file at ``path`` belongs to, or None.
+
+        An active provider instance claims the files named after its type or,
+        for the scheduler's own naming, after its instance name.  A file
+        claimed by exactly one provider type has that type; the shared
+        ``templates.json`` and a file claimed by several types have none.
+        """
+        try:
+            provider_config = self.config_manager.get_provider_config()
+            instances = provider_config.get_active_providers() if provider_config else []
+            base = Path(path).name
+            types = {
+                str(inst.type)
+                for inst in instances
+                if base
+                in {
+                    f"{inst.type}_templates.json",
+                    self.get_templates_filename(inst.name, inst.type),
+                }
+            }
+        except Exception as e:
+            self.logger.debug("Could not resolve the provider type of %s: %s", path, e)
+            return None
+        return next(iter(types)) if len(types) == 1 else None
 
     def get_templates_filename(
         self, provider_name: str, provider_type: str, config: dict | None = None

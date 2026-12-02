@@ -15,6 +15,7 @@ import pytest
 from orb.infrastructure.adapters.template_configuration_adapter import (
     TemplateConfigurationAdapter,
 )
+from orb.infrastructure.template.provider_rules import ProviderTemplateRules
 from tests.providers.contract.fresh_registry import freshly_registered_providers
 
 GCP_CONFIG = {
@@ -289,8 +290,36 @@ def test_microvm_resolves_to_aws(registry) -> None:
 
 def test_unstamped_foreign_api_on_an_aws_only_deployment_is_unsupported(registry) -> None:
     adapter = _adapter(registry, [_instance("aws-1", "aws")])
-    row = {"templateId": "t", "providerApi": "VMSS", "imageId": "ami-0abc"}
-    assert "Unsupported AWS provider API: VMSS" in adapter.validate_template_config(row)
+    row = {"templateId": "t", "providerApi": "Typo", "imageId": "ami-0abc"}
+    assert "Unsupported AWS provider API: Typo" in adapter.validate_template_config(row)
+
+
+@pytest.mark.parametrize(
+    ("api", "owner"),
+    [("VMSS", "azure"), ("VMSSUniform", "azure"), ("CycleCloud", "azure"), ("MIG", "gcp")],
+)
+def test_unstamped_foreign_api_on_an_aws_only_deployment_names_the_disabled_provider(
+    registry, api, owner
+) -> None:
+    adapter = _adapter(registry, [_instance("aws-1", "aws")])
+    row = {"templateId": "t", "providerApi": api, "imageId": "ami-0abc"}
+    expected = f"provider_api '{api}' belongs to the '{owner}' provider, which is not enabled"
+    assert expected in adapter.validate_template_config(row)
+
+
+@pytest.mark.parametrize("api", ["EC2Fleet", "ASG", "SpotFleet", "RunInstances"])
+def test_unstamped_aws_api_on_an_azure_only_deployment_is_not_rejected_as_disabled(
+    registry, api
+) -> None:
+    adapter = _adapter(registry, [_instance("azure-1", "azure")])
+    row = {"templateId": "t", "providerApi": api, "imageId": "ami-0abc"}
+    assert not _has(adapter.validate_template_config(row), "which is not enabled")
+
+
+def test_azure_api_is_judged_by_azure_even_when_the_row_names_an_aws_instance(registry) -> None:
+    adapter = _adapter(registry, [_instance("aws-1", "aws"), _instance("azure-1", "azure")])
+    errors = adapter.validate_template_config(_azure_row("VMSS", provider_name="aws-1"))
+    assert _has(errors, "conflicting")
 
 
 def test_aws_and_azure_deployment_never_reaches_the_single_instance_step(registry) -> None:
@@ -309,8 +338,8 @@ def test_aws_and_azure_deployment_never_reaches_the_single_instance_step(registr
 
 def test_row_naming_its_aws_instance_is_still_validated_as_aws(registry) -> None:
     adapter = _adapter(registry, [_instance("aws-1", "aws"), _instance("azure-1", "azure")])
-    errors = adapter.validate_template_config(_azure_row("VMSS", provider_name="aws-1"))
-    assert "Unsupported AWS provider API: VMSS" in errors
+    errors = adapter.validate_template_config(_azure_row("Typo", provider_name="aws-1"))
+    assert "Unsupported AWS provider API: Typo" in errors
 
 
 def test_aws_adapter_receives_the_row_unrenamed(registry) -> None:
@@ -405,7 +434,7 @@ def test_normalisation_failure_skips_provider_rules_with_a_warning(registry, mon
     def boom(*_a, **_k):
         raise ValueError("secret-detail")
 
-    monkeypatch.setattr(TemplateConfigurationAdapter, "_to_internal_fields", staticmethod(boom))
+    monkeypatch.setattr(ProviderTemplateRules, "to_internal_fields", staticmethod(boom))
     errors = adapter.validate_template_config(_hf_azure_row(region="westus"))
     assert not _has(errors, "conflicting")
     logged = " ".join(str(a) for c in logger.warning.call_args_list for a in c.args)

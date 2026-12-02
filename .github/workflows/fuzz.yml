@@ -1,8 +1,8 @@
 name: Fuzz
 
-# Coverage-guided fuzzing of the pure parsing and validation code under
-# tests/fuzz.  Runs weekly and on demand only; it is not a required check and
-# is not triggered by pull requests.  Crashing inputs are uploaded as
+# Coverage-guided fuzzing of the parsing, validation and template-resolution
+# code under tests/fuzz.  Runs weekly and on demand only; it is not a required
+# check and is not triggered by pull requests.  Crashing inputs are uploaded as
 # short-lived artifacts.  Crashes with security impact are reported privately
 # through a repository security advisory rather than a public issue.
 
@@ -27,7 +27,7 @@ jobs:
   fuzz:
     name: Fuzz Harnesses
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     permissions:
       contents: read
 
@@ -63,7 +63,7 @@ jobs:
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             seconds="$INPUT_SECONDS"
           else
-            seconds=600
+            seconds=420
           fi
           if ! [[ "$seconds" =~ ^[0-9]+$ ]] || [ "$seconds" -lt 10 ] || [ "$seconds" -gt 900 ]; then
             echo "::error::seconds-per-harness must be an integer between 10 and 900"
@@ -75,12 +75,27 @@ jobs:
           mkdir -p "$crashes" "$work"
 
           failed=0
-          for harness in config_parsing app_config validators; do
+          # Every tests/fuzz/fuzz_<name>.py is a harness; each needs a seed corpus
+          # in tests/fuzz/corpus/<name>. A missing script, a missing corpus or an
+          # empty corpus fails the run instead of silently skipping the harness.
+          for script in tests/fuzz/fuzz_*.py; do
+            harness="${script#tests/fuzz/fuzz_}"
+            harness="${harness%.py}"
+            if [ ! -f "$script" ]; then
+              echo "::error::no harness script matches $script"
+              failed=1
+              continue
+            fi
+            if [ ! -d "tests/fuzz/corpus/$harness" ] || [ -z "$(ls -A "tests/fuzz/corpus/$harness")" ]; then
+              echo "::error::missing or empty seed corpus for $harness"
+              failed=1
+              continue
+            fi
             # libFuzzer writes newly found inputs into the corpus directory;
             # work on a copy so the checkout stays untouched.
             cp -R "tests/fuzz/corpus/$harness" "$work/$harness"
             echo "::group::fuzz_${harness}"
-            if ! uv run --frozen --no-sync python "tests/fuzz/fuzz_${harness}.py" \
+            if ! uv run --frozen --no-sync python "$script" \
                 -max_total_time="$seconds" \
                 -max_len=65536 \
                 -artifact_prefix="$crashes/${harness}-" \

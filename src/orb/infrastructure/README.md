@@ -61,7 +61,7 @@ class SQLMachineRepository(MachineRepositoryPort):
 ```
 
 ### External Service Adapters
-Implement external service ports:
+Implement external service ports. The AWS adapter below is one example; each provider lives under `src/orb/providers/` (documentation in `docs/root/providers/<provider>/`):
 
 ```python
 class AWSProviderAdapter(CloudProviderPort):
@@ -208,7 +208,7 @@ class BaseRepository(Generic[T]):
 ## Provider Integration
 
 ### AWS Provider Strategy
-Comprehensive AWS integration:
+An AWS example of a provider strategy (each provider under `src/orb/providers/` has its own):
 
 ```python
 class AWSProviderStrategy(ProviderStrategyPort):
@@ -540,7 +540,7 @@ class TemplateConfigurationManager:
 Repository pattern implementation for template persistence with full AggregateRepository compliance:
 
 ```python
-class TemplateRepositoryImpl(TemplateRepository):
+class ConfiguredTemplateRepository(TemplateRepository):
     """Template repository implementation for configuration-based template management."""
 
     def __init__(self, template_manager: TemplateConfigurationManager, logger: LoggingPort):

@@ -1,6 +1,6 @@
 apiVersion: v2
 name: orb
-description: Open Resource Broker (ORB) — dynamic cloud resource provisioning via REST API
+description: Open Resource Broker (ORB) — unified API for orchestrating and provisioning compute capacity
 type: application
 version: 0.1.0
 appVersion: "1.9.2"

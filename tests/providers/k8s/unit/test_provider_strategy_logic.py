@@ -88,11 +88,13 @@ def _make_operation(
     op_type: ProviderOperationType,
     parameters: dict[str, Any] | None = None,
     context: dict[str, Any] | None = None,
+    request: Any = None,
 ) -> ProviderOperation:
     return ProviderOperation(
         operation_type=op_type,
         parameters=parameters or {},
         context=context or {},
+        request=request,
     )
 
 
@@ -805,7 +807,8 @@ class TestDescribeResourceInstancesFulfilment:
 
         op = _make_operation(
             ProviderOperationType.DESCRIBE_RESOURCE_INSTANCES,
-            parameters={"request": mock_request, "resource_ids": ["pod-1"]},
+            parameters={"resource_ids": ["pod-1"]},
+            request=mock_request,
         )
         result = asyncio.run(strategy.execute_operation(op))
         assert result.success is True
@@ -825,7 +828,8 @@ class TestDescribeResourceInstancesFulfilment:
 
         op = _make_operation(
             ProviderOperationType.DESCRIBE_RESOURCE_INSTANCES,
-            parameters={"request": mock_request, "resource_ids": ["pod-1"]},
+            parameters={"resource_ids": ["pod-1"]},
+            request=mock_request,
         )
         result = asyncio.run(strategy.execute_operation(op))
         assert "provider_fulfilment" not in result.metadata

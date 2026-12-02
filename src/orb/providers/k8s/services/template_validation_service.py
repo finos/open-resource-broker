@@ -12,13 +12,12 @@ robust to partially-specified configs.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
 
 from orb.domain.base.ports import LoggingPort
 from orb.providers.base.strategy import ProviderOperation, ProviderResult
-
-# Workload kinds the k8s provider supports (provider_api values).
-_SUPPORTED_APIS: frozenset[str] = frozenset({"Pod", "Deployment", "StatefulSet", "Job"})
+from orb.providers.k8s.value_objects import K8S_PROVIDER_APIS
 
 # restartPolicy values the Kubernetes API accepts.
 _RESTART_POLICIES: frozenset[str] = frozenset({"Always", "OnFailure", "Never"})
@@ -27,8 +26,12 @@ _RESTART_POLICIES: frozenset[str] = frozenset({"Always", "OnFailure", "Never"})
 class K8sTemplateValidationService:
     """Service for kubernetes template validation operations."""
 
-    def __init__(self, logger: LoggingPort) -> None:
+    def __init__(
+        self, logger: LoggingPort, supported_apis: Iterable[str] = K8S_PROVIDER_APIS
+    ) -> None:
+        """Validate ``provider_api`` against *supported_apis* (default: the k8s list)."""
         self._logger = logger
+        self._supported_apis: tuple[str, ...] = tuple(supported_apis)
 
     def validate_template(self, operation: ProviderOperation) -> ProviderResult:
         """Handle the ``VALIDATE_TEMPLATE`` operation for the kubernetes provider."""
@@ -63,9 +66,10 @@ class K8sTemplateValidationService:
 
         # provider_api, when set, must be a supported workload kind.
         provider_api = template_config.get("provider_api")
-        if provider_api and provider_api not in _SUPPORTED_APIS:
+        if provider_api and provider_api not in self._supported_apis:
             errors.append(
-                f"Invalid provider_api {provider_api!r}; supported: {sorted(_SUPPORTED_APIS)!r}."
+                f"Invalid provider_api {provider_api!r}; "
+                f"supported: {sorted(self._supported_apis)!r}."
             )
 
         # restart_policy, when set, must be a legal Kubernetes value.  Per-kind

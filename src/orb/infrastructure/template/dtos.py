@@ -2,7 +2,7 @@
 
 ``TemplateDTO`` has been moved to ``orb.application.dto.template``.
 This module re-exports it so that existing infrastructure callers
-(configuration_manager, template_repository_impl, provider adapters, etc.)
+(configuration_manager, configured_template_repository, provider adapters, etc.)
 continue to work without modification.
 
 The ``from_domain`` conversion that requires ``TemplateExtensionRegistry``

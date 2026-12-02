@@ -90,9 +90,7 @@ def reset_telemetry():
                         cls().uninstrument()
 
 
-# ===========================================================================
 # A. File exporter flush-on-exit regression
-# ===========================================================================
 
 
 class TestFileExporterFlushOnExit:
@@ -225,9 +223,7 @@ class TestFileExporterFlushOnExit:
         telemetry_module.shutdown_telemetry()
 
 
-# ===========================================================================
 # D. shutdown_telemetry idempotency + safe-when-unconfigured
-# ===========================================================================
 
 
 class TestShutdownTelemetry:
@@ -290,9 +286,7 @@ class TestShutdownTelemetry:
         assert telemetry_module._state.tracer_provider is None
 
 
-# ===========================================================================
 # C. OtelConfig new fields + env precedence
-# ===========================================================================
 
 
 class TestOtelConfigNewFields:
@@ -366,9 +360,7 @@ class TestOtelConfigNewFields:
         assert cfg.metrics_exporters == ["prometheus", "file", "otlp"]
 
 
-# ===========================================================================
 # E. File exporter path resolution
-# ===========================================================================
 
 
 class TestResolveFileDir:
@@ -432,9 +424,7 @@ class TestResolveFileDir:
         assert result.exists()
 
 
-# ===========================================================================
 # B. Auto-instrumentation wiring
-# ===========================================================================
 
 
 class TestAutoInstrumentation:
@@ -657,9 +647,7 @@ class TestAutoInstrumentation:
             inst.instrument.assert_not_called(), f"{cls_name}.instrument was unexpectedly called"
 
 
-# ===========================================================================
 # Additional file exporter integration tests (no real OTel SDK required)
-# ===========================================================================
 
 
 class TestFileExporterWiring:

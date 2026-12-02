@@ -17,18 +17,18 @@ class TestSchedulerStrategyInitialization:
         # DefaultSchedulerStrategy uses lazy property injection, not constructor injection
         strategy = DefaultSchedulerStrategy()
 
-        # Internal state starts as None - resolved lazily via container
+        # The configuration manager is resolved lazily; the logger is resolved at construction
         assert strategy._config_manager is None
-        assert strategy._logger is None
+        assert strategy._logger is not None  # resolved at construction
 
     def test_symphony_hostfactory_strategy_initialization(self):
         """Test that HostFactorySchedulerStrategy can be initialized with no args (lazy DI)."""
         # HostFactorySchedulerStrategy uses lazy property injection, not constructor injection
         strategy = HostFactorySchedulerStrategy()
 
-        # Internal state starts as None - resolved lazily via container
+        # The configuration manager is resolved lazily; the logger is resolved at construction
         assert strategy._config_manager is None
-        assert strategy._logger is None
+        assert strategy._logger is not None  # resolved at construction
 
     def test_create_default_strategy(self):
         """Test that create_default_strategy creates a DefaultSchedulerStrategy."""

@@ -936,7 +936,7 @@ class TestASGCapacityManagerMissingDetails:
         mgr.set_delete_asg_fn(delete_fn)
         mgr.release_instances("asg-retry-ok", ["i-1"], {})
         aws_client.autoscaling_client.terminate_instance_in_auto_scaling_group.assert_called_once_with(
-            InstanceId="i-1", ShouldDecrementDesiredCapacity=True
+            InstanceId="i-1", ShouldDecrementDesiredCapacity=True, preserve_client_error=True
         )
 
     def test_valid_asg_details_at_zero_capacity_calls_delete_and_cleanup(self):

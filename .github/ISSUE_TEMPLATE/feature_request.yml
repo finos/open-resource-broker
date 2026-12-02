@@ -86,6 +86,7 @@ body:
         - Google Cloud
         - Oracle Cloud Infrastructure (OCI)
         - Kubernetes
+        - KubeSwift
         - Not provider-specific
         - Default
         - IBM Spectrum Symphony (host factory)

@@ -58,6 +58,7 @@ class _Store:
         self.stored_status = stored_status
         self.saved: list[Request] = []
         self.save_error: Optional[Exception] = None
+        self.conflicts = 0
         self.reads = 0
         self.stored_resource_ids: list[str] = []
 
@@ -79,6 +80,9 @@ class _Store:
         def save(request: Request) -> list[Any]:
             if store.save_error is not None:
                 raise store.save_error
+            if store.conflicts:
+                store.conflicts -= 1
+                raise ConcurrencyError("version conflict")
             store.saved.append(request)
             store.stored_resource_ids = list(request.resource_ids)
             return []
@@ -384,6 +388,18 @@ class TestCancelledRequestKeepsTheResourceIds:
         )
 
         assert sorted(store.saved[0].machine_ids) == ["i-1", "i-2"]
+
+    def test_ids_recorded_on_a_cancelled_request_survive_one_version_conflict(self):
+        store = _Store(RequestStatus.CANCELLED)
+        store.conflicts = 1
+        service, _ = _service(store)
+
+        service._record_ids_on_cancelled_request(_request(), ["f-1"], ["i-1"])
+
+        assert store.reads == 2  # the conflict is met with a fresh read
+        assert len(store.saved) == 1
+        assert store.saved[0].resource_ids == ["f-1"]
+        assert store.saved[0].machine_ids == ["i-1"]
 
     @pytest.mark.asyncio
     async def test_ids_are_not_added_to_a_request_that_is_not_cancelled(self):

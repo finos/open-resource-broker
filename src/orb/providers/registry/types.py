@@ -10,7 +10,7 @@ class UnsupportedProviderError(Exception):
     """Exception raised when an unsupported provider type is requested."""
 
 
-class ProviderFactoryInterface(ABC):
+class ProviderFactoryBase(ABC):
     """Interface for provider factory functions."""
 
     @abstractmethod

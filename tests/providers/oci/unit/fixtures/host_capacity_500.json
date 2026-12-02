@@ -1,0 +1,7 @@
+{
+  "status": "500 Internal Server Error",
+  "data": {
+    "code": "InternalError",
+    "message": "Out of host capacity."
+  }
+}

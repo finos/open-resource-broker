@@ -4,6 +4,7 @@ Event Handler Decorators - CQRS-aligned event handler registration.
 Following the same pattern as CommandHandler and QueryHandler decorators.
 """
 
+import warnings
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -50,15 +51,12 @@ class EventHandlerRegistry:
                 # The registry holds one handler class per event type, so the
                 # earlier registration is replaced. A reload re-registers the
                 # same qualified name and is not reported.
-                import logging
-
-                logging.getLogger(__name__).warning(
-                    "Event handler for %s replaced: %s.%s -> %s.%s",
-                    event_type,
-                    existing.__module__,
-                    existing.__qualname__,
-                    handler_class.__module__,
-                    handler_class.__qualname__,
+                warnings.warn(
+                    f"Event handler for {event_type} replaced: "
+                    f"{existing.__module__}.{existing.__qualname__} -> "
+                    f"{handler_class.__module__}.{handler_class.__qualname__}",
+                    RuntimeWarning,
+                    stacklevel=3,
                 )
             cls._handlers[event_type] = handler_class
             # Add event_type as class attribute for introspection

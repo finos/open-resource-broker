@@ -17,6 +17,7 @@ from orb.providers.aws.exceptions.aws_exceptions import (
     AWSValidationError,
 )
 from orb.providers.aws.utilities.aws_operations import AWSOperations
+from orb.providers.aws.utilities.partial_terminate import PartialTerminateError
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -68,16 +69,54 @@ class TestTerminateInstancesWithFallback:
     def test_adapter_success_status_returned(self):
         ops = _make_ops()
         adapter = MagicMock()
-        adapter.terminate_instances.return_value = {"status": "success", "terminated_instances": []}
+        adapter.terminate_instances.return_value = {
+            "status": "success",
+            "terminated_instances": [{"instance_id": "i-111"}],
+        }
         result = ops.terminate_instances_with_fallback(["i-111"], request_adapter=adapter)
         assert result["status"] == "success"
 
     def test_falls_back_to_ec2_client_without_adapter(self):
         ops = _make_ops()
-        retry = MagicMock(return_value={"TerminatingInstances": []})
+        retry = MagicMock(return_value={"TerminatingInstances": [{"InstanceId": "i-abc"}]})
         ops.set_retry_method(retry)
         ops.terminate_instances_with_fallback(["i-abc"])
         retry.assert_called_once()
+
+    def test_client_branch_short_echo_raises_partial_with_both_lists(self):
+        ops = _make_ops()
+        ops.set_retry_method(
+            MagicMock(return_value={"TerminatingInstances": [{"InstanceId": "i-1"}]})
+        )
+        with pytest.raises(PartialTerminateError) as raised:
+            ops.terminate_instances_with_fallback(["i-1", "i-2", "i-3"])
+        assert raised.value.successful_ids == ["i-1"]
+        assert raised.value.failed_ids == ["i-2", "i-3"]
+
+    def test_adapter_branch_short_result_raises_partial(self):
+        ops = _make_ops()
+        adapter = MagicMock()
+        adapter.terminate_instances.return_value = {
+            "status": "success",
+            "terminated_instances": [{"instance_id": "i-1"}],
+        }
+        with pytest.raises(PartialTerminateError) as raised:
+            ops.terminate_instances_with_fallback(["i-1", "i-2"], request_adapter=adapter)
+        assert raised.value.failed_ids == ["i-2"]
+
+    def test_result_accepting_none_of_the_request_raises_partial(self):
+        ops = _make_ops()
+        ops.set_retry_method(MagicMock(return_value={"TerminatingInstances": []}))
+        with pytest.raises(PartialTerminateError) as raised:
+            ops.terminate_instances_with_fallback(["i-1"])
+        assert raised.value.successful_ids == []
+        assert raised.value.failed_ids == ["i-1"]
+
+    def test_mock_adapter_result_is_accepted_and_does_not_raise(self):
+        ops = _make_ops()
+        adapter = MagicMock()
+        ops.terminate_instances_with_fallback(["i-1"], request_adapter=adapter)
+        ops._logger.warning.assert_called()
 
     def test_raises_when_retry_not_set_and_no_adapter(self):
         ops = _make_ops()

@@ -1,15 +1,15 @@
 """Single repository implementations using storage strategy composition."""
 
 from .machine_repository import (
-    MachineRepositoryImpl as MachineRepository,
     MachineSerializer,
+    StorageMachineRepository as MachineRepository,
 )
 from .request_repository import (
-    RequestRepositoryImpl as RequestRepository,
     RequestSerializer,
+    StorageRequestRepository as RequestRepository,
 )
 from .template_repository import (
-    TemplateRepositoryImpl as TemplateRepository,
+    StorageTemplateRepository as TemplateRepository,
     TemplateSerializer,
 )
 

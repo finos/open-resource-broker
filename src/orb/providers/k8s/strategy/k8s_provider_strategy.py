@@ -41,7 +41,7 @@ from orb.providers.k8s.configuration.config import K8sProviderConfig
 from orb.providers.k8s.domain.template.k8s_template_aggregate import K8sTemplate
 from orb.providers.k8s.infrastructure.handlers.base_handler import K8sHandlerBase
 from orb.providers.k8s.infrastructure.k8s_client import K8sClient
-from orb.providers.k8s.reconciliation.orphan_gc import OrphanGarbageCollector
+from orb.providers.k8s.reconciliation.orphan_gc import PODS, OrphanGarbageCollector, OrphanKind
 from orb.providers.k8s.reconciliation.startup_reconciler import (
     ReconciliationReport,
     StartupReconciler,
@@ -59,6 +59,7 @@ from orb.providers.k8s.services.instance_operation_service import (
 from orb.providers.k8s.services.start_stop_service import K8sStartStopService
 from orb.providers.k8s.services.template_validation_service import K8sTemplateValidationService
 from orb.providers.k8s.strategy.handler_registry import K8sHandlerRegistry
+from orb.providers.k8s.strategy.leader_services import K8sLeaderServices
 from orb.providers.k8s.strategy.native_spec_resolver import K8sNativeSpecResolver
 from orb.providers.k8s.strategy.node_watch_lifecycle import K8sNodeWatchLifecycle
 from orb.providers.k8s.strategy.outcome_bridge import (
@@ -98,7 +99,7 @@ if TYPE_CHECKING:
 
 
 @injectable
-class K8sProviderStrategy(ProviderStrategy):
+class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
     """Kubernetes implementation of the :class:`ProviderStrategy` interface.
 
     Wires the strategy shell — config validation, lazy K8sClient
@@ -128,10 +129,9 @@ class K8sProviderStrategy(ProviderStrategy):
         "orb.providers.k8s.config",
         "k8s_defaults.json",
     )
-    _SUPPORTED_APIS: tuple[str, ...] = tuple(api.value for api in KubernetesProviderApi)
     # ``provider_api`` used by a request that carries none.
     _DEFAULT_API: ClassVar[str] = KubernetesProviderApi.POD.value
-    # Handler classes by ``provider_api``.
+    # Handler classes by ``provider_api``; the keys are the type's supported APIs.
     _HANDLER_CLASSES: ClassVar[Mapping[str, type[K8sHandlerBase]]] = (
         K8sHandlerRegistry._DEFAULT_HANDLER_CLASSES
     )
@@ -144,6 +144,8 @@ class K8sProviderStrategy(ProviderStrategy):
     _DAEMON_SERVICES: ClassVar[frozenset[str]] = frozenset(
         {"reconciler", "watch", "orphan_gc", "node_watcher", "events_watcher"}
     )
+    # Kinds the orphan GC sweeps: ``PODS`` and/or namespaced ``K8sCustomResource`` kinds.
+    _ORPHAN_GC_KINDS: ClassVar[tuple[OrphanKind, ...]] = (PODS,)
     # Kinds ``cancel_resource`` deletes by request-id label; ``None`` is the
     # four built-in workload kinds.
     _CANCEL_KINDS: ClassVar[Optional[Sequence[CancelKind]]] = None
@@ -269,8 +271,7 @@ class K8sProviderStrategy(ProviderStrategy):
             client_provider=lambda: self.kubernetes_client,
             watch_manager=watch_manager,
         )
-        # Startup reconciler + orphan GC.  Tests can override both
-        # subsystems wholesale via the constructor kwargs.
+        # Startup reconciler + orphan GC; tests can override both via constructor kwargs.
         self._reconciliation_lifecycle = K8sReconciliationLifecycle(
             config=self._k8s_config,
             logger=self._logger,
@@ -280,6 +281,7 @@ class K8sProviderStrategy(ProviderStrategy):
             existing_request_ids=self._existing_request_ids_fn,
             startup_reconciler=startup_reconciler,
             orphan_gc=orphan_gc,
+            orphan_gc_kinds=self._ORPHAN_GC_KINDS,
         )
         # Node watcher + events watcher (+ their shared caches).  Tests
         # inject watchers/caches via constructor kwargs to avoid real
@@ -310,8 +312,9 @@ class K8sProviderStrategy(ProviderStrategy):
             config=self._k8s_config,
             provider_type=self._PROVIDER_TYPE,
             orphan_gc_available="orphan_gc" in self._DAEMON_SERVICES,
+            supported_apis=self.get_supported_apis(),
         )
-        self._template_service = K8sTemplateValidationService(logger=self._logger)
+        self._template_service = K8sTemplateValidationService(self._logger, self._HANDLER_CLASSES)
         self._health_check_service = K8sHealthCheckService(
             config=self._k8s_config,
             logger=self._logger,
@@ -494,11 +497,11 @@ class K8sProviderStrategy(ProviderStrategy):
             )
             return
         services = self._DAEMON_SERVICES
-        if "reconciler" in services:
+        if "reconciler" in services and not self._leader_gated:
             await self._run_startup_reconciler()
         if "watch" in services:
             self._maybe_start_watch_manager()
-        if "orphan_gc" in services:
+        if "orphan_gc" in services and not self._leader_gated:
             self._maybe_start_orphan_gc()
         if "node_watcher" in services:
             self._maybe_start_node_watcher()
@@ -816,21 +819,21 @@ class K8sProviderStrategy(ProviderStrategy):
     async def _handle_create_instances(self, operation: ProviderOperation) -> ProviderResult:
         """Dispatch a ``CREATE_INSTANCES`` operation to the typed :meth:`acquire`.
 
-        Threads the live :class:`Template` from ``operation.parameters`` into
+        Threads the live :class:`Template` from ``operation.template`` into
         ``request.metadata['template']`` where ``K8sHandlerRegistry.build_
         template_for_request`` looks for it.  The provisioning service does
         not put the template on the request itself today; doing so here keeps
         the change local to the kubernetes bridge instead of mutating shared
         request-creation code.
         """
-        request = operation.parameters.get("request")
+        request = operation.request
         if request is None:
             return ProviderResult.error_result(
-                "CREATE_INSTANCES requires the typed 'request' object in "
-                "operation.parameters for the kubernetes provider.",
+                "CREATE_INSTANCES requires the typed request in "
+                "Operation.request for the kubernetes provider.",
                 "MISSING_REQUEST",
             )
-        template = operation.parameters.get("template")
+        template = operation.template
         if template is not None:
             existing_meta = dict(getattr(request, "metadata", None) or {})
             if "template" not in existing_meta:
@@ -843,11 +846,11 @@ class K8sProviderStrategy(ProviderStrategy):
 
     async def _handle_terminate_instances(self, operation: ProviderOperation) -> ProviderResult:
         """Dispatch a ``TERMINATE_INSTANCES`` operation to :meth:`return_machines`."""
-        request = operation.parameters.get("request")
+        request = operation.request
         if request is None:
             return ProviderResult.error_result(
-                "TERMINATE_INSTANCES requires the typed 'request' object in "
-                "operation.parameters for the kubernetes provider.",
+                "TERMINATE_INSTANCES requires the typed request in "
+                "Operation.request for the kubernetes provider.",
                 "MISSING_REQUEST",
             )
         machine_ids = list(
@@ -883,11 +886,11 @@ class K8sProviderStrategy(ProviderStrategy):
 
     async def _handle_get_instance_status(self, operation: ProviderOperation) -> ProviderResult:
         """Dispatch a ``GET_INSTANCE_STATUS`` operation to :meth:`get_status`."""
-        request = operation.parameters.get("request")
+        request = operation.request
         if request is None:
             return ProviderResult.error_result(
-                "GET_INSTANCE_STATUS requires the typed 'request' object in "
-                "operation.parameters for the kubernetes provider.",
+                "GET_INSTANCE_STATUS requires the typed request in "
+                "Operation.request for the kubernetes provider.",
                 "MISSING_REQUEST",
             )
         resource_ids = list(
@@ -916,11 +919,11 @@ class K8sProviderStrategy(ProviderStrategy):
         surfaced as ``provider_fulfilment`` in metadata so callers can
         distinguish in-progress from terminal states.
         """
-        request = operation.parameters.get("request")
+        request = operation.request
         if request is None:
             return ProviderResult.error_result(
-                "DESCRIBE_RESOURCE_INSTANCES requires the typed 'request' object in "
-                "operation.parameters for the kubernetes provider.",
+                "DESCRIBE_RESOURCE_INSTANCES requires the typed request in "
+                "Operation.request for the kubernetes provider.",
                 "MISSING_REQUEST",
             )
         resource_ids = list(
@@ -965,7 +968,7 @@ class K8sProviderStrategy(ProviderStrategy):
         request_id = operation.parameters.get("request_id") or (
             str(
                 getattr(
-                    operation.parameters.get("request"),
+                    operation.request,
                     "request_id",
                     "",
                 )
@@ -1092,7 +1095,7 @@ class K8sProviderStrategy(ProviderStrategy):
         return self._CAPABILITY_SERVICE_CLASS.get_provider_name_pattern(self._PROVIDER_TYPE)
 
     def get_supported_apis(self) -> list[str]:
-        return K8sCapabilityService.get_supported_apis()
+        return list(self._HANDLER_CLASSES)
 
     def resolve_api_alias(self, raw_api: str) -> str:
         """Normalise alternate-case provider_api spellings to canonical form.

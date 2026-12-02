@@ -402,7 +402,8 @@ async def test_execute_operation_terminate_without_cancel_mode_routes_to_termina
     ):
         op = ProviderOperation(
             operation_type=ProviderOperationType.TERMINATE_INSTANCES,
-            parameters={"request": MagicMock(), "instance_ids": ["orb-pod-0000"]},
+            parameters={"instance_ids": ["orb-pod-0000"]},
+            request=MagicMock(),
             # No context / cancel_mode=False — normal deprovisioning path.
         )
         await strategy.execute_operation(op)

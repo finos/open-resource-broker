@@ -8,7 +8,7 @@ This page describes the security controls built into ORB, addressing OWASP Top 1
 
 **Location:** `src/orb/infrastructure/auth/token_denylist/`
 
-- Token revocation support for secure logout
+- Denylist component for revoked tokens. It is checked only by the enhanced bearer and Cognito strategies, and it is in-memory by default (the Redis implementation is available to wire in). No API route issues revocation, so there is no logout or revoke endpoint today. See [Authorization Claims](authorization.md)
 - Redis-backed denylist (`RedisTokenDenylist`) with automatic expiration, for distributed deployments
 - In-memory implementation (`InMemoryTokenDenylist`) for single-process and development use
 - Automatic cleanup of expired entries
@@ -28,7 +28,7 @@ is_denylisted = await denylist.is_denylisted(token)
 **Location:** `src/orb/infrastructure/auth/strategy/bearer_token_strategy_enhanced.py`
 
 - JWT validation with denylist checking
-- Per-key rate limiting on validation attempts (configurable attempts and window)
+- Rate limiting on validation attempts per client IP (configurable attempts and window)
 - Secret key strength validation (minimum 256 bits / 32 bytes)
 - JWT signature verification and expiry/issued-at checks
 - Security audit logging for authentication events
@@ -126,41 +126,51 @@ python -m pytest tests/unit/infrastructure/validation/ -v
 
 | Category | Controls |
 |---|---|
-| A01: Broken Access Control | Authorization checks in middleware, role-based access control, permission validation |
-| A02: Cryptographic Failures | JWT token denylist, strong secret key validation, JWT signature verification |
+| A01: Broken Access Control | Role-based gating of API routes through `require_role`, driven by the `roles` claim; the `permissions` claim is ignored for access decisions |
+| A02: Cryptographic Failures | JWT token denylist (checked only by the enhanced bearer and Cognito strategies; no API route issues revocation), strong secret key validation, JWT signature verification |
 | A03: Injection | Input sanitization framework, character whitelisting, length limits |
 | A04: Insecure Design | Defense in depth, fail-secure defaults |
 | A05: Security Misconfiguration | Security headers on all responses, sanitized error messages |
 | A06: Vulnerable Components | `PyJWT` for JWT handling, dependency scanning in CI |
-| A07: Authentication Failures | Rate limiting on token validation, token denylist, session handling via short-lived tokens |
+| A07: Authentication Failures | Rate limiting on token validation (enhanced bearer strategy), token denylist (enhanced bearer and Cognito strategies), token expiry checks |
 | A08: Software and Data Integrity Failures | JWT signature verification, token integrity checks |
 | A09: Logging and Monitoring Failures | Security audit logging, authentication attempt tracking, rate-limit violation logging |
 | A10: Server-Side Request Forgery | Input validation on provider-supplied URLs and endpoints |
 
 ## Configuration
 
-### Environment Variables
+Authentication and rate limiting are set in the `server` section of the ORB configuration file.
 
-```bash
-# JWT configuration
-ORB_JWT_SECRET_KEY="your-256-bit-secret-key-here"
-ORB_JWT_ALGORITHM="HS256"
-ORB_JWT_EXPIRY=3600
-
-# Rate limiting
-ORB_RATE_LIMIT_ENABLED=true
-ORB_RATE_LIMIT_MAX_ATTEMPTS=10
-ORB_RATE_LIMIT_WINDOW=60
-
-# Redis (optional, for a distributed token denylist)
-ORB_REDIS_URL="redis://localhost:6379"
+```json
+{
+  "server": {
+    "auth": {
+      "enabled": true,
+      "strategy": "bearer_token",
+      "bearer_token": {
+        "secret_key": "${JWT_SECRET}",
+        "algorithm": "HS256",
+        "token_expiry": 3600
+      }
+    },
+    "rate_limiting": {
+      "enabled": true,
+      "requests_per_minute": 300,
+      "burst": 60
+    }
+  }
+}
 ```
+
+- `server.auth.bearer_token` applies to the `bearer_token` strategy. The algorithm must be one of HS256, HS384 or HS512.
+- `server.rate_limiting` configures the token-bucket limiter on API requests, keyed on the authenticated user or client IP. Over-limit requests receive HTTP 429 with a `Retry-After` header.
+- The per-IP attempt limit on token validation in the enhanced bearer strategy (`max_attempts`, `rate_window`) and the denylist implementation (in-memory by default, `RedisTokenDenylist` available) are set when the strategy is constructed, not through configuration keys.
 
 ### Production Recommendations
 
 1. **Secret key management:** use at least 256-bit (32-byte) secret keys, rotate them regularly, and store them in a secrets manager (AWS Secrets Manager, HashiCorp Vault, or equivalent).
-2. **Rate limiting:** enable rate limiting in production and tune limits to observed traffic.
-3. **Token denylist:** use the Redis-backed denylist for multi-process or multi-host deployments.
+2. **Rate limiting:** keep `server.rate_limiting` enabled in production and tune limits to observed traffic.
+3. **Token denylist:** the denylist is checked only by the enhanced bearer and Cognito strategies. For multi-process or multi-host deployments use the Redis-backed implementation, which must be wired in because the default is in-memory.
 4. **Security headers:** enable HSTS in production and tailor the Content-Security-Policy to the deployment.
 5. **Logging:** monitor authentication failures and rate-limit violations, and alert on sustained abuse.
 
@@ -176,7 +186,7 @@ semgrep --config=auto src/
 
 ### Suspected token compromise
 
-1. Revoke the token: `await auth_strategy.revoke_token(compromised_token)`
+1. Revoke the token with `await auth_strategy.revoke_token(compromised_token)`. This works on the enhanced bearer and Cognito strategies only; the base bearer strategy raises `NotImplementedError`, and no API route calls it, so it has to be run from code you operate. Without a denylist, rotate the secret key (step 3) to invalidate outstanding tokens
 2. Force re-authentication for the affected user or client
 3. Rotate secret keys if the compromise could have exposed them
 4. Review authentication audit logs for related activity

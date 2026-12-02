@@ -494,3 +494,46 @@ class TestMainEntryPoint:
                 _run(main())
 
         assert exc_info.value.code == 1
+
+
+@pytest.mark.unit
+class TestStartDaemonServicesLeaderGating:
+    @staticmethod
+    def _app(enabled: bool | Exception):
+        from orb.bootstrap import Application
+
+        strategy = MagicMock()
+        strategy.start_daemon_services = AsyncMock()
+        app = Application(skip_validation=True)
+        app._initialized = True
+        app._config_manager = MagicMock()
+        if isinstance(enabled, Exception):
+            app._config_manager.get_typed.side_effect = enabled
+        else:
+            app._config_manager.get_typed.return_value.leader_election.enabled = enabled
+        instance = MagicMock()
+        instance.name = "k8s-default"
+        app._config_manager.get_provider_config.return_value.get_active_providers.return_value = [
+            instance
+        ]
+        app._provider_registry = MagicMock()
+        app._provider_registry.get_or_create_strategy.return_value = strategy
+        return app, strategy
+
+    def test_enabled_election_gates_the_provider_before_it_starts(self) -> None:
+        app, strategy = self._app(True)
+
+        assert _run(app.start_daemon_services()) is True
+
+        strategy.configure_leader_gating.assert_called_once_with(True)
+        strategy.start_daemon_services.assert_awaited_once()
+
+    def test_disabled_election_leaves_the_provider_ungated(self) -> None:
+        app, strategy = self._app(False)
+        _run(app.start_daemon_services())
+        strategy.configure_leader_gating.assert_called_once_with(False)
+
+    def test_unreadable_setting_leaves_the_provider_ungated(self) -> None:
+        app, strategy = self._app(RuntimeError("no server config"))
+        _run(app.start_daemon_services())
+        strategy.configure_leader_gating.assert_called_once_with(False)

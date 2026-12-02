@@ -471,6 +471,7 @@ class TemplatesState(AppState):
 
     @rx.var
     def filtered_templates(self) -> list[dict[str, Any]]:
+        """Templates matching the active provider filter and the search text."""
         result = self.templates
         # Apply provider_api filter pill
         if self.active_filter != "All":
@@ -489,6 +490,7 @@ class TemplatesState(AppState):
 
     @rx.var
     def filtered_count(self) -> int:
+        """Number of rows left after filtering."""
         return len(self.filtered_templates)
 
     def dynamic_columns(self) -> list[ColumnDef]:
@@ -656,6 +658,7 @@ class TemplatesState(AppState):
 
     @rx.var
     def provider_counts(self) -> dict[str, int]:
+        """Template counts keyed by provider API."""
         counts: dict[str, int] = {}
         for t in self.templates:
             api_val = str(t.get("provider_api") or "")
@@ -692,11 +695,13 @@ class TemplatesState(AppState):
 
     @rx.var
     def selected_template_has_tags(self) -> bool:
+        """Whether the selected template has any tags."""
         tags = self.selected_template.get("tags")
         return bool(tags and isinstance(tags, dict) and len(tags) > 0)
 
     @rx.var
     def selected_template_tags_list(self) -> list[list[str]]:
+        """Tags of the selected template as [key, value] pairs."""
         tags = self.selected_template.get("tags") or {}
         if not isinstance(tags, dict):
             return []
@@ -704,26 +709,31 @@ class TemplatesState(AppState):
 
     @rx.var
     def selected_template_subnet_ids(self) -> list[str]:
+        """Subnet IDs of the selected template as strings."""
         sn = self.selected_template.get("subnet_ids") or []
         return [str(x) for x in sn] if isinstance(sn, list) else []
 
     @rx.var
     def selected_template_sg_ids(self) -> list[str]:
+        """Security group IDs of the selected template as strings."""
         sg = self.selected_template.get("security_group_ids") or []
         return [str(x) for x in sg] if isinstance(sg, list) else []
 
     @rx.var
     def selected_template_has_subnets(self) -> bool:
+        """Whether the selected template lists any subnets."""
         sn = self.selected_template.get("subnet_ids")
         return bool(sn and isinstance(sn, list) and len(sn) > 0)
 
     @rx.var
     def selected_template_has_sgs(self) -> bool:
+        """Whether the selected template lists any security groups."""
         sg = self.selected_template.get("security_group_ids")
         return bool(sg and isinstance(sg, list) and len(sg) > 0)
 
     @rx.var
     def selected_template_config_json(self) -> str:
+        """Provider data of the selected template as indented JSON, or an empty string."""
         pd = self.selected_template.get("provider_data")
         if not pd or not isinstance(pd, dict) or not pd:
             return ""
@@ -792,12 +802,14 @@ class TemplatesState(AppState):
 
     @rx.event
     def set_view_mode(self, mode: str):
+        """Switch between the table and card layouts."""
         self.view_mode = mode
 
     @rx.event
     def toggle_column(self, key: str, checked: bool):
         # visible_columns is stored as ",k1,k2,...,kN," (fenced format).
         # Split and strip empty strings; the fence commas yield "" entries.
+        """Show or hide a column, keeping locked columns and the visible-column limit."""
         keys = [k for k in self.visible_columns.split(",") if k]
         locked_keys = {c.key for c in TEMPLATE_COLUMNS if c.lockable}
         visible_non_locked = [k for k in keys if k not in locked_keys]
@@ -813,6 +825,7 @@ class TemplatesState(AppState):
 
     @rx.event
     def set_sort(self, key: str):
+        """Sort by the given column, flipping the direction when it is already the sort key."""
         if self.sort_key == key:
             self.sort_dir = "desc" if self.sort_dir == "asc" else "asc"
         else:
@@ -823,17 +836,20 @@ class TemplatesState(AppState):
 
     @rx.event
     def open_drawer(self, template: dict[str, Any]):
+        """Show the given template in the detail drawer."""
         self.selected_template = _template_to_display(template)
         self.drawer_open = True
         self.confirm_delete_open = False
 
     @rx.event
     def close_drawer(self):
+        """Close the detail drawer and any delete confirmation."""
         self.drawer_open = False
         self.confirm_delete_open = False
 
     @rx.event
     def open_delete_confirm(self):
+        """Ask for confirmation to delete the selected template."""
         self.confirm_delete_open = True
 
     @rx.event
@@ -844,6 +860,7 @@ class TemplatesState(AppState):
 
     @rx.event
     def cancel_delete(self):
+        """Dismiss the delete confirmation."""
         self.confirm_delete_open = False
 
     @rx.event
@@ -873,6 +890,7 @@ class TemplatesState(AppState):
 
     @rx.event
     def open_create(self):
+        """Open the form to create a template with a generated ID."""
         provider = "aws"
         instance = "t3.micro"
         suffix = _rand_suffix()
@@ -887,6 +905,7 @@ class TemplatesState(AppState):
 
     @rx.event
     def open_edit(self, template: dict[str, Any]):
+        """Open the form to edit the given template."""
         self.form_data = _template_to_form(_template_to_display(template))
         self.form_mode = "edit"
         self.form_errors = []
@@ -894,11 +913,13 @@ class TemplatesState(AppState):
 
     @rx.event
     def close_form(self):
+        """Close the template form and clear its errors."""
         self.form_open = False
         self.form_errors = []
 
     @rx.event
     def set_form_field(self, name: str, value: str):
+        """Update a form field and regenerate the template ID in create mode when the provider or instance type changes."""
         self.form_data = {**self.form_data, name: value}
         # Re-generate template_id for create mode when provider or instance changes
         if self.form_mode == "create" and name in ("provider_api", "instance_type"):
@@ -907,6 +928,7 @@ class TemplatesState(AppState):
             suffix = _rand_suffix()
 
             def safe(s: str) -> str:
+                """Lower-case a value and replace dots and underscores with hyphens."""
                 return s.lower().replace(".", "-").replace("_", "-")
 
             parts = [p for p in [safe(provider), safe(instance), suffix] if p]
@@ -1086,10 +1108,12 @@ class TemplatesState(AppState):
 
     @rx.event
     def set_filter(self, f: str):
+        """Set the active provider API filter."""
         self.active_filter = f
 
     @rx.event
     def set_search_text(self, value: str) -> None:
+        """Store the search box text used to filter the list."""
         self.search_text = value
 
     @rx.event
@@ -1107,10 +1131,12 @@ class TemplatesState(AppState):
 
     @rx.event
     def set_auto_refresh_enabled(self, value: str) -> None:
+        """Set whether the page refreshes itself on a timer."""
         self.auto_refresh_enabled = value
 
     @rx.event
     def set_auto_refresh_interval(self, value: str) -> None:
+        """Set the seconds between automatic refreshes."""
         self.auto_refresh_interval = value
 
     _poll_started: bool = False
@@ -1175,16 +1201,19 @@ class TemplatesState(AppState):
 
     @rx.event
     def open_generate_dialog(self):
+        """Open the template generation dialog with cleared results."""
         self.generate_dialog_open = True
         self.generate_error = ""
         self.generate_result = ""
 
     @rx.event
     def close_generate_dialog(self):
+        """Close the template generation dialog."""
         self.generate_dialog_open = False
 
     @rx.event
     def toggle_generate_force(self, checked: bool):
+        """Set whether generation overwrites existing templates."""
         self.generate_force = checked
 
     @rx.event(background=True)

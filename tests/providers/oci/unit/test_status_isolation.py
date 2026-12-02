@@ -6,7 +6,6 @@ a return request and any other per-machine failure fail the whole status call
 and leave stored machines untouched.
 """
 
-from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
@@ -15,7 +14,7 @@ from orb.application.services.machine_sync_service import MachineSyncService
 from orb.domain.machine.machine_status import MachineStatus
 from orb.domain.request.aggregate import Request
 from orb.domain.request.request_types import RequestType
-from orb.providers.base.strategy import ProviderOperationType
+from orb.providers.base.strategy import ProviderOperation, ProviderOperationType
 from orb.providers.oci.cli_client import OCICommandError
 from orb.providers.oci.handlers.oci_compute_handler import OCIComputeHandler
 
@@ -166,13 +165,13 @@ async def test_return_request_not_found_machine_is_never_marked_terminated(code)
 
 def test_no_machine_is_reported_with_unknown_status_on_failure():
     handler = _handler({FIRST: _oci_error(500), SECOND: None})
-    operation = SimpleNamespace(
+    operation = ProviderOperation(
         operation_type=ProviderOperationType.GET_INSTANCE_STATUS,
         parameters={"instance_ids": [FIRST, SECOND]},
         context={},
     )
 
-    result = handler.get_instance_status(operation)  # type: ignore[arg-type]
+    result = handler.get_instance_status(operation)
 
     assert not result.success
     assert result.error_code == "OCI_STATUS_FAILED"

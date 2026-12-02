@@ -23,7 +23,7 @@ def _return_operation(machine_ids, confirmed):
     operation = make_operation(ProviderOperationType.GET_INSTANCE_STATUS)
     metadata = {CONFIRMED_TERMINATED_KEY: [{"machine_id": m} for m in confirmed]}
     operation.parameters["machine_ids"] = machine_ids
-    operation.parameters["request"] = SimpleNamespace(
+    operation.request = SimpleNamespace(
         request_type="return", requested_count=len(machine_ids), metadata=metadata
     )
     return operation
@@ -65,7 +65,7 @@ def test_non_404_error_is_not_overridden_by_confirmation():
 def test_confirmation_is_ignored_for_acquire_requests():
     operation = make_operation(ProviderOperationType.GET_INSTANCE_STATUS)
     operation.parameters["machine_ids"] = ["i-1"]
-    operation.parameters["request"] = SimpleNamespace(
+    operation.request = SimpleNamespace(
         request_type="acquire",
         requested_count=1,
         metadata={CONFIRMED_TERMINATED_KEY: [{"machine_id": "i-1"}]},

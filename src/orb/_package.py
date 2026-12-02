@@ -64,7 +64,7 @@ if not config:
             # PEP 440 compliant development version - prevents PyPI normalization from "0.1.0-dev" to "0.1.0.dev0"
             # CI builds will override this with dynamic versions like "0.1.0.dev20250822145030+abc1234"
             "version": "0.1.0.dev0",
-            "description": "Open Resource Broker (ORB) — dynamic cloud resource provisioning via CLI and REST API",
+            "description": "Open Resource Broker (ORB) — unified API for orchestrating and provisioning compute capacity",
             "author": "Open Resource Broker Maintainers",
             "email": "open-resource-broker-maintainers@lists.finos.org",
             "license": "Apache-2.0",

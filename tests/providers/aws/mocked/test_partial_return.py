@@ -513,8 +513,8 @@ class TestPartialReturnCapacityReduction:
             modify_calls.append(kwargs)
             return {}
 
-        def _fake_terminate(**_kwargs: Any) -> dict:
-            return {"TerminatingInstances": []}
+        def _fake_terminate(**kwargs: Any) -> dict:
+            return {"TerminatingInstances": [{"InstanceId": i} for i in kwargs["InstanceIds"]]}
 
         fleet_details = resp["Fleets"][0]
         with (
@@ -634,9 +634,9 @@ def _running_ids(ec2_client: Any, instance_ids: list[str]) -> set[str]:
 class TestMaintainFleetReturnBelowLiveCount:
     """A retried return must not delete a maintain fleet that still has other instances.
 
-    The first return lowers the target and then fails to terminate, so the target
-    ends up one below the live count. Retrying that return brings the target to 0;
-    deleting the fleet at that point would terminate an instance nobody returned.
+    The first return lowers the target and then fails to terminate; the target is
+    restored, so the retry lowers it exactly once. Deleting the fleet while the other
+    instance still runs would terminate an instance nobody returned.
     """
 
     def test_ec2_fleet_retried_return_keeps_other_instance_and_fleet(self, moto_vpc_resources):
@@ -701,14 +701,15 @@ class TestMaintainFleetReturnBelowLiveCount:
                     manager.release(
                         fleet_id=fleet_id, instance_ids=[returned], fleet_details=_details()
                     )
-            assert _details()["TargetCapacitySpecification"]["TotalTargetCapacity"] == 1
+            # A failed terminate gives the lowered target back.
+            assert _details()["TargetCapacitySpecification"]["TotalTargetCapacity"] == 2
 
             manager.release(fleet_id=fleet_id, instance_ids=[returned], fleet_details=_details())
 
         assert _running_ids(ec2, members) == {kept}
         fleet = _details()
         assert fleet["FleetState"] not in ("deleted", "deleted_running", "deleted_terminating")
-        assert fleet["TargetCapacitySpecification"]["TotalTargetCapacity"] == 0
+        assert fleet["TargetCapacitySpecification"]["TotalTargetCapacity"] == 1
 
         # Returning the last instance then deletes the fleet. moto's DeleteFleets
         # fails when the fleet has nothing left to terminate, so the call is recorded.
@@ -786,7 +787,8 @@ class TestMaintainFleetReturnBelowLiveCount:
                 manager.release(
                     fleet_id=fleet_id, instance_ids=[returned], fleet_details=_details()
                 )
-        assert _details()["SpotFleetRequestConfig"]["TargetCapacity"] == 1
+        # A failed terminate gives the lowered target back.
+        assert _details()["SpotFleetRequestConfig"]["TargetCapacity"] == 2
 
         manager.release(fleet_id=fleet_id, instance_ids=[returned], fleet_details=_details())
 
@@ -794,4 +796,4 @@ class TestMaintainFleetReturnBelowLiveCount:
         details = _details()
         assert details, "the Spot Fleet request must not be cancelled"
         assert details["SpotFleetRequestState"] == "active"
-        assert details["SpotFleetRequestConfig"]["TargetCapacity"] == 0
+        assert details["SpotFleetRequestConfig"]["TargetCapacity"] == 1

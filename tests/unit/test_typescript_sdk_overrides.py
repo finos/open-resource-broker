@@ -1,6 +1,6 @@
 """Guard the npm overrides of the TypeScript SDK.
 
-minimatch below 11.0.1 has a published advisory. It reaches the SDK only
+minimatch below 11.0.8 has published advisories. It reaches the SDK only
 transitively through jest, and the parent ranges (``glob ^13`` and
 ``glob ^10``) cap it below the fix, so it is forced with an npm override. The
 existing esbuild override must survive alongside it.
@@ -26,11 +26,17 @@ def test_every_locked_minimatch_is_patched() -> None:
     }
     assert minimatch
     for path, version in minimatch.items():
-        assert _version(version) >= (11, 0, 1), f"{path} is {version}"
+        assert _version(version) >= (11, 0, 8), f"{path} is {version}"
 
 
 @pytest.mark.unit
 def test_overrides_keep_esbuild_and_force_minimatch() -> None:
     overrides = json.loads((SDK / "package.json").read_text())["overrides"]
     assert "esbuild" in overrides
-    assert overrides.get("minimatch") == "^11.0.1"
+    assert overrides.get("minimatch") == "^11.0.8"
+
+
+@pytest.mark.unit
+def test_cross_spawn_is_forced_above_the_advisory_range() -> None:
+    overrides = json.loads((SDK / "package.json").read_text())["overrides"]
+    assert overrides.get("cross-spawn") == "^7.1.0"

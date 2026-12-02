@@ -60,7 +60,6 @@ def test_performance_config_has_no_batch_sizes():
             enable_batching=True,
             enable_parallel=True,
             max_workers=10,
-            enable_adaptive_batch_sizing=True,
         ),
         "batch_sizes",
     )

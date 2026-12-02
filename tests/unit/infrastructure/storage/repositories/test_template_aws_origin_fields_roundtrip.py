@@ -24,7 +24,7 @@ import pytest
 from orb.domain.template.template_aggregate import Template
 from orb.infrastructure.storage.json.strategy import JSONStorageStrategy
 from orb.infrastructure.storage.repositories.template_repository import (
-    TemplateRepositoryImpl,
+    StorageTemplateRepository,
     TemplateSerializer,
 )
 from orb.infrastructure.storage.sql.models import TemplateModel
@@ -79,8 +79,8 @@ def _serializer_round_trip() -> Template:
 def _json_round_trip(tmp_path: Path) -> Template:
     path = str(tmp_path / "templates.json")
 
-    def repo() -> TemplateRepositoryImpl:
-        return TemplateRepositoryImpl(JSONStorageStrategy(path, entity_type="templates"))
+    def repo() -> StorageTemplateRepository:
+        return StorageTemplateRepository(JSONStorageStrategy(path, entity_type="templates"))
 
     repo().save(_template())
     loaded = repo().find_by_template_id("tpl-aws-origin")
@@ -111,7 +111,7 @@ def _sql_round_trip(db_path: str) -> Template:
             config={"type": "sqlite", "name": db_path}, table_name="templates", columns=columns
         )
 
-    TemplateRepositoryImpl(strategy()).save(_template())
+    StorageTemplateRepository(strategy()).save(_template())
     raw = strategy().find_by_id("tpl-aws-origin")
     assert raw is not None
     # ``SELECT *`` returns an empty instance_type column that would be read as
@@ -193,8 +193,8 @@ def test_dynamodb_backend_round_trip() -> None:
             region="us-east-1",
             table_name="templates-roundtrip",
         )
-        TemplateRepositoryImpl(strategy).save(_template())
-        loaded = TemplateRepositoryImpl(strategy).find_by_template_id("tpl-aws-origin")
+        StorageTemplateRepository(strategy).save(_template())
+        loaded = StorageTemplateRepository(strategy).find_by_template_id("tpl-aws-origin")
     assert loaded is not None
     _assert_scalar_fields(loaded)
     _assert_pool_split(loaded)

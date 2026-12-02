@@ -8,6 +8,7 @@ Coverage targets from strategy.py: lines 71-73,84-86,99-101,105,107-108,117,
 
 from __future__ import annotations
 
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -56,11 +57,38 @@ class TestLoggerProperty:
         strategy._logger = mock_logger
         assert strategy.logger is mock_logger
 
-    def test_returns_module_logger_when_not_injected(self):
+    def test_resolves_a_logger_at_construction_when_none_is_injected(self):
         strategy = DefaultSchedulerStrategy()
-        strategy._logger = None
-        logger = strategy.logger
-        assert logger is not None
+        assert strategy._logger is not None
+        assert strategy.logger is strategy._logger
+
+    def test_logger_property_never_builds_a_logger(self):
+        import ast
+        import inspect
+        import textwrap
+
+        from orb.infrastructure.scheduler.base.strategy import BaseSchedulerStrategy
+
+        source = textwrap.dedent(inspect.getsource(BaseSchedulerStrategy.logger.fget))
+        calls = {
+            getattr(n.func, "id", getattr(n.func, "attr", ""))
+            for n in ast.walk(ast.parse(source))
+            if isinstance(n, ast.Call)
+        }
+        assert "get_logger" not in calls
+
+    def test_registered_factory_injects_the_logger(self):
+        from orb.infrastructure.scheduler.registration import create_default_strategy
+
+        injected = MagicMock()
+        container = MagicMock()
+        container.get_optional.side_effect = lambda t: (
+            injected if t.__name__ == "LoggingPort" else None
+        )
+        assert create_default_strategy(container)._logger is injected
+
+        container.get_optional.side_effect = lambda _t: None
+        assert create_default_strategy(container)._logger is not None
 
     def test_config_manager_property(self):
         strategy = DefaultSchedulerStrategy()
@@ -383,7 +411,7 @@ class TestDirectoryResolution:
         strategy = make_strategy_with_config(config_dir=None)
         # None config_dir → try env var → fall to path resolver
         mock_resolver = MagicMock()
-        mock_resolver.get_config_dir.return_value = "/platform/config"
+        mock_resolver.get_config_dir.return_value = Path("/platform/config")
         strategy._path_resolver = mock_resolver
 
         with patch.dict("os.environ", {}, clear=False):
@@ -393,6 +421,7 @@ class TestDirectoryResolution:
             os.environ.pop("HF_CONFIG_DIR", None)
             os.environ.pop("CONFIG_DIR", None)
             result = strategy.get_config_directory()
+        assert isinstance(result, str)
         assert result == "/platform/config"
 
     def test_get_log_level_uses_config_override(self):
@@ -424,7 +453,7 @@ class TestDirectoryResolution:
         strategy._config_manager = None
 
         mock_resolver = MagicMock()
-        mock_resolver.get_config_dir.return_value = "/default_dir"
+        mock_resolver.get_config_dir.return_value = Path("/default_dir")
         strategy._path_resolver = mock_resolver
 
         # Override _get_scheduler_env_var to return the env value

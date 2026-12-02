@@ -14,7 +14,6 @@ from .common_schema import (
 from .logging_schema import LoggingConfig
 from .observability_schema import OtelConfig
 from .performance_schema import (
-    AdaptiveBatchSizingConfig,
     CircuitBreakerConfig,
     PerformanceConfig,
 )
@@ -37,7 +36,6 @@ from .template_schema import TemplateConfig
 from .ui_schema import UIConfig
 
 __all__: list[str] = [
-    "AdaptiveBatchSizingConfig",
     # Main configuration
     "AppConfig",
     "AuthConfig",

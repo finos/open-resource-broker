@@ -16,7 +16,6 @@ from orb.infrastructure.logging.logger import (
     ContextLogger,
     JsonFormatter,
     LoggerAdapter,
-    MetricsLogger,
     RequestLogger,
     get_logger,
     setup_audit_logger,
@@ -387,42 +386,6 @@ class TestAuditLogger:
             status="success",
         )
         al.logger.info.assert_called_once()
-
-
-# ---------------------------------------------------------------------------
-# MetricsLogger
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.unit
-class TestMetricsLogger:
-    def test_log_timing_calls_info(self) -> None:
-        ml = MetricsLogger()
-        ml.logger = MagicMock()
-        ml.log_timing("request_latency", 42.5, status="success", region="us-east-1")
-        ml.logger.info.assert_called_once()
-        call_kwargs = ml.logger.info.call_args
-        extra = call_kwargs[1].get("extra", {}) if call_kwargs[1] else {}
-        assert extra.get("metric_type") == "timing"
-        assert extra.get("duration_ms") == 42.5
-
-    def test_log_counter_calls_info(self) -> None:
-        ml = MetricsLogger()
-        ml.logger = MagicMock()
-        ml.log_counter("machine_requests", value=5)
-        ml.logger.info.assert_called_once()
-        extra = ml.logger.info.call_args[1].get("extra", {})
-        assert extra.get("metric_type") == "counter"
-        assert extra.get("value") == 5
-
-    def test_log_gauge_calls_info(self) -> None:
-        ml = MetricsLogger()
-        ml.logger = MagicMock()
-        ml.log_gauge("active_machines", 12.0)
-        ml.logger.info.assert_called_once()
-        extra = ml.logger.info.call_args[1].get("extra", {})
-        assert extra.get("metric_type") == "gauge"
-        assert extra.get("value") == 12.0
 
 
 # ---------------------------------------------------------------------------
