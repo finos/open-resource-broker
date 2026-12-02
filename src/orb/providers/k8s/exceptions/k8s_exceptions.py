@@ -208,7 +208,7 @@ def _parse_api_exception_body(exc: Any) -> dict[str, Any]:
     """
     result: dict[str, Any] = {"reason": None, "message": None, "request_id": None}
 
-    body = getattr(exc, "body", None)
+    body = getattr(exc, "body", None)  # getattr: ApiException status
     if not body:
         return result
 
@@ -282,7 +282,7 @@ def classify_api_exception(
         A :class:`K8sError` sub-class instance whose structured fields are
         populated from the exception body.
     """
-    status: int = int(getattr(exc, "status", 0) or 0)
+    status: int = int(getattr(exc, "status", 0) or 0)  # getattr: ApiException status
     parsed = _parse_api_exception_body(exc)
 
     k8s_reason: Optional[str] = parsed["reason"]

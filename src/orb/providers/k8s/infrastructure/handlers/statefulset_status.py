@@ -109,7 +109,7 @@ class StatefulSetStatusResolver:
                 ),
             )
 
-        pods: list[Any] = list(getattr(response, "items", []) or [])
+        pods: list[Any] = list(getattr(response, "items", []) or [])  # getattr: empty list or watch
         instances: list[dict[str, Any]] = [
             handler._instance_dict_for_pod(pod, namespace=namespace) for pod in pods
         ]
@@ -223,7 +223,7 @@ class StatefulSetStatusResolver:
             )
             return {}
 
-        status = getattr(statefulset, "status", None)
+        status = getattr(statefulset, "status", None)  # getattr: unset k8s section
         spec = getattr(statefulset, "spec", None)
         if status is None:
             return {}

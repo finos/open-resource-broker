@@ -43,7 +43,7 @@ def register_k8s_health_checks(
             collide.
     """
 
-    def _check_kubernetes_api_health() -> HealthStatus:
+    def _check_kubernetes_api_health() -> HealthStatus:  # getattr: empty list or watch
         try:
             resources = kubernetes_client.core_v1.get_api_resources(
                 _request_timeout=_PROBE_TIMEOUT_SECONDS

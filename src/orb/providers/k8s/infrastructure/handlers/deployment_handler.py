@@ -557,7 +557,7 @@ class K8sDeploymentHandler(K8sHandlerBase):
                 exc, operation="read_namespaced_deployment"
             ) from exc
 
-        spec = getattr(deployment, "spec", None)
+        spec = getattr(deployment, "spec", None)  # getattr: unset k8s section
         replicas = getattr(spec, "replicas", None) if spec is not None else None
         return deployment, int(replicas) if isinstance(replicas, int) else 0
 
@@ -581,7 +581,7 @@ class K8sDeploymentHandler(K8sHandlerBase):
 
     def _resolve_deployment_name(self, request: Request) -> str:
         """Thin wrapper for status resolvers that hold the full Request aggregate."""
-        provider_data = getattr(request, "provider_data", None) or {}
+        provider_data = getattr(request, "provider_data", None) or {}  # getattr: optional field
         pd = provider_data if isinstance(provider_data, dict) else {}
         # Fallback uses request_id from the aggregate when not in provider_data.
         name = pd.get("deployment_name")

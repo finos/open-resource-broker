@@ -216,7 +216,7 @@ class K8sNativeSpecService:
         """
         from orb.providers.k8s.utilities.deployment_spec import make_deployment_name
         from orb.providers.k8s.utilities.job_spec import make_job_name
-        from orb.providers.k8s.utilities.pod_spec import make_pod_name
+        from orb.providers.k8s.utilities.pod_spec import make_pod_name  # getattr: unset k8s section
         from orb.providers.k8s.utilities.statefulset_spec import make_statefulset_name
 
         naming = getattr(self._k8s_config, "naming", None) if self._k8s_config is not None else None
@@ -237,7 +237,7 @@ class K8sNativeSpecService:
         safe = rid.replace("-", "")
         return f"orb-{safe[:8]}"
 
-    def _resolve_native_spec_path(self, spec_path: str) -> str:
+    def _resolve_native_spec_path(self, spec_path: str) -> str:  # getattr: unset k8s section
         """Resolve a native_spec_path to an absolute filesystem path.
 
         Resolution order:
@@ -385,7 +385,7 @@ class K8sNativeSpecService:
         *,
         namespace: str,
         api_type: str = "pod",
-    ) -> dict[str, Any]:
+    ) -> dict[str, Any]:  # getattr: optional field
         """Build the kubernetes-specific Jinja context.
 
         Mirrors :meth:`AWSNativeSpecService._build_aws_context` in role:

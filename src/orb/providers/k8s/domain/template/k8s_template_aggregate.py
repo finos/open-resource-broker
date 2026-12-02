@@ -570,7 +570,7 @@ class K8sTemplate(Template):
            field onto the kubernetes ``serviceAccountName`` concept.
         """
         # Promote provider_config dict entries onto typed fields.
-        pc = getattr(self, "provider_config", None)
+        pc = getattr(self, "provider_config", None)  # getattr: optional field
         if isinstance(pc, dict):
             self._promote_field(pc, "namespace")
             self._promote_field(pc, "runtime_class")
@@ -642,7 +642,7 @@ class K8sTemplate(Template):
 
     def _promote_field(self, src: dict[str, Any], name: str) -> None:
         """Copy ``src[name]`` onto ``self.<name>`` when both are usefully populated."""
-        current = getattr(self, name, None)
+        current = getattr(self, name, None)  # getattr: optional field
         if current is not None:
             return
         candidate = src.get(name)

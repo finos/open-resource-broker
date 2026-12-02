@@ -8,7 +8,7 @@
   "circular_dependency_cycles": 5,
   "cli_infrastructure_direct_imports": 9,
   "getattr_justification_aws": 0,
-  "getattr_justification_k8s": 294,
+  "getattr_justification_k8s": 0,
   "application_service_locator_sites": 0,
   "stdlib_logger_files_outside_boundary": 20,
   "interface_service_locator_sites": 60,

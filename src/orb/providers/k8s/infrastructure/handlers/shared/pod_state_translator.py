@@ -133,7 +133,7 @@ def instance_dict_for_pod(
     Returns:
         A flat instance dict with ``provider_data`` populated.
     """
-    metadata = getattr(pod, "metadata", None)
+    metadata = getattr(pod, "metadata", None)  # getattr: unset k8s section
     status = getattr(pod, "status", None)
     spec = getattr(pod, "spec", None)
 
@@ -304,7 +304,7 @@ def instance_dict_for_state(
     # Read image_id from the cached state.  The field was added to PodState
     # after the initial cache design; getattr with a None default keeps the
     # function compatible with any older PodState instances that lack it.
-    image_id: Optional[str] = getattr(state, "image_id", None) or None
+    image_id: Optional[str] = getattr(state, "image_id", None) or None  # getattr: unset k8s section
 
     # Resolve node-level enrichment when a node cache is available.
     resolved_instance_type: Optional[str] = None

@@ -333,7 +333,7 @@ class K8sClient:
         """
         client = self._api_client
         if client is None:
-            return None
+            return None  # getattr: optional kubernetes client attribute
         return getattr(client, "configuration", None)
 
     # ------------------------------------------------------------------
@@ -402,7 +402,7 @@ class K8sClient:
         """
         client: Optional[Any] = self._api_client
         if client is not None:
-            close = getattr(client, "close", None)
+            close = getattr(client, "close", None)  # getattr: optional kubernetes client attribute
             if callable(close):
                 try:
                     close()

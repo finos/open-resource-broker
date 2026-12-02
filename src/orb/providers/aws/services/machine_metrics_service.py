@@ -114,7 +114,6 @@ class AWSMachineMetricsService:
             series[_MEMORY_SERIES] = {"points": [], "reason": _reason_for(exc)}
             memory_failed = True
             self._logger.warning("CloudWatch ListMetrics failed for memory: %s", _reason_for(exc))
-            memory_dims = None
         else:
             if memory_dims is None:
                 series[_MEMORY_SERIES] = {"points": [], "reason": "no_agent"}

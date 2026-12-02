@@ -208,7 +208,7 @@ class K8sCapabilityService:
     def get_cli_provider_config(args: Any) -> dict[str, Any]:
         """Extract Kubernetes provider config keys from parsed CLI args."""
         result: dict[str, Any] = {}
-        context = getattr(args, "kubernetes_context", None)
+        context = getattr(args, "kubernetes_context", None)  # getattr: argparse extras
         if context is not None:
             result["context"] = context
         kubeconfig = getattr(args, "kubernetes_kubeconfig", None)

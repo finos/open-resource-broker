@@ -363,7 +363,7 @@ class OrphanGarbageCollector:
                 exc_info=True,
             )
             return []
-        return list(getattr(response, "items", []) or [])
+        return list(getattr(response, "items", []) or [])  # getattr: empty list or watch
 
     @staticmethod
     def _classify_orphan(
@@ -375,7 +375,7 @@ class OrphanGarbageCollector:
         instance_label: str,
         instance_id: str,
     ) -> Optional[OrphanPod]:
-        metadata = getattr(pod, "metadata", None)
+        metadata = getattr(pod, "metadata", None)  # getattr: unset k8s section
         if metadata is None:
             return None
         pod_name = getattr(metadata, "name", None)
@@ -506,7 +506,7 @@ def _is_not_found(exc: BaseException) -> bool:
         return False
     if not isinstance(exc, ApiException):
         return False
-    return getattr(exc, "status", None) == 404
+    return getattr(exc, "status", None) == 404  # getattr: ApiException status
 
 
 __all__ = ["OrphanGCStats", "OrphanGarbageCollector"]

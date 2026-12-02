@@ -296,7 +296,7 @@ class EC2FleetHandler(AWSHandler):
     async def provision_instances(self, request: Request) -> List[Machine]:
         # Uses shared utility instead of duplicating tag logic
         tags = AWSOperations.build_tags(
-            base_tags={"RequestId": request.id, "Handler": "EC2Fleet"},
+            base_tags={"orb:request-id": request.id, "Handler": "EC2Fleet"},
             additional_tags=request.template.attributes.get("tags", {}),
         )
 
@@ -313,7 +313,7 @@ class SpotFleetHandler(AWSHandler):
     async def provision_instances(self, request: Request) -> List[Machine]:
         # Same shared utilities - no duplication
         tags = AWSOperations.build_tags(
-            base_tags={"RequestId": request.id, "Handler": "SpotFleet"},
+            base_tags={"orb:request-id": request.id, "Handler": "SpotFleet"},
             additional_tags=request.template.attributes.get("tags", {}),
         )
 

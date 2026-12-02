@@ -188,7 +188,7 @@ async def delete_timed_out_pod_async(
             )
         except Exception as exc:
             # 404 — pod was already removed by another path; not an error.
-            status = getattr(exc, "status", None)
+            status = getattr(exc, "status", None)  # getattr: ApiException status
             if status == 404:
                 logger.debug(
                     "Timed-out pod %s/%s already gone (404); skipping delete.",

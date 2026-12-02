@@ -97,6 +97,23 @@ _MAX_DENIED = 1024
 # is attempted once per process. Process-wide on purpose: handlers are rebuilt.
 _denied: set[tuple[str, str]] = set()
 
+# (region, resource id) -> instance ids that were all found tagged. While the
+# instance set is unchanged the describe calls are skipped on later syncs.
+_tagged: dict[tuple[str, str], frozenset[str]] = {}
+
+# Resources whose lookup failed for a reason other than permission, already warned.
+_lookup_warned: set[tuple[str, str]] = set()
+
+
+def _remember(store: Any, key: tuple[str, str], value: Any = None) -> None:
+    """Add to a process-wide store, clearing it first when it is full."""
+    if len(store) >= _MAX_DENIED and key not in store:
+        store.clear()
+    if isinstance(store, dict):
+        store[key] = value
+    else:
+        store.add(key)
+
 
 def tag_launched_resources(
     handler: Any, provider_api: str, instance_details: list[dict[str, Any]]
@@ -120,24 +137,30 @@ def tag_launched_resources(
             by_resource.setdefault(detail["resource_id"], []).append(detail["instance_id"])
     region = handler.aws_client.region_name
     for resource_id, instance_ids in by_resource.items():
-        if (region, resource_id) in _denied:
+        key = (region, resource_id)
+        if key in _denied:
             handler._logger.debug(
                 "Skipping %s tagging for %s: not permitted", RESOURCE_ID_TAG_KEY, resource_id
             )
+            continue
+        if _tagged.get(key) == frozenset(instance_ids):
             continue
         try:
             failure = _tag_untagged(
                 handler, resource_id, instance_ids, provider_api in FLEET_PROVIDER_APIS
             )
         except Exception as e:
-            handler._logger.warning(
-                "Could not look up the resources of %s to tag them: %s", resource_id, e
-            )
+            code = error_code(e) or type(e).__name__
+            if code in _DENIED_ERRORS:
+                _remember(_denied, key)
+            log = handler._logger.debug if key in _lookup_warned else handler._logger.warning
+            _remember(_lookup_warned, key)
+            log("Could not look up the resources of %s to tag them (%s): %s", resource_id, code, e)
             continue
-        if failure and failure["error"] in _DENIED_ERRORS:
-            if len(_denied) >= _MAX_DENIED:
-                _denied.clear()
-            _denied.add((region, resource_id))
+        if failure is None:
+            _remember(_tagged, key, frozenset(instance_ids))
+        elif failure["error"] in _DENIED_ERRORS:
+            _remember(_denied, key)
 
 
 def _read_in_chunks(
@@ -150,6 +173,8 @@ def _read_in_chunks(
             operation_type="read_only",
             operation_name=name,
             retryable_errors=EVENTUAL_CONSISTENCY_ERRORS,
+            non_retryable_errors=_PERMISSION_ERRORS,
+            preserve_client_error=True,
         )
         for start in range(0, len(ids), CREATE_TAGS_BATCH_SIZE)
     ]

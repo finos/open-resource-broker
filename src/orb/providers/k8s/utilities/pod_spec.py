@@ -411,7 +411,7 @@ def resolve_restart_policy(
     """
     from orb.providers.k8s.exceptions.k8s_exceptions import K8sError
 
-    candidate = getattr(k8s_template, "restart_policy", None)
+    candidate = getattr(k8s_template, "restart_policy", None)  # getattr: unset k8s section
     if candidate is None and config is not None:
         candidate = getattr(config, "default_restart_policy", None)
     if candidate is None:

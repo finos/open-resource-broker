@@ -216,7 +216,7 @@ class KubeAuthStrategy(AuthPort):
         """
         from orb.infrastructure.adapters.logging_adapter import LoggingAdapter
 
-        provider_auth = getattr(auth_config, "provider_auth", None)
+        provider_auth = getattr(auth_config, "provider_auth", None)  # getattr: optional field
         k8s_auth_cfg = (
             getattr(provider_auth, "kubernetes", None) if provider_auth is not None else None
         )
@@ -304,7 +304,7 @@ class KubeAuthStrategy(AuthPort):
             auth_api = AuthenticationV1Api(client.api_client)
 
             spec_kwargs: dict[str, Any] = {"token": token}
-            if self._audiences is not None:
+            if self._audiences is not None:  # getattr: empty list or watch; unset k8s section
                 spec_kwargs["audiences"] = self._audiences
 
             review = V1TokenReview(spec=V1TokenReviewSpec(**spec_kwargs))

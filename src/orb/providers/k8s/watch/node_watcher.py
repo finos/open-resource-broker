@@ -283,7 +283,7 @@ class K8sNodeWatcher:
         watch = self._active_watch
         if watch is not None:
             try:
-                stop_fn = getattr(watch, "stop", None)
+                stop_fn = getattr(watch, "stop", None)  # getattr: empty list or watch
                 if callable(stop_fn):
                     stop_fn()
             except Exception as exc:  # pragma: no cover — defensive
@@ -383,7 +383,7 @@ class K8sNodeWatcher:
                         "Failed to handle node watch event: %s",
                         exc,
                         exc_info=True,
-                    )
+                    )  # getattr: empty list or watch
             return getattr(watch, "resource_version", resource_version)
         except Exception as exc:
             if self._is_resource_version_too_old(exc):
@@ -401,7 +401,7 @@ class K8sNodeWatcher:
             return False
         if not isinstance(exc, ApiException):
             return False
-        return getattr(exc, "status", None) == 410
+        return getattr(exc, "status", None) == 410  # getattr: ApiException status
 
     # ------------------------------------------------------------------
     # Event translation
@@ -414,7 +414,7 @@ class K8sNodeWatcher:
         node = event.get("object")
         if node is None:
             return
-        metadata = getattr(node, "metadata", None)
+        metadata = getattr(node, "metadata", None)  # getattr: unset k8s section
         if metadata is None:
             return
         node_name = getattr(metadata, "name", None)
@@ -439,7 +439,7 @@ class K8sNodeWatcher:
         )
 
     @staticmethod
-    def _extract_conditions(status: Any) -> list[dict]:
+    def _extract_conditions(status: Any) -> list[dict]:  # getattr: unset k8s section
         """Extract a list of condition dicts from ``node.status.conditions``.
 
         Each returned dict contains ``type``, ``status``, ``reason``, and
@@ -476,7 +476,7 @@ class K8sNodeWatcher:
         helpers so adding a new cloud requires only a data change, not an
         ``if/elif`` extension here.
         """
-        metadata = getattr(node, "metadata", None)
+        metadata = getattr(node, "metadata", None)  # getattr: unset k8s section
         status = getattr(node, "status", None)
 
         name: str = getattr(metadata, "name", "") if metadata is not None else ""

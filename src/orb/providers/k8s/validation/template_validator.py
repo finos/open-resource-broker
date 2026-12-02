@@ -287,14 +287,14 @@ class K8sTemplateValidator:
 
     def _check_template_id(self, template: Any) -> list[str]:
         """Rule 1: template_id must be set and non-empty."""
-        tid = getattr(template, "template_id", None)
+        tid = getattr(template, "template_id", None)  # getattr: optional field
         if not tid or not str(tid).strip():
             return ["template_id is required and must be non-empty"]
         return []
 
     def _check_max_instances(self, template: Any) -> list[str]:
         """Rule 2: max_machines must be >= 1 when set."""
-        max_inst = getattr(template, "max_machines", None)
+        max_inst = getattr(template, "max_machines", None)  # getattr: optional field
         if max_inst is None:
             return []
         try:
@@ -306,7 +306,7 @@ class K8sTemplateValidator:
 
     def _check_provider_api(self, template: Any) -> list[str]:
         """Rule 3: provider_api must be one of the four supported APIs when set."""
-        provider_api = getattr(template, "provider_api", None)
+        provider_api = getattr(template, "provider_api", None)  # getattr: optional field
         if provider_api is None:
             return []
         if provider_api not in _SUPPORTED_PROVIDER_APIS:
@@ -316,14 +316,14 @@ class K8sTemplateValidator:
 
     def _check_image_id(self, template: Any) -> list[str]:
         """Rule 4: machine_image must be set and non-empty."""
-        image_id = getattr(template, "machine_image", None)
+        image_id = getattr(template, "machine_image", None)  # getattr: optional field
         if not image_id or not str(image_id).strip():
             return ["machine_image (container image) is required and must be non-empty"]
         return []
 
     def _check_namespace(self, template: Any) -> list[str]:
         """Rule 5: namespace must match DNS-1123 label pattern when set."""
-        namespace = getattr(template, "namespace", None)
+        namespace = getattr(template, "namespace", None)  # getattr: optional field
         if namespace is None:
             return []
         ns_str = str(namespace)
@@ -342,7 +342,7 @@ class K8sTemplateValidator:
         253 characters, dots allowed), not just a DNS-1123 label.  Dotted
         names like ``"my.sa"`` are therefore valid.
         """
-        sa = getattr(template, "service_account", None)
+        sa = getattr(template, "service_account", None)  # getattr: optional field
         if sa is None:
             return []
         sa_str = str(sa)
@@ -359,7 +359,7 @@ class K8sTemplateValidator:
         errors: list[str] = []
 
         for attr in ("resource_requests", "resource_limits"):
-            payload = getattr(template, attr, None)
+            payload = getattr(template, attr, None)  # getattr: optional field
             if payload is None:
                 continue
 
@@ -389,7 +389,7 @@ class K8sTemplateValidator:
 
     def _check_tolerations(self, template: Any) -> list[str]:
         """Rule 8: tolerations entries must be parseable as K8sToleration."""
-        raw_tolerations = getattr(template, "tolerations", None)
+        raw_tolerations = getattr(template, "tolerations", None)  # getattr: optional field
         if raw_tolerations is None:
             return []
 
@@ -431,7 +431,7 @@ class K8sTemplateValidator:
           "Never" or "OnFailure" are rejected because the controller would
           create a pod that never recovers from container failure.
         """
-        provider_api = getattr(template, "provider_api", None)
+        provider_api = getattr(template, "provider_api", None)  # getattr: optional field
         restart_policy = getattr(template, "restart_policy", None)
 
         # Only enforced when both fields are present; absent values handled elsewhere.

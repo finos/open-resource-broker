@@ -325,7 +325,7 @@ class K8sInstanceOperationService:
             raise ValueError(f"Unknown workload kind: {kind!r}")
 
 
-def _is_404(exc: BaseException) -> bool:
+def _is_404(exc: BaseException) -> bool:  # getattr: ApiException status
     """Return ``True`` when *exc* is an ``ApiException`` with status 404."""
     try:
         from kubernetes.client.exceptions import ApiException

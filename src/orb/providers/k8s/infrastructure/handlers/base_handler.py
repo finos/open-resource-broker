@@ -252,7 +252,7 @@ class K8sHandlerBase(ProviderHandlerBase, ABC):
 
         # Unwrap one level of retry wrapping when present.
         candidate: BaseException = exc
-        last_exception = getattr(exc, "last_exception", None)
+        last_exception = getattr(exc, "last_exception", None)  # getattr: ApiException status
         if isinstance(last_exception, BaseException):
             candidate = last_exception
 
@@ -286,7 +286,7 @@ class K8sHandlerBase(ProviderHandlerBase, ABC):
         """
         error_code = "unknown"
         # Unwrap one level of retry wrapping when present.
-        candidate: BaseException = exc
+        candidate: BaseException = exc  # getattr: ApiException status; unset k8s section
         last_exception = getattr(exc, "last_exception", None)
         if isinstance(last_exception, BaseException):
             candidate = last_exception
@@ -582,7 +582,7 @@ class K8sHandlerBase(ProviderHandlerBase, ABC):
         except ImportError:  # pragma: no cover — extra not installed
             return False
 
-        candidate: BaseException | None = exc
+        candidate: BaseException | None = exc  # getattr: ApiException status; unset k8s section
         # Unwrap one level of retry wrapping when present.
         last_exception = getattr(exc, "last_exception", None)
         if isinstance(last_exception, BaseException):
@@ -705,7 +705,7 @@ class K8sHandlerBase(ProviderHandlerBase, ABC):
             return result
 
     @staticmethod
-    def _is_auth_401(exc: BaseException) -> bool:
+    def _is_auth_401(exc: BaseException) -> bool:  # getattr: ApiException status; unset k8s section
         """Return ``True`` when *exc* is (or wraps) a 401 ``ApiException``.
 
         Unwraps one level of retry wrapping so a 401 surfaced through a
@@ -791,7 +791,7 @@ class K8sHandlerBase(ProviderHandlerBase, ABC):
         Thin wrapper over :meth:`_resolve_namespace_from_provider_data` for
         callers (status resolvers) that still hold the full Request aggregate.
         """
-        provider_data = getattr(request, "provider_data", None) or {}
+        provider_data = getattr(request, "provider_data", None) or {}  # getattr: optional field
         return self._resolve_namespace_from_provider_data(
             provider_data if isinstance(provider_data, dict) else {}
         )

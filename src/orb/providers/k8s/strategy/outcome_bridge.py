@@ -191,7 +191,7 @@ def _outcome_to_provider_result(
         # what's still pending.  ``follow_up_kind`` and the typed context
         # ride along in ``provider_data`` for the background poller.
         pending_ids: list[str] = list(
-            getattr(ctx, "pending_resource_ids", None)
+            getattr(ctx, "pending_resource_ids", None)  # getattr: unset k8s section
             or getattr(ctx, "pending_instance_ids", None)
             or []
         )

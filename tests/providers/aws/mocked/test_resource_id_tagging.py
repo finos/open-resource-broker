@@ -322,9 +322,19 @@ def test_spot_fleet_status_checks_never_tag(moto_vpc_resources):
 def _fresh_permission_cache():
     from orb.providers.aws.infrastructure.handlers.shared import resource_id_tags
 
-    resource_id_tags._denied.clear()
+    for store in (
+        resource_id_tags._denied,
+        resource_id_tags._tagged,
+        resource_id_tags._lookup_warned,
+    ):
+        store.clear()
     yield
-    resource_id_tags._denied.clear()
+    for store in (
+        resource_id_tags._denied,
+        resource_id_tags._tagged,
+        resource_id_tags._lookup_warned,
+    ):
+        store.clear()
 
 
 def _maintain_fleet(moto_vpc_resources: dict) -> tuple[Any, list[str]]:
@@ -479,6 +489,82 @@ def test_run_instances_volumes_are_tagged_by_the_sync_and_instances_are_left_alo
 
     assert all(_tag_values(v)[TAG_KEY] == reservation_id for v in volumes)
     assert _tagged(spy) == [volumes]
+
+
+def _run_instances_details(handler: Any, moto_vpc_resources: dict) -> list[dict]:
+    template = _run_instances_template(
+        moto_vpc_resources["subnet_ids"][0], moto_vpc_resources["sg_id"]
+    )
+    result = handler_result_of(handler.acquire_hosts(_make_request(), template))
+    return [
+        {"instance_id": i, "resource_id": result["resource_ids"][0]} for i in result["instance_ids"]
+    ]
+
+
+def test_second_sync_of_fully_tagged_resources_makes_no_describe_calls(
+    run_instances_handler, moto_vpc_resources
+):
+    from orb.providers.aws.infrastructure.handlers.shared.resource_id_tags import (
+        tag_launched_resources,
+    )
+
+    details = _run_instances_details(run_instances_handler, moto_vpc_resources)
+    ec2 = run_instances_handler.aws_client.ec2_client
+
+    tag_launched_resources(run_instances_handler, "RunInstances", details)
+    with (
+        patch.object(ec2, "describe_volumes", wraps=ec2.describe_volumes) as volumes,
+        patch.object(ec2, "describe_instances", wraps=ec2.describe_instances) as instances,
+    ):
+        tag_launched_resources(run_instances_handler, "RunInstances", details)
+
+    volumes.assert_not_called()
+    instances.assert_not_called()
+
+
+def test_denied_volume_lookup_is_warned_and_attempted_once_across_syncs(
+    run_instances_handler, moto_vpc_resources
+):
+    from orb.providers.aws.infrastructure.handlers.shared.resource_id_tags import (
+        tag_launched_resources,
+    )
+
+    details = _run_instances_details(run_instances_handler, moto_vpc_resources)
+    ec2 = run_instances_handler.aws_client.ec2_client
+    denied = ClientError(
+        {"Error": {"Code": "UnauthorizedOperation", "Message": "denied"}}, "DescribeVolumes"
+    )
+    logger = cast(MagicMock, run_instances_handler._logger)
+    logger.warning.reset_mock()
+
+    with patch.object(ec2, "describe_volumes", side_effect=denied) as volumes:
+        tag_launched_resources(run_instances_handler, "RunInstances", details)
+        tag_launched_resources(run_instances_handler, "RunInstances", details)
+
+    assert volumes.call_count == 1
+    assert logger.warning.call_count == 1
+
+
+def test_non_permission_lookup_error_is_warned_once_per_resource(
+    run_instances_handler, moto_vpc_resources
+):
+    from orb.providers.aws.infrastructure.handlers.shared.resource_id_tags import (
+        tag_launched_resources,
+    )
+
+    details = _run_instances_details(run_instances_handler, moto_vpc_resources)
+    ec2 = run_instances_handler.aws_client.ec2_client
+    gone = ClientError(
+        {"Error": {"Code": "InvalidInstanceID.NotFound", "Message": "gone"}}, "DescribeInstances"
+    )
+    logger = cast(MagicMock, run_instances_handler._logger)
+    logger.warning.reset_mock()
+
+    with patch.object(ec2, "describe_instances", side_effect=gone):
+        tag_launched_resources(run_instances_handler, "RunInstances", details)
+        tag_launched_resources(run_instances_handler, "RunInstances", details)
+
+    assert logger.warning.call_count == 1
 
 
 def test_asg_instances_are_never_tagged_by_the_sync(run_instances_handler, moto_vpc_resources):

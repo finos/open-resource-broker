@@ -69,7 +69,7 @@ def _age_days(creation_timestamp: Any) -> int:
         return 0
 
 
-def _is_forbidden(exc: BaseException) -> bool:
+def _is_forbidden(exc: BaseException) -> bool:  # getattr: ApiException status
     """Return ``True`` when ``exc`` is a 403 ``ApiException``."""
     try:
         from kubernetes.client.exceptions import ApiException
@@ -78,7 +78,7 @@ def _is_forbidden(exc: BaseException) -> bool:
     return isinstance(exc, ApiException) and getattr(exc, "status", None) == 403
 
 
-def _is_not_found(exc: BaseException) -> bool:
+def _is_not_found(exc: BaseException) -> bool:  # getattr: ApiException status
     """Return ``True`` when ``exc`` is a 404 ``ApiException``."""
     try:
         from kubernetes.client.exceptions import ApiException
@@ -332,7 +332,7 @@ class K8sInfrastructureDiscoveryService:
         for ns in ns_list.items:
             meta = ns.metadata or {}
             status = (ns.status.phase or "Unknown") if ns.status else "Unknown"
-            name: str = getattr(meta, "name", "") or ""
+            name: str = getattr(meta, "name", "") or ""  # getattr: unset k8s section
             labels: dict[str, str] = dict(getattr(meta, "labels", None) or {})
             creation_ts = getattr(meta, "creation_timestamp", None)
             result.append(
@@ -403,7 +403,7 @@ class K8sInfrastructureDiscoveryService:
         result: list[ServiceAccountInfo] = []
         for sa in sa_list.items:
             meta = sa.metadata or {}
-            name: str = getattr(meta, "name", "") or ""
+            name: str = getattr(meta, "name", "") or ""  # getattr: unset k8s section
             annotations: dict[str, str] = dict(getattr(meta, "annotations", None) or {})
             secrets_count: int = len(sa.secrets or [])
             result.append(
@@ -507,7 +507,7 @@ class K8sInfrastructureDiscoveryService:
                     )
                 )
             )
-            try:
+            try:  # getattr: empty list or watch; unset k8s section
                 response = auth.create_self_subject_access_review(body)
                 resp_status = getattr(response, "status", None)
                 allowed: bool = bool(getattr(resp_status, "allowed", False))

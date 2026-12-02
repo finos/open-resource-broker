@@ -36,9 +36,9 @@
     "ResourceType": "spot-fleet-request",
     "Tags": [
       {"Key": "Name", "Value": "hpc-spotfleet-{{ request_id }}"},
-      {"Key": "RequestId", "Value": "{{ request_id }}"},
-      {"Key": "TemplateId", "Value": "{{ template_id }}"},
-      {"Key": "CreatedBy", "Value": "{{ package_name }}"},
+      {"Key": "orb:request-id", "Value": "{{ request_id }}"},
+      {"Key": "orb:template-id", "Value": "{{ template_id }}"},
+      {"Key": "orb:managed-by", "Value": "{{ package_name }}"},
       {"Key": "WorkloadType", "Value": "hpc"},
       {"Key": "AllocationStrategy", "Value": "price-capacity-optimized"}
     ]

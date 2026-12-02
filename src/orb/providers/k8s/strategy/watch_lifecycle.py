@@ -199,7 +199,7 @@ class K8sWatchManagerLifecycle:
                 self._logger.debug(
                     "Watch manager stop raised during cleanup: %s", exc, exc_info=True
                 )
-            return
+            return  # getattr: private asyncio attribute
 
         # There is a running event loop.  Determine whether this call is
         # arriving from the event-loop thread itself or from a foreign

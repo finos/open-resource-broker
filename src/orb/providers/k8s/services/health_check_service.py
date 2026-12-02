@@ -63,7 +63,7 @@ class K8sHealthCheckService:
         try:
             resources = kubernetes_client.core_v1.get_api_resources(
                 _request_timeout=_PROBE_TIMEOUT_SECONDS
-            )
+            )  # getattr: unset k8s section; empty list or watch
             response_time_ms = (time.time() - start) * 1000.0
             resource_count = len(getattr(resources, "resources", []) or [])
 

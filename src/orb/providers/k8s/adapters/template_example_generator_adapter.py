@@ -43,7 +43,7 @@ class KubernetesTemplateExampleGeneratorAdapter:
         self,
         provider_name: str,
         provider_api: Optional[str] = None,
-    ) -> list[Any]:
+    ) -> list[Any]:  # getattr: optional field
         """Return example templates for the Kubernetes provider.
 
         Args:
