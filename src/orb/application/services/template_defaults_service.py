@@ -585,23 +585,18 @@ class TemplateDefaultsService(TemplateDefaultsPort):
                 config_dict = {}
 
             # Extract only default-like fields from cleaned schema
-            global_defaults = {}
             default_fields = [
                 "max_number",
                 "default_price_type",
                 "default_fallback_to_ondemand",
                 "default_provider_api",
             ]
-
-            for field in default_fields:
-                if field in config_dict and config_dict[field] is not None:
-                    # Remove 'default_' prefix for clean field names
-                    clean_field = (
-                        field.replace("default_", "") if field.startswith("default_") else field
-                    )
-                    global_defaults[clean_field] = config_dict[field]
-
-            return global_defaults
+            # Remove the 'default_' prefix for clean field names
+            return {
+                field.removeprefix("default_"): config_dict[field]
+                for field in default_fields
+                if config_dict.get(field) is not None
+            }
 
         except Exception as e:
             self.logger.warning("Could not get global template defaults: %s", e)

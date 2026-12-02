@@ -88,8 +88,7 @@ class SpotFleetHandler(AWSHandler, FleetGroupingMixin):
         config_builder: Optional[SpotFleetConfigBuilder] = None,
         release_manager: Optional[SpotFleetReleaseManager] = None,
     ) -> None:
-        """
-        Initialize the Spot Fleet handler.
+        """Initialize the Spot Fleet handler.
 
         Args:
             aws_client: AWS client instance

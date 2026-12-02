@@ -42,7 +42,6 @@ from orb.infrastructure.logging.logger import get_logger
 from orb.providers.aws.aws_fleet_capacity import FleetCapacityFulfilment
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.exceptions.aws_exceptions import (
-    AWSConfigurationError,
     AWSInfrastructureError,
 )
 from orb.providers.aws.infrastructure.adapters.machine_adapter import AWSMachineAdapter
@@ -59,6 +58,7 @@ from orb.providers.aws.infrastructure.handlers.shared.delete_outcome import (
 from orb.providers.aws.infrastructure.handlers.shared.fleet_grouping_mixin import FleetGroupingMixin
 from orb.providers.aws.infrastructure.launch_template.manager import AWSLaunchTemplateManager
 from orb.providers.aws.utilities.aws_operations import AWSOperations
+from orb.providers.aws.utilities.config_guard import require_config_sections
 from orb.providers.aws.utilities.partial_terminate import GroupOutcomes, PartialTerminateError
 
 
@@ -79,8 +79,7 @@ class ASGHandler(AWSHandler, FleetGroupingMixin):
         provider_name: Optional[str] = None,
         config_sections_port: Optional[ConfigSectionsPort] = None,
     ) -> None:
-        """
-        Initialize the ASG handler with integrated dependencies.
+        """Initialize the ASG handler with integrated dependencies.
 
         Args:
             aws_client: AWS client instance
@@ -89,7 +88,6 @@ class ASGHandler(AWSHandler, FleetGroupingMixin):
             launch_template_manager: Launch template manager for AWS-specific operations
             request_adapter: Optional request adapter for terminating instances
         """
-        # Use integrated base class initialization
         super().__init__(
             aws_client,
             logger,
@@ -192,11 +190,8 @@ class ASGHandler(AWSHandler, FleetGroupingMixin):
         )
 
         # Generate ASG name
-        if self.config_sections_port is None:
-            raise AWSConfigurationError(
-                "config_sections_port must be injected before calling _create_asg"
-            )
-        asg_name = f"{self.config_sections_port.get_resource_prefix('asg')}{request.request_id}"
+        sections = require_config_sections(self.config_sections_port, "_create_asg")
+        asg_name = f"{sections.get_resource_prefix('asg')}{request.request_id}"
 
         # Create ASG configuration
         asg_config = self._config_builder.build(

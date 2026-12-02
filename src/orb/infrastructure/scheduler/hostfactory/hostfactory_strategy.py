@@ -12,6 +12,9 @@ if TYPE_CHECKING:
 from orb.application.dto.responses import MachineDTO
 from orb.application.request.dto import RequestDTO
 from orb.infrastructure.scheduler.base.strategy import BaseSchedulerStrategy
+from orb.infrastructure.scheduler.hostfactory.deprecated_field_aliases import (
+    CANONICAL_TO_DEPRECATED_FIELDS,
+)
 from orb.infrastructure.scheduler.hostfactory.field_mapper import HostFactoryFieldMapper
 from orb.infrastructure.scheduler.hostfactory.formatters.status_mapper import (
     generate_status_message,
@@ -216,18 +219,7 @@ class HostFactorySchedulerStrategy(BaseSchedulerStrategy):
 
         return mapped
 
-    # Canonical internal name -> deprecated alias kept on the loaded-template
-    # seam dict for backward compatibility.
-    _CANONICAL_TO_DEPRECATED_FIELDS: dict[str, str] = {
-        "machine_image": "image_id",
-        "max_machines": "max_instances",
-        "machine_ssh_key": "key_name",
-        "machine_bootstrap": "user_data",
-        "machine_disk_size_gb": "root_device_volume_size",
-        "machine_disk_type": "volume_type",
-        "machine_role": "instance_profile",
-        "machine_type": "instance_type",
-    }
+    _CANONICAL_TO_DEPRECATED_FIELDS = CANONICAL_TO_DEPRECATED_FIELDS
 
     def _mirror_deprecated_field_names(self, mapped: dict[str, Any]) -> None:
         """Copy canonical ``machine_*`` keys onto their deprecated aliases in place.
@@ -335,9 +327,6 @@ class HostFactorySchedulerStrategy(BaseSchedulerStrategy):
         """
         config = self._value_port.app_config.model_dump()
 
-        # Resolve the config root via SchedulerConfig so an explicit
-        # scheduler.config_root override wins and the default falls back to the
-        # platform-scoped config location rather than a relative "config" dir.
         config_root = self._value_port.app_config.scheduler.get_config_root()
 
         # Get provider type from active provider

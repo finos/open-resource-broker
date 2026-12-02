@@ -9,7 +9,6 @@ and clean integration with our DI/CQRS system.
 import asyncio
 import re
 from abc import ABC, abstractmethod
-from datetime import datetime
 from typing import TYPE_CHECKING, Any, Callable, Iterable, Optional, TypeVar
 
 from botocore.exceptions import ClientError
@@ -20,12 +19,9 @@ from orb.infrastructure.di.injectable import injectable
 
 if TYPE_CHECKING:
     from orb.domain.base.provider_fulfilment import CheckHostsStatusResult
-from orb.domain.base.ports import (
-    ConfigSectionsPort,
-    ErrorHandlingPort,
-    LoggingPort,
-    ProviderConfigPort,
-)
+from orb.domain.base.ports import ErrorHandlingPort, LoggingPort
+from orb.domain.base.ports.config_sections_port import ConfigSectionsPort
+from orb.domain.base.ports.provider_config_port import ProviderConfigPort
 from orb.domain.request.aggregate import Request
 from orb.domain.template.template_aggregate import Template
 from orb.infrastructure.resilience import CircuitBreakerOpenError, MaxRetriesExceededError
@@ -33,7 +29,6 @@ from orb.providers.aws.configuration.cleanup_config import CleanupConfig
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.exceptions.aws_exceptions import (
     AuthorizationError,
-    AWSConfigurationError,
     AWSEntityNotFoundError,
     AWSError,
     AWSValidationError,
@@ -43,6 +38,9 @@ from orb.providers.aws.exceptions.aws_exceptions import (
     ResourceInUseError,
 )
 from orb.providers.aws.infrastructure.aws_client import AWSClient
+from orb.providers.aws.infrastructure.handlers.fallback_machine_payload import (
+    build_fallback_machine_payload,
+)
 from orb.providers.aws.infrastructure.handlers.launch_template_cleanup import (
     LaunchTemplateCleanupService,
 )
@@ -52,6 +50,7 @@ from orb.providers.aws.resilience.call_executor import (
     AWSCallExecutor,
 )
 from orb.providers.aws.resilience.retry_classifier import is_retryable_client_error
+from orb.providers.aws.utilities.config_guard import require_config_sections
 from orb.providers.base.handler import ProviderHandlerBase
 
 T = TypeVar("T")
@@ -607,53 +606,7 @@ class AWSHandler(ProviderHandlerBase, ABC):
         self, inst: dict[str, Any], resource_id: str, provider_api: str = ""
     ) -> dict[str, Any]:
         """Construct minimal machine payload when machine adapter is unavailable."""
-        state = inst.get("State")
-        status = state.get("Name") if isinstance(state, dict) else state
-
-        launch_time = inst.get("LaunchTime")
-        if isinstance(launch_time, datetime):
-            launch_time = launch_time.isoformat()
-
-        instance_type = inst.get("InstanceType", "")
-        az = (inst.get("Placement") or {}).get("AvailabilityZone")
-
-        # Derive vcpus, availability_zone, region into provider_data (provider-owned fields)
-        from orb.providers.aws.utilities.ec2.instances import derive_cpu_ram_from_instance_type
-
-        try:
-            vcpus_str, _ = derive_cpu_ram_from_instance_type(instance_type)
-            vcpus = int(vcpus_str)
-        except (ValueError, TypeError):
-            vcpus = 0
-
-        fallback_provider_data: dict[str, Any] = {
-            "cloud_host_id": inst.get("InstanceId"),
-            "vcpus": vcpus,
-            "region": az[:-1] if az else self.aws_client.region_name,
-        }
-        if az:
-            fallback_provider_data["availability_zone"] = az
-
-        return {
-            "instance_id": inst.get("InstanceId"),
-            "resource_id": resource_id,
-            "status": status,
-            "private_ip": inst.get("PrivateIpAddress"),
-            "public_ip": inst.get("PublicIpAddress"),
-            "launch_time": launch_time,
-            "instance_type": instance_type,
-            "image_id": inst.get("ImageId"),
-            "subnet_id": inst.get("SubnetId"),
-            "security_group_ids": [sg["GroupId"] for sg in inst.get("SecurityGroups", [])],
-            "vpc_id": inst.get("VpcId"),
-            "tags": {},
-            "price_type": None,
-            "provider_api": provider_api,
-            "name": inst.get("InstanceId", inst.get("instance_id", "")),
-            "status_reason": None,
-            "provider_data": fallback_provider_data,
-            "metadata": {},
-        }
+        return build_fallback_machine_payload(inst, resource_id, self.aws_client, provider_api)
 
     def _get_instance_details(
         self,
@@ -850,12 +803,9 @@ class AWSHandler(ProviderHandlerBase, ABC):
         Returns:
             Merged list of {"Key": k, "Value": v} dicts ready for AWS API calls.
         """
-        if self.config_sections_port is None:
-            raise AWSConfigurationError(
-                "config_sections_port must be injected before calling _build_resource_tags"
-            )
+        sections = require_config_sections(self.config_sections_port, "_build_resource_tags")
         return build_resource_tags(
-            config_port=self.config_sections_port,
+            config_port=sections,
             request_id=request_id,
             template_id=str(template.template_id),
             resource_prefix_key=resource_prefix_key,

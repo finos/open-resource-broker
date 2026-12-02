@@ -67,26 +67,10 @@ def create_aws_strategy(provider_config: Any) -> Any:
         # The DI container will inject the appropriate logger later if needed
         logger = LoggingAdapter()
 
-        config_port = None
-        config_sections_port = None
-        config_paths_port = None
-        config_value_port = None
-        try:
-            from orb.domain.base.ports import (
-                ConfigPathsPort,
-                ConfigSectionsPort,
-                ConfigValuePort,
-                ProviderConfigPort,
-            )
-            from orb.infrastructure.di.container import get_container
+        from orb.providers.aws.config_ports import resolve_aws_config_ports
 
-            _container = get_container()
-            config_port = _container.get(ProviderConfigPort)
-            config_sections_port = _container.get(ConfigSectionsPort)
-            config_paths_port = _container.get(ConfigPathsPort)
-            config_value_port = _container.get(ConfigValuePort)
-        except Exception as e:
-            logger.debug("Could not get config port from DI container: %s", e)
+        config_ports = resolve_aws_config_ports(logger)
+        config_port = config_ports.provider_config
 
         console_port = None
         try:
@@ -105,9 +89,9 @@ def create_aws_strategy(provider_config: Any) -> Any:
             provider_instance_config=provider_instance_config,
             config_port=config_port,
             console=console_port,
-            config_sections_port=config_sections_port,
-            config_paths_port=config_paths_port,
-            config_value_port=config_value_port,
+            config_sections_port=config_ports.sections,
+            config_paths_port=config_ports.paths,
+            config_value_port=config_ports.value,
         )
 
         # Initialize the strategy
@@ -134,11 +118,7 @@ def create_aws_strategy(provider_config: Any) -> Any:
             ):
                 health_check = get_container().get(HealthCheckPort)
                 try:
-                    _storage_strategy = (
-                        config_sections_port.get_storage_strategy()
-                        if config_sections_port is not None
-                        else "json"
-                    )
+                    _storage_strategy = config_ports.sections.get_storage_strategy()
                 except Exception:
                     _storage_strategy = "json"
                 # When AWS is the sole enabled provider its connectivity gates

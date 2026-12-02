@@ -20,13 +20,13 @@ from orb.domain.request.aggregate import Request
 from orb.infrastructure.di.injectable import injectable
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.exceptions.aws_exceptions import (
-    AWSConfigurationError,
     AWSValidationError,
     InfrastructureError,
 )
 from orb.providers.aws.infrastructure.aws_client import AWSClient
 from orb.providers.aws.infrastructure.tags import build_system_tags, merge_tags
 from orb.providers.aws.resilience.call_executor import AWSCallExecutor
+from orb.providers.aws.utilities.config_guard import require_config_sections
 
 _OVERRIDE_FIELDS = frozenset(
     {
@@ -177,12 +177,9 @@ class AWSLaunchTemplateManager:
         launch_template_data = self._create_launch_template_data(aws_template, request)
 
         # Get the launch template name
-        if self.config_sections_port is None:
-            raise AWSConfigurationError(
-                "config_sections_port must be injected before calling _create_per_request_version"
-            )
+        sections = require_config_sections(self.config_sections_port, "_create_per_request_version")
         launch_template_name = (
-            f"{self.config_sections_port.get_resource_prefix('launch_template')}"
+            f"{sections.get_resource_prefix('launch_template')}"
             f"{request.request_id}-{aws_template.template_id}"
         )
 
@@ -642,13 +639,8 @@ class AWSLaunchTemplateManager:
             custom_tags = [{"key": str(k), "value": str(v)} for k, v in template.tags.items()]
 
         # Get instance name
-        if self.config_sections_port is None:
-            raise AWSConfigurationError(
-                "config_sections_port must be injected before calling _prepare_template_context"
-            )
-        instance_name = (
-            f"{self.config_sections_port.get_resource_prefix('instance')}{request.request_id}"
-        )
+        sections = require_config_sections(self.config_sections_port, "_prepare_template_context")
+        instance_name = f"{sections.get_resource_prefix('instance')}{request.request_id}"
 
         return {
             # Basic values
@@ -900,13 +892,8 @@ class AWSLaunchTemplateManager:
             List of tag dictionaries
         """
         # Get instance name
-        if self.config_sections_port is None:
-            raise AWSConfigurationError(
-                "config_sections_port must be injected before calling _create_instance_tags"
-            )
-        instance_name = (
-            f"{self.config_sections_port.get_resource_prefix('instance')}{request.request_id}"
-        )
+        sections = require_config_sections(self.config_sections_port, "_create_instance_tags")
+        instance_name = f"{sections.get_resource_prefix('instance')}{request.request_id}"
 
         user_tags: list[dict[str, str]] = [{"Key": "Name", "Value": instance_name}]
         if aws_template.tags:
@@ -940,12 +927,11 @@ class AWSLaunchTemplateManager:
         Returns:
             List of tag dictionaries
         """
-        if self.config_sections_port is None:
-            raise AWSConfigurationError(
-                "config_sections_port must be injected before calling _create_launch_template_tags"
-            )
+        sections = require_config_sections(
+            self.config_sections_port, "_create_launch_template_tags"
+        )
         template_name = (
-            f"{self.config_sections_port.get_resource_prefix('launch_template')}"
+            f"{sections.get_resource_prefix('launch_template')}"
             f"{request.request_id}-{aws_template.template_id}"
         )
 

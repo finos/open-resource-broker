@@ -100,6 +100,17 @@ def _build_request_id_readers() -> tuple[
     return known_request_ids, existing_request_ids
 
 
+def _resolve_from_container(port: Any, label: str, logger: Any) -> Any:
+    """Resolve *port* from the DI container; return None and log at debug on failure."""
+    try:
+        from orb.infrastructure.di.container import get_container
+
+        return get_container().get(port)
+    except Exception as exc:
+        logger.debug("Could not get %s from DI container: %s", label, exc)
+        return None
+
+
 def create_k8s_strategy(
     provider_config: Any,
     *,
@@ -183,38 +194,17 @@ def create_k8s_strategy(
 
         logger = LoggingAdapter()
 
-        config_port = None
-        config_sections_port = None
-        try:
-            from orb.domain.base.ports import ConfigSectionsPort, ProviderConfigPort
-            from orb.infrastructure.di.container import get_container
-
-            config_port = get_container().get(ProviderConfigPort)
-            config_sections_port = get_container().get(ConfigSectionsPort)
-        except Exception as exc:
-            logger.debug("Could not get config port from DI container: %s", exc)
-
-        console_port = None
-        try:
-            from orb.domain.base.ports.console_port import ConsolePort
-            from orb.infrastructure.di.container import get_container
-
-            console_port = get_container().get(ConsolePort)
-        except Exception as exc:
-            logger.debug("Could not get console port from DI container: %s", exc)
-
-        # Resolve the native-spec service via the domain NativeSpecPort at
-        # strategy construction time.  Resolving through the port keeps the
-        # providers layer free of any orb.application import — the concrete
+        # The native-spec service is resolved through the domain NativeSpecPort so
+        # the providers layer carries no orb.application import — the concrete
         # application service is registered under the port during DI bootstrap.
-        native_spec_service = None
-        try:
-            from orb.domain.base.ports.native_spec_port import NativeSpecPort
-            from orb.infrastructure.di.container import get_container
+        from orb.domain.base.ports import ConfigSectionsPort, ProviderConfigPort
+        from orb.domain.base.ports.console_port import ConsolePort
+        from orb.domain.base.ports.native_spec_port import NativeSpecPort
 
-            native_spec_service = get_container().get(NativeSpecPort)
-        except Exception as exc:
-            logger.debug("Could not get native spec service from DI container: %s", exc)
+        config_port = _resolve_from_container(ProviderConfigPort, "config port", logger)
+        config_sections_port = _resolve_from_container(ConfigSectionsPort, "config port", logger)
+        console_port = _resolve_from_container(ConsolePort, "console port", logger)
+        native_spec_service = _resolve_from_container(NativeSpecPort, "native spec service", logger)
 
         known_request_ids, existing_request_ids = _build_request_id_readers()
 

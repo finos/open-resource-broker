@@ -34,12 +34,9 @@ from typing import Any, Optional
 
 from botocore.exceptions import ClientError
 
-from orb.domain.base.ports import (
-    ConfigSectionsPort,
-    ErrorHandlingPort,
-    LoggingPort,
-    ProviderConfigPort,
-)
+from orb.domain.base.ports import ErrorHandlingPort, LoggingPort
+from orb.domain.base.ports.config_sections_port import ConfigSectionsPort
+from orb.domain.base.ports.provider_config_port import ProviderConfigPort
 from orb.domain.base.provider_fulfilment import CheckHostsStatusResult, ProviderFulfilment
 from orb.domain.request.aggregate import Request
 from orb.domain.template.template_aggregate import Template
@@ -48,7 +45,6 @@ from orb.infrastructure.di.injectable import injectable
 from orb.infrastructure.error.decorators import handle_infrastructure_exceptions
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.exceptions.aws_exceptions import (
-    AWSConfigurationError,
     AWSInfrastructureError,
     AWSValidationError,
 )
@@ -74,6 +70,7 @@ from orb.providers.aws.infrastructure.launch_template.manager import (
 from orb.providers.aws.infrastructure.tags import build_system_tags, merge_tags
 from orb.providers.aws.resilience.aws_retry_errors import AWS_SPOT_CAPACITY_ERROR_CODES
 from orb.providers.aws.utilities.aws_operations import AWSOperations
+from orb.providers.aws.utilities.config_guard import require_config_sections
 from orb.providers.aws.utilities.partial_terminate import PartialTerminateError
 from orb.providers.aws.utilities.terminate_instances import wait_until_visible
 
@@ -359,13 +356,12 @@ class RunInstancesHandler(AWSHandler, BaseContextMixin):
     ) -> dict[str, Any]:
         """Prepare RunInstances-specific context."""
 
-        if self.config_sections_port is None:
-            raise AWSConfigurationError(
-                "config_sections_port must be injected before calling _prepare_runinstances_specific_context"
-            )
+        sections = require_config_sections(
+            self.config_sections_port, "_prepare_runinstances_specific_context"
+        )
         return {
             # RunInstances-specific values
-            "instance_name": f"{self.config_sections_port.get_resource_prefix('instance')}{request.request_id}",
+            "instance_name": f"{sections.get_resource_prefix('instance')}{request.request_id}",
             # Pricing configuration
             "default_capacity_type": self._get_default_capacity_type(template.price_type),
             # A spot launch also creates a spot-instances-request that carries the tags.
@@ -491,15 +487,12 @@ class RunInstancesHandler(AWSHandler, BaseContextMixin):
                 }
 
         # Add additional tags for instances (beyond launch template)
-        if self.config_sections_port is None:
-            raise AWSConfigurationError(
-                "config_sections_port must be injected before calling _build_run_instances_params"
-            )
+        sections = require_config_sections(self.config_sections_port, "_build_run_instances_params")
         instance_tags = merge_tags(
             [
                 {
                     "Key": "Name",
-                    "Value": f"{self.config_sections_port.get_resource_prefix('instance')}{request.request_id}",
+                    "Value": f"{sections.get_resource_prefix('instance')}{request.request_id}",
                 },
                 *(
                     [{"Key": k, "Value": v} for k, v in aws_template.tags.items()]

@@ -92,8 +92,7 @@ class EC2FleetHandler(AWSHandler, FleetGroupingMixin):
         fleet_config_builder: Optional[EC2FleetConfigBuilder] = None,
         fleet_release_manager: Optional[EC2FleetReleaseManager] = None,
     ) -> None:
-        """
-        Initialize the EC2 Fleet handler.
+        """Initialize the EC2 Fleet handler.
 
         Args:
             aws_client: AWS client instance

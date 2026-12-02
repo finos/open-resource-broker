@@ -12,12 +12,6 @@ from typing import TYPE_CHECKING, Any, Optional, Protocol, TypeVar
 
 from orb.config import PerformanceConfig
 from orb.config.schemas.provider_strategy_schema import ProviderInstanceConfig
-from orb.domain.base.ports import (
-    ConfigPathsPort,
-    ConfigSectionsPort,
-    ConfigValuePort,
-    ProviderConfigPort,
-)
 from orb.providers.base.config_input import provider_config_mapping
 
 if TYPE_CHECKING:
@@ -309,7 +303,7 @@ def register_azure_provider_instance(
 
 def register_azure_provider_with_di(provider_instance: Any, container: Any) -> bool:
     """Register Azure provider instance using DI container context."""
-    from orb.domain.base.ports import LoggingPort
+    from orb.domain.base.ports import ConfigValuePort, LoggingPort
 
     logger = container.get(LoggingPort)
 
@@ -359,12 +353,11 @@ def _register_azure_components_with_di(
     container: Any, azure_config: "AzureProviderConfig", instance_name: str
 ) -> None:
     """Register Azure components with DI container for a specific instance."""
-    from orb.domain.base.ports import LoggingPort
+    from orb.domain.base.ports import ConfigValuePort, LoggingPort
     from orb.providers.azure.infrastructure.azure_handler_factory import AzureHandlerFactory
 
     def azure_client_factory(container_instance: Any) -> Any:
         """Factory to create an Azure client with the correct config and logger."""
-
         logger_port = container_instance.get(LoggingPort)
         runtime_config = _build_azure_client_runtime_config(
             azure_config,
@@ -592,6 +585,8 @@ def register_azure_services_with_di(container) -> None:
             def create_azure_native_spec_service(c):
                 """Factory to create AzureNativeSpecService with dependencies from DI container."""
                 from orb.application.services.native_spec_service import NativeSpecService
+                from orb.domain.base.ports import ConfigPathsPort, ConfigSectionsPort
+                from orb.domain.base.ports.provider_config_port import ProviderConfigPort
 
                 return AzureNativeSpecService(
                     native_spec_service=c.get(NativeSpecService),

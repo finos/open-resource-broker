@@ -25,6 +25,7 @@ from orb.application.dto.responses import RequestDTO
 from orb.application.factories.request_dto_factory import RequestDTOFactory
 from orb.application.machine.dto import MachineDTO
 from orb.application.ports.cache_service_port import CacheServicePort
+from orb.application.queries.sync_timeout import resolve_sync_timeout
 from orb.application.request.queries import ListRequestsQuery
 from orb.application.services.deadline_release_service import DeadlineReleaseService
 from orb.application.services.machine_sync_service import MachineSyncService
@@ -767,17 +768,7 @@ class SyncAndListActiveRequestsHandler(
 
     def _resolve_sync_timeout(self, config: ConfigValuePort | None) -> float:
         """Read sync_timeout_seconds from performance config, falling back to default."""
-        if config is None:
-            return self._DEFAULT_SYNC_TIMEOUT
-        try:
-            app_cfg = config.app_config
-            if app_cfg is not None and hasattr(app_cfg, "performance"):
-                return float(app_cfg.performance.sync_timeout_seconds)
-        except Exception:
-            # Missing / malformed performance config falls back to the default
-            # timeout rather than crashing the query handler on cold start.
-            return self._DEFAULT_SYNC_TIMEOUT
-        return self._DEFAULT_SYNC_TIMEOUT
+        return resolve_sync_timeout(config, self._DEFAULT_SYNC_TIMEOUT)
 
     async def execute_query(self, query: SyncAndListActiveRequestsQuery) -> Paginated[RequestDTO]:
         """Execute sync-and-list active requests query.

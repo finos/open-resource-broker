@@ -248,7 +248,6 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
         self._provider_instance_config = provider_instance_config
         self._provider_name = provider_name
         self._config_port = config_port
-        self._config_sections_port = config_sections_port
         self._kubernetes_client: Optional[K8sClient] = kubernetes_client
         # ``known_request_ids`` is the storage closure the strategy hands
         # to the reconciler + orphan GC.  When the caller does not supply
@@ -301,7 +300,7 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
         self._native_spec_resolver = K8sNativeSpecResolver(
             config=self._k8s_config,
             logger=self._logger,
-            config_port=self._config_sections_port,
+            config_port=config_sections_port,
             injected_native_spec_service=native_spec_service,
         )
         # Infrastructure discovery service — constructed lazily by
