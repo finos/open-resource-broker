@@ -129,10 +129,9 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
         "orb.providers.k8s.config",
         "k8s_defaults.json",
     )
-    _SUPPORTED_APIS: tuple[str, ...] = tuple(api.value for api in KubernetesProviderApi)
     # ``provider_api`` used by a request that carries none.
     _DEFAULT_API: ClassVar[str] = KubernetesProviderApi.POD.value
-    # Handler classes by ``provider_api``.
+    # Handler classes by ``provider_api``; the keys are the type's supported APIs.
     _HANDLER_CLASSES: ClassVar[Mapping[str, type[K8sHandlerBase]]] = (
         K8sHandlerRegistry._DEFAULT_HANDLER_CLASSES
     )
@@ -310,8 +309,9 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
             config=self._k8s_config,
             provider_type=self._PROVIDER_TYPE,
             orphan_gc_available="orphan_gc" in self._DAEMON_SERVICES,
+            supported_apis=self.get_supported_apis(),
         )
-        self._template_service = K8sTemplateValidationService(logger=self._logger)
+        self._template_service = K8sTemplateValidationService(self._logger, self._HANDLER_CLASSES)
         self._health_check_service = K8sHealthCheckService(
             config=self._k8s_config,
             logger=self._logger,
@@ -1092,7 +1092,7 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
         return self._CAPABILITY_SERVICE_CLASS.get_provider_name_pattern(self._PROVIDER_TYPE)
 
     def get_supported_apis(self) -> list[str]:
-        return K8sCapabilityService.get_supported_apis()
+        return list(self._HANDLER_CLASSES)
 
     def resolve_api_alias(self, raw_api: str) -> str:
         """Normalise alternate-case provider_api spellings to canonical form.

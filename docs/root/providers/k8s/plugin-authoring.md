@@ -450,8 +450,11 @@ acquire reports are machine names, so a status poll reconciles them) and
 are not pods also overrides `read_pods_for_return`, and records the machine
 names it created under `provider_data["pod_names"]`.
 
-`get_supported_apis` is an instance method; a subclass overrides it to list
-its own APIs. The capability set is declared in `_build_capabilities`; the
+`get_supported_apis` returns the keys of `_HANDLER_CLASSES`, so the handler
+table is the type's list of provider APIs; the capability and template
+validation services the strategy builds use the same list. A type that builds
+its own `K8sTemplateValidator` or `K8sTemplateAdapter` passes it as
+`supported_apis`. The capability set is declared in `_build_capabilities`; the
 `deletes_pods_without_request_record` feature is added after it, so an
 override cannot leave it out. A type whose `get_capabilities` omits
 `START_INSTANCES` and `STOP_INSTANCES` is refused those operations.
