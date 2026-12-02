@@ -317,6 +317,18 @@ func (c *Client) GetMachineMetrics(ctx context.Context, id string, opts ...Machi
 	return resp, nil
 }
 
+// MachineHistory holds the recorded status changes of a machine, oldest first.
+type MachineHistory = map[string]any
+
+// GetMachineHistory returns the recorded status changes of a machine.
+func (c *Client) GetMachineHistory(ctx context.Context, id string) (MachineHistory, error) {
+	var resp MachineHistory
+	if err := c.get(ctx, "/api/v1/machines/"+url.PathEscape(id)+"/history", &resp); err != nil {
+		return nil, err
+	}
+	return resp, nil
+}
+
 // ============================================================================
 // Requests (additional operations)
 // ============================================================================

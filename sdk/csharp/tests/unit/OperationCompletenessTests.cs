@@ -62,11 +62,11 @@ public class OperationCompletenessTests
     }
 
     [Fact]
-    public void SpecDeclaresExactly49Operations()
+    public void SpecDeclaresExactly50Operations()
     {
         // Mirrors Go's operation-count sentinel: a spec that grows or shrinks
         // forces a deliberate update rather than silently under-covering.
-        Assert.Equal(49, SpecOperationIds().Count);
+        Assert.Equal(50, SpecOperationIds().Count);
     }
 
     [Fact]

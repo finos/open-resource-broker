@@ -2186,7 +2186,7 @@
           "Observability"
         ],
         "summary": "Get Request Timeline",
-        "description": "Return the lifecycle event log for a request, synthesised from the status-transition timestamps stored on the Request aggregate.",
+        "description": "Return the lifecycle events of a request, oldest first. Recorded events are used when there are any; otherwise the timeline is synthesised from the timestamps stored on the request.",
         "operationId": "getRequestTimeline",
         "parameters": [
           {
@@ -2196,6 +2196,47 @@
             "schema": {
               "type": "string",
               "title": "Request Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/machines/{machine_id}/history": {
+      "get": {
+        "tags": [
+          "Observability"
+        ],
+        "summary": "Get Machine History",
+        "description": "Return the recorded status changes of a machine, oldest first, each with its time and reason. The list is empty when nothing was recorded. The history is diagnostic and best-effort, not an audit trail.",
+        "operationId": "getMachineHistory",
+        "parameters": [
+          {
+            "name": "machine_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Machine Id"
             }
           }
         ],

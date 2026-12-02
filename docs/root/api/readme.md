@@ -28,10 +28,12 @@ The API supports multiple authentication methods:
 - `POST /machines` - Request machine provisioning
 - `GET /machines/{id}` - Get machine details
 - `DELETE /machines/{id}` - Terminate machine
+- `GET /machines/{id}/history` - Recorded status changes of a machine, oldest first, with time and reason. Empty when nothing was recorded; 404 for an unknown machine.
 
 #### Requests
 - `GET /requests` - List provisioning requests. Optional `start_time` and `end_time` query parameters keep only requests created within the range (inclusive, ISO-8601; no offset means UTC, a date-only value is midnight UTC). A malformed value or a start after the end returns 400, and they cannot be combined with `sync=true`.
 - `GET /requests/{id}` - Get request status
+- `GET /requests/{id}/timeline` - Lifecycle events of a request, oldest first. Recorded events are used when there are any, otherwise the timeline is built from the request timestamps.
 - `POST /requests/{id}/cancel` - Cancel request
 - `POST /requests/{id}/confirm-terminated` - Confirm return-request machines are terminated (operator role)
 

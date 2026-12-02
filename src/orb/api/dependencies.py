@@ -130,6 +130,13 @@ def get_machine_orchestrator() -> GetMachineOrchestrator:
     return get_di_container().get(GetMachineOrchestrator)
 
 
+def get_event_log_repository():
+    """Get the event log repository from the DI container."""
+    from orb.domain.base.event_log import EventLogRepository
+
+    return get_di_container().get(EventLogRepository)
+
+
 def get_sync_machine_orchestrator():
     """Get SyncMachineOrchestrator from DI container."""
     from orb.application.services.orchestration.sync_machine import SyncMachineOrchestrator
