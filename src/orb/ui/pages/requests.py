@@ -445,10 +445,7 @@ _ACTIONS_COL_REQUESTS = ColumnDef(
 ALL_REQUEST_COLUMNS = [_SELECT_COL_REQUESTS] + REQUEST_COLUMNS + [_ACTIONS_COL_REQUESTS]
 
 _REQUEST_VISIBLE_DEFAULT = encode_columns(
-    (
-        "request_id status request_type template_id progress_pct created_at duration_fmt"
-        " failed_count"
-    ).split()
+    "request_id status request_type template_id progress_pct created_at duration_fmt failed_count".split()
 )
 
 
