@@ -101,7 +101,9 @@ async def get_machine_metrics(
     description=(
         "Return the lifecycle events of a request, oldest first. Recorded events are "
         "used when there are any; otherwise the timeline is synthesised from the "
-        "timestamps stored on the request."
+        "timestamps stored on the request. An event's type is the recorded status, "
+        "with in_progress reported as started and complete as completed, the "
+        "names the synthesised timeline uses."
     ),
 )
 @handle_rest_exceptions(endpoint="/api/v1/requests/{request_id}/timeline", method="GET")

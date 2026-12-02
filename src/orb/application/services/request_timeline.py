@@ -23,6 +23,11 @@ _FAILURE_STATUSES = {
 }
 
 
+# Recorded statuses that the synthesised timeline names differently; a consumer
+# matching the synthesised type strings sees the same string for either source.
+_LEGACY_TYPES = {"in_progress": "started", "complete": "completed"}
+
+
 def _ts(value: Optional[Any]) -> Optional[str]:
     """Normalise a timestamp value to an ISO-8601 string, or None."""
     if value is None:
@@ -77,7 +82,7 @@ def _persisted_point(entry: EventLogEntry) -> Optional[dict[str, Any]]:
         point.update(type="created", message="Request created")
     else:
         point.update(
-            type=entry.new_status or entry.event_type,
+            type=_LEGACY_TYPES.get(entry.new_status or "", entry.new_status or entry.event_type),
             message=entry.reason
             or f"Status changed from {entry.old_status or 'unknown'} to {entry.new_status}",
         )

@@ -480,7 +480,7 @@ Settings, under `events`:
 | Setting | Default | Meaning |
 |---------|---------|---------|
 | `enabled` | `true` | When `false` nothing is recorded. |
-| `event_retention_days` | `30` | Entries older than this are removed. |
+| `event_retention_days` | `30` | Entries older than this are removed, including entries brought in by `orb storage import`: imported history older than this is removed by the next prune, within about a minute. |
 | `max_events_per_request` | `1000` | Newest entries kept per subject. It applies to each request id and, with the same value, to each machine id. |
 
 Retention runs inside the process that appends, at most once a minute, and reads never
@@ -488,7 +488,7 @@ return more than the per-subject cap.
 
 | Backend | Where the log lives | Cost to know about |
 |---------|---------------------|--------------------|
-| JSON | `event_logs.json` next to the other JSON files, no backups | Every append reads, changes and rewrites the whole file under a file lock. With 20000 entries in the file an append took about 0.1 s in the measured test. Use JSON for small installs only and SQL when the log grows. The file lock does not work on network file systems. |
+| JSON | `event_logs.json` next to the other JSON files, no backups | Every append reads, changes and rewrites the whole file under a file lock. With 20000 entries in the file an append takes about 0.1 s. Use JSON for small installs only and SQL when the log grows. The file lock does not work on network file systems. |
 | SQL | `event_logs` table, created by `orb storage migrate up` | Indexed by subject and time. |
 | DynamoDB | The generic table `<prefix>-generic` | Reading one subject is a filtered scan of that table, so its cost grows with the whole table and not with the subject. At the per-subject cap of 1000 entries the read still works. There is no index and no extra table. |
 

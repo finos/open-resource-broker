@@ -144,7 +144,7 @@ async def test_request_lifecycle_is_logged_and_served_by_the_timeline(stack: _St
         )
     )
     body = TestClient(app).get(f"/requests/{request.request_id}/timeline").json()
-    assert [e["type"] for e in body["events"]] == ["created", "in_progress", "complete"]
+    assert [e["type"] for e in body["events"]] == ["created", "started", "completed"]
     assert body["events"][2]["reason"] == "all machines running"
 
 

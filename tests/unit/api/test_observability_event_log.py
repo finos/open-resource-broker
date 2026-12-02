@@ -82,11 +82,12 @@ class TestRequestTimeline:
             ]
         )
 
-        assert [e["type"] for e in events] == ["created", "in_progress", "completed"]
+        assert [e["type"] for e in events] == ["created", "started", "completed"]
         assert events[1]["reason"] == "provider accepted"
         assert events[1]["message"] == "provider accepted"
         assert events[2]["message"] == "Status changed from in_progress to completed"
         assert {"ts", "type", "message"} <= set(events[0])
+        assert events[1]["new_status"] == "in_progress"
 
     def test_partial_entries_gain_the_earlier_synthesised_points_only(self) -> None:
         events = _timeline([_entry(5, new_status="completed", old_status="in_progress")])

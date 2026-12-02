@@ -8,54 +8,9 @@ import shutil
 import subprocess
 import sys
 import textwrap
+from typing import NoReturn
 
 import pytest
-
-KEYS = ["request_id", "status", "template_id", "created_at"]
-
-
-def test_empty_or_unreadable_layout_gives_the_defaults() -> None:
-    from orb.ui.components.column_layout import merge_layout
-
-    default = {"order": KEYS, "widths": {}}
-    assert merge_layout("", KEYS) == default
-    assert merge_layout("not json", KEYS) == default
-    assert merge_layout("[1, 2]", KEYS) == default
-    assert merge_layout('{"order": "x", "widths": []}', KEYS) == default
-
-
-def test_unknown_keys_are_dropped_and_missing_ones_follow_in_default_order() -> None:
-    from orb.ui.components.column_layout import merge_layout
-
-    saved = json.dumps(
-        {"order": ["created_at", "gone", "status", "status"], "widths": {"gone": 90, "status": 120}}
-    )
-
-    layout = merge_layout(saved, KEYS)
-
-    assert layout["order"] == ["created_at", "status", "request_id", "template_id"]
-    assert layout["widths"] == {"status": 120}
-
-
-def test_widths_are_clamped_and_non_numbers_dropped() -> None:
-    from orb.ui.components.column_layout import MAX_WIDTH, MIN_WIDTH, merge_layout
-
-    saved = json.dumps(
-        {"widths": {"request_id": 5, "status": 99999, "template_id": "wide", "created_at": True}}
-    )
-
-    assert merge_layout(saved, KEYS)["widths"] == {"request_id": MIN_WIDTH, "status": MAX_WIDTH}
-
-
-def test_serialize_round_trips_through_merge() -> None:
-    from orb.ui.components.column_layout import merge_layout, serialize_layout
-
-    order = ["status", "request_id", "template_id", "created_at"]
-
-    assert merge_layout(serialize_layout(order, {"status": 140}), KEYS) == {
-        "order": order,
-        "widths": {"status": 140},
-    }
 
 
 def test_layout_var_uses_the_per_page_key_pattern() -> None:
@@ -84,7 +39,7 @@ class FakeEl {
   getBoundingClientRect() { return this.rectv || {left: 0, width: 0}; }
   matches(sel) {
     if (sel === 'th[data-col-key]') return this.tag === 'th' && 'data-col-key' in this.attrs;
-    if (sel === 'table[data-orb-page]') return this.tag === 'table' && 'data-orb-page' in this.attrs;
+    if (sel === '[data-orb-page]') return 'data-orb-page' in this.attrs;
     if (sel === '.orb-col-resize') return this.classes.includes('orb-col-resize');
     return false;
   }
@@ -98,7 +53,8 @@ class FakeEl {
   querySelectorAll(sel) { return sel === 'tr' ? [this.headRow, ...this.bodyRows] : []; }
 }
 
-const table = new FakeEl('table', {'data-orb-page': 'machines', 'data-orb-layout': ''});
+// Radix puts the data attributes on a div around the table, not on the table
+const table = new FakeEl('div', {'data-orb-page': 'machines', 'data-orb-layout': ''});
 table.headRow = new FakeEl('tr', {}, null, table);
 table.bodyRows = [new FakeEl('tr', {}, null, table)];
 const keys = ['a', 'b', 'c'];
@@ -116,6 +72,8 @@ const input = {dispatchEvent(e) { dispatched.push(inputValue.v); return true; }}
 const proto = {};
 Object.defineProperty(proto, 'value', {set(v) { inputValue.v = v; }, get() { return inputValue.v; }});
 
+const timers = [];
+global.setTimeout = (fn) => { timers.push(fn); return timers.length; };
 global.window = {HTMLInputElement: {prototype: proto}};
 global.Event = class { constructor(t) { this.type = t; } };
 global.MutationObserver = class { observe() { observed += 1; } };
@@ -123,7 +81,7 @@ global.document = {
   body: {},
   addEventListener(t, fn) { (handlers[t] = handlers[t] || []).push(fn); },
   getElementById(id) { return id === 'orb-col-layout-machines' ? input : null; },
-  querySelectorAll(sel) { return sel === 'table[data-orb-page]' ? [table] : []; },
+  querySelectorAll(sel) { return sel === '[data-orb-page]' ? [table] : []; },
 };
 eval(process.argv[1]);
 const fire = (t, e) => (handlers[t] || []).forEach(fn => fn(e));
@@ -152,6 +110,24 @@ dispatched.length = 0;
 fire('pointerdown', ptr(heads[2], 250));
 fire('pointerup', ptr(heads[2], 250));
 result.clickCommits = dispatched.length;
+// a drag released with no click after it must not swallow a later unrelated click
+dispatched.length = 0;
+let swallowed = false;
+const click = {target: heads[2], stopPropagation() { swallowed = true; }, preventDefault() {}};
+fire('pointerdown', ptr(heads[0], 10));
+fire('pointermove', ptr(heads[0], 120));
+fire('pointerup', ptr(heads[0], 120));
+timers.splice(0).forEach(fn => fn());
+fire('click', click);
+result.laterClickSwallowed = swallowed;
+
+// the click that directly follows the release is still swallowed
+swallowed = false;
+fire('pointerdown', ptr(heads[0], 10));
+fire('pointermove', ptr(heads[0], 120));
+fire('pointerup', ptr(heads[0], 120));
+fire('click', click);
+result.followingClickSwallowed = swallowed;
 console.log(JSON.stringify(result));
 """
 
@@ -174,6 +150,8 @@ def test_a_drag_sends_nothing_while_moving_and_one_commit_on_release() -> None:
     assert result["resizeLayout"]["widths"] == {"b": 140}
     assert result["reorderLayout"]["order"] == ["b", "c", "a"]
     assert result["clickCommits"] == 0
+    assert result["laterClickSwallowed"] is False
+    assert result["followingClickSwallowed"] is True
 
 
 _PROBE = r"""
@@ -201,7 +179,14 @@ def walk(c):
     for ch in c.children:
         walk(ch)
 walk(comp)
-out = {"tags": sorted({getattr(c, "tag", "") or "" for c in seen})}
+import pickle
+from orb.ui.components.column_layout import column_layout_state
+try:
+    pickle.dumps(column_layout_state("probe"))
+    pickles = True
+except Exception:
+    pickles = False
+out = {"pickles": pickles, "tags": sorted({getattr(c, "tag", "") or "" for c in seen})}
 out["th_keys"] = [dict(c.custom_attrs).get("data-col-key") for c in seen if getattr(c, "tag", "") == "Table.ColumnHeaderCell"]
 out["triggers"] = sorted({k for c in seen for k in c.event_triggers})
 out["handles"] = sum(1 for c in seen if "orb-col-resize" in str(getattr(c, "class_name", "")))
@@ -211,21 +196,27 @@ print(json.dumps(out))
 """
 
 
+def _unusable(in_ci: bool, reason: str) -> NoReturn:
+    if in_ci:
+        pytest.fail(reason)
+    pytest.skip(reason)
+
+
 def _build_probe() -> dict:
     """Build a real list view in a fresh interpreter (this suite stubs reflex).
 
     The CI job installs the ``ui`` extra, so an unusable reflex there is a
     failure; elsewhere the probe is skipped.
     """
-    unusable = pytest.fail if os.environ.get("CI") else pytest.skip
+    in_ci = bool(os.environ.get("CI"))
     try:
         result = subprocess.run(
             [sys.executable, "-c", _PROBE], capture_output=True, text=True, timeout=120
         )
     except subprocess.TimeoutExpired:
-        unusable("reflex probe timed out")
+        _unusable(in_ci, "reflex probe timed out")
     if result.returncode != 0:
-        unusable(f"reflex is not usable here: {result.stderr[-200:]}")
+        _unusable(in_ci, f"reflex is not usable here: {result.stderr[-200:]}")
     return json.loads(result.stdout.strip().splitlines()[-1])
 
 
@@ -249,3 +240,8 @@ def test_no_pointer_or_mouse_move_event_reaches_the_server() -> None:
 
 def test_table_exposes_page_and_layout_to_the_script() -> None:
     assert _build_probe()["table_attrs"] == [["data-orb-layout", "data-orb-page"]]
+
+
+def test_layout_state_class_can_be_pickled() -> None:
+    # a state that cannot be pickled is dropped by the state manager
+    assert _build_probe()["pickles"] is True

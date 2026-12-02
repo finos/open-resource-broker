@@ -15,7 +15,6 @@ moved or resized.
 
 from __future__ import annotations
 
-import json
 from typing import Any
 
 import reflex as rx
@@ -26,35 +25,6 @@ MIN_WIDTH = 60
 MAX_WIDTH = 800
 
 
-def merge_layout(saved: str, keys: list[str]) -> dict[str, Any]:
-    """The layout for ``keys`` given the stored JSON in ``saved``.
-
-    Stored keys that are no longer columns are dropped, columns the stored order
-    does not name follow in their default order, widths are clamped and anything
-    unreadable falls back to the defaults.
-    """
-    try:
-        stored = json.loads(saved) if saved else {}
-    except ValueError:
-        stored = {}
-    if not isinstance(stored, dict):
-        stored = {}
-    stored_order = stored.get("order") if isinstance(stored.get("order"), list) else []
-    order = [k for k in dict.fromkeys(stored_order) if k in keys]
-    order += [k for k in keys if k not in order]
-    stored_widths = stored.get("widths") if isinstance(stored.get("widths"), dict) else {}
-    widths = {}
-    for key, width in stored_widths.items():
-        if key in keys and isinstance(width, (int, float)) and not isinstance(width, bool):
-            widths[key] = max(MIN_WIDTH, min(MAX_WIDTH, round(width)))
-    return {"order": order, "widths": widths}
-
-
-def serialize_layout(order: list[str], widths: dict[str, int]) -> str:
-    """The JSON stored in the layout var."""
-    return json.dumps({"order": order, "widths": widths}, separators=(",", ":"), sort_keys=True)
-
-
 _states: dict[str, type] = {}
 
 
@@ -62,7 +32,8 @@ def column_layout_state(page: str) -> type:
     """The state class that holds and stores the column layout of ``page``.
 
     One class per page keeps each page's layout under its own
-    ``orb-<page>-column-layout`` key.
+    ``orb-<page>-column-layout`` key. The class keeps the name Reflex gives a
+    locally defined state; renaming it would break pickling of the state.
     """
     if page in _states:
         return _states[page]
@@ -77,7 +48,6 @@ def column_layout_state(page: str) -> type:
             """Store the layout a drag ended with (one event per drag)."""
             self.layout = value
 
-    _ColumnLayout.__name__ = _ColumnLayout.__qualname__ = f"ColumnLayout_{page}"
     setattr(_ColumnLayout, "page", page)
     _states[page] = _ColumnLayout
     return _ColumnLayout
@@ -161,7 +131,7 @@ COLUMN_LAYOUT_JS = r"""
     });
   }
   function applyAll() {
-    Array.prototype.forEach.call(document.querySelectorAll('table[data-orb-page]'), apply);
+    Array.prototype.forEach.call(document.querySelectorAll('[data-orb-page]'), apply);
   }
 
   // The one place a drag reaches the server: write the layout into the hidden input
@@ -185,12 +155,20 @@ COLUMN_LAYOUT_JS = r"""
     return index;
   }
 
+  // Swallow the click that ends a drag, but only for this event-loop turn: if the
+  // pointer was released outside the window no click follows and the flag must not
+  // linger to eat the next unrelated click.
+  function armSuppress() {
+    suppressClick = true;
+    setTimeout(function () { suppressClick = false; }, 0);
+  }
+
   function closest(el, selector) { return el && el.closest ? el.closest(selector) : null; }
 
   document.addEventListener('pointerdown', function (e) {
     if (e.button !== 0) return;
     var th = closest(e.target, 'th[data-col-key]');
-    var table = closest(th, 'table[data-orb-page]');
+    var table = closest(th, '[data-orb-page]');
     if (!table || th.hasAttribute('data-col-locked')) return;
     if (closest(e.target, '.orb-col-resize')) {
       drag = {type: 'resize', th: th, table: table, startX: e.clientX,
@@ -223,14 +201,14 @@ COLUMN_LAYOUT_JS = r"""
       if (d.width === null) return;
       layout.widths[keyOf(d.th)] = d.width;
       layout.order = keys;
-      suppressClick = true;
+      armSuppress();
       commit(d.table, layout);
     } else if (d.moved) {
       var key = keyOf(d.th);
       var order = keys.filter(function (k) { return k !== key; });
       order.splice(targetIndex(d.table, e.clientX, key), 0, key);
       layout.order = order;
-      suppressClick = true;
+      armSuppress();
       commit(d.table, layout);
     }
   });
