@@ -74,3 +74,35 @@ def add_storage_actions(subparsers, pp: ParentParsers, resource_parsers: dict) -
         choices=["up", "down", "current", "history"],
         help="Alembic action: up (upgrade head), down (downgrade -1), current (show), history (list)",
     )
+
+    storage_export = storage_subparsers.add_parser(
+        "export",
+        help="Export stored data to a file",
+        description=(
+            "Write the stored requests, machines, templates and event log to one JSON file. "
+            "The file is not redacted: templates can carry user_data that holds credentials, "
+            "so it is created readable by its owner only."
+        ),
+        parents=[pp.common, pp.list, pp.provider_scope],
+    )
+    storage_export.add_argument(
+        "--output",
+        metavar="FILE",
+        help="File to write; pass - to write to stdout. There is no default.",
+    )
+
+    storage_import = storage_subparsers.add_parser(
+        "import",
+        help="Import stored data from an export file",
+        description=(
+            "Read an export file. Without --yes this only checks the file and lists the ids "
+            "that already exist (exit 2 when there are any). With --yes the records are "
+            "written; a stored request or machine that is newer than the one in the file is "
+            "refused. Event log entries already stored are skipped."
+        ),
+        parents=[pp.common, pp.list, pp.provider_scope],
+    )
+    storage_import.add_argument("file", help="Export file to read")
+    storage_import.add_argument(
+        "--yes", action="store_true", help="Write the records instead of only checking the file"
+    )

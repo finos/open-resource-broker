@@ -300,6 +300,15 @@ def build_registry() -> None:
     register("storage", "test", _storage("test_storage"))
     register("storage", "validate", _storage("validate_storage_config"))
 
+    from orb.cli.handler_wiring import register_storage_transfer_handlers
+    from orb.interface.storage_transfer_handlers import StorageTransferHandlers
+
+    def _transfer(method: str) -> Handler:
+        return bind(StorageTransferHandlers, method, group=register_storage_transfer_handlers)
+
+    register("storage", "export", _transfer("storage_export"))
+    register("storage", "import", _transfer("storage_import"))
+
     # --- config ---
     from orb.cli.handler_wiring import register_config_handlers
     from orb.interface.config_command_handlers import ConfigHandlers

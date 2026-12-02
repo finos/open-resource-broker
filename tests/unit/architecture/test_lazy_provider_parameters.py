@@ -50,6 +50,8 @@ EXPECTED_PROVIDERS: set[tuple[str, str, str]] = {
     ("ServerHandlers", "release_provider", "DeadlineReleaseService | None"),
     ("StorageHandlers", "query_bus_provider", "QueryBusPort"),
     ("StorageHandlers", "config_manager_provider", "ConfigurationManager"),
+    ("StorageTransferHandlers", "uow_factory_provider", "UnitOfWorkFactory"),
+    ("StorageTransferHandlers", "event_log_provider", "EventLogRepository"),
     ("TemplateReadHandlers", "console_provider", "ConsolePort"),
     ("TemplatesGenerateHandler", "template_service_provider", "TemplateGenerationService"),
     ("TemplatesGenerateHandler", "console_provider", "ConsolePort"),
