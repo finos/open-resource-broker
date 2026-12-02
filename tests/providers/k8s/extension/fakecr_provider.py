@@ -224,7 +224,8 @@ class FakeCrStrategy(K8sProviderStrategy):
     _TEMPLATE_CLASS = FakeCrTemplate
     _CAPABILITY_SERVICE_CLASS = FakeCrCapabilityService
     # The pod reconciler, watch fleet and node watchers all read pods and nodes;
-    # orphan collection over custom resources is not available to this type.
+    # the orphan GC is off by default here (test_behaviour turns it on with
+    # ``_ORPHAN_GC_KINDS`` naming the widget kind).
     _DAEMON_SERVICES = frozenset()
     _CANCEL_KINDS = (CancelKind("Widget", _list_widget_names, _delete_widget),)
     _RESOURCE_NAME_KEYS = ()

@@ -16,12 +16,12 @@ test-visible surface is unchanged.
 from __future__ import annotations
 
 import asyncio
-from typing import Callable, Iterable, Optional
+from typing import Callable, Iterable, Optional, Sequence
 
 from orb.domain.base.ports import LoggingPort
 from orb.providers.k8s.configuration.config import K8sProviderConfig
 from orb.providers.k8s.infrastructure.k8s_client import K8sClient
-from orb.providers.k8s.reconciliation.orphan_gc import OrphanGarbageCollector
+from orb.providers.k8s.reconciliation.orphan_gc import PODS, OrphanGarbageCollector, OrphanKind
 from orb.providers.k8s.reconciliation.startup_reconciler import (
     ReconciliationReport,
     StartupReconciler,
@@ -43,6 +43,7 @@ class K8sReconciliationLifecycle:
         existing_request_ids: Optional[Callable[[Iterable[str]], Iterable[str]]] = None,
         startup_reconciler: Optional[StartupReconciler] = None,
         orphan_gc: Optional[OrphanGarbageCollector] = None,
+        orphan_gc_kinds: Sequence[OrphanKind] = (PODS,),
     ) -> None:
         self._config = config
         self._logger = logger
@@ -52,6 +53,8 @@ class K8sReconciliationLifecycle:
         self._existing_request_ids_fn = existing_request_ids
         self._startup_reconciler: Optional[StartupReconciler] = startup_reconciler
         self._orphan_gc: Optional[OrphanGarbageCollector] = orphan_gc
+        # Kinds the GC sweeps, from the provider type's ``_ORPHAN_GC_KINDS``.
+        self._orphan_gc_kinds: tuple[OrphanKind, ...] = tuple(orphan_gc_kinds)
         self._last_reconciliation_report: Optional[ReconciliationReport] = None
         self._leader_services_running = False
         self._startup_reconciled = False
@@ -205,6 +208,7 @@ class K8sReconciliationLifecycle:
                 logger=self._logger,
                 known_request_ids=self._known_request_ids_fn,
                 existing_request_ids=self._existing_request_ids_fn,
+                kinds=self._orphan_gc_kinds,
             )
         try:
             self._orphan_gc.start()

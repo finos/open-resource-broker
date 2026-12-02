@@ -56,7 +56,7 @@
     "src/orb/providers/k8s/registration.py": 838,
     "src/orb/providers/k8s/services/handler_registry.py": 797,
     "src/orb/providers/k8s/services/infrastructure_discovery_service.py": 1016,
-    "src/orb/providers/k8s/strategy/k8s_provider_strategy.py": 1364,
+    "src/orb/providers/k8s/strategy/k8s_provider_strategy.py": 1367,
     "src/orb/providers/k8s/watch/events_watcher.py": 625,
     "src/orb/providers/k8s/watch/watcher.py": 877,
     "src/orb/providers/oci/handlers/oci_compute_handler.py": 993,

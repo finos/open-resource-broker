@@ -23,6 +23,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from orb.providers.k8s.reconciliation.custom_resources import PODS
 from orb.providers.k8s.reconciliation.orphan_gc import OrphanGarbageCollector
 from tests.integration.providers.k8s.conftest import (
     make_kubernetes_client_mock,
@@ -128,6 +129,7 @@ async def test_orphan_gc_logs_only_when_auto_cleanup_disabled() -> None:
         logger=MagicMock(),
         known_request_ids=lambda: [known_id],
         interval_seconds=0.5,
+        kinds=(PODS,),
     )
 
     orphans = await gc.run_once()
@@ -166,6 +168,7 @@ async def test_orphan_gc_deletes_when_auto_cleanup_enabled() -> None:
         logger=MagicMock(),
         known_request_ids=lambda: [known_id],
         interval_seconds=0.5,
+        kinds=(PODS,),
     )
 
     orphans = await gc.run_once()
@@ -204,6 +207,7 @@ async def test_orphan_gc_swallows_404_during_delete() -> None:
         logger=MagicMock(),
         known_request_ids=lambda: ["req-unrelated"],
         interval_seconds=0.5,
+        kinds=(PODS,),
     )
     orphans = await gc.run_once()
     assert len(orphans) == 1
