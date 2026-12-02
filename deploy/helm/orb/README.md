@@ -118,6 +118,10 @@ gated: startup recovery of stuck requests, the per-request release timers and th
 provider's orphan collector run on every replica, and a paused former leader can still finish a
 write after another replica takes over.
 
+The chart supports a single replica for every provider. The reconciler gate covers the AWS
+provider's request reconciler. The Kubernetes provider's startup reconciler and orphan collector
+are not gated, so more than one replica with the Kubernetes provider stays unsupported.
+
 Enabling it mounts the ServiceAccount token into the pod for every provider and, when
 `rbac.create` is true, adds a Role in the release namespace with `get` and `update` on the one
 Lease and `create` on Leases. With `serviceAccount.create: false` the token belongs to the

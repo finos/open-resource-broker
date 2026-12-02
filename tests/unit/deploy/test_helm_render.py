@@ -133,3 +133,19 @@ def test_a_63_character_name_still_gives_a_valid_lease_name():
     role = next(d for d in docs if d["kind"] == "Role" and d["metadata"]["name"].endswith("-lease"))
     assert len(name) == 62 and role["rules"][0]["resourceNames"] == [name]
     assert LeaderElectionConfig(lease_name=name).lease_name == name
+
+
+@pytest.mark.parametrize("election", [False, True])
+def test_two_replicas_are_refused_with_the_aws_provider_on_dynamodb(election):
+    args = ["--set", "replicaCount=2", "-f", str(CHART / "ci" / "dynamodb-values.yaml")]
+    if election:
+        args += ["--set", "leaderElection.enabled=true"]
+    result = subprocess.run(
+        ["helm", "template", "orb", str(CHART), *TAG, *args],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
+    )
+    assert result.returncode != 0
+    assert "replicaCount=2" in result.stderr
