@@ -11,6 +11,14 @@ from orb.domain.base.operations import (
     OperationType as ProviderOperationType,
 )
 
+__all__ = [
+    "ProviderCapabilities",
+    "ProviderHealthStatus",
+    "ProviderOperation",
+    "ProviderOperationType",
+    "ProviderResult",
+]
+
 
 class ProviderResult(BaseModel):
     """Value object representing the result of a provider operation."""

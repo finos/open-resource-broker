@@ -530,7 +530,8 @@ class TestStartDaemonServicesLeaderGating:
             app._config_manager.get_typed.return_value.leader_election.enabled = enabled
         instance = MagicMock()
         instance.name = "k8s-default"
-        app._config_manager.get_provider_config.return_value.get_active_providers.return_value = [
+        app._provider_config_port = MagicMock()
+        app._provider_config_port.get_provider_config.return_value.get_active_providers.return_value = [
             instance
         ]
         app._provider_registry = MagicMock()
