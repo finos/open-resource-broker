@@ -9,6 +9,8 @@ newer than the one in the file.
 from __future__ import annotations
 
 import json
+import os
+import sys
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
@@ -56,6 +58,32 @@ def _lookup(collection: str, repo: Any, record_id: str) -> Any:
 
         return repo.get_by_id(TemplateId(value=record_id))
     return repo.get_by_id(record_id) if collection == "machines" else repo.find_by_id(record_id)
+
+
+def write_private(path: str, text: str) -> None:
+    """Write ``text`` owner-readable only, narrowing a file that already exists."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(text)
+    os.chmod(path, 0o600)
+
+
+def warn_user_data(document: dict[str, Any], what: str) -> None:
+    """Warn on stderr when the templates in ``document`` carry user_data."""
+    count = sum(1 for t in document["collections"]["templates"] if t.get("user_data"))
+    if count:
+        sys.stderr.write(
+            f"Warning: {count} template(s) carry user_data, which may hold credentials. "
+            f"The {what} is not redacted; keep the file private.\n"
+        )
+
+
+def stored_counts(uow_factory: Any, event_log: EventLogRepository) -> dict[str, int]:
+    """Number of stored records per collection."""
+    with uow_factory.create_unit_of_work() as uow:
+        counts = {name: len(repo.find_all()) for name, repo in _repos(uow).items()}
+    counts["event_logs"] = len(event_log.list_all())
+    return counts
 
 
 def build_export(uow_factory: Any, event_log: EventLogRepository) -> dict[str, Any]:

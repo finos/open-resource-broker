@@ -500,6 +500,40 @@ data between backends. See the [CLI reference](../cli/cli-reference.md#storage-e
 for the options. The export is not redacted and may contain template `user_data`, so
 the file is created readable by its owner only.
 
+## Backup, Restore, Wipe and Compact
+
+All four commands work on the configured backend. Only JSON and SQLite are tested.
+
+| Command | What it does |
+|---------|--------------|
+| `orb storage backup --output FILE` | Writes the same envelope as `export` (format `orb-storage-export`, version 1) to a file, mode 0600. `--output` is required and `-` is refused. Warns on stderr when a template carries `user_data`. |
+| `orb storage restore FILE [--yes]` | Replaces machines, requests, templates and the event log with the contents of the file. |
+| `orb storage wipe [--yes]` | Deletes every machine, request and template. The event log is not deleted. |
+| `orb storage compact` | Runs `VACUUM` on SQLite and PostgreSQL, over every table including `event_logs`, and reports `bytes_before` and `bytes_after`. JSON and other backends report `supported: false` with a reason and exit 0. |
+
+`wipe` and `restore` are destructive and follow the same rule as the admin API:
+they are refused unless `allow_destructive_admin` is `true` and `environment` is not
+`production`. A default install has `allow_destructive_admin: false`, so both are
+refused until the operator sets it. The check runs first, before the dry run, and a
+refusal exits 1. The CLI has no authenticated identity, so the authentication check
+of the HTTP endpoint does not apply. `--yes` (or `--force`) confirms; without it the
+command is a dry run.
+
+`restore --yes` first writes the current store to `FILE.pre-restore-<UTC time>.json`
+(mode 0600; it can hold `user_data`, so keep it private) and prints that path. If it
+cannot be written nothing is deleted. Restore is not atomic: if it fails after the
+store was cleared, the error says the store may be partial and gives the command to
+re-run with the safety backup (`orb storage restore <that file> --yes`). Wipe followed
+by restore equals a full replace because restore also clears the event log.
+
+Dry-run exit codes:
+
+| Command | Exit |
+|---------|------|
+| `import` (no `--yes`) | 2 when ids already exist, otherwise 0 |
+| `wipe`, `restore` (no `--yes`) | always 0; they report counts and never detect conflicts |
+| `wipe`, `restore` refused by the guard | 1 |
+
 ## Search Criteria Operators
 
 `find_by_criteria` takes a dict of field to value. A plain value, or a dict without

@@ -69,6 +69,7 @@ class JSONStorageStrategy(BaseStorageStrategy):
     """
 
     supports_versioned_save = True
+    compact_unsupported_reason = "JSON file backend has nothing to compact"
 
     def __init__(
         self,

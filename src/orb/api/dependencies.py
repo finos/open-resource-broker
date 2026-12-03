@@ -370,8 +370,6 @@ def check_destructive_admin_allowed(request: Request) -> None:
     from orb.infrastructure.logging.logger import get_logger as _get_logger
 
     _logger = _get_logger(__name__)
-    _PRODUCTION_ENVIRONMENT = "production"
-
     container = get_di_container()
 
     # Guard 0: authentication must be enabled with a real strategy.
@@ -429,43 +427,26 @@ def check_destructive_admin_allowed(request: Request) -> None:
             },
         )
 
-    # Guards 1 & 2: config flag + environment.
-    try:
-        from orb.domain.base.ports import ConfigValuePort
+    # Guards 1 & 2: config flag + environment (shared with the storage CLI).
+    from orb.application.services.admin.destructive_guard import destructive_admin_denial
+    from orb.domain.base.ports import ConfigValuePort
 
-        config_port = container.get(ConfigValuePort)
-        allow_destructive: bool = bool(
-            config_port.get_configuration_value("allow_destructive_admin", False)
-        )
-        environment: str = str(
-            config_port.get_configuration_value("environment", "production")
-        ).lower()
+    try:
+        config_port: Any = container.get(ConfigValuePort)
     except Exception:
         # If we cannot read config, fail closed.
-        allow_destructive = False
-        environment = _PRODUCTION_ENVIRONMENT
+        config_port = None
 
-    if environment == _PRODUCTION_ENVIRONMENT:
-        _logger.warning("ADMIN_WIPE blocked: environment is '%s'", environment)
+    denial = destructive_admin_denial(config_port)
+    if denial is not None:
+        code, message = denial
+        if code == "PRODUCTION_ENVIRONMENT":
+            _logger.warning("ADMIN_WIPE blocked: environment is 'production'")
+        else:
+            _logger.warning("ADMIN_WIPE blocked: allow_destructive_admin=False")
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail={
-                "code": "PRODUCTION_ENVIRONMENT",
-                "message": "Destructive admin actions are never permitted in production environments.",
-            },
-        )
-
-    if not allow_destructive:
-        _logger.warning("ADMIN_WIPE blocked: allow_destructive_admin=False")
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail={
-                "code": "DESTRUCTIVE_ADMIN_DISABLED",
-                "message": (
-                    "Destructive admin actions are disabled. "
-                    "Set allow_destructive_admin=true in the application config to enable."
-                ),
-            },
+            detail={"code": code, "message": message},
         )
 
 

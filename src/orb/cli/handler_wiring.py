@@ -211,9 +211,10 @@ def register_scheduler_handlers(container: Any) -> None:
 
 
 def register_storage_transfer_handlers(container: Any) -> None:
-    """Register the storage export and import handler class."""
+    """Register the storage transfer (export, import, backup, restore, wipe, compact) handlers."""
     from orb.domain.base import UnitOfWorkFactory
     from orb.domain.base.event_log import EventLogRepository
+    from orb.domain.base.ports import LoggingPort
     from orb.interface.response_formatting_service import ResponseFormattingService
     from orb.interface.storage_transfer_handlers import StorageTransferHandlers
 
@@ -224,6 +225,8 @@ def register_storage_transfer_handlers(container: Any) -> None:
             uow_factory_provider=lambda: c.get(UnitOfWorkFactory),
             event_log_provider=lambda: c.get(EventLogRepository),
             formatter=c.get(ResponseFormattingService),
+            logger_provider=lambda: c.get(LoggingPort),
+            config_provider=lambda: c.get(ConfigValuePort),
         ),
     )
 

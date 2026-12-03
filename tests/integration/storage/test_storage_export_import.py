@@ -64,9 +64,29 @@ def _store(kind: str, root: Path):
     return factory, log
 
 
-def _handlers(store) -> StorageTransferHandlers:
+class _Config:
+    def __init__(self, values: dict | None = None, broken: bool = False) -> None:
+        self._values, self._broken = values or {}, broken
+
+    def get_configuration_value(self, key, default=None):
+        if self._broken:
+            raise RuntimeError("config unreadable")
+        return self._values.get(key, default)
+
+
+_OPEN = {"allow_destructive_admin": True, "environment": "development"}
+
+
+def _handlers(store, config: _Config | None = None) -> StorageTransferHandlers:
     factory, log = store
-    return StorageTransferHandlers(lambda: factory, lambda: log, _Formatter())  # type: ignore[arg-type]
+    config = config or _Config(_OPEN)
+    return StorageTransferHandlers(
+        lambda: factory,  # type: ignore[arg-type]
+        lambda: log,
+        _Formatter(),  # type: ignore[arg-type]
+        lambda: MagicMock(),
+        lambda: config,  # type: ignore[arg-type,return-value]
+    )
 
 
 def _machine(machine_id: str = "i-1", **kw) -> Machine:

@@ -1,5 +1,6 @@
 """SQL storage strategy implementation using componentized architecture."""
 
+import os
 import time
 from contextlib import contextmanager
 from typing import Any, Optional
@@ -914,6 +915,35 @@ class SQLStorageStrategy(BaseStorageStrategy):
         except Exception as e:
             self.logger.error("Failed to count entities: %s", e)
             raise StorageError(f"Failed to count entities: {e}") from e
+
+    compact_unsupported_reason = "compact is supported for SQLite and PostgreSQL only"
+
+    def compact(self) -> Optional[dict[str, Any]]:
+        """VACUUM the database (every table, event log included); ``None`` on other dialects.
+
+        Run it outside any unit of work: VACUUM cannot run inside a transaction.
+        """
+        engine = self.connection_manager.get_engine()
+        dialect = engine.url.get_dialect().name
+        if dialect not in ("sqlite", "postgresql"):
+            return None
+
+        def size(conn: Any) -> Optional[int]:
+            if dialect == "postgresql":
+                return int(
+                    conn.exec_driver_sql("SELECT pg_database_size(current_database())").scalar()
+                )
+            path = engine.url.database
+            return os.path.getsize(path) if path and path != ":memory:" else None
+
+        try:
+            with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+                before = size(conn)
+                conn.exec_driver_sql("VACUUM")
+                after = size(conn)
+        except Exception as e:
+            raise StorageError(f"Failed to compact the database: {e}") from e
+        return {"dialect": dialect, "bytes_before": before, "bytes_after": after}
 
     def cleanup(self) -> None:
         """Clean up resources."""

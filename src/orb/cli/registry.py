@@ -308,6 +308,10 @@ def build_registry() -> None:
 
     register("storage", "export", _transfer("storage_export"))
     register("storage", "import", _transfer("storage_import"))
+    register("storage", "backup", _transfer("storage_backup"))
+    register("storage", "restore", _transfer("storage_restore"))
+    register("storage", "wipe", _transfer("storage_wipe"))
+    register("storage", "compact", _transfer("storage_compact"))
 
     # --- config ---
     from orb.cli.handler_wiring import register_config_handlers

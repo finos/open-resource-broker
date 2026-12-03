@@ -63,6 +63,9 @@ GROUPS: dict[Callable[[Any], None], list[tuple[str, str]]] = {
     handler_wiring.register_mcp_handlers: [
         ("orb.interface.mcp.serve_handlers", "McpServeHandlers"),
     ],
+    handler_wiring.register_storage_transfer_handlers: [
+        ("orb.interface.storage_transfer_handlers", "StorageTransferHandlers"),
+    ],
 }
 
 HANDLER_CLASSES = [
@@ -411,3 +414,19 @@ def test_building_the_registry_does_not_load_the_mcp_stack() -> None:
     )
     assert proc.returncode == 0, proc.stderr
     assert json.loads(proc.stdout.strip().splitlines()[-1]) == []
+
+
+@pytest.mark.unit
+@pytest.mark.cli
+def test_storage_transfer_handlers_resolve_their_logger_and_config_lazily(
+    bootstrapped_container: DIContainer,
+) -> None:
+    from orb.domain.base.ports import ConfigValuePort, LoggingPort
+    from orb.interface.storage_transfer_handlers import StorageTransferHandlers
+
+    handler_wiring.register_storage_transfer_handlers(bootstrapped_container)
+
+    handler = bootstrapped_container.get(StorageTransferHandlers)
+
+    assert handler._logger_provider() is bootstrapped_container.get(LoggingPort)
+    assert handler._config_provider() is bootstrapped_container.get(ConfigValuePort)
