@@ -26,6 +26,23 @@ from orb.providers.base.config_input import (
 
 _module_logger = get_logger(__name__)
 
+_CONSUMED_LEGACY_KEYS = ("aws_connection_timeout", "connection_timeout_ms")
+
+
+def _warn_unknown_aws_keys(data: Any) -> None:
+    """Report keys AWSProviderConfig ignores; ``data`` is raw user input."""
+    from orb.providers.aws.configuration.config import AWSProviderConfig
+
+    settings = provider_config_mapping(data)
+    if isinstance(settings, Mapping):
+        warn_unknown_config_keys(
+            AWSProviderConfig,
+            settings,
+            provider_instance_name(data),
+            _module_logger,
+            consumed_keys=_CONSUMED_LEGACY_KEYS,
+        )
+
 
 def create_aws_strategy(provider_config: Any) -> Any:
     """
@@ -54,6 +71,7 @@ def create_aws_strategy(provider_config: Any) -> Any:
             provider_instance_config = provider_config
             provider_name = provider_config.name
             # Create AWS configuration
+            _warn_unknown_aws_keys(provider_config)
             aws_config = AWSProviderConfig(**config_data)
         else:
             # Raw config dict
@@ -61,6 +79,7 @@ def create_aws_strategy(provider_config: Any) -> Any:
             provider_instance_config = None
             provider_name = None
             # Create AWS configuration
+            _warn_unknown_aws_keys(config_data)
             aws_config = AWSProviderConfig(**(config_data or {}))
 
         # Create a simple logger adapter for now
@@ -159,14 +178,7 @@ def create_aws_config(data: "ProviderInstanceConfig | Mapping[str, Any]") -> Any
 
         # AWSProviderConfig inherits from BaseSettings, so env vars are automatically loaded
         settings = provider_config_mapping(data)
-        if isinstance(settings, Mapping):
-            warn_unknown_config_keys(
-                AWSProviderConfig,
-                settings,
-                provider_instance_name(data),
-                _module_logger,
-                consumed_keys=("aws_connection_timeout", "connection_timeout_ms"),
-            )
+        _warn_unknown_aws_keys(data)
         return AWSProviderConfig(**settings)
     except ImportError as e:
         raise ImportError(f"AWS configuration not available: {e!s}")
