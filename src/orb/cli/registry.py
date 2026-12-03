@@ -165,6 +165,7 @@ def build_registry() -> None:
         register_system_handlers,
     )
     from orb.interface.provider_config_handler import ProviderConfigHandler
+    from orb.interface.provider_scaffold_handler import handle_provider_scaffold
     from orb.interface.system_command_handlers import SystemHandlers
 
     def _provider_config(method: str) -> Handler:
@@ -174,6 +175,7 @@ def build_registry() -> None:
         return bind(SystemHandlers, method, group=register_system_handlers)
 
     register("providers", "add", _provider_config("add"))
+    register("providers", "scaffold", handle_provider_scaffold)
     register("providers", "remove", _provider_config("remove"))
     register("providers", "update", _provider_config("update"))
     register("providers", "set-default", _provider_config("set_default"))

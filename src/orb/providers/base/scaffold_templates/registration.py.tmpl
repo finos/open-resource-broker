@@ -1,0 +1,32 @@
+"""$Class provider factories used by the plugin."""
+
+from __future__ import annotations
+
+from typing import Any, Optional
+
+from orb.providers.base.config_input import provider_config_mapping
+
+
+def create_${name}_config(data: Any) -> Any:
+    """Create a ``${Class}ProviderConfig`` from registry config input."""
+    from orb.providers.$name.configuration.config import ${Class}ProviderConfig
+
+    return ${Class}ProviderConfig(**provider_config_mapping(data))
+
+
+def create_${name}_strategy(provider_config: Any) -> Any:
+    """Create a ``${Class}ProviderStrategy`` from raw provider config data."""
+    from orb.infrastructure.adapters.logging_adapter import LoggingAdapter
+    from orb.providers.$name.configuration.config import ${Class}ProviderConfig
+    from orb.providers.$name.strategy.${name}_provider_strategy import ${Class}ProviderStrategy
+
+    if isinstance(provider_config, ${Class}ProviderConfig):
+        config = provider_config
+    else:
+        config = create_${name}_config(provider_config)
+    return ${Class}ProviderStrategy(config, LoggingAdapter())
+
+
+def create_${name}_validator(provider_config: Any = None) -> Optional[Any]:
+    """Create a template validator; return a ``TemplateValidatorPort`` here when one exists."""
+    return None

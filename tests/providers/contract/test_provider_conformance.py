@@ -13,10 +13,16 @@ can only shrink.
 from __future__ import annotations
 
 import ast
-import inspect
 from pathlib import Path
 
 import pytest
+
+from tests.providers.contract.export_checks import (
+    check_config_factory,
+    check_strategy_class_is_concrete,
+    check_strategy_factory,
+    check_validator_factory,
+)
 
 PROVIDERS_DIR = Path(__file__).resolve().parents[1]
 
@@ -75,22 +81,16 @@ def test_registry_yields_every_known_provider(registry) -> None:
 @pytest.mark.parametrize("provider", KNOWN_PROVIDERS)
 class TestRegistrationExports:
     def test_config_factory(self, registry, provider) -> None:
-        assert callable(registry.get_config_factory(provider))
+        check_config_factory(registry, provider)
 
     def test_strategy_factory(self, registry, provider) -> None:
-        assert callable(registry._get_type_registration(provider).strategy_factory)
+        check_strategy_factory(registry, provider)
 
     def test_strategy_class_is_concrete(self, registry, provider) -> None:
-        strategy_class = registry._get_type_registration(provider).strategy_class
-        assert inspect.isclass(strategy_class)
-        assert not inspect.isabstract(strategy_class), sorted(
-            getattr(strategy_class, "__abstractmethods__", ())
-        )
-        assert callable(getattr(strategy_class, "get_capabilities", None))
+        check_strategy_class_is_concrete(registry, provider)
 
     def test_validator_factory(self, registry, provider) -> None:
-        validator_factory = registry._get_type_registration(provider).validator_factory
-        assert callable(validator_factory)
+        check_validator_factory(registry, provider)
 
     def test_validator_is_created(self, registry, provider) -> None:
         validator = registry.create_validator(provider, MINIMAL_VALIDATOR_CONFIG[provider])

@@ -248,6 +248,15 @@ async def main() -> None:
             print(format_output(response.data, output_format))
             sys.exit(response.exit_code)
 
+        # providers scaffold writes files only: no config file or Application bootstrap.
+        if args.resource in ("providers", "provider") and args.action == "scaffold":
+            from orb.cli.formatters import format_output
+            from orb.interface.provider_scaffold_handler import handle_provider_scaffold
+
+            result = await handle_provider_scaffold(args)
+            print(format_output(result, "json"))
+            sys.exit(result.get("exit_code", 0))
+
         # k8s-legacy: bypass application init, delegate straight to legacy click groups.
         # handle_k8s_legacy() always calls sys.exit() and never returns.
         if args.resource == "k8s-legacy":

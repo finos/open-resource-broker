@@ -52,6 +52,7 @@ EXPECTED_KEYS = {
     ("mcp", "serve"),
     ("mcp", "validate"),
     ("providers", "add"),
+    ("providers", "scaffold"),
     ("providers", "exec"),
     ("providers", "get"),
     ("providers", "get-default"),
