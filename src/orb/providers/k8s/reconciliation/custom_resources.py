@@ -175,6 +175,10 @@ class CustomResourceSweep:
         except Exception as exc:
             self._report_list_failure(resource, namespace, exc)
             return []
+        with self._stats_lock:
+            # Listed again: the next 404 or 403 is a new outage and warns again.
+            self._warned.discard(f"404:{resource}")
+            self._warned.discard(f"403:{resource}:{namespace}")
         items = response.get("items") if isinstance(response, dict) else None
         return [item for item in items or [] if isinstance(item, dict)]
 
@@ -187,7 +191,8 @@ class CustomResourceSweep:
             # Not served (CRD missing) or not permitted: an install-time state,
             # not a transient failure.  Say so once per kind, without a traceback.
             reason = "is not served by the cluster" if status == 404 else "may not be listed"
-            key = f"{status}:{resource}"
+            # A missing CRD is cluster-wide; a missing Role is per namespace.
+            key = f"404:{resource}" if status == 404 else f"403:{resource}:{namespace}"
             with self._stats_lock:
                 first = key not in self._warned
                 self._warned.add(key)
@@ -207,15 +212,21 @@ class CustomResourceSweep:
         )
 
     def delete(self, orphan: OrphanCustomResource) -> None:
-        """Best-effort delete under the GC's guards; 404 and a changed uid are not failures."""
+        """Best-effort delete under the GC's guards; 404 and a changed uid are not failures.
+
+        An object listed without a uid is kept: its delete could not be pinned to it.
+        """
         label = f"{orphan.resource} {orphan.namespace}/{orphan.name}"
+        if not orphan.uid:
+            # Without a uid the delete could not be pinned to the listed object.
+            self._logger.warning("Keeping %s: it was listed without a uid", label)
+            return
         if not self._may_delete(label, orphan.request_id, orphan.creation_timestamp):
             return
         from kubernetes.client import V1DeleteOptions, V1Preconditions
 
         # Delete only the object that was listed, not one recreated under its name.
-        preconditions = V1Preconditions(uid=orphan.uid) if orphan.uid else None
-        body = V1DeleteOptions(preconditions=preconditions)
+        body = V1DeleteOptions(preconditions=V1Preconditions(uid=orphan.uid))
         try:
             self._client.custom_objects_api.delete_namespaced_custom_object(
                 group=orphan.resource.group,

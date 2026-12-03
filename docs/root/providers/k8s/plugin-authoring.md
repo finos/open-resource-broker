@@ -637,13 +637,16 @@ with this installation's `orb-instance` are listed; nothing is classified when
 nothing; an orphan is deleted only with `auto_cleanup_orphans`, past
 `orphan_min_age_seconds`, after a storage re-check, and with a uid
 precondition so an object recreated under the same name is kept. Objects
-without a request-id label or already being deleted are never deleted.
+without a request-id label or a uid, or already being deleted, are never
+deleted. The GC refuses an empty `_ORPHAN_GC_KINDS`.
 
 Only namespaced kinds are supported: an object without a namespace is never
 an orphan. Built-in API groups (core, `apps`, `batch`, `autoscaling`,
 `policy`, `extensions` and `*.k8s.io`) are refused. A kind whose CRD is not
 installed, or that the provider's role may not list, is skipped with one
-warning. The role needs `list` and `delete` on each kind.
+warning: once per kind for a missing CRD, once per kind and namespace for a
+missing permission. It warns again if the kind lists and then fails again.
+The role needs `list` and `delete` on each kind.
 
 ## Failure semantics
 

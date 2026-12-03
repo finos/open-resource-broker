@@ -8,6 +8,7 @@ attribute of ``core_v1``, and any use of ``apps_v1`` or ``batch_v1``, raises
 
 from __future__ import annotations
 
+import uuid
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -47,7 +48,8 @@ class FakeCustomObjectsApi:
         self, group: str, version: str, namespace: str, plural: str, body: dict[str, Any], **_: Any
     ) -> dict[str, Any]:
         self._calls.append("custom_objects_api.create_namespaced_custom_object")
-        metadata = {**body["metadata"], "namespace": namespace}
+        # The apiserver gives every object a uid; the orphan GC deletes by it.
+        metadata = {**body["metadata"], "namespace": namespace, "uid": uuid.uuid4().hex}
         self.objects[(namespace, metadata["name"])] = {**body, "metadata": metadata}
         return self.objects[(namespace, metadata["name"])]
 
