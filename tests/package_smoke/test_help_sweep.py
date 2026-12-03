@@ -116,8 +116,12 @@ HELP_ONLY: dict[Command, str] = {
     **_group(
         "storage",
         "writes a file or the active store; covered by integration tests",
+        "backup",
+        "compact",
         "export",
         "import",
+        "restore",
+        "wipe",
     ),
     **_group("system", _READ_ONLY, "health", "metrics", "reload", "status"),
     **_group(
