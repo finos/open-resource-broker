@@ -454,6 +454,19 @@ vulnerabilities:
       vulnerable; checked 2026-11-26). ORB source does not use CMS.
     expired_at: 2027-01-27
 
+  - id: CVE-2026-120666
+    purls:
+      - pkg:deb/debian/libssl3t64
+      - pkg:deb/debian/openssl
+      - pkg:deb/debian/openssl-provider-legacy
+    statement: >-
+      openssl: AES-SIV additional authenticated data passed to EVP_EncryptUpdate() or
+      EVP_DecryptUpdate() after the plaintext is left unauthenticated while the call reports
+      success. Debian security tracker lists no fixed version for trixie (source package openssl,
+      trixie 3.5.9-1~deb13u1 and trixie-security 3.5.7-1~deb13u3: vulnerable; fixed only in sid
+      3.6.5-2; checked 2026-12-03). ORB source does not use AES-SIV.
+    expired_at: 2027-01-02
+
   - id: CVE-2026-121482
     purls:
       - pkg:deb/debian/libssl3t64
