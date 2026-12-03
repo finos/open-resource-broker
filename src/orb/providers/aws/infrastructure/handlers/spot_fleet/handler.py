@@ -267,7 +267,7 @@ class SpotFleetHandler(AWSHandler, FleetGroupingMixin):
         if self._provider_name:
             instance = self.config_port.get_provider_instance_config(self._provider_name)
             if instance is not None:
-                # getattr: 'config' is optional here and absent when the object omits it
+                # getattr: get_provider_instance_config returns Any, a stand-in may lack config
                 return (getattr(instance, "config", None) or {}).get("fleet_role")
             return None
 
@@ -276,7 +276,8 @@ class SpotFleetHandler(AWSHandler, FleetGroupingMixin):
         provider_config = self.config_port.get_provider_config()
         if provider_config is None:
             return None
-        providers = getattr(provider_config, "providers", [])  # getattr: 'providers' may be absent
+        # getattr: get_provider_config returns Any, and a config without providers has none
+        providers = getattr(provider_config, "providers", [])
         if len(providers) == 1:
             return (providers[0].config or {}).get("fleet_role")
         return None

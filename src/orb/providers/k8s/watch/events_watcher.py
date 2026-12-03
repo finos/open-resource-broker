@@ -514,8 +514,7 @@ class K8sEventsWatcher:
                         exc,
                         exc_info=True,
                     )
-            # getattr: 'resource_version' is optional here and absent when the object omits it
-            return getattr(watch, "resource_version", resource_version)
+            return watch.resource_version
         except Exception as exc:
             if self._is_resource_version_too_old(exc):
                 raise _ResourceTooOld() from exc
@@ -556,31 +555,29 @@ class K8sEventsWatcher:
         if event_type not in ("ADDED", "MODIFIED"):
             return
 
-        metadata = getattr(k8s_event, "metadata", None)  # getattr: 'metadata' may be absent
-        # getattr: 'involved_object', 'message', 'first_timestamp', 'creation_timestamp' are
-        # optional here and absent when the object omits it
-        involved_object = getattr(k8s_event, "involved_object", None)
+        metadata = k8s_event.metadata
+        involved_object = k8s_event.involved_object
         if involved_object is None:
             return
 
         # Belt-and-suspenders: the field selector already filters to
         # ``involvedObject.kind=Node`` but we double-check here in case
         # the apiserver does not honour the filter (older clusters).
-        if getattr(involved_object, "kind", None) != "Node":  # getattr: 'kind' may be absent
+        if involved_object.kind != "Node":
             return
 
-        node_name = getattr(involved_object, "name", None)  # getattr: 'name' may be absent
+        node_name = involved_object.name
         if not node_name:
             return
 
-        reason: Optional[str] = getattr(k8s_event, "reason", None)  # getattr: 'reason' is optional
-        message: Optional[str] = getattr(k8s_event, "message", None)
-        ev_type: Optional[str] = getattr(k8s_event, "type", None)  # getattr: 'type' may be absent
+        reason: Optional[str] = k8s_event.reason
+        message: Optional[str] = k8s_event.message
+        ev_type: Optional[str] = k8s_event.type
 
         # Timestamp: prefer first_timestamp, fall back to creation_timestamp.
-        ts_raw = getattr(k8s_event, "first_timestamp", None)
+        ts_raw = k8s_event.first_timestamp
         if ts_raw is None and metadata is not None:
-            ts_raw = getattr(metadata, "creation_timestamp", None)
+            ts_raw = metadata.creation_timestamp
         timestamp_str = str(ts_raw) if ts_raw is not None else None
 
         karpenter_reason = _parse_karpenter_reason(message, reason=reason)

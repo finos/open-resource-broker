@@ -523,8 +523,7 @@ class K8sWatcher:
             # Stream ended cleanly (timeout / stop).  Return the
             # resource_version the SDK recorded so the next session
             # resumes correctly.
-            # getattr: 'resource_version' is optional here and absent when the object omits it
-            return getattr(watch, "resource_version", resource_version)
+            return watch.resource_version
         except Exception as exc:
             if self._is_resource_version_too_old(exc):
                 raise _ResourceTooOld() from exc
@@ -626,20 +625,18 @@ class K8sWatcher:
         # Collect the (request_id, pod_name) pairs returned by the LIST.
         # These are the pods that should remain in the cache after reconcile.
         seen_keys: set[tuple[str, str]] = set()
-        for pod in getattr(pod_list, "items", []) or []:  # getattr: 'items' may be absent
-            metadata = getattr(pod, "metadata", None)  # getattr: 'metadata' may be absent
+        for pod in pod_list.items or []:
+            metadata = pod.metadata
             if metadata is None:
                 continue
-            pod_name = getattr(metadata, "name", None)  # getattr: 'name' is optional on this object
+            pod_name = metadata.name
             if not pod_name:
                 continue
-            labels = dict(getattr(metadata, "labels", None) or {})  # getattr: 'labels' is optional
+            labels = dict(metadata.labels or {})
             request_id = labels.get(self._request_id_label)
             if not request_id:
                 continue
-            # getattr: 'namespace', 'resource_version' are optional here and absent when the object
-            # omits it
-            namespace = getattr(metadata, "namespace", None) or self._namespace or ""
+            namespace = metadata.namespace or self._namespace or ""
             state = self._pod_to_state(pod, request_id, namespace, deleted=False)
             self._cache.upsert_if_not_newer(state, captured_before)
             seen_keys.add((request_id, pod_name))
@@ -686,7 +683,9 @@ class K8sWatcher:
                 )
                 self._cache.delete(cached_state.request_id, cached_state.pod_name)
 
-        list_metadata = getattr(pod_list, "metadata", None)  # getattr: 'metadata' may be absent
+        list_metadata = pod_list.metadata
+        # getattr: list_metadata is None when the list response carries no metadata, so
+        # resource_version cannot be read as an attribute
         resource_version = getattr(list_metadata, "resource_version", None)
         if not resource_version:
             # Fallback: an empty rv would drop us straight back into a 410
@@ -724,13 +723,13 @@ class K8sWatcher:
         pod = event.get("object")
         if pod is None:
             return
-        metadata = getattr(pod, "metadata", None)  # getattr: 'metadata' is optional on this object
+        metadata = pod.metadata
         if metadata is None:
             return
-        pod_name = getattr(metadata, "name", None)  # getattr: 'name' is optional on this object
+        pod_name = metadata.name
         if not pod_name:
             return
-        labels = dict(getattr(metadata, "labels", None) or {})  # getattr: 'labels' may be absent
+        labels = dict(metadata.labels or {})
         request_id = labels.get(self._request_id_label)
         if not request_id:
             # Pod is managed by ORB (label_selector filter passed) but
@@ -742,8 +741,7 @@ class K8sWatcher:
             )
             return
 
-        # getattr: 'namespace' is optional here and absent when the object omits it
-        namespace = getattr(metadata, "namespace", None) or self._namespace or ""
+        namespace = metadata.namespace or self._namespace or ""
 
         if event_type == "DELETED":
             # Surface the terminal state before evicting so any read

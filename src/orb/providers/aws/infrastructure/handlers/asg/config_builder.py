@@ -287,8 +287,8 @@ class ASGConfigBuilder(BaseConfigBuilder):
                 template.context if hasattr(template, "context") and template.context else None
             ),
             "has_context": hasattr(template, "context") and bool(template.context),
-            # getattr: 'instance_protection', 'lifecycle_hooks' are optional here and absent when
-            # the object omits it
+            # getattr: instance_protection and lifecycle_hooks are no declared AWSTemplate fields,
+            # so they exist only when a caller attaches them
             "has_instance_protection": bool(getattr(template, "instance_protection", None)),
             "has_lifecycle_hooks": bool(getattr(template, "lifecycle_hooks", None)),
             "abis_instance_requirements": abis_instance_requirements,

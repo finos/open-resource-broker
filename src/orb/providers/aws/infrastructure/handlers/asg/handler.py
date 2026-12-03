@@ -234,8 +234,8 @@ class ASGHandler(AWSHandler, FleetGroupingMixin):
         self._tag_asg(asg_name, aws_template, str(request.request_id))
 
         # Enable instance protection if specified
-        # getattr: 'instance_protection', 'lifecycle_hooks' are optional here and absent when the
-        # object omits it
+        # getattr: instance_protection and lifecycle_hooks are no declared AWSTemplate fields,
+        # so they exist only when a caller attaches them
         if getattr(aws_template, "instance_protection", None):
             self._enable_instance_protection(asg_name)  # type: ignore[attr-defined]  # _enable_instance_protection is not declared on ASGHandler; it exists on the runtime object
 

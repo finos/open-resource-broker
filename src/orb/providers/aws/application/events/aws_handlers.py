@@ -10,7 +10,8 @@ _logger = get_logger(__name__)
 
 def _get_field(event: DomainEvent, name: str, default: Any = None) -> Any:
     """Extract a named field from a domain event's attributes or metadata."""
-    # getattr: name is data, the proxy forwards whichever attribute the caller asks for
+    # getattr: name is data, the event field to read; fields the DomainEvent subclass does not
+    # declare live in event.metadata
     value = getattr(event, name, None)
     if value is not None:
         return value

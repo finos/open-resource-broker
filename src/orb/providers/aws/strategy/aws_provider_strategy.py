@@ -922,8 +922,8 @@ class AWSProviderStrategy(ProviderStrategy):
             Dict with ``region`` and ``profile`` keys.
         """
         return {
-            # getattr: 'aws_profile', 'aws_region' are optional here and absent when the object
-            # omits it
+            # getattr: args is an argparse.Namespace that only has aws_profile and aws_region
+            # when the subcommand registered those flags
             "profile": getattr(args, "aws_profile", None) or None,
             "region": getattr(args, "aws_region", None) or cls.get_default_region(),
         }
@@ -945,11 +945,12 @@ class AWSProviderStrategy(ProviderStrategy):
     def get_cli_infrastructure_defaults(cls, args: Any) -> dict[str, Any]:
         """Extract AWS-specific infrastructure defaults from parsed CLI args."""
         result: dict[str, Any] = {}
-        if getattr(args, "subnet_ids", None):  # getattr: 'subnet_ids' is optional on this object
+        # getattr: args is an argparse.Namespace, which lacks a flag the subcommand did not register
+        if getattr(args, "subnet_ids", None):
             result["subnet_ids"] = [s.strip() for s in args.subnet_ids.split(",")]
-        if getattr(args, "security_group_ids", None):  # getattr: 'security_group_ids' may be absent
+        if getattr(args, "security_group_ids", None):
             result["security_group_ids"] = [s.strip() for s in args.security_group_ids.split(",")]
-        if getattr(args, "fleet_role", None):  # getattr: 'fleet_role' is optional on this object
+        if getattr(args, "fleet_role", None):
             result["fleet_role"] = args.fleet_role
         return result
 
@@ -1009,7 +1010,8 @@ class AWSProviderStrategy(ProviderStrategy):
         cache_dir = self._config_paths_port.get_cache_dir() if self._config_paths_port else ""
 
         cache = AWSImageCache(
-            # getattr: 'provider_name' is optional here and absent when the object omits it
+            # getattr: provider_name is Optional[str] but AWSImageCache takes a str; reading it
+            # through getattr keeps the existing cache file name when no provider name is set
             provider_name=getattr(self, "provider_name", "aws"),
             cache_dir=cache_dir,
             ttl_seconds=3600,

@@ -287,7 +287,8 @@ class K8sHandlerBase(ProviderHandlerBase, ABC):
         error_code = "unknown"
         # Unwrap one level of retry wrapping when present.
         candidate: BaseException = exc
-        # getattr: 'last_exception' is optional here and absent when the object omits it
+        # getattr: exc is any BaseException; only the retry wrapper's exhaustion error has
+        # last_exception
         last_exception = getattr(exc, "last_exception", None)
         if isinstance(last_exception, BaseException):
             candidate = last_exception
@@ -296,7 +297,7 @@ class K8sHandlerBase(ProviderHandlerBase, ABC):
             from kubernetes.client.exceptions import ApiException as _ApiException
 
             if isinstance(candidate, _ApiException):
-                status = int(getattr(candidate, "status", 0) or 0)  # getattr: 'status' is optional
+                status = int(candidate.status or 0)
                 error_code = str(status) if status else "unknown"
         except ImportError:  # pragma: no cover — kubernetes extra absent
             pass
@@ -719,12 +720,13 @@ class K8sHandlerBase(ProviderHandlerBase, ABC):
             return False
 
         candidate: BaseException = exc
-        # getattr: 'last_exception', 'status' are optional here and absent when the object omits it
+        # getattr: exc is any BaseException; only the retry wrapper's exhaustion error has
+        # last_exception
         last_exception = getattr(exc, "last_exception", None)
         if isinstance(last_exception, BaseException):
             candidate = last_exception
 
-        return isinstance(candidate, _ApiException) and getattr(candidate, "status", None) == 401
+        return isinstance(candidate, _ApiException) and candidate.status == 401
 
     # ------------------------------------------------------------------
     # Pod-state translation — shared between handlers and watcher
@@ -793,8 +795,7 @@ class K8sHandlerBase(ProviderHandlerBase, ABC):
         Thin wrapper over :meth:`_resolve_namespace_from_provider_data` for
         callers (status resolvers) that still hold the full Request aggregate.
         """
-        # getattr: 'provider_data' is optional here and absent when the object omits it
-        provider_data = getattr(request, "provider_data", None) or {}
+        provider_data = request.provider_data
         return self._resolve_namespace_from_provider_data(
             provider_data if isinstance(provider_data, dict) else {}
         )

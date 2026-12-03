@@ -27,26 +27,30 @@ class AWSCLISpec:
     def extract_partial_config(self, args: argparse.Namespace) -> dict[str, Any]:
         """Return only the fields that were explicitly provided (non-None)."""
         result: dict[str, Any] = {}
-        if getattr(args, "aws_profile", None) is not None:  # getattr: 'aws_profile' may be absent
+        # getattr: args is an argparse.Namespace, which lacks a flag the subcommand did not register
+        if getattr(args, "aws_profile", None) is not None:
             result["profile"] = args.aws_profile
-        if getattr(args, "aws_region", None) is not None:  # getattr: 'aws_region' may be absent
+        if getattr(args, "aws_region", None) is not None:
             result["region"] = args.aws_region
         return result
 
     def validate_add(self, args: argparse.Namespace) -> list[str]:
         """Return error messages for missing required add fields."""
         errors: list[str] = []
-        if not getattr(args, "aws_profile", None):  # getattr: 'aws_profile' may be absent
+        # getattr: args is an argparse.Namespace, which lacks a flag the subcommand did not register
+        if not getattr(args, "aws_profile", None):
             errors.append("--aws-profile is required")
-        if not getattr(args, "aws_region", None):  # getattr: 'aws_region' may be absent
+        if not getattr(args, "aws_region", None):
             errors.append("--aws-region is required")
         return errors
 
     def generate_name(self, args: argparse.Namespace) -> str:
         """Generate a provider instance name from AWS profile and region."""
         try:
-            profile = getattr(args, "aws_profile", None) or ""  # getattr: 'aws_profile' is optional
-            region = getattr(args, "aws_region", None) or ""  # getattr: 'aws_region' may be absent
+            # getattr: args is an argparse.Namespace, which lacks a flag the subcommand did not
+            # register
+            profile = getattr(args, "aws_profile", None) or ""
+            region = getattr(args, "aws_region", None) or ""
             sanitized_profile = re.sub(r"[^a-zA-Z0-9\-_]", "-", profile)
             return f"aws_{sanitized_profile}_{region}"
         except Exception as e:

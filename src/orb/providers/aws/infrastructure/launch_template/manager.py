@@ -398,7 +398,8 @@ class AWSLaunchTemplateManager:
                 "Name": self._extract_instance_profile_name(aws_template.machine_role)
             }
 
-        # getattr: 'ebs_optimized' is optional here and absent when the object omits it
+        # getattr: ebs_optimized is no declared AWSTemplate field, so it exists only when a caller
+        # attaches it
         ebs_optimized = getattr(aws_template, "ebs_optimized", None)
         if ebs_optimized is not None:
             lt_data["EbsOptimized"] = ebs_optimized
@@ -680,7 +681,8 @@ class AWSLaunchTemplateManager:
                 if hasattr(template, "machine_role") and template.machine_role
                 else None
             ),
-            # getattr: 'ebs_optimized' is optional here and absent when the object omits it
+            # getattr: ebs_optimized is no declared AWSTemplate field, so it exists only when a
+            # caller attaches it
             "ebs_optimized": (getattr(template, "ebs_optimized", None)),
             "monitoring_enabled": (
                 template.monitoring_enabled
@@ -828,7 +830,8 @@ class AWSLaunchTemplateManager:
             launch_template_data["IamInstanceProfile"] = {"Name": instance_profile_name}
 
         # Add EBS optimization if specified (check if attribute exists)
-        # getattr: 'ebs_optimized' is optional here and absent when the object omits it
+        # getattr: ebs_optimized is no declared AWSTemplate field, so it exists only when a caller
+        # attaches it
         ebs_optimized = getattr(aws_template, "ebs_optimized", None)
         if ebs_optimized is not None:
             launch_template_data["EbsOptimized"] = ebs_optimized
