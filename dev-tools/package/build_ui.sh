@@ -287,7 +287,7 @@ fi
 
 log "INFO: Copying bundle to $STATIC_DIR..."
 _phase_start "copy to _static"
-cp -r "$CLIENT_DIR" "$STATIC_DIR"
+cp -R "$CLIENT_DIR" "$STATIC_DIR"
 _phase_end
 
 if [ ! -f "$STATIC_DIR/index.html" ]; then
