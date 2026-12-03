@@ -956,6 +956,7 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
         request_id = (
             operation.request_id
             or operation.origin_request_id
+            # getattr: request may be any shape
             or str(getattr(operation.request, "request_id", ""))
         )
         if not request_id:
