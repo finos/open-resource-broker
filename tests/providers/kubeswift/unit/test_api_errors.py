@@ -59,6 +59,20 @@ async def test_a_retried_create_that_already_landed_counts_as_created() -> None:
 
 
 @pytest.mark.asyncio
+async def test_our_sandbox_being_deleted_is_a_failed_create() -> None:
+    client = FakeK8sClient()
+    first, second = _names()
+    _put(client, first, ACQUIRE_ID)
+    client.custom_objects_api.objects[("swiftsandboxes", "ns", first)]["metadata"][
+        "deletionTimestamp"
+    ] = "2030-01-01T00:01:00Z"
+    outcome = await _strategy(client, max_retries=0).acquire(_request())
+    assert isinstance(outcome, Accepted)
+    assert list(outcome.pending_resource_ids) == [second]
+    assert outcome.metadata["provider_data"]["failed_sandbox_names"] == [first]
+
+
+@pytest.mark.asyncio
 async def test_a_name_taken_by_another_request_is_a_failed_create() -> None:
     client = FakeK8sClient()
     first, second = _names()

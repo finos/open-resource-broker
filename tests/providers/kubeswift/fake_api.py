@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from typing import Any
 
 from kubernetes.client.exceptions import ApiException
@@ -43,6 +44,7 @@ class FakeCustomObjectsApi:
             raise ApiException(status=409, reason="AlreadyExists")
         obj = {**body, "metadata": {**body["metadata"], "namespace": namespace}}
         obj["metadata"].setdefault("creationTimestamp", "2030-01-01T00:00:00Z")
+        obj["metadata"]["uid"] = uuid.uuid4().hex
         self.objects[(plural, namespace, name)] = obj
         return obj
 
@@ -76,11 +78,21 @@ class FakeCustomObjectsApi:
         return {"items": items}
 
     def delete_namespaced_custom_object(
-        self, group: str, version: str, namespace: str, plural: str, name: str, **_: Any
+        self,
+        group: str,
+        version: str,
+        namespace: str,
+        plural: str,
+        name: str,
+        body: Any = None,
+        **_: Any,
     ) -> dict[str, Any]:
         key = (plural, namespace, name)
         if key not in self.objects:
             raise ApiException(status=404, reason="Not Found")
+        uid = getattr(getattr(body, "preconditions", None), "uid", None)  # getattr: V1DeleteOptions
+        if uid is not None and uid != self.objects[key]["metadata"]["uid"]:
+            raise ApiException(status=409, reason="Conflict")
         if self.slow_delete:
             self.objects[key]["metadata"]["deletionTimestamp"] = "2030-01-01T00:01:00Z"
         else:

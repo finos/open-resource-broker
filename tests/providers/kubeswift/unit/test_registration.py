@@ -26,6 +26,7 @@ from orb.providers import registration as provider_registration
 from orb.providers.base import provider_plugin
 from orb.providers.base.strategy import ProviderOperationType
 from orb.providers.k8s.cli.k8s_cli_spec import K8sCLISpec
+from orb.providers.kubeswift import registration as kubeswift_registration
 from orb.providers.kubeswift.cli.kubeswift_cli_spec import KubeSwiftCLISpec
 from orb.providers.kubeswift.configuration.config import KubeSwiftProviderConfig
 from orb.providers.kubeswift.defaults_loader import KubeSwiftDefaultsLoader
@@ -136,7 +137,7 @@ def test_config_has_its_own_prefixes_and_forbids_unknown_keys() -> None:
 def test_strategy_overrides_for_a_provider_without_pods() -> None:
     assert KubeSwiftStrategy._PROVIDER_TYPE == "kubeswift"
     assert dict(KubeSwiftStrategy._HANDLER_CLASSES) == {"KubeSwiftSandbox": KubeSwiftSandboxHandler}
-    assert KubeSwiftStrategy._DAEMON_SERVICES == frozenset()
+    assert KubeSwiftStrategy._DAEMON_SERVICES == frozenset({"orphan_gc"})
     assert [kind.kind for kind in KubeSwiftStrategy._CANCEL_KINDS] == ["SwiftSandbox"]
     assert KubeSwiftSandboxHandler.timeout_delete_enabled is False
     assert KubeSwiftSandboxHandler.resource_ids_name_machines is True
@@ -169,6 +170,62 @@ def test_cli_flags_do_not_collide_with_the_kubernetes_provider() -> None:
     }
     assert spec.extract_partial_config(args) == {"namespace": "sb", "context": "lab"}
     assert spec.generate_name(args) == "kubeswift_lab_sb"
+
+
+def test_cli_partial_config_and_display() -> None:
+    parser = argparse.ArgumentParser()
+    KubeSwiftCLISpec().add_arguments(parser)
+    spec = KubeSwiftCLISpec()
+    everything = parser.parse_args(
+        ["--kubeswift-namespace", "sb", "--kubeswift-kubeconfig", "/k", "--kubeswift-context", "c"]
+    )
+    assert spec.extract_partial_config(everything) == {
+        "namespace": "sb",
+        "kubeconfig_path": "/k",
+        "context": "c",
+    }
+    assert spec.extract_partial_config(parser.parse_args([])) == {}
+    assert spec.validate_add(everything) == []
+    assert spec.generate_name(parser.parse_args([])) == "kubeswift__default"
+    assert spec.format_display({"namespace": "sb"}) == [
+        ("Namespace", "sb"),
+        ("Kubeconfig", "—"),
+        ("Context", "—"),
+    ]
+
+
+def test_registering_an_instance_registers_the_type_first(monkeypatch: pytest.MonkeyPatch) -> None:
+    registry = MagicMock()
+    registry.is_provider_registered.return_value = False
+    monkeypatch.setattr("orb.providers.registry.get_provider_registry", lambda: registry)
+    instance = MagicMock()
+    instance.name = "kubeswift-lab"
+    assert kubeswift_registration.register_kubeswift_provider_instance(instance) is True
+    registry.register_provider.assert_called_once()
+    registry.register_provider_instance.assert_called_once()
+    assert "kubeswift-lab" in str(registry.register_provider_instance.call_args)
+
+
+def test_a_failed_instance_registration_is_logged_and_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def _broken() -> Any:
+        raise RuntimeError("no registry")
+
+    monkeypatch.setattr("orb.providers.registry.get_provider_registry", _broken)
+    logger = MagicMock()
+    instance = MagicMock()
+    instance.name = "kubeswift-lab"
+    assert kubeswift_registration.register_kubeswift_provider_instance(instance, logger) is False
+    logger.error.assert_called_once()
+
+
+def test_defaults_are_empty_when_the_file_cannot_be_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    def _missing(_package: str) -> Any:
+        raise FileNotFoundError("gone")
+
+    monkeypatch.setattr("importlib.resources.files", _missing)
+    assert KubeSwiftDefaultsLoader().load_defaults() == {}
 
 
 def test_defaults() -> None:

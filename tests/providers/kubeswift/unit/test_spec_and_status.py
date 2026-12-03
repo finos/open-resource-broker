@@ -124,6 +124,15 @@ def test_pooled_accepts_values_equal_to_the_pool() -> None:
     assert build_spec(template, _POOL)["poolRef"] == {"name": "workers"}
 
 
+def test_pooled_accepts_the_pools_image_pull_secret() -> None:
+    pool = {**_POOL, "spec": {**_POOL["spec"], "imagePullSecret": "pull"}}
+    assert build_spec(_template(pool="workers", image_pull_secret="pull"), pool)["poolRef"] == {
+        "name": "workers"
+    }
+    with pytest.raises(KubeSwiftTemplateError):
+        build_spec(_template(pool="workers", image_pull_secret="pull"), _POOL)
+
+
 @pytest.mark.parametrize(
     "fields",
     [
