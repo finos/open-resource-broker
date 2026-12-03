@@ -400,6 +400,7 @@ class SQLStorageStrategy(BaseStorageStrategy):
         from orb.infrastructure.storage.sql.migration_lock import migration_lock
 
         def upgrade_steps(revision: Any, _context: Any) -> Any:
+            """Return the upgrade steps from ``revision`` to head."""
             return script_dir._upgrade_revs("head", revision)
 
         try:

@@ -316,6 +316,7 @@ class CreateReturnRequestHandler(BaseCommandHandler[CreateReturnRequestCommand, 
         domain_config: DomainConfigurationService,
         deprovisioning_orchestrator: DeprovisioningOrchestrator,
     ) -> None:
+        """Store the collaborators used to create return requests."""
         super().__init__(logger, event_publisher, error_handler)
         self.uow_factory = uow_factory
         self._command_bus = command_bus
@@ -406,8 +407,8 @@ class CreateReturnRequestHandler(BaseCommandHandler[CreateReturnRequestCommand, 
                     request_id=return_request_id,
                 )
 
-                # Cancel stale requests, validate machines, and persist the new
-                # return request all inside a single UoW to close the race window.
+                # Cancel stale requests, validate machines, and persist the
+                # new return request inside a single UoW to close the race window.
                 self._cancel_validate_and_persist(
                     machine_ids=machine_ids,
                     request=request,

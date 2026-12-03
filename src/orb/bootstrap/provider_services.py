@@ -8,7 +8,7 @@ from orb.infrastructure.logging.logger import get_logger
 def register_provider_services(container: DIContainer) -> None:
     """Register provider application services and utilities."""
 
-    # Register enhanced application services
+    # Register application services
     _register_application_services(container)
 
     # Register provider-specific utility services
@@ -16,7 +16,7 @@ def register_provider_services(container: DIContainer) -> None:
 
 
 def _register_application_services(container: DIContainer) -> None:
-    """Register enhanced application services with proper dependencies."""
+    """Register application services with their dependencies."""
     from orb.application.services.machine_sync_service import MachineSyncService
     from orb.application.services.provider_registry_service import ProviderRegistryService
     from orb.domain.base.ports.logging_port import LoggingPort
@@ -43,6 +43,7 @@ def _register_application_services(container: DIContainer) -> None:
     container.register_singleton(ProviderRegistryPort, _create_provider_registry)
 
     def create_provider_registry_service(c):
+        """Build the provider registry service."""
         registry = c.get(ProviderRegistryPort)
         validation_service = c.get(TemplateValidationDomainService)
         logger = c.get(LoggingPort)
@@ -52,6 +53,7 @@ def _register_application_services(container: DIContainer) -> None:
 
     # Machine sync service - lazy initialization
     def create_machine_sync_service(c):
+        """Build the machine sync service."""
         from orb.application.services.provider_registry_service import ProviderRegistryService
         from orb.domain.base import UnitOfWorkFactory
         from orb.domain.base.clock import Clock

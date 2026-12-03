@@ -15,6 +15,7 @@ def compact_database(engine: Engine) -> Optional[dict[str, Any]]:
         return None
 
     def size(conn: Any) -> Optional[int]:
+        """Return the database size in bytes, or None when unsupported."""
         if dialect == "postgresql":
             return int(conn.exec_driver_sql("SELECT pg_database_size(current_database())").scalar())
         path = engine.url.database

@@ -47,6 +47,7 @@ class MachineSyncService:
         clock: Optional[Clock] = None,
         event_publisher: Optional[EventPublisherPort] = None,
     ) -> None:
+        """Store the collaborators used to sync machine state."""
         self._clock: Clock = clock or SystemClock()
         self._event_publisher = event_publisher
         self.command_bus = command_bus

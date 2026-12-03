@@ -70,6 +70,7 @@ def register_core_services(container: DIContainer) -> None:
     if not container.has(ConfigurationManager):
 
         def create_configuration_manager(c):
+            """Build the configuration manager."""
             return ConfigurationManager()  # Uses default config discovery
 
         container.register_singleton(ConfigurationManager, create_configuration_manager)
@@ -77,6 +78,7 @@ def register_core_services(container: DIContainer) -> None:
     # Register ProviderMetricsPort — OtelProviderMetrics when SDK available and
     # configured; NoOpProviderMetrics otherwise (safe default, no guards needed).
     def create_provider_metrics_port(c: DIContainer) -> ProviderMetricsPort:
+        """Build the provider metrics port."""
         import importlib
 
         try:
@@ -116,6 +118,8 @@ def register_core_services(container: DIContainer) -> None:
     from orb.application.events.handlers.metrics_event_handler import MetricsEventHandler
 
     def create_event_bus(c: DIContainer) -> EventBus:
+        """Build the event bus, register the metrics and logging handlers, and
+        import the handlers package so its decorators register."""
         bus = EventBus(logger=c.get(LoggingPort))
         handler = MetricsEventHandler(logger=c.get(LoggingPort))
         bus.register_handler("RequestCreatedEvent", handler)

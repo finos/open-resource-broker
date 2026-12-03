@@ -270,6 +270,7 @@ class Request(AggregateRoot):
         return self._rebuild_preserving_events(fields)
 
     def update_metadata(self, updates: dict) -> "Request":
+        """Return a copy of the request with ``updates`` merged into its metadata."""
         new_metadata = {**self.metadata, **updates}
         fields = self.model_dump()
         fields["metadata"] = new_metadata
@@ -298,6 +299,7 @@ class Request(AggregateRoot):
         return self._rebuild_preserving_events(fields)
 
     def with_launch_template_info(self, template_id: str, version: str) -> "Request":
+        """Return a copy of the request with launch template details recorded in provider data."""
         new_provider_data = {
             **self.provider_data,
             "launch_template_id": template_id,

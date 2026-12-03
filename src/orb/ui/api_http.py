@@ -28,19 +28,23 @@ class _AuthEnabledCache:
     """Holds the last resolved ``auth.enabled`` value and when it goes stale."""
 
     def __init__(self) -> None:
+        """Start with an empty cache."""
         self.value: bool | None = None
         self.expiry: float = 0.0
 
     def get(self, now: float) -> bool | None:
+        """Return the cached value, or None when unset or expired."""
         if self.value is not None and now < self.expiry:
             return self.value
         return None
 
     def set(self, value: bool, expiry: float) -> None:
+        """Cache the value until the expiry time."""
         self.value = value
         self.expiry = expiry
 
     def clear(self) -> None:
+        """Drop the cached value."""
         self.value = None
         self.expiry = 0.0
 

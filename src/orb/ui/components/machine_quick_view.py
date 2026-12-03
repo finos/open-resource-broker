@@ -106,14 +106,17 @@ class MachineQuickViewState(rx.State):
 
     @rx.var
     def selected_machine_launch_fmt(self) -> str:
+        """Formatted launch time of the selected machine."""
         return _fmt_unix_ts(self.selected_machine.get("launch_time"))
 
     @rx.var
     def selected_machine_term_fmt(self) -> str:
+        """Formatted termination time of the selected machine."""
         return _fmt_unix_ts(self.selected_machine.get("termination_time"))
 
     @rx.var
     def selected_machine_tags_text(self) -> str:
+        """Tags of the selected machine as text."""
         tags = self.selected_machine.get("tags")
         if not tags:
             return "{}"
@@ -124,6 +127,7 @@ class MachineQuickViewState(rx.State):
 
     @rx.var
     def selected_machine_health_text(self) -> str:
+        """Health check results of the selected machine as text."""
         hc = self.selected_machine.get("health_checks")
         if hc is None:
             return "null"
@@ -134,6 +138,7 @@ class MachineQuickViewState(rx.State):
 
     @rx.var
     def selected_machine_provider_data_text(self) -> str:
+        """Provider data of the selected machine as text."""
         pd = self.selected_machine.get("provider_data")
         if not pd:
             return "{}"
@@ -144,6 +149,7 @@ class MachineQuickViewState(rx.State):
 
     @rx.var
     def selected_machine_sg_text(self) -> str:
+        """Security group ids of the selected machine as text."""
         sgs = self.selected_machine.get("security_group_ids") or []
         return ", ".join(str(x) for x in sgs) if sgs else "—"
 
@@ -230,10 +236,12 @@ class MachineQuickViewState(rx.State):
 
     @rx.event
     def close_drawer(self) -> None:
+        """Close the drawer."""
         self.drawer_open = False
 
     @rx.event
     def set_drawer_open(self, value: bool) -> None:
+        """Set whether the drawer is open."""
         self.drawer_open = value
 
     @rx.event
@@ -264,7 +272,7 @@ class MachineQuickViewState(rx.State):
             self.syncing_drawer = False
 
     # The drawer's return-from-here button is not wired in the quick
-    # view; return flows live on the Machines page proper.
+    # view; return flows live on the Machines page itself.
     @rx.event
     async def return_drawer_machine(self) -> None:
         self.drawer_open = False

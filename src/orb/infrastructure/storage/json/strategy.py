@@ -199,6 +199,7 @@ class JSONStorageStrategy(BaseStorageStrategy):
             return
 
         def apply(section: dict[str, dict[str, Any]]) -> tuple[bool, None]:
+            """Store the entity in the section."""
             section[entity_id] = data
             return True, None
 
@@ -237,6 +238,7 @@ class JSONStorageStrategy(BaseStorageStrategy):
                 return versions
 
         def apply(section: dict[str, dict[str, Any]]) -> tuple[bool, None]:
+            """Apply the staged rows to the section."""
             for entity_id, _, expected in rows:
                 if expected is not None:
                     self._check_expected(entity_id, section.get(entity_id), expected)
@@ -324,6 +326,7 @@ class JSONStorageStrategy(BaseStorageStrategy):
             return
 
         def apply(section: dict[str, dict[str, Any]]) -> tuple[bool, bool]:
+            """Remove the entity from the section and report whether it existed."""
             existed = section.pop(entity_id, None) is not None
             return existed, existed
 
@@ -414,6 +417,7 @@ class JSONStorageStrategy(BaseStorageStrategy):
                 return
 
         def apply(section: dict[str, dict[str, Any]]) -> tuple[bool, None]:
+            """Merge the entities into the section."""
             section.update(entities)
             return True, None
 
@@ -433,6 +437,7 @@ class JSONStorageStrategy(BaseStorageStrategy):
             return
 
         def apply(section: dict[str, dict[str, Any]]) -> tuple[bool, None]:
+            """Remove the entities from the section."""
             for entity_id in entity_ids:
                 section.pop(entity_id, None)
             return True, None
@@ -464,12 +469,15 @@ class JSONStorageStrategy(BaseStorageStrategy):
     # -- buffered writes ------------------------------------------------------
 
     def has_buffered_writes(self) -> bool:
+        """Return True when any write is buffered."""
         return bool(self._buffer)
 
     def has_buffered_puts(self) -> bool:
+        """Return True when any buffered write is a put."""
         return any(staged.op == "put" for staged in self._buffer.values())
 
     def clear_buffer(self) -> None:
+        """Discard all buffered writes."""
         self._buffer = {}
 
     def _stage_put(self, entity_id: str, data: dict[str, Any], expected: Optional[int]) -> bool:

@@ -23,6 +23,7 @@ class StorageStrategy(StoragePort[T], ABC, Generic[T]):
 
     @classmethod
     def get_defaults_config(cls) -> dict:
+        """Return the default configuration for this strategy."""
         return {}
 
     @abstractmethod
