@@ -467,7 +467,7 @@ class AWSProviderStrategy(ProviderStrategy):
 
     async def _tag_instances(self, operation: ProviderOperation) -> ProviderResult:
         """Apply per-instance tags via EC2 CreateTags (batched, fire-and-forget)."""
-        instance_tags: dict[str, dict[str, str]] = operation.parameters.get("instance_tags", {})
+        instance_tags: dict[str, dict[str, str]] = operation.instance_tags or {}
         if not instance_tags:
             return ProviderResult.success_result({})
         try:
@@ -672,8 +672,8 @@ class AWSProviderStrategy(ProviderStrategy):
         try:
             from orb.domain.base.provider_fulfilment import ProviderFulfilment
 
-            resource_ids = operation.parameters.get("resource_ids", [])
-            provider_api = operation.parameters.get("provider_api", "RunInstances")
+            resource_ids = operation.resource_ids or []
+            provider_api: Any = operation.provider_api or "RunInstances"
             provider_api_value = (
                 provider_api.value if hasattr(provider_api, "value") else provider_api
             )
@@ -699,14 +699,14 @@ class AWSProviderStrategy(ProviderStrategy):
             from orb.domain.request.aggregate import Request
             from orb.domain.request.value_objects import RequestType
 
-            request_id = operation.parameters.get("request_id") or (
+            request_id = operation.request_id or (
                 operation.context.get("request_id") if operation.context else None
             )
 
-            requested_count = int(operation.parameters.get("requested_count") or 1)
+            requested_count = int(operation.requested_count or 1)
             request = Request.create_new_request(
                 request_type=RequestType.ACQUIRE,
-                template_id=operation.parameters.get("template_id", "unknown"),
+                template_id=operation.template_id or "unknown",
                 machine_count=requested_count,
                 provider_type="aws",
                 provider_name="aws-default",
@@ -974,7 +974,7 @@ class AWSProviderStrategy(ProviderStrategy):
         )
 
         try:
-            image_specifications = operation.parameters.get("image_specifications", [])
+            image_specifications = operation.image_specifications or []
             if not image_specifications:
                 return ProviderResult.success_result({"resolved_images": {}})
 
@@ -1047,12 +1047,10 @@ class AWSProviderStrategy(ProviderStrategy):
             # orb.providers.base.strategy).  These are what execute_operation() expects.
             operation = ProviderOperation(
                 operation_type=ProviderOperationType.CREATE_INSTANCES,
-                parameters={
-                    "template_config": {},
-                    "count": request.requested_count,
-                    "request_id": str(request.request_id),
-                    "request_metadata": dict(request.metadata),
-                },
+                template_config={},
+                count=request.requested_count,
+                request_id=str(request.request_id),
+                request_metadata=dict(request.metadata),
                 context={
                     "correlation_id": str(request.request_id),
                     "request_id": str(request.request_id),
@@ -1103,12 +1101,10 @@ class AWSProviderStrategy(ProviderStrategy):
         try:
             operation = ProviderOperation(
                 operation_type=ProviderOperationType.TERMINATE_INSTANCES,
-                parameters={
-                    "instance_ids": machine_ids,
-                    "request_id": str(request.request_id),
-                    "template_id": request.template_id,
-                    "provider_api": request.provider_api or "RunInstances",
-                },
+                instance_ids=machine_ids,
+                template_id=request.template_id,
+                provider_api=request.provider_api or "RunInstances",
+                request=request,
                 context={
                     "correlation_id": str(request.request_id),
                     "request_id": str(request.request_id),
@@ -1156,11 +1152,9 @@ class AWSProviderStrategy(ProviderStrategy):
         try:
             operation = ProviderOperation(
                 operation_type=ProviderOperationType.GET_INSTANCE_STATUS,
-                parameters={
-                    "instance_ids": resource_ids,
-                    "template_id": request.template_id,
-                    "provider_api": request.provider_api or "RunInstances",
-                },
+                instance_ids=resource_ids,
+                template_id=request.template_id,
+                provider_api=request.provider_api or "RunInstances",
                 context={
                     "correlation_id": str(request.request_id),
                     "request_id": str(request.request_id),

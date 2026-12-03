@@ -185,10 +185,8 @@ class GetMachineHealthHandler(BaseQueryHandler[GetMachineHealthQuery, MachineHea
         """
         operation = Operation(
             operation_type=OperationType.GET_MACHINE_HEALTH,
-            parameters={
-                "machine": machine,
-                "instance_ids": [machine.machine_id],
-            },
+            machine=machine,
+            instance_ids=[machine.machine_id],
             context={"machine_id": str(machine.machine_id)},
         )
 

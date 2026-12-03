@@ -261,16 +261,14 @@ class DeprovisioningOrchestrator:
 
             operation = ProviderOperation(
                 operation_type=ProviderOperationType.TERMINATE_INSTANCES,
-                parameters={
-                    "instance_ids": instance_ids,
-                    "template_config": template_config,
-                    "template_id": template_id,
-                    "provider_api": provider_api,
-                    "resource_id": resource_id,
-                    "resource_mapping": {iid: (resource_id, 1) for iid in instance_ids},
-                    "machine_coordinates": load_machine_coordinates(self.uow_factory, instance_ids),
-                    "request_id": origin_request_id,
-                },
+                instance_ids=instance_ids,
+                template_config=template_config,
+                template_id=template_id,
+                provider_api=provider_api,
+                resource_id=resource_id,
+                resource_mapping={iid: (resource_id, 1) for iid in instance_ids},
+                machine_coordinates=load_machine_coordinates(self.uow_factory, instance_ids),
+                origin_request_id=origin_request_id,
                 context={
                     "correlation_id": str(request.request_id),
                     "request_id": str(request.request_id),

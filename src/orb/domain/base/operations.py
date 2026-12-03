@@ -4,9 +4,12 @@ This module defines provider-agnostic operation types that belong in the domain 
 Infrastructure implementations can map these to concrete provider operations.
 """
 
-from dataclasses import dataclass
+from copy import deepcopy
+from dataclasses import KW_ONLY, dataclass, field, fields, replace
 from enum import Enum
 from typing import Any, Optional
+
+from orb.domain.base import operation_fields as _fields
 
 
 class OperationType(str, Enum):
@@ -34,16 +37,48 @@ class Operation:
     """Value object representing a provider operation to be executed.
 
     This is a domain-level abstraction that doesn't depend on infrastructure.
+
+    Per-operation data travels on the typed keyword-only fields. ``parameters``
+    is a compatibility mirror: entries given there fill unset typed fields, and
+    set typed fields are mirrored back into it. A key holding None counts as
+    unset. Values are never coerced.
     """
 
     operation_type: OperationType
-    parameters: dict[str, Any]
+    parameters: dict[str, Any] = field(default_factory=dict)
     context: Optional[dict[str, Any]] = None
     request: Optional["Request"] = None
     template: Optional["Template"] = None
+    _: KW_ONLY
+    instance_ids: Optional[list[str]] = None
+    resource_ids: Optional[list[str]] = None
+    machine_ids: Optional[list[str]] = None
+    resource_id: Optional[str] = None
+    resource_mapping: Optional[dict[str, tuple[Optional[str], int]]] = None
+    machine_coordinates: Optional[dict[str, dict[str, Any]]] = None
+    machine: Optional["Machine"] = None
+    provider_api: Optional[Any] = None  # a name, or an enum member carrying one
+    template_id: Optional[str] = None
+    count: Optional[int] = None
+    requested_count: Optional[int] = None
+    request_metadata: Optional[dict[str, Any]] = None
+    instance_tags: Optional[dict[str, dict[str, str]]] = None
+    image_specifications: Optional[list[Any]] = None
+    provider_data: Optional[dict[str, Any]] = None
+    force_cleanup: Optional[bool] = None
+    visibility_probe: Optional[bool] = None
+    deallocate: Optional[bool] = None
+    template_config: Optional[dict[str, Any]] = None
+    request_id: Optional[str] = None
+    origin_request_id: Optional[str] = None
+    region: Optional[str] = None
+    zone: Optional[str] = None
+    zones: Optional[list[str]] = None
+    source_image_family: Optional[str] = None
+    source_image_project: Optional[str] = None
 
     def __post_init__(self) -> None:
-        """Validate operation parameters after initialization."""
+        """Validate operation parameters, fold them into typed fields and mirror back."""
         if not isinstance(self.parameters, dict):
             raise ValueError("Operation parameters must be a dictionary")
 
@@ -55,6 +90,48 @@ class Operation:
 
         if self.context is not None and not isinstance(self.context, dict):
             raise ValueError("Operation context must be a dictionary or None")
+
+        self._adopt_parameters()
+
+    def _adopt_parameters(self) -> None:
+        """Fold ``parameters`` into the typed fields, then mirror the fields back."""
+        _fields.fold_parameters(self)
+        object.__setattr__(
+            self,
+            "parameters",
+            _fields.ParametersMirror(self, {**self.parameters, **_fields.typed_values(self)}),
+        )
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        mirror = self.__dict__.get("parameters")
+        mirrored = isinstance(mirror, _fields.ParametersMirror)
+        if name == "parameters" and mirrored:
+            # Assigning a new dict replaces every typed value it can carry.
+            for typed in _fields.TYPED_FIELDS:
+                object.__setattr__(self, typed, None)
+            object.__setattr__(self, name, value)
+            self._adopt_parameters()
+            return
+        object.__setattr__(self, name, value)
+        if name in _fields.TYPED_FIELDS and isinstance(mirror, _fields.ParametersMirror):
+            mirror.sync(_fields.key_for(name, self.operation_type), value)
+
+    @property
+    def raw_template(self) -> Optional[dict[str, Any]]:
+        """Free-form template columns supplied through ``parameters`` (read by OCI only)."""
+        return _fields.derive_raw_template(self)
+
+    def typed_values(self) -> dict[str, Any]:
+        """Return ``{parameters key: value}`` for every typed field that is set."""
+        return _fields.typed_values(self)
+
+    def __copy__(self) -> "Operation":
+        return replace(self, parameters=dict(self.parameters))
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> "Operation":
+        init = {f.name: deepcopy(getattr(self, f.name), memo) for f in fields(self) if f.init}
+        init["parameters"] = deepcopy(dict(self.parameters), memo)
+        return type(self)(**init)
 
 
 @dataclass
@@ -99,5 +176,6 @@ class OperationResult:
 
 
 # Imported last: the aggregates import this package, and Operation names them in annotations.
+from orb.domain.machine.aggregate import Machine  # noqa: E402  # imported last: the aggregates import this package first
 from orb.domain.request.aggregate import Request  # noqa: E402  # imported last: the aggregates import this package first
 from orb.domain.template.template_aggregate import Template  # noqa: E402  # imported last: the aggregates import this package first

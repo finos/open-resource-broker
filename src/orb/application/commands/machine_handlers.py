@@ -113,11 +113,9 @@ class CleanupMachineResourcesHandler(BaseCommandHandler[CleanupMachineResourcesC
 
             operation = Operation(
                 operation_type=OperationType.CLEANUP_MACHINE_RESOURCES,
-                parameters={
-                    "machine": machine,
-                    "instance_ids": [machine_id],
-                    "force_cleanup": command.force_cleanup,
-                },
+                machine=machine,
+                instance_ids=[machine_id],
+                force_cleanup=command.force_cleanup,
                 context={"machine_id": str(machine_id)},
             )
 

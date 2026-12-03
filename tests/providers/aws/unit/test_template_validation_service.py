@@ -9,7 +9,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from orb.providers.aws.services.template_validation_service import AWSTemplateValidationService
-from orb.providers.base.strategy import ProviderOperation
+from orb.providers.base.strategy import ProviderOperation, ProviderOperationType
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -22,8 +22,10 @@ def _make_service():
 
 
 def _make_operation(params=None):
-    op = MagicMock(spec=ProviderOperation)
-    op.parameters = params or {}
+    op = ProviderOperation(
+        operation_type=ProviderOperationType.VALIDATE_TEMPLATE,
+        template_config=(params or {}).get("template_config"),
+    )
     return op
 
 

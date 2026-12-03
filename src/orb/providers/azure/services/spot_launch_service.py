@@ -323,8 +323,8 @@ class AzureSpotLaunchService:
                 "NO_PLACEMENT_CANDIDATES",
             )
 
-        request_metadata = dict(operation.parameters.get("request_metadata", {}) or {})
-        base_request_id = operation.parameters.get("request_id") or (
+        request_metadata = dict(operation.request_metadata or {})
+        base_request_id = operation.request_id or (
             operation.context.get("request_id") if operation.context else None
         )
 

@@ -259,7 +259,7 @@ class GCPProviderStrategy(ProviderStrategy):
         if op == ProviderOperationType.DESCRIBE_RESOURCE_INSTANCES:
             return self._handle_describe_resource_instances(operation)
         if op == ProviderOperationType.VALIDATE_TEMPLATE:
-            template_config = operation.parameters.get("template_config", {})
+            template_config = operation.template_config or {}
             result = validate_gcp_template(template_config)
             if result["valid"]:
                 return ProviderResult.success_result(result, {"operation": "validate_template"})
@@ -329,7 +329,7 @@ class GCPProviderStrategy(ProviderStrategy):
 
     def _handle_cleanup_machine_resources(self, operation: ProviderOperation) -> ProviderResult:
         """Use native termination for a persisted GCP machine and its auto-delete disk."""
-        machine = operation.parameters.get("machine")
+        machine = operation.machine
         if not isinstance(machine, Machine):
             raise GCPValidationError("A machine is required for GCP resource cleanup")
         if machine.provider_type != "gcp":
@@ -359,12 +359,10 @@ class GCPProviderStrategy(ProviderStrategy):
 
         terminate_operation = ProviderOperation(
             operation_type=ProviderOperationType.TERMINATE_INSTANCES,
-            parameters={
-                "instance_ids": [instance_id],
-                "resource_ids": [coordinates.resource_id] if coordinates.resource_id else [],
-                "provider_api": coordinates.provider_api.value,
-                "request_metadata": metadata.model_dump(exclude_none=True),
-            },
+            instance_ids=[instance_id],
+            resource_ids=[coordinates.resource_id] if coordinates.resource_id else [],
+            provider_api=coordinates.provider_api.value,
+            request_metadata=metadata.model_dump(exclude_none=True),
             context=operation.context,
         )
         result = self._handle_terminate_instances(terminate_operation)
@@ -413,8 +411,8 @@ class GCPProviderStrategy(ProviderStrategy):
         )
 
     def _handle_resolve_image(self, operation: ProviderOperation) -> ProviderResult:
-        family = operation.parameters.get("source_image_family")
-        project = operation.parameters.get("source_image_project")
+        family = operation.source_image_family
+        project = operation.source_image_project
         if not family or not project:
             return ProviderResult.success_result({"resolved_images": {}})
         if bool(operation.context and operation.context.get("dry_run", False)):
@@ -483,14 +481,10 @@ class GCPProviderStrategy(ProviderStrategy):
                     )
                 target_operation = ProviderOperation(
                     operation_type=operation.operation_type,
-                    parameters={
-                        "instance_ids": [instance_id],
-                        "resource_ids": [coordinates.resource_id]
-                        if coordinates.resource_id
-                        else [],
-                        "provider_api": coordinates.provider_api.value,
-                        "request_metadata": coordinates.provider_data.model_dump(exclude_none=True),
-                    },
+                    instance_ids=[instance_id],
+                    resource_ids=[coordinates.resource_id] if coordinates.resource_id else [],
+                    provider_api=coordinates.provider_api.value,
+                    request_metadata=coordinates.provider_data.model_dump(exclude_none=True),
                     context=operation.context,
                 )
                 contexts.append(

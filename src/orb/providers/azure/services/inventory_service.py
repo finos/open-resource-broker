@@ -158,14 +158,14 @@ def status_resource_ids(
     instance_ids: list[str],
 ) -> list[str]:
     """Resolve the Azure resource IDs relevant to the given instance IDs."""
-    raw_resource_mapping = operation.parameters.get("resource_mapping", {}) or {}
+    raw_resource_mapping = operation.resource_mapping or {}
     grouped_resource_mapping = group_instance_ids_by_resource(
         instance_ids,
         raw_resource_mapping,
     )
     return collect_status_resource_ids(
         grouped_resource_mapping,
-        operation.parameters.get("resource_id"),
+        operation.resource_id,
     )
 
 
@@ -176,16 +176,16 @@ def build_read_operation_context(
     default_resource_group: Optional[str],
 ) -> AzureReadOperationContext:
     """Build the provider-owned runtime context for Azure read operations."""
-    metadata: dict[str, Any] = dict(operation.parameters.get("request_metadata") or {})
+    metadata: dict[str, Any] = dict(operation.request_metadata or {})
     provider_api = resolve_operation_provider_api(operation)
     provider_api_key = provider_api.value if provider_api is not None else None
 
     resource_group = resolve_operation_resource_group(operation, default_resource_group)
     request_id = operation_request_id(operation)
-    template_id = str(operation.parameters.get("template_id", "unknown"))
+    template_id = str(operation.template_id or "unknown")
 
     if operation_name == "get_instance_status":
-        instance_ids = list(operation.parameters.get("instance_ids", []) or [])
+        instance_ids = list(operation.instance_ids or [])
         if not instance_ids:
             raise AzureValidationError(
                 "Instance IDs are required for status query",
@@ -199,7 +199,7 @@ def build_read_operation_context(
 
         grouped_resource_mapping = group_instance_ids_by_resource(
             instance_ids,
-            operation.parameters.get("resource_mapping", {}) or {},
+            operation.resource_mapping or {},
         )
         if provider_api == AzureProviderApi.CYCLECLOUD:
             grouped_resource_mapping = {}
@@ -215,9 +215,7 @@ def build_read_operation_context(
                     instance_id
                 )
         direct_resource_id = (
-            None
-            if provider_api == AzureProviderApi.CYCLECLOUD
-            else operation.parameters.get("resource_id")
+            None if provider_api == AzureProviderApi.CYCLECLOUD else operation.resource_id
         )
 
         return AzureReadOperationContext(
@@ -236,7 +234,7 @@ def build_read_operation_context(
             else None,
         )
 
-    resource_ids = list(operation.parameters.get("resource_ids", []) or [])
+    resource_ids = list(operation.resource_ids or [])
     if not resource_ids:
         raise AzureValidationError(
             "Resource IDs are required for instance discovery",
@@ -261,7 +259,7 @@ def build_read_operation_context(
                 error_code="INVALID_CYCLECLOUD_RESOURCE_ID",
             ) from exc
 
-    raw_target_units = operation.parameters.get("requested_count")
+    raw_target_units = operation.requested_count
     if raw_target_units is not None and (
         type(raw_target_units) is not int or raw_target_units <= 0
     ):

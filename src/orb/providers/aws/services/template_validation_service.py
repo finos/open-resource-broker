@@ -15,7 +15,7 @@ class AWSTemplateValidationService:
     def validate_template(self, operation: ProviderOperation) -> ProviderResult:
         """Handle template validation operation."""
         try:
-            template_config = operation.parameters.get("template_config", {})
+            template_config = operation.template_config or {}
 
             if not template_config:
                 return ProviderResult.error_result(

@@ -20,6 +20,7 @@ from orb.providers.base.strategy import ProviderOperation, ProviderResult
 from orb.providers.oci.async_utils import run_blocking_operation
 from orb.providers.oci.cli_client import OCICommandError, run_oci, service_error_summary
 from orb.providers.oci.configuration.realms import is_allowed_realm_domain
+from orb.providers.oci.handlers.oci_template_row import template_row
 from orb.providers.oci.mapping import OCITemplateMapper
 from orb.providers.oci.services import OCIPricingService
 
@@ -341,22 +342,12 @@ class OCIComputeHandler:
         return await run_blocking_operation(self._create_instances, operation)
 
     def _create_instances(self, operation: ProviderOperation) -> ProviderResult:
-        params = operation.parameters or {}
-        template_data = (
-            params.get("template_config")
-            or params.get("template_data")
-            or params.get("template")
-            or params.get("configuration")
-        )
-        if not isinstance(template_data, dict):
-            template_data = {}
-
-        merged_template = {**template_data, **params}
+        merged_template = template_row(operation, merge=True)
         template_id = merged_template.get("template_id") or merged_template.get("templateId")
         if not template_id:
             return ProviderResult.error_result("template_id is required", "MISSING_TEMPLATE_ID")
 
-        requested = int(params.get("count", 1))
+        requested = int(operation.count if operation.count is not None else 1)
         if requested <= 0:
             return ProviderResult.error_result("count must be greater than 0", "INVALID_COUNT")
 
@@ -372,7 +363,7 @@ class OCIComputeHandler:
             )
 
         normalized_template = OCITemplateMapper.normalize_template_fields(merged_template)
-        request_id = params.get("request_id") or f"oci-req-{uuid4().hex[:10]}"
+        request_id = operation.request_id or f"oci-req-{uuid4().hex[:10]}"
         launch_requests = [
             OCITemplateMapper.build_launch_payload(
                 merged_template, display_name=f"{template_id}-{idx + 1}"
@@ -592,8 +583,7 @@ class OCIComputeHandler:
         )
 
     def terminate_instances(self, operation: ProviderOperation) -> ProviderResult:
-        params = operation.parameters or {}
-        machine_ids = params.get("machine_ids") or params.get("instance_ids") or []
+        machine_ids = operation.machine_ids or operation.instance_ids or []
         if not isinstance(machine_ids, list) or not machine_ids:
             return ProviderResult.error_result(
                 "machine_ids or instance_ids is required for terminate_instances",
@@ -711,15 +701,14 @@ class OCIComputeHandler:
         return network
 
     def get_instance_status(self, operation: ProviderOperation) -> ProviderResult:
-        params = operation.parameters or {}
-        machine_ids = params.get("machine_ids") or params.get("instance_ids") or []
+        machine_ids = operation.machine_ids or operation.instance_ids or []
         if not isinstance(machine_ids, list) or not machine_ids:
             return ProviderResult.error_result(
                 "machine_ids is required for get_instance_status",
                 "MISSING_MACHINE_IDS",
             )
 
-        if params.get("visibility_probe"):
+        if operation.visibility_probe:
             return self._probe_visibility(operation, machine_ids)
 
         # getattr: direct status calls need not carry a request aggregate.
@@ -867,7 +856,7 @@ class OCIComputeHandler:
                 "OCI_CLI_UNAVAILABLE",
                 {"operation": "get_instance_status", "provider": "oci"},
             )
-        target = params.get("requested_count")
+        target = operation.requested_count
         if target is None:
             # getattr: direct status calls omit the optional request aggregate.
             target = getattr(operation.request, "requested_count", len(machine_ids))
@@ -979,8 +968,7 @@ class OCIComputeHandler:
         )
 
     async def describe_resource_instances(self, operation: ProviderOperation) -> ProviderResult:
-        params = operation.parameters or {}
-        resource_ids = params.get("resource_ids") or []
+        resource_ids = operation.resource_ids or []
         if not isinstance(resource_ids, list) or not resource_ids:
             return ProviderResult.error_result(
                 "resource_ids is required for describe_resource_instances",
@@ -989,5 +977,5 @@ class OCIComputeHandler:
 
         return await run_blocking_operation(
             self.get_instance_status,
-            dataclasses.replace(operation, parameters={**params, "instance_ids": resource_ids}),
+            dataclasses.replace(operation, instance_ids=resource_ids),
         )

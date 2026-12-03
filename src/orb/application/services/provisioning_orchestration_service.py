@@ -621,12 +621,10 @@ class ProvisioningOrchestrationService(StartupRecovery):
 
             operation = ProviderOperation(
                 operation_type=ProviderOperationType.CREATE_INSTANCES,
-                parameters={
-                    "template_config": scheduler.format_template_for_provider(template),
-                    "count": count,
-                    "request_id": str(request.request_id),
-                    "request_metadata": dict(request.metadata),
-                },
+                template_config=scheduler.format_template_for_provider(template),
+                count=count,
+                request_id=str(request.request_id),
+                request_metadata=dict(request.metadata),
                 context={
                     "correlation_id": str(request.request_id),
                     "request_id": str(request.request_id),
