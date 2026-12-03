@@ -953,13 +953,13 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
         which finds every Pod / Deployment / StatefulSet / Job carrying the
         request-id label and deletes them.
         """
+        # On TERMINATE_INSTANCES a legacy parameters["request_id"] folds into origin_request_id.
         request_id = operation.request_id or operation.origin_request_id
         if not request_id and operation.request is not None:
-            request_obj_id = operation.request.request_id
-            request_id = str(request_obj_id) if request_obj_id is not None else None
+            request_id = getattr(operation.request, "request_id", None)
         if not request_id:
             return ProviderResult.error_result(
-                "cancel_resource requires request_id on the operation",
+                "cancel_resource requires request_id in operation.parameters",
                 "MISSING_REQUEST_ID",
             )
         result = await self._instance_operation_service.cancel_resource(

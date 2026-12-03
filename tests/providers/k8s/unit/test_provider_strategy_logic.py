@@ -594,6 +594,42 @@ class TestHandleCancelResource:
         assert result.success is False
         assert result.error_code == "MISSING_REQUEST_ID"
 
+    def test_legacy_parameters_request_id_reaches_cancel_resource(self) -> None:
+        strategy = _make_strategy()
+        cancel_result = MagicMock()
+        cancel_result.status = "success"
+        cancel_result.to_dict.return_value = {"status": "success"}
+        mock_svc = MagicMock()
+        mock_svc.cancel_resource = AsyncMock(return_value=cancel_result)
+        strategy._instance_operation_service = mock_svc
+
+        op = _make_operation(
+            ProviderOperationType.TERMINATE_INSTANCES,
+            parameters={"request_id": "req-1"},
+            context={"cancel_mode": True},
+        )
+        asyncio.run(strategy.execute_operation(op))
+
+        mock_svc.cancel_resource.assert_called_once()
+        assert mock_svc.cancel_resource.call_args.kwargs["request_id"] == "req-1"
+
+    def test_request_without_request_id_attribute_returns_missing_id(self) -> None:
+        strategy = _make_strategy()
+        mock_svc = MagicMock()
+        mock_svc.cancel_resource = AsyncMock()
+        strategy._instance_operation_service = mock_svc
+
+        op = _make_operation(
+            ProviderOperationType.TERMINATE_INSTANCES,
+            context={"cancel_mode": True},
+            request=MagicMock(spec=[]),
+        )
+        result = asyncio.run(strategy.execute_operation(op))
+
+        mock_svc.cancel_resource.assert_not_called()
+        assert result.success is False
+        assert result.error_code == "MISSING_REQUEST_ID"
+
     def test_cancel_resource_partial_failure_returns_partial(self) -> None:
         strategy = _make_strategy()
         mock_svc = MagicMock()
