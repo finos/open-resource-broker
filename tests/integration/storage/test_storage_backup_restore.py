@@ -100,6 +100,36 @@ class TestBackupRestore:
 
         assert _ids(store, "event_logs") == ["e-1"]
 
+    async def test_restore_appends_only_the_files_event_log_entries(self, store, tmp_path) -> None:
+        from orb.domain.base.event_log import EventLogEntry
+        from orb.infrastructure.storage.transfer import plan_import, read_envelope
+
+        def entry(event_id: str) -> EventLogEntry:
+            return EventLogEntry(
+                event_id=event_id,
+                subject_type="machine",
+                subject_id="i-1",
+                occurred_at=datetime(2026, 12, 2, tzinfo=timezone.utc),
+                event_type="X",
+            )
+
+        store[1].append(entry("e-2"))
+        await _backup(store, tmp_path / "b.json")
+        file_ids = _ids(store, "event_logs")
+        assert file_ids == ["e-1", "e-2"]
+        store[1].append(entry("extra"))
+        collections = read_envelope((tmp_path / "b.json").read_text())
+
+        with patch.object(store[1], "append", wraps=store[1].append) as spy:
+            plan = plan_import(collections, store[0], store[1])
+            assert spy.call_count == 0
+            await _handlers(store).storage_restore(_args(file=str(tmp_path / "b.json"), yes=True))
+            appended = [c.args[0].event_id for c in spy.call_args_list]
+            # a fresh plan against the cleared store appends exactly the file's entries
+            assert sorted(appended) == file_ids
+        assert plan.parsed["event_logs"]
+        assert sorted(_ids(store, "event_logs")) == file_ids
+
     async def test_restore_dry_run_reports_counts_and_changes_nothing(
         self, store, tmp_path
     ) -> None:
