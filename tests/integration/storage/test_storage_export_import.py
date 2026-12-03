@@ -84,7 +84,7 @@ def _handlers(store, config: _Config | None = None) -> StorageTransferHandlers:
         lambda: factory,  # type: ignore[arg-type]
         lambda: log,
         _Formatter(),  # type: ignore[arg-type]
-        lambda: MagicMock(),
+        MagicMock,
         lambda: config,  # type: ignore[arg-type,return-value]
     )
 
