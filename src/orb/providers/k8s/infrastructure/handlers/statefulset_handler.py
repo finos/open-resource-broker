@@ -190,6 +190,7 @@ class K8sStatefulSetHandler(K8sHandlerBase):
                 replicas=replicas,
                 provider_api=self.PROVIDER_API,
                 config=self._config,
+                logger=self._logger,
             )
 
         self._audit_spec_body(body)

@@ -25,6 +25,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any, Optional
 
+from orb.domain.base.ports import LoggingPort
 from orb.domain.request.aggregate import Request
 from orb.domain.template.template_aggregate import Template
 from orb.providers.k8s.configuration.config import K8sNamingConfig, K8sProviderConfig
@@ -107,6 +108,7 @@ def build_deployment_spec(
     replicas: int,
     provider_api: str = "Deployment",
     config: Optional[K8sProviderConfig] = None,
+    logger: Optional[LoggingPort] = None,
 ) -> V1Deployment:
     """Build a ``V1Deployment`` for ``request`` with the given replica count."""
     from kubernetes.client import (
@@ -182,7 +184,7 @@ def build_deployment_spec(
     # different value on the template, warn and ignore it rather than produce a
     # spec the apiserver will reject.
     if k8s_template.restart_policy not in (None, "Always"):
-        _logger.warning(
+        (logger or _logger).warning(
             "restart_policy=%r on template %r is ignored for Deployment workloads; "
             "the Kubernetes API requires 'Always' for Deployment pod templates.",
             k8s_template.restart_policy,
