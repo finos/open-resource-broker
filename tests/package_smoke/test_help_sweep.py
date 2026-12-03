@@ -66,7 +66,7 @@ HELP_ONLY: dict[Command, str] = {
     ),
     **_group(
         "providers",
-        "provider administration; configuration changes are covered by unit tests",
+        "provider administration; configuration changes and scaffolding are covered by unit tests",
         "add",
         "exec",
         "get",
@@ -75,6 +75,7 @@ HELP_ONLY: dict[Command, str] = {
         "list",
         "metrics",
         "remove",
+        "scaffold",
         "select",
         "set-default",
         "show",

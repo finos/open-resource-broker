@@ -254,7 +254,7 @@ async def main() -> None:
             from orb.interface.provider_scaffold_handler import handle_provider_scaffold
 
             result = await handle_provider_scaffold(args)
-            print(format_output(result, "json"))
+            sys.stdout.write(format_output(result, "json") + "\n")
             sys.exit(result.get("exit_code", 0))
 
         # k8s-legacy: bypass application init, delegate straight to legacy click groups.

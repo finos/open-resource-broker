@@ -64,11 +64,7 @@ class TestAwsTerminateOrigin:
 def test_azure_request_id_comes_from_the_operation_then_the_context(operation_type):
     context = {"request_id": "from-context"}
     legacy = Operation(operation_type, {"request_id": "req"}, context)
-    typed = (
-        Operation(operation_type, context, request_id="req")
-        if False
-        else Operation(operation_type, context=context, request_id="req")
-    )
+    typed = Operation(operation_type, context=context, request_id="req")
     assert operation_request_id(legacy) == operation_request_id(typed) == "req"
     assert operation_request_id(Operation(operation_type, context=context)) == "from-context"
 

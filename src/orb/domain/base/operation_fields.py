@@ -95,6 +95,11 @@ class ParametersMirror(dict):  # type: ignore[type-arg]
         super().__init__(data)
         self._owner = owner
 
+    def __eq__(self, other: object) -> bool:
+        return dict.__eq__(self, other)
+
+    __hash__ = None  # type: ignore[assignment]
+
     def _field_for(self, key: Any) -> str | None:
         if key == _ORIGIN_KEY and _is(self._owner.operation_type, _TERMINATE):
             return "origin_request_id"
@@ -124,15 +129,18 @@ class ParametersMirror(dict):  # type: ignore[type-arg]
         self._push(key, None)
 
     def update(self, *args: Any, **kwargs: Any) -> None:  # type: ignore[override]
+        """Write each pair through to the typed fields."""
         for key, value in dict(*args, **kwargs).items():
             self[key] = value
 
     def setdefault(self, key: Any, default: Any = None) -> Any:
+        """Insert the default through the write-through path when the key is missing."""
         if key not in self:
             self[key] = default
         return self[key]
 
     def pop(self, key: Any, *default: Any) -> Any:
+        """Remove the key and clear the matching typed field."""
         if key in self:
             value = super().pop(key)
             self._push(key, None)
@@ -140,11 +148,13 @@ class ParametersMirror(dict):  # type: ignore[type-arg]
         return super().pop(key, *default)
 
     def popitem(self) -> tuple[Any, Any]:
+        """Remove the last pair and clear the matching typed field."""
         key, value = super().popitem()
         self._push(key, None)
         return key, value
 
     def clear(self) -> None:
+        """Remove every key and clear the matching typed fields."""
         for key in list(self):
             self._push(key, None)
         super().clear()

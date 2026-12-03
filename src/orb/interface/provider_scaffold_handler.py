@@ -87,13 +87,10 @@ async def handle_provider_scaffold(args) -> dict[str, Any]:
     return {
         "message": f"Created provider skeleton in {target}",
         "files": sorted(rendered),
-        "entry_point": (
-            f'{name} = "orb.providers.{name}.provider_plugin:{plugin}.register_plugin"'
-        ),
+        "entry_point": f'{name} = "orb.providers.{name}.provider_plugin:{plugin}.register_plugin"',
         "next_steps": [
             'Add the entry_point line under [project.entry-points."orb.providers"] in pyproject.toml.',
-            "Add the provider to KNOWN_PROVIDERS, MINIMAL_VALIDATOR_CONFIG and EXEMPT in "
-            "tests/providers/contract/test_provider_conformance.py.",
+            "Add the provider to KNOWN_PROVIDERS, MINIMAL_VALIDATOR_CONFIG and EXEMPT in tests/providers/contract/test_provider_conformance.py.",
             "Replace each NotImplementedError with the provider's cloud logic.",
         ],
     }

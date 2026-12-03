@@ -110,7 +110,8 @@ def test_parameter_writes_reach_the_typed_fields():
     assert operation.deallocate is False
     operation.parameters.update(count=2, region="r")
     assert (operation.count, operation.region) == (2, "r")
-    assert operation.parameters.pop("instance_ids") == ["i-1"]
+    popped = operation.parameters.pop("instance_ids")
+    assert popped == ["i-1"]
     assert operation.instance_ids is None
     del operation.parameters["count"]
     assert operation.count is None

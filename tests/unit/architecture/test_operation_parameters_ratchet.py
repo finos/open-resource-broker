@@ -105,11 +105,9 @@ def test_parameters_are_only_used_where_allowlisted() -> None:
         "from orb.domain.base.operations import Operation\nx = Operation(parameters={})",
         "from orb.providers.base.strategy import ProviderOperation\ndef f(o):\n    return o.parameters.get('a')",
         "from orb.domain.base.operations import Operation as Op\nOp(parameters={})",
-        "from orb.domain.base.operations import Operation\nimport dataclasses\n"
-        "dataclasses.replace(o, parameters={})",
+        "from orb.domain.base.operations import Operation\nimport dataclasses\ndataclasses.replace(o, parameters={})",
         "from orb.domain.base.operations import Operation\nv = getattr(o, 'parameters')",
-        "from orb.domain.base.operations import Operation\nclass A:\n    parameters = 1\n"
-        "def f(o):\n    o.parameters = {}",
+        "from orb.domain.base.operations import Operation\nclass A:\n    parameters = 1\ndef f(o):\n    o.parameters = {}",
         "from orb.domain.base.operations import Operation\ndef f(o):\n    return o.raw_template",
     ],
 )
