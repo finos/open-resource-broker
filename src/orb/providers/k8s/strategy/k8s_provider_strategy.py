@@ -833,6 +833,7 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
             )
         template = operation.template
         if template is not None:
+            # getattr: 'metadata' is optional here and absent when the object omits it
             existing_meta = dict(getattr(request, "metadata", None) or {})
             if "template" not in existing_meta:
                 existing_meta["template"] = template

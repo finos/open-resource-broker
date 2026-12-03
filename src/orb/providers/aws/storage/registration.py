@@ -299,7 +299,7 @@ def resolve_aurora_connection(config: Any) -> tuple[Any, Any]:
     connection_string = (
         config.get("connection_string")
         if isinstance(config, dict)
-        else getattr(config, "connection_string", None)
+        else getattr(config, "connection_string", None)  # getattr: 'connection_string' is optional
     )
     if isinstance(connection_string, str) and connection_string:
         return make_url(connection_string), None
@@ -315,7 +315,7 @@ def resolve_aurora_connection(config: Any) -> tuple[Any, Any]:
         settings = _validated_aurora_settings(raw)
         return _aurora_url(settings), settings
 
-    if callable(getattr(config, "get_typed", None)):
+    if callable(getattr(config, "get_typed", None)):  # getattr: 'get_typed' may be absent
         from orb.providers.aws.configuration.config import AWSProviderConfig
 
         aws_cfg = config.get_typed(AWSProviderConfig)
@@ -349,10 +349,12 @@ def _aurora_engine(url: Any, settings: Any) -> Any:
             u,
             pool_size=settings.pool_size,
             max_overflow=settings.max_overflow,
+            # getattr: 'pool_timeout', 'pool_recycle' are optional here and absent when the object
+            # omits it
             pool_timeout=getattr(settings, "pool_timeout", 30),
             pool_recycle=getattr(settings, "pool_recycle", 3600),
             pool_pre_ping=True,
-            echo=getattr(settings, "echo", False),
+            echo=getattr(settings, "echo", False),  # getattr: 'echo' is optional on this object
             hide_parameters=True,
         ),
     )

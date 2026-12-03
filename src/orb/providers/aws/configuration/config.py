@@ -100,6 +100,8 @@ class HandlersConfig(BaseModel):
         for name in HandlerCapabilityConfig.model_fields:
             legacy_set = name in self.model_fields_set
             capability_set = name in self.capabilities.model_fields_set
+            # getattr: name is data, the proxy forwards whichever attribute the caller asks for;
+            # name is data, the proxy forwards whichever attribute the caller asks for
             legacy = getattr(self, name)
             capability = getattr(self.capabilities, name)
             if legacy == capability:

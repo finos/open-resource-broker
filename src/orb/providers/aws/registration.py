@@ -427,6 +427,7 @@ def register_aws_provider_instance(provider_instance, logger=None) -> bool:
     except Exception as e:
         # Extract the config snippet that was attempted so operators can diagnose
         # the failure without grepping code.
+        # getattr: 'config' is optional here and absent when the object omits it
         config_data = getattr(provider_instance, "config", None) or {}
         if logger:
             logger.error(

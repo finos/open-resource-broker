@@ -164,7 +164,9 @@ class K8sHandlerRegistry:
         """
         cfg = self._config
         return {
-            "max_retries": getattr(cfg, "max_retries", 3),
+            "max_retries": getattr(cfg, "max_retries", 3),  # getattr: 'max_retries' may be absent
+            # getattr: 'retry_base_delay', 'retry_max_delay', 'circuit_breaker_failure_threshold',
+            # 'circuit_breaker_reset_timeout' are optional here and absent when the object omits it
             "base_delay": getattr(cfg, "retry_base_delay", 1.0),
             "max_delay": getattr(cfg, "retry_max_delay", 30.0),
             "circuit_breaker_failure_threshold": getattr(
@@ -269,6 +271,7 @@ class K8sHandlerRegistry:
         table = handler_classes if handler_classes is not None else cls._DEFAULT_HANDLER_CLASSES
         sources: dict[str, Any] = {**table, **(plugin_factories or {})}
         for handler_target in sources.values():
+            # getattr: 'get_example_templates' is optional here and absent when the object omits it
             getter = getattr(handler_target, "get_example_templates", None)
             if getter is None:
                 continue
@@ -337,6 +340,7 @@ class K8sHandlerRegistry:
         try:
             provider_api = self.resolve_provider_api(request)
             handler = self.get_handler(provider_api)
+            # getattr: 'provider_data' is optional here and absent when the object omits it
             provider_data: dict[str, Any] = dict(getattr(request, "provider_data", None) or {})
             provider_data.setdefault("request_id", str(request.request_id))
             # Overrides win: they carry the acquire-time resource name + origin id.
@@ -513,6 +517,8 @@ class K8sHandlerRegistry:
             provider_api = self.resolve_provider_api(request)
             handler = self.get_handler(provider_api)
             is_return = (
+                # getattr: 'request_type', 'value', 'provider_data' are optional here and absent
+                # when the object omits it
                 getattr(request, "request_type", None) == RequestType.RETURN
                 or getattr(getattr(request, "request_type", None), "value", None) == "return"
             )

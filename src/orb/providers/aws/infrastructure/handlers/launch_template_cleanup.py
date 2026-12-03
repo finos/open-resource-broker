@@ -141,6 +141,7 @@ class LaunchTemplateCleanupService:
         if not cleanup.enabled:
             return
 
+        # getattr: resource_type is data, a cleanup flag name that defaults to enabled when unset
         if not getattr(cleanup.resources, resource_type, True):
             return
 

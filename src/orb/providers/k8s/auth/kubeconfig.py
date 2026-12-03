@@ -103,6 +103,7 @@ class _NonTtyStdoutProxy:
         return False
 
     def __getattr__(self, name: str) -> Any:
+        # getattr: name is data, the proxy forwards whichever attribute the caller asks for
         return getattr(object.__getattribute__(self, "_wrapped"), name)
 
 
@@ -175,6 +176,8 @@ def _install_non_interactive_refresh_hook(client_configuration: Any) -> None:
       those paths never consult ``isatty()``; or
     * the hook is already wrapped (idempotent across repeated loads).
     """
+    # getattr: 'refresh_api_key_hook' is optional here and absent when the object omits it;
+    # _ORB_HOOK_WRAPPED_ATTR is data, a marker attribute set only on hooks this module wrapped
     hook = getattr(client_configuration, "refresh_api_key_hook", None)
     if hook is None or getattr(hook, _ORB_HOOK_WRAPPED_ATTR, False):
         return

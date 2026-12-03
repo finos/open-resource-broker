@@ -434,6 +434,7 @@ class AWSTemplate(Template):
 
     def _get_allocation_strategy_for_api(self, api: str) -> Optional[str]:
         """Spot-pool strategy in the wire format for *api*, or None when unset."""
+        # getattr: 'value' is optional here and absent when the object omits it
         strategy = getattr(self.allocation_strategy, "value", self.allocation_strategy)
         if not strategy:
             return None

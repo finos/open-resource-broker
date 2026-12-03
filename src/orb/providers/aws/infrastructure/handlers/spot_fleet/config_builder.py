@@ -195,6 +195,8 @@ class SpotFleetConfigBuilder(BaseConfigBuilder):
                 if capacity["on_demand_count"] > 0
                 else None
             ),
+            # getattr: 'instance_interruption_behavior', 'replace_unhealthy_instances' are optional
+            # here and absent when the object omits it
             "instance_interruption_behavior": getattr(
                 template, "instance_interruption_behavior", "terminate"
             ),

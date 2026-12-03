@@ -514,6 +514,7 @@ class K8sEventsWatcher:
                         exc,
                         exc_info=True,
                     )
+            # getattr: 'resource_version' is optional here and absent when the object omits it
             return getattr(watch, "resource_version", resource_version)
         except Exception as exc:
             if self._is_resource_version_too_old(exc):
@@ -555,7 +556,9 @@ class K8sEventsWatcher:
         if event_type not in ("ADDED", "MODIFIED"):
             return
 
-        metadata = getattr(k8s_event, "metadata", None)
+        metadata = getattr(k8s_event, "metadata", None)  # getattr: 'metadata' may be absent
+        # getattr: 'involved_object', 'message', 'first_timestamp', 'creation_timestamp' are
+        # optional here and absent when the object omits it
         involved_object = getattr(k8s_event, "involved_object", None)
         if involved_object is None:
             return
@@ -563,16 +566,16 @@ class K8sEventsWatcher:
         # Belt-and-suspenders: the field selector already filters to
         # ``involvedObject.kind=Node`` but we double-check here in case
         # the apiserver does not honour the filter (older clusters).
-        if getattr(involved_object, "kind", None) != "Node":
+        if getattr(involved_object, "kind", None) != "Node":  # getattr: 'kind' may be absent
             return
 
-        node_name = getattr(involved_object, "name", None)
+        node_name = getattr(involved_object, "name", None)  # getattr: 'name' may be absent
         if not node_name:
             return
 
-        reason: Optional[str] = getattr(k8s_event, "reason", None)
+        reason: Optional[str] = getattr(k8s_event, "reason", None)  # getattr: 'reason' is optional
         message: Optional[str] = getattr(k8s_event, "message", None)
-        ev_type: Optional[str] = getattr(k8s_event, "type", None)
+        ev_type: Optional[str] = getattr(k8s_event, "type", None)  # getattr: 'type' may be absent
 
         # Timestamp: prefer first_timestamp, fall back to creation_timestamp.
         ts_raw = getattr(k8s_event, "first_timestamp", None)

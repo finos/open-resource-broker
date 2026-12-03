@@ -554,6 +554,7 @@ def register_k8s_provider_instance(provider_instance, logger=None) -> bool:
     except Exception as exc:
         # Extract the config snippet that was attempted so operators can diagnose
         # the failure without grepping code.
+        # getattr: 'config' is optional here and absent when the object omits it
         config_data = getattr(provider_instance, "config", None) or {}
         config_snippet = {
             k: config_data.get(k) for k in ("kubeconfig_path", "context", "namespace")

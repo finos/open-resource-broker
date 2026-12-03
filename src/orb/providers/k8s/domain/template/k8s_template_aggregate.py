@@ -570,7 +570,7 @@ class K8sTemplate(Template):
            field onto the kubernetes ``serviceAccountName`` concept.
         """
         # Promote provider_config dict entries onto typed fields.
-        pc = getattr(self, "provider_config", None)
+        pc = getattr(self, "provider_config", None)  # getattr: 'provider_config' may be absent
         if isinstance(pc, dict):
             self._promote_field(pc, "namespace")
             self._promote_field(pc, "runtime_class")

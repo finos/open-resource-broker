@@ -10,6 +10,7 @@ _logger = get_logger(__name__)
 
 def _get_field(event: DomainEvent, name: str, default: Any = None) -> Any:
     """Extract a named field from a domain event's attributes or metadata."""
+    # getattr: name is data, the proxy forwards whichever attribute the caller asks for
     value = getattr(event, name, None)
     if value is not None:
         return value
@@ -32,6 +33,7 @@ def handle_aws_client_operation(event: DomainEvent) -> None:
     message = " | ".join(message_parts)
 
     log_level = "info" if success else "warning"
+    # getattr: log_level is data, a validated logger method name
     getattr(_logger, log_level)(message)
 
 
