@@ -815,11 +815,14 @@ def main():
 
 
 @pytest.mark.e2e
-def test_microvm_e2e_scenario(request):
+@pytest.mark.aws
+@pytest.mark.manual_aws
+def test_microvm_e2e_scenario():
     """Pytest-discoverable E2E scenario for the MicroVM handler.
 
     Requires real AWS credentials and a real account, so it is gated behind the
-    ``--live`` flag (alias ``--run-aws``).  Without it the test is skipped —
+    ``--live`` flag (alias ``--run-aws``) via the ``aws``/``manual_aws``
+    markers.  Without it the test is skipped —
     default CI runs use fake credentials and cannot reach the Lambda MicroVMs
     or STS endpoints.  Run with::
 
@@ -829,8 +832,6 @@ def test_microvm_e2e_scenario(request):
 
         pip install rich boto3
     """
-    if not (request.config.getoption("--live") or request.config.getoption("--run-aws")):
-        pytest.skip("requires real credentials — pass --live (or --run-aws) to run")
     if Console is None:
         pytest.skip("rich is not installed — pip install rich to run the live scenario")
 
