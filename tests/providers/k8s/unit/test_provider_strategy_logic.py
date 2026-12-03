@@ -577,6 +577,23 @@ class TestHandleCancelResource:
         assert result.success is False
         assert result.error_code is not None
 
+    def test_request_with_none_request_id_does_not_reach_cancel_resource(self) -> None:
+        strategy = _make_strategy()
+        mock_svc = MagicMock()
+        mock_svc.cancel_resource = AsyncMock()
+        strategy._instance_operation_service = mock_svc
+
+        op = _make_operation(
+            ProviderOperationType.TERMINATE_INSTANCES,
+            context={"cancel_mode": True},
+            request=MagicMock(request_id=None),
+        )
+        result = asyncio.run(strategy.execute_operation(op))
+
+        mock_svc.cancel_resource.assert_not_called()
+        assert result.success is False
+        assert result.error_code == "MISSING_REQUEST_ID"
+
     def test_cancel_resource_partial_failure_returns_partial(self) -> None:
         strategy = _make_strategy()
         mock_svc = MagicMock()
