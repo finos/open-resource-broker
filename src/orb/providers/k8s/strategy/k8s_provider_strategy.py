@@ -963,7 +963,7 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
                 "MISSING_REQUEST_ID",
             )
         result = await self._instance_operation_service.cancel_resource(
-            request_id=request_id,
+            request_id=str(request_id),
             kubernetes_client=self.kubernetes_client,
         )
         if result.status == "partial":
