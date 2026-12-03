@@ -172,3 +172,22 @@ def test_space_separated_node_names_still_work(tmp_path):
     """Pre-existing behavior (no bracket/comma hostlist) must keep working."""
     node_names = _run_resume_program(tmp_path, "node1 node2", include_real_jq=True)
     assert node_names == ["node1", "node2"]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("script", ["resumeProgram.sh", "suspendProgram.sh"])
+@pytest.mark.parametrize("node_list", ["-n", "-e", "-E", "-n compute-001"])
+def test_leading_dash_node_list_is_rejected(tmp_path, script, node_list):
+    result = subprocess.run(
+        ["/bin/bash", str(SCRIPT_PATH.with_name(script)), node_list],
+        env={
+            "PATH": "/usr/bin:/bin",
+            "HOME": str(tmp_path),
+            "SLURM_ORB_LOG_DIR": str(tmp_path / "logs"),
+            "ORB_ROOT_DIR": str(tmp_path),
+        },
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode == 1

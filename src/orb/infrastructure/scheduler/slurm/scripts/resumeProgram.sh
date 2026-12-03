@@ -60,7 +60,7 @@ fi
 NODE_LIST="$1"
 
 # Validate node names: alphanumeric, hyphens, brackets, commas, spaces only
-if ! grep -qE '^[][a-zA-Z0-9 ,_-]+$' <<<"${NODE_LIST}"; then
+if [[ "${NODE_LIST}" == -* ]] || ! grep -qE '^[][a-zA-Z0-9 ,_-]+$' <<<"${NODE_LIST}"; then
     log "ERROR: Invalid node name characters in: ${NODE_LIST}"
     exit 1
 fi
