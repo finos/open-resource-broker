@@ -9,6 +9,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
+pytest.importorskip("kubernetes")
+
 from orb.domain.request.aggregate import Request
 from orb.domain.request.value_objects import RequestId, RequestType
 from orb.providers.k8s.configuration.config import K8sProviderConfig
@@ -17,8 +19,6 @@ from orb.providers.k8s.infrastructure.handlers.deployment_handler import K8sDepl
 from orb.providers.k8s.infrastructure.handlers.statefulset_handler import K8sStatefulSetHandler
 from orb.providers.k8s.utilities.deployment_spec import build_deployment_spec
 from orb.providers.k8s.utilities.statefulset_spec import build_statefulset_spec
-
-pytest.importorskip("kubernetes")
 
 
 def _request(api: str) -> Request:
