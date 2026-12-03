@@ -178,12 +178,16 @@ def test_space_separated_node_names_still_work(tmp_path):
 @pytest.mark.parametrize("script", ["resumeProgram.sh", "suspendProgram.sh"])
 @pytest.mark.parametrize("node_list", ["-n", "-e", "-E", "-n compute-001"])
 def test_leading_dash_node_list_is_rejected(tmp_path, script, node_list):
+    fakebin = tmp_path / "fakebin"
+    fakebin.mkdir()
+    _write_fake(fakebin / "scontrol", _FAKE_SCONTROL)
+    log_dir = tmp_path / "logs"
     result = subprocess.run(
         ["/bin/bash", str(SCRIPT_PATH.with_name(script)), node_list],
         env={
-            "PATH": "/usr/bin:/bin",
+            "PATH": f"{fakebin}:/usr/bin:/bin",
             "HOME": str(tmp_path),
-            "SLURM_ORB_LOG_DIR": str(tmp_path / "logs"),
+            "SLURM_ORB_LOG_DIR": str(log_dir),
             "ORB_ROOT_DIR": str(tmp_path),
         },
         capture_output=True,
@@ -191,3 +195,5 @@ def test_leading_dash_node_list_is_rejected(tmp_path, script, node_list):
         timeout=30,
     )
     assert result.returncode == 1
+    log_name = "resume_program.log" if script == "resumeProgram.sh" else "suspend_program.log"
+    assert "ERROR: Invalid node name characters in:" in (log_dir / log_name).read_text()
