@@ -1,6 +1,5 @@
 """SQL storage strategy implementation using componentized architecture."""
 
-import os
 import time
 from contextlib import contextmanager
 from typing import Any, Optional
@@ -25,6 +24,7 @@ from orb.infrastructure.storage.components import (
 )
 from orb.infrastructure.storage.components.sql_query_builder import SUPPORTED_OPERATORS
 from orb.infrastructure.storage.exceptions import StorageError
+from orb.infrastructure.storage.sql.compaction import compact_database
 
 # The last revision before machines.launch_time became TEXT
 _LAUNCH_TIME_BIGINT_REVISION = "55e3b5553d98"
@@ -923,27 +923,7 @@ class SQLStorageStrategy(BaseStorageStrategy):
 
         Run it outside any unit of work: VACUUM cannot run inside a transaction.
         """
-        engine = self.connection_manager.get_engine()
-        dialect = engine.url.get_dialect().name
-        if dialect not in ("sqlite", "postgresql"):
-            return None
-
-        def size(conn: Any) -> Optional[int]:
-            if dialect == "postgresql":
-                return int(
-                    conn.exec_driver_sql("SELECT pg_database_size(current_database())").scalar()
-                )
-            path = engine.url.database
-            return os.path.getsize(path) if path and path != ":memory:" else None
-
-        try:
-            with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-                before = size(conn)
-                conn.exec_driver_sql("VACUUM")
-                after = size(conn)
-        except Exception as e:
-            raise StorageError(f"Failed to compact the database: {e}") from e
-        return {"dialect": dialect, "bytes_before": before, "bytes_after": after}
+        return compact_database(self.connection_manager.get_engine())
 
     def cleanup(self) -> None:
         """Clean up resources."""
