@@ -125,6 +125,7 @@ class LaunchTemplateCleanupService:
         if not cleanup.enabled:
             return
 
+        # getattr: resource_type is a runtime key selecting a CleanupResourcesConfig toggle
         if not getattr(cleanup.resources, resource_type, True):
             return
 

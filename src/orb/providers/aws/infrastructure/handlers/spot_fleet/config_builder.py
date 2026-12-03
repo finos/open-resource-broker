@@ -196,6 +196,7 @@ class SpotFleetConfigBuilder(BaseConfigBuilder):
                 if capacity["on_demand_count"] > 0
                 else None
             ),
+            # getattr: optional Spot Fleet attributes not declared on AWSTemplate
             "instance_interruption_behavior": getattr(
                 template, "instance_interruption_behavior", "terminate"
             ),

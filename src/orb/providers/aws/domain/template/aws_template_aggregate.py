@@ -1,5 +1,6 @@
 """AWS-specific template domain extensions."""
 
+from enum import Enum
 from typing import Any, Optional
 
 from pydantic import (
@@ -434,7 +435,11 @@ class AWSTemplate(Template):
 
     def _get_allocation_strategy_for_api(self, api: str) -> Optional[str]:
         """Spot-pool strategy in the wire format for *api*, or None when unset."""
-        strategy = getattr(self.allocation_strategy, "value", self.allocation_strategy)
+        strategy = (
+            self.allocation_strategy.value
+            if isinstance(self.allocation_strategy, (AWSAllocationStrategy, Enum))
+            else self.allocation_strategy
+        )
         if not strategy:
             return None
         return AWSAllocationStrategy.from_string(str(strategy)).to_api_format(api)

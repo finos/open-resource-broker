@@ -309,6 +309,7 @@ class AWSLaunchTemplateManager:
 
     def _has_overrides(self, aws_template: AWSTemplate) -> bool:
         """Return True if any override field is non-None on the template."""
+        # getattr: iterates _OVERRIDE_FIELDS dynamically; ebs_optimized is optional on AWSTemplate
         return any(getattr(aws_template, field, None) is not None for field in _OVERRIDE_FIELDS)
 
     def inspect_launch_template(self, launch_template_id: str, version: str) -> LTInspection:
@@ -398,6 +399,7 @@ class AWSLaunchTemplateManager:
                 "Name": self._extract_instance_profile_name(aws_template.machine_role)
             }
 
+        # getattr: ebs_optimized is an optional attribute not declared on AWSTemplate
         ebs_optimized = getattr(aws_template, "ebs_optimized", None)
         if ebs_optimized is not None:
             lt_data["EbsOptimized"] = ebs_optimized
@@ -491,6 +493,7 @@ class AWSLaunchTemplateManager:
         Tag-step failures are not caught here; they follow the
         tagging.on_tag_failure contract via _tag_resource_safe.
         """
+        # getattr: iterates _OVERRIDE_FIELDS dynamically; ebs_optimized is optional on AWSTemplate
         override_fields = [
             f for f in _OVERRIDE_FIELDS if getattr(aws_template, f, None) is not None
         ]
@@ -681,6 +684,7 @@ class AWSLaunchTemplateManager:
                 if hasattr(template, "machine_role") and template.machine_role
                 else None
             ),
+            # getattr: ebs_optimized is an optional attribute not declared on AWSTemplate
             "ebs_optimized": (getattr(template, "ebs_optimized", None)),
             "monitoring_enabled": (
                 template.monitoring_enabled
@@ -827,7 +831,8 @@ class AWSLaunchTemplateManager:
                 instance_profile_name = instance_profile_name.split("/")[-1]
             launch_template_data["IamInstanceProfile"] = {"Name": instance_profile_name}
 
-        # Add EBS optimization if specified (check if attribute exists)
+        # Add EBS optimization if specified
+        # getattr: ebs_optimized is an optional attribute not declared on AWSTemplate
         ebs_optimized = getattr(aws_template, "ebs_optimized", None)
         if ebs_optimized is not None:
             launch_template_data["EbsOptimized"] = ebs_optimized

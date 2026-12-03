@@ -236,6 +236,7 @@ class ASGHandler(AWSHandler, FleetGroupingMixin):
         self._tag_asg(asg_name, aws_template, str(request.request_id))
 
         # Enable instance protection if specified
+        # getattr: optional ASG extension attributes not declared on AWSTemplate
         if getattr(aws_template, "instance_protection", None):
             self._enable_instance_protection(asg_name)  # type: ignore[attr-defined]
 

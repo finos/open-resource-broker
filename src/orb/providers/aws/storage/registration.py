@@ -290,6 +290,7 @@ def resolve_aurora_connection(config: Any) -> tuple[Any, Any]:
     from orb.infrastructure.storage.exceptions import StorageError
     from orb.providers.aws.storage.config import AuroraSqlStrategyConfig
 
+    # getattr: config may be a settings model, manager, adapter, or arbitrary caller object
     connection_string = (
         config.get("connection_string")
         if isinstance(config, dict)
@@ -309,6 +310,7 @@ def resolve_aurora_connection(config: Any) -> tuple[Any, Any]:
         settings = _validated_aurora_settings(raw)
         return _aurora_url(settings), settings
 
+    # getattr: duck-types ConfigurationManager and adapters exposing get_typed
     if callable(getattr(config, "get_typed", None)):
         from orb.providers.aws.configuration.config import AWSProviderConfig
 
@@ -337,6 +339,7 @@ def _aurora_engine(url: Any, settings: Any) -> Any:
     if settings is None:
         return shared_engine_for_url(url, pool_pre_ping=True)
 
+    # getattr: optional SQLAlchemy pool options not declared on AuroraSqlStrategyConfig
     return get_or_create_engine(
         url,
         lambda u: create_engine(
