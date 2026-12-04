@@ -89,6 +89,8 @@ VMSS members (or the whole VMSS when every member is released) for
 `VMSS`/`VMSSUniform`, and submit a terminate request to CycleCloud for
 `CycleCloud` nodes.
 
+Per-machine resource cleanup and per-machine health checks are not supported on Azure; see [Handlers](handlers.md#not-supported-on-azure).
+
 ## AWS concepts mapped to Azure
 
 | AWS concept                       | Azure equivalent                                                         |

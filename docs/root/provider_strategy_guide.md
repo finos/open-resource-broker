@@ -68,7 +68,7 @@ orb providers exec --list
 
 ### Azure operations
 
-The Azure strategy reports `CREATE_INSTANCES`, `TERMINATE_INSTANCES`, `GET_INSTANCE_STATUS`, `DESCRIBE_RESOURCE_INSTANCES`, `VALIDATE_TEMPLATE`, `HEALTH_CHECK`, `START_INSTANCES` and `STOP_INSTANCES`. `STOP_INSTANCES` deallocates machines by default; the operation parameter `deallocate` set to `false` requests a plain power-off. See [Azure handlers](providers/azure/handlers.md#capabilities-summary).
+The Azure strategy reports `CREATE_INSTANCES`, `TERMINATE_INSTANCES`, `GET_INSTANCE_STATUS`, `DESCRIBE_RESOURCE_INSTANCES`, `VALIDATE_TEMPLATE`, `HEALTH_CHECK`, `START_INSTANCES` and `STOP_INSTANCES`. `STOP_INSTANCES` deallocates machines by default; the operation parameter `deallocate` set to `false` requests a plain power-off. Per-machine resource cleanup (`CLEANUP_MACHINE_RESOURCES`) and per-machine health (`GET_MACHINE_HEALTH`) are not supported on Azure. See [Azure handlers](providers/azure/handlers.md#capabilities-summary).
 
 ### AWS
 

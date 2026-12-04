@@ -457,3 +457,153 @@ def test_missing_k8s_or_oci_validator_fails_open(prod_manager, manager, registry
     with patched:
         assert [t.template_id for t in prod_manager._convert_template_dicts([k8s])] == ["bad-ns"]
         assert [t.template_id for t in manager._convert_template_dicts([oci])] == ["bad-cap"]
+
+
+# Every rule the release notes list as rejecting a template at load: one row breaking
+# only that rule is skipped and the reason names the rule.
+
+_SPOT = 1
+_SINGLE_VM = 4
+_CYCLECLOUD = 5
+_CRG = (
+    "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg"
+    "/providers/Microsoft.Compute/capacityReservationGroups/crg"
+)
+
+
+def _rule_cases() -> list[Any]:
+    """(base row, row changes, reason) for each documented rule."""
+    aws = lambda: {**_aws_examples()[0], "image_id": "ami-0123456789abcdef0"}  # noqa: E731
+    azure = lambda i=0: _azure_examples()[i]  # noqa: E731
+    gcp = lambda i=0: _gcp_examples()[i]  # noqa: E731
+    k8s = lambda: _k8s_rows()[0]  # noqa: E731
+    return [
+        # AWS
+        (aws, {"image_id": "bogus", "imageId": "bogus"}, "Invalid AWS AMI ID format: bogus"),
+        (aws, {"subnet_ids": ["bad"], "subnetIds": []}, "Invalid AWS subnet ID format: bad"),
+        (
+            aws,
+            {"security_group_ids": ["bad"], "securityGroupIds": []},
+            "Invalid AWS security group ID format: bad",
+        ),
+        (
+            aws,
+            {"provider_api": "SpotFleet", "fleet_type": "instant"},
+            "is not compatible with AWS API 'SpotFleet'",
+        ),
+        (aws, {"percent_on_demand": 150}, "percent_on_demand must be between 0 and 100"),
+        # Azure
+        (azure, {"location": "eastus", "region": "westus"}, "conflicting 'location' and 'region'"),
+        (azure, {"provider_data": {"a": 1}}, "do not accept provider_data"),
+        (azure, {"allocation_strategy": "lowestPrice"}, "do not support allocation_strategy"),
+        (
+            azure,
+            {"provider_api": "VMSSUniform", "orchestration_mode": "Flexible"},
+            "requires orchestration_mode 'Uniform'",
+        ),
+        (
+            lambda: azure(_SINGLE_VM),
+            {"spot_percentage": 50},
+            "spot_percentage is only supported for VMSS-based",
+        ),
+        (azure, {"spot_percentage": 50, "priority": "Low"}, "not compatible with Low priority"),
+        (
+            azure,
+            {"spot_percentage": 50, "orchestration_mode": "Uniform"},
+            "spot_percentage requires Flexible orchestration mode",
+        ),
+        (
+            azure,
+            {
+                "vmss_allocation_strategy": "Prioritized",
+                "vm_size_preferences": [{"name": "Standard_D2s_v5"}, {"name": "Standard_D2s_v5"}],
+            },
+            "vm_size_preferences must contain unique VM sizes",
+        ),
+        (azure, {"eviction_policy": "Delete"}, "eviction_policy is only valid for Spot or Low"),
+        (azure, {"billing_profile_max_price": 1.0}, "billing_profile_max_price is only valid"),
+        (azure, {"zone_balance": True}, "zone_balance requires at least one availability zone"),
+        (azure, {"overprovision": True}, "overprovision is only valid for Uniform"),
+        (
+            lambda: azure(_SPOT),
+            {"capacity_reservation_group_id": _CRG},
+            "Capacity reservations cannot be used with Spot",
+        ),
+        (azure, {"image": None}, "An Azure image source is required"),
+        (azure, {"ssh_key_name": None}, "SSH access is required for Azure Linux VMs"),
+        (
+            lambda: azure(_CYCLECLOUD),
+            {"cluster_name": None},
+            "cluster_name is required for CycleCloud",
+        ),
+        (azure, {"custom_data": "not base64!"}, "custom_data must be valid base64"),
+        (
+            azure,
+            {"vm_sizes": ["Standard_D2s_v5", "Standard_D2s_v5"]},
+            "vm_sizes must contain unique VM sizes",
+        ),
+        (azure, {"vm_sizes": ["Standard_D4s_v5"]}, "vm_sizes must not repeat the primary vm_size"),
+        (
+            azure,
+            {"vm_size_preferences": [{"name": "Standard_D2s_v5"}]},
+            "only valid with vmss_allocation_strategy='Prioritized'",
+        ),
+        # GCP
+        (gcp, {"template_id": "Bad_ID"}, "template_id must match RFC1035"),
+        (gcp, {"key_name": "k"}, "key_name is unsupported"),
+        (
+            gcp,
+            {"mig_scope": "zonal"},
+            "zonal MIG templates require exactly one zone",
+        ),
+        (
+            gcp,
+            {"zones": ["us-central1-a"]},
+            "regional MIG templates should use at least two zones",
+        ),
+        (
+            lambda: gcp(1),
+            {"max_machines": 2},
+            "SingleVM templates require max_machines == 1",
+        ),
+        (
+            lambda: gcp(1),
+            {"zones": []},
+            "SingleVM templates require exactly one explicit zone",
+        ),
+        (
+            gcp,
+            {"source_image_family": None},
+            "GCP templates require source_image or source_image_family + source_image_project",
+        ),
+        (
+            gcp,
+            {"machine_types": {"e2-standard-4": 1, "e2-standard-8": 1}},
+            "one machine type with weight 1",
+        ),
+        (
+            gcp,
+            {"machine_types_ondemand": {"e2-standard-4": 1}},
+            "do not support separate machine-type pools",
+        ),
+        # Kubernetes
+        (k8s, {"max_machines": 0, "max_instances": 0, "max_number": 0}, "max_machines must be"),
+        (k8s, {"provider_api": "DaemonSet"}, "provider_api"),
+        (k8s, {"machine_image": "", "image_id": ""}, "machine_image"),
+        (k8s, {"namespace": "Bad_NS"}, "DNS-1123"),
+        (k8s, {"service_account": "Bad_SA"}, "service_account"),
+        (k8s, {"resource_requests": {"cpu": "lots"}}, "invalid quantity"),
+        (k8s, {"tolerations": ["bogus"]}, "toleration"),
+        (k8s, {"provider_api": "Job", "restart_policy": "Always"}, "restart_policy"),
+        (k8s, {"provider_api": "Deployment", "restart_policy": "Never"}, "restart_policy"),
+        (k8s, {"provider_api": "StatefulSet", "restart_policy": "OnFailure"}, "restart_policy"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("base", "change", "reason"), _rule_cases(), ids=lambda v: v if isinstance(v, str) else ""
+)
+def test_each_listed_rule_skips_a_row_with_its_reason(prod_manager, base, change, reason) -> None:
+    row = {**base(), "template_id": "bad-row", **change}
+    assert prod_manager._convert_template_dicts([row]) == []
+    assert reason in _reason(prod_manager, row["template_id"])
