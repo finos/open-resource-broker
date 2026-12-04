@@ -120,7 +120,9 @@ def test_row_without_provider_type_becomes_a_fakecr_template() -> None:
                 )
             },
         )
-        service = TemplateDefaultsService(config_manager=config_manager, logger=MagicMock())
+        service = TemplateDefaultsService(
+            config_manager=config_manager, config_sections_port=config_manager, logger=MagicMock()
+        )
         resolved = service.resolve_template_defaults(row, "fakecr_ctx")
         template = booted.template_factory.create_template(resolved)
     assert isinstance(template, FakeCrTemplate)

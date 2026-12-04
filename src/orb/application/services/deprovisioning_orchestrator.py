@@ -18,7 +18,7 @@ from orb.application.services.template_snapshot import (
 )
 from orb.domain.base import UnitOfWorkFactory
 from orb.domain.base.exceptions import OperationNotSupportedError, ProviderNotReadyError
-from orb.domain.base.ports import ConfigurationPort, LoggingPort, ProviderSelectionPort
+from orb.domain.base.ports import LoggingPort, ProviderConfigPort, ProviderSelectionPort
 from orb.domain.request.value_objects import RequestId
 
 
@@ -66,7 +66,7 @@ class DeprovisioningOrchestrator:
         query_bus: QueryBusPort,
         provider_selection_port: ProviderSelectionPort,
         scheduler: SchedulerPort,
-        config_manager: ConfigurationPort,
+        config_manager: ProviderConfigPort,
     ) -> None:
         """Initialize the orchestrator.
 
@@ -261,16 +261,14 @@ class DeprovisioningOrchestrator:
 
             operation = ProviderOperation(
                 operation_type=ProviderOperationType.TERMINATE_INSTANCES,
-                parameters={
-                    "instance_ids": instance_ids,
-                    "template_config": template_config,
-                    "template_id": template_id,
-                    "provider_api": provider_api,
-                    "resource_id": resource_id,
-                    "resource_mapping": {iid: (resource_id, 1) for iid in instance_ids},
-                    "machine_coordinates": load_machine_coordinates(self.uow_factory, instance_ids),
-                    "request_id": origin_request_id,
-                },
+                instance_ids=instance_ids,
+                template_config=template_config,
+                template_id=template_id,
+                provider_api=provider_api,
+                resource_id=resource_id,
+                resource_mapping={iid: (resource_id, 1) for iid in instance_ids},
+                machine_coordinates=load_machine_coordinates(self.uow_factory, instance_ids),
+                origin_request_id=origin_request_id,
                 context={
                     "correlation_id": str(request.request_id),
                     "request_id": str(request.request_id),

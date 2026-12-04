@@ -48,13 +48,14 @@ def _handler(*, spec: bool, lt_manager: Any = None) -> RunInstancesHandler:
         native = MagicMock()
         native.spec_renderer = JinjaSpecRenderer(logger)
         native.is_native_spec_enabled.return_value = False
-        native_service = AWSNativeSpecService(native, config_port)
+        native_service = AWSNativeSpecService(native, config_port, config_sections_port=config_port)
     return RunInstancesHandler(
         aws_client=aws_client,
         logger=logger,
         aws_ops=AWSOperations(aws_client, logger, config_port),
         launch_template_manager=lt_manager or _make_launch_template_manager(aws_client),
         config_port=config_port,
+        config_sections_port=config_port,
         aws_native_spec_service=native_service,
     )
 
@@ -202,8 +203,11 @@ def _user_lt_handler(market_options: bool) -> tuple[RunInstancesHandler, str]:
         aws_client=aws_client,
         logger=logger,
         aws_ops=AWSOperations(aws_client, logger, config_port),
-        launch_template_manager=AWSLaunchTemplateManager(aws_client, logger, config_port),
+        launch_template_manager=AWSLaunchTemplateManager(
+            aws_client, logger, config_port, config_sections_port=config_port
+        ),
         config_port=config_port,
+        config_sections_port=config_port,
     )
     return handler, lt_id
 

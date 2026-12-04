@@ -23,7 +23,7 @@ Workload coordinate threading
 ==============================
 
 The orchestrators pass per-machine coordinates in
-``operation.parameters["machine_coordinates"]`` — a dict keyed by
+``Operation.machine_coordinates`` — a dict keyed by
 machine_id.  Each entry holds:
 
   ``provider_data`` — the machine's stored provider_data dict
@@ -97,7 +97,7 @@ class K8sStartStopService:
     async def start_instances(self, operation: ProviderOperation) -> ProviderResult:
         """Scale Deployment or StatefulSet workloads back to their original replica count.
 
-        When ``operation.parameters["machine_coordinates"]`` is present (populated
+        When ``Operation.machine_coordinates`` is present (populated
         by :class:`StartMachinesOrchestrator`) each machine's own ``provider_data``
         is used to resolve namespace, workload name, provider_api, and the
         archived ``replicas_before_stop`` count.  When absent the method falls
@@ -109,13 +109,13 @@ class K8sStartStopService:
 
         Args:
             operation: Provider operation carrying per-machine coordinates
-                in ``parameters["machine_coordinates"]`` or top-level
+                in ``Operation.machine_coordinates`` or top-level
                 ``provider_data`` / ``provider_api`` keys.
 
         Returns:
             :class:`ProviderResult` indicating success or an appropriate error code.
         """
-        machine_coordinates: dict[str, Any] = operation.parameters.get("machine_coordinates") or {}
+        machine_coordinates: dict[str, Any] = operation.machine_coordinates or {}
 
         # Legacy single-machine path: no machine_coordinates key.
         if not machine_coordinates:
@@ -199,7 +199,7 @@ class K8sStartStopService:
         Used by direct unit tests and any caller that builds the operation
         without per-machine coordinate dicts.
         """
-        provider_api = operation.parameters.get("provider_api", "")
+        provider_api = operation.provider_api or ""
         if provider_api in _SCALE_UNSUPPORTED_APIS:
             return ProviderResult.error_result(
                 f"START_INSTANCES is not supported for provider_api={provider_api!r}.  "
@@ -216,7 +216,7 @@ class K8sStartStopService:
         except ValueError as exc:
             return ProviderResult.error_result(str(exc), "MISSING_WORKLOAD_COORDINATES")
 
-        provider_data: dict[str, Any] = operation.parameters.get("provider_data") or {}
+        provider_data: dict[str, Any] = operation.provider_data or {}
         target_replicas: int = int(
             provider_data.get("replicas_before_stop") or provider_data.get("replicas") or 1
         )
@@ -260,7 +260,7 @@ class K8sStartStopService:
     async def stop_instances(self, operation: ProviderOperation) -> ProviderResult:
         """Scale Deployment or StatefulSet workloads to 0 replicas.
 
-        When ``operation.parameters["machine_coordinates"]`` is present (populated
+        When ``Operation.machine_coordinates`` is present (populated
         by :class:`StopMachinesOrchestrator`) each machine's own ``provider_data``
         is used to resolve namespace and workload name.  The per-stop replica
         count is returned under ``data["replicas_before_stop_per_machine"]`` so
@@ -272,14 +272,14 @@ class K8sStartStopService:
 
         Args:
             operation: Provider operation carrying per-machine coordinates
-                in ``parameters["machine_coordinates"]`` or top-level keys.
+                in ``Operation.machine_coordinates`` or top-level keys.
 
         Returns:
             :class:`ProviderResult` indicating success or an appropriate error code.
             On success, ``data["replicas_before_stop_per_machine"]`` maps each
             machine_id to its replica count before the scale-to-zero.
         """
-        machine_coordinates: dict[str, Any] = operation.parameters.get("machine_coordinates") or {}
+        machine_coordinates: dict[str, Any] = operation.machine_coordinates or {}
 
         # Legacy single-machine path: no machine_coordinates key.
         if not machine_coordinates:
@@ -366,7 +366,7 @@ class K8sStartStopService:
         without per-machine coordinate dicts.  Returns the single-machine
         ``replicas_before_stop`` key in data for compatibility.
         """
-        provider_api = operation.parameters.get("provider_api", "")
+        provider_api = operation.provider_api or ""
         if provider_api in _SCALE_UNSUPPORTED_APIS:
             return ProviderResult.error_result(
                 f"STOP_INSTANCES is not supported for provider_api={provider_api!r}.  "
@@ -383,7 +383,7 @@ class K8sStartStopService:
         except ValueError as exc:
             return ProviderResult.error_result(str(exc), "MISSING_WORKLOAD_COORDINATES")
 
-        provider_data: dict[str, Any] = operation.parameters.get("provider_data") or {}
+        provider_data: dict[str, Any] = operation.provider_data or {}
         current_replicas: int = int(provider_data.get("replicas") or 1)
 
         self._logger.info(
@@ -492,7 +492,7 @@ class K8sStartStopService:
 
         Legacy helper for the single-machine fallback paths.  Reads from the
         top-level ``provider_data`` and ``resource_ids``/``instance_ids`` keys
-        in ``operation.parameters``.
+        on the operation.
 
         Returns:
             Tuple of ``(namespace, workload_name, resolved_provider_api)``.
@@ -500,14 +500,10 @@ class K8sStartStopService:
         Raises:
             ValueError: When namespace or workload name cannot be determined.
         """
-        provider_data: dict[str, Any] = operation.parameters.get("provider_data") or {}
+        provider_data: dict[str, Any] = operation.provider_data or {}
         namespace: str = str(provider_data.get("namespace") or "default")
 
-        resource_ids: list[str] = list(
-            operation.parameters.get("resource_ids")
-            or operation.parameters.get("instance_ids")
-            or []
-        )
+        resource_ids: list[str] = list(operation.resource_ids or operation.instance_ids or [])
 
         resolved_api = provider_api
         if resolved_api not in _SCALE_SUPPORTED_APIS:
@@ -533,7 +529,7 @@ class K8sStartStopService:
             raise ValueError(
                 f"Cannot determine workload name for {resolved_api} START/STOP.  "
                 "Supply provider_data['deployment_name'] / provider_data['statefulset_name'] "
-                "or resource_ids in operation.parameters."
+                "or resource_ids on the operation."
             )
 
         return namespace, workload_name, resolved_api

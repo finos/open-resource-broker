@@ -108,13 +108,12 @@ async def test_cli_calls_format_request_status_response():
 
     args = _make_namespace(request_id="req-abc", all=False)
 
-    args._container = container
     from orb.interface.request_query_handlers import RequestReadHandlers
     from tests.utilities.cli_handlers import handler_method
 
     handle_get_request_status = handler_method(RequestReadHandlers, "get_request_status")
 
-    result = await handle_get_request_status(args)
+    result = await handle_get_request_status(args, container)
 
     formatter.format_request_status.assert_called_once()
     assert isinstance(result, InterfaceResponse)
@@ -128,13 +127,12 @@ async def test_cli_format_receives_list():
 
     args = _make_namespace(request_id="req-abc", all=False)
 
-    args._container = container
     from orb.interface.request_query_handlers import RequestReadHandlers
     from tests.utilities.cli_handlers import handler_method
 
     handle_get_request_status = handler_method(RequestReadHandlers, "get_request_status")
 
-    await handle_get_request_status(args)
+    await handle_get_request_status(args, container)
 
     call_args = formatter.format_request_status.call_args[0][0]
     assert isinstance(call_args, list)
@@ -148,13 +146,12 @@ async def test_cli_all_flag_delegates_to_scheduler():
 
     args = _make_namespace(all=True)
 
-    args._container = container
     from orb.interface.request_query_handlers import RequestReadHandlers
     from tests.utilities.cli_handlers import handler_method
 
     handle_get_request_status = handler_method(RequestReadHandlers, "get_request_status")
 
-    result = await handle_get_request_status(args)
+    result = await handle_get_request_status(args, container)
 
     formatter.format_request_status.assert_called_once()
     assert isinstance(result, InterfaceResponse)
@@ -249,13 +246,12 @@ async def test_cli_request_machines_delegates_format_request_response():
 
     args = _make_namespace(template_id="t1", machine_count=1, metadata={})
 
-    args._container = container
     from orb.interface.request_command_handlers import RequestWriteHandlers
     from tests.utilities.cli_handlers import handler_method
 
     handle_request_machines = handler_method(RequestWriteHandlers, "request_machines")
 
-    await handle_request_machines(args)
+    await handle_request_machines(args, container)
 
     formatter.format_request_operation.assert_called_once()
     call_arg = formatter.format_request_operation.call_args[0][0]
@@ -275,13 +271,12 @@ async def test_cli_passes_scheduler_return_value_through():
 
     args = _make_namespace(all=True)
 
-    args._container = container
     from orb.interface.request_query_handlers import RequestReadHandlers
     from tests.utilities.cli_handlers import handler_method
 
     handle_get_request_status = handler_method(RequestReadHandlers, "get_request_status")
 
-    result = await handle_get_request_status(args)
+    result = await handle_get_request_status(args, container)
 
     assert isinstance(result, InterfaceResponse)
     assert result.data == sentinel_data

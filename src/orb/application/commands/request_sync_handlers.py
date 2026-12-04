@@ -96,11 +96,9 @@ class PopulateMachineIdsHandler(BaseCommandHandler[PopulateMachineIdsCommand, No
 
             operation = ProviderOperation(
                 operation_type=ProviderOperationType.DESCRIBE_RESOURCE_INSTANCES,
-                parameters={
-                    "resource_ids": request.resource_ids,
-                    "provider_api": request.provider_api,
-                    "template_id": request.template_id,
-                },
+                resource_ids=request.resource_ids,
+                provider_api=request.provider_api,
+                template_id=request.template_id,
                 request=request,
             )
 

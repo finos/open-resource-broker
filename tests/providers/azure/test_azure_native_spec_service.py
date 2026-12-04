@@ -69,7 +69,12 @@ def test_process_provider_api_spec_with_merge_merges_rendered_spec():
     }
 
     native_spec_service = NativeSpecService(config_port, spec_renderer, logger)
-    service = AzureNativeSpecService(native_spec_service, config_port)
+    service = AzureNativeSpecService(
+        native_spec_service,
+        config_port,
+        config_sections_port=config_port,
+        config_paths_port=config_port,
+    )
 
     template = _make_template(provider_api_spec={"tags": {"Rendered": "{{ request_id }}"}})
     request = _make_request()
@@ -94,7 +99,12 @@ def test_process_provider_api_spec_with_merge_replace_mode_replaces_default():
     spec_renderer.render_spec.return_value = {"location": "westus2"}
 
     native_spec_service = NativeSpecService(config_port, spec_renderer, logger)
-    service = AzureNativeSpecService(native_spec_service, config_port)
+    service = AzureNativeSpecService(
+        native_spec_service,
+        config_port,
+        config_sections_port=config_port,
+        config_paths_port=config_port,
+    )
 
     template = _make_template(provider_api_spec={"location": "{{ location }}"})
     request = _make_request()
@@ -120,6 +130,8 @@ def test_process_provider_api_spec_rejects_unknown_merge_mode():
     service = AzureNativeSpecService(
         NativeSpecService(config_port, spec_renderer, Mock()),
         config_port,
+        config_sections_port=config_port,
+        config_paths_port=config_port,
     )
 
     with pytest.raises(
@@ -145,6 +157,8 @@ def test_load_spec_file_uses_typed_provider_config_extensions_path():
     service = AzureNativeSpecService(
         NativeSpecService(config_port, Mock(), Mock()),
         config_port,
+        config_sections_port=config_port,
+        config_paths_port=config_port,
     )
 
     with patch(
@@ -177,6 +191,8 @@ def test_load_spec_file_resolves_default_base_from_orb_root_not_process_cwd(
     service = AzureNativeSpecService(
         NativeSpecService(config_port, Mock(), Mock()),
         config_port,
+        config_sections_port=config_port,
+        config_paths_port=config_port,
     )
 
     assert service._load_spec_file("vmss.json") == {"location": "eastus2"}
@@ -195,6 +211,8 @@ def test_load_spec_file_accepts_nested_file_inside_configured_base(tmp_path):
     service = AzureNativeSpecService(
         NativeSpecService(config_port, Mock(), Mock()),
         config_port,
+        config_sections_port=config_port,
+        config_paths_port=config_port,
     )
 
     assert service._load_spec_file("nested/vmss.json") == {"location": "eastus2"}
@@ -211,6 +229,8 @@ def test_load_spec_file_rejects_absolute_path(tmp_path):
     service = AzureNativeSpecService(
         NativeSpecService(config_port, Mock(), Mock()),
         config_port,
+        config_sections_port=config_port,
+        config_paths_port=config_port,
     )
 
     with pytest.raises(AzureValidationError, match="must be relative"):
@@ -229,6 +249,8 @@ def test_load_spec_file_rejects_parent_traversal(tmp_path):
     service = AzureNativeSpecService(
         NativeSpecService(config_port, Mock(), Mock()),
         config_port,
+        config_sections_port=config_port,
+        config_paths_port=config_port,
     )
 
     with pytest.raises(AzureValidationError, match=r"must not contain '\.\.'"):
@@ -249,6 +271,8 @@ def test_load_spec_file_rejects_symlink_escape(tmp_path):
     service = AzureNativeSpecService(
         NativeSpecService(config_port, Mock(), Mock()),
         config_port,
+        config_sections_port=config_port,
+        config_paths_port=config_port,
     )
 
     with pytest.raises(AzureValidationError, match="resolve inside"):
@@ -264,6 +288,8 @@ def test_load_spec_file_rejects_non_object_native_spec_extensions():
     service = AzureNativeSpecService(
         NativeSpecService(config_port, Mock(), Mock()),
         config_port,
+        config_sections_port=config_port,
+        config_paths_port=config_port,
     )
 
     try:

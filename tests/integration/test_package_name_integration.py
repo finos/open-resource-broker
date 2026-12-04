@@ -60,7 +60,9 @@ class TestPackageNameIntegration:
             # Mock native spec service
             mock_native_spec = Mock()
             aws_native_spec = AWSNativeSpecService(
-                config_port=self.config_adapter, native_spec_service=mock_native_spec
+                config_port=self.config_adapter,
+                config_sections_port=self.config_adapter,
+                native_spec_service=mock_native_spec,
             )
 
             # Create test template and request

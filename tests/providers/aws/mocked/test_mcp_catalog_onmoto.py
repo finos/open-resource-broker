@@ -52,16 +52,20 @@ async def mcp_server(orb_config_dir, moto_aws):
     hand back the low-level ``Server`` built from the wired container.
     """
     from orb.bootstrap import Application
+    from orb.cli.handler_wiring import orchestrators_for
+    from orb.infrastructure.di.buses import QueryBus
+    from orb.infrastructure.di.container import get_container
+    from orb.interface.format_selection import FormatSelector
     from orb.interface.mcp.catalog_server import build_server
 
     app = Application(skip_validation=True)
     await app.initialize()
-    app._ensure_container()
-    container = app._container
+    container = get_container()
+    assert container.get(QueryBus) is app.get_query_bus()
 
     _inject_moto_factory(_make_moto_aws_client(), _make_logger(), None)
 
-    yield build_server(container)
+    yield build_server(orchestrators_for(container), lambda: container.get(FormatSelector))
 
 
 # ---------------------------------------------------------------------------

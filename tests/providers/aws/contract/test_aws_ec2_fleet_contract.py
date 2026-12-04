@@ -37,6 +37,7 @@ def _build_ec2_fleet_handler(aws_client, logger, config_port) -> EC2FleetHandler
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
 
 

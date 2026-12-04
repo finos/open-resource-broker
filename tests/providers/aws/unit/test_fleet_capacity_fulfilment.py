@@ -105,7 +105,14 @@ class TestFetchEC2FleetCapacity:
     def _handler(self) -> EC2FleetHandler:
         config_port = Mock()
         config_port.get_resource_prefix.return_value = ""
-        return EC2FleetHandler(Mock(), Mock(), Mock(), Mock(), config_port=config_port)
+        return EC2FleetHandler(
+            Mock(),
+            Mock(),
+            Mock(),
+            Mock(),
+            config_port=config_port,
+            config_sections_port=config_port,
+        )
 
     def test_partial_fulfillment(self):
         fleet = {

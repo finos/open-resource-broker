@@ -81,8 +81,11 @@ class _Setup:
             aws_client=aws_client,
             logger=logger,
             aws_ops=AWSOperations(aws_client, logger, config_port),
-            launch_template_manager=AWSLaunchTemplateManager(aws_client, logger, config_port),
+            launch_template_manager=AWSLaunchTemplateManager(
+                aws_client, logger, config_port, config_sections_port=config_port
+            ),
             config_port=config_port,
+            config_sections_port=config_port,
         )
         self.template = AWSTemplate(
             template_id=f"tpl-{provider_api.lower()}",

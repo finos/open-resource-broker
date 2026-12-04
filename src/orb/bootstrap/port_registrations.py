@@ -2,7 +2,11 @@
 
 from orb.config.managers.configuration_manager import ConfigurationManager
 from orb.domain.base.ports import (
+    ConfigLifecyclePort,
+    ConfigPathsPort,
+    ConfigSectionsPort,
     ConfigurationPort,
+    ConfigValuePort,
     ContainerPort,
     ErrorHandlingPort,
     ProviderConfigPort,
@@ -19,6 +23,29 @@ from orb.infrastructure.adapters.logging_adapter import LoggingAdapter
 from orb.infrastructure.template.configuration_manager import TemplateConfigurationManager
 
 
+def _build_format_selector(c):
+    from orb.infrastructure.scheduler.factory import SchedulerStrategyFactory
+    from orb.interface.format_selection import FormatSelector
+    from orb.interface.response_formatting_service import ResponseFormattingService
+
+    # The factory is resolved on the first invalidation and kept, so a SIGHUP handler
+    # that invalidates after startup never has to call into the container.
+    factory: list[SchedulerStrategyFactory] = []
+
+    def invalidate() -> None:
+        """Resolve the scheduler strategy factory once."""
+        if not factory:
+            factory.append(c.get(SchedulerStrategyFactory))
+        factory[0].invalidate()
+
+    return FormatSelector(
+        lambda: c.get(ResponseFormattingService),
+        lambda: c.get(ConfigSectionsPort),
+        lambda n: c.get(SchedulerStrategyFactory).create_strategy(n, c),
+        invalidate,
+    )
+
+
 def register_port_adapters(container):
     """Register all port adapters in the DI container."""
 
@@ -32,9 +59,16 @@ def register_port_adapters(container):
 
     container.register_singleton(ConfigurationPort, create_configuration_adapter)
 
-    # Register focused ProviderConfigPort - reuse the same ConfigurationAdapter
-    # since ConfigurationPort extends ProviderConfigPort (DIP: depend on abstraction)
-    container.register_singleton(ProviderConfigPort, lambda c: c.get(ConfigurationPort))
+    # Register each focused port against the same ConfigurationAdapter singleton,
+    # since ConfigurationPort composes them (DIP: depend on abstraction)
+    for narrow_port in (
+        ProviderConfigPort,
+        ConfigSectionsPort,
+        ConfigPathsPort,
+        ConfigValuePort,
+        ConfigLifecyclePort,
+    ):
+        container.register_singleton(narrow_port, lambda c: c.get(ConfigurationPort))
 
     # Register UnitOfWorkFactory (abstract -> concrete mapping)
     def create_unit_of_work_factory(c):
@@ -49,6 +83,11 @@ def register_port_adapters(container):
 
     # Register logging port adapter
     container.register_singleton(LoggingPort, lambda c: LoggingAdapter("application"))
+
+    # Eager, so Templates built before TemplateFactory is resolved still warn.
+    from orb.domain.template.template_aggregate import set_deprecation_reporter
+
+    set_deprecation_reporter(container.get(LoggingPort))
 
     # Register container port adapter using factory to avoid circular dependency
     container.register_singleton(ContainerPort, ContainerAdapterFactory.create_adapter)
@@ -143,3 +182,7 @@ def register_port_adapters(container):
         ResponseFormattingService,
         lambda c: ResponseFormattingService(c.get(SchedulerPort)),
     )
+
+    from orb.interface.format_selection import FormatSelector
+
+    container.register_singleton(FormatSelector, _build_format_selector)

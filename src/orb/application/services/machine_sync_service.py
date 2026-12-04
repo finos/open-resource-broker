@@ -12,8 +12,8 @@ from orb.application.services.machine_coordinates import load_machine_coordinate
 from orb.domain.base import UnitOfWorkFactory
 from orb.domain.base.clock import Clock, SystemClock
 from orb.domain.base.exceptions import ConcurrencyError
-from orb.domain.base.ports.configuration_port import ConfigurationPort
 from orb.domain.base.ports.logging_port import LoggingPort
+from orb.domain.base.ports.provider_config_port import ProviderConfigPort
 from orb.domain.machine.aggregate import Machine
 from orb.domain.machine.machine_status import MachineStatus
 from orb.domain.request.aggregate import Request
@@ -40,7 +40,7 @@ class MachineSyncService:
         self,
         command_bus: CommandBusPort,
         uow_factory: UnitOfWorkFactory,
-        config_port: ConfigurationPort,
+        config_port: ProviderConfigPort,
         logger: LoggingPort,
         provider_registry_service: Optional["ProviderRegistryService"] = None,
         clock: Optional[Clock] = None,
@@ -87,7 +87,7 @@ class MachineSyncService:
             # ASG/fleet instances including unrelated ones.
             if request.request_type.value == "return" and request.machine_ids:
                 operation_type = ProviderOperationType.GET_INSTANCE_STATUS
-                parameters = {
+                fields = {
                     "instance_ids": request.machine_ids,
                     "template_id": request.template_id,
                     "machine_coordinates": load_machine_coordinates(
@@ -97,7 +97,7 @@ class MachineSyncService:
             # Use resource-level discovery for acquire requests (handles scaling/replacement)
             elif request.resource_ids:
                 operation_type = ProviderOperationType.DESCRIBE_RESOURCE_INSTANCES
-                parameters = {
+                fields = {
                     "resource_ids": request.resource_ids,
                     "provider_api": request.provider_api,
                     "template_id": request.template_id,
@@ -112,7 +112,7 @@ class MachineSyncService:
             self.logger.error(f"Failed to fetch provider machines: {e}")
             return FailedProviderFetch(db_machines), {PROVIDER_FETCH_FAILED: True}
 
-        return await self._execute_provider_fetch(request, db_machines, operation_type, parameters)
+        return await self._execute_provider_fetch(request, db_machines, operation_type, fields)
 
     async def refresh_instance_status(
         self, request: Request, machines: list[Machine]
@@ -126,7 +126,7 @@ class MachineSyncService:
             from orb.domain.base.operations import OperationType as ProviderOperationType
 
             instance_ids = [m.machine_id.value for m in machines]
-            parameters = {
+            fields = {
                 "instance_ids": instance_ids,
                 "template_id": request.template_id,
                 "machine_coordinates": load_machine_coordinates(self.uow_factory, instance_ids),
@@ -136,7 +136,7 @@ class MachineSyncService:
             return FailedProviderFetch(machines), {PROVIDER_FETCH_FAILED: True}
 
         return await self._execute_provider_fetch(
-            request, machines, ProviderOperationType.GET_INSTANCE_STATUS, parameters
+            request, machines, ProviderOperationType.GET_INSTANCE_STATUS, fields
         )
 
     async def _execute_provider_fetch(
@@ -144,7 +144,7 @@ class MachineSyncService:
         request: Request,
         db_machines: list[Machine],
         operation_type: "ProviderOperationType",
-        parameters: dict,
+        fields: dict,
     ) -> Tuple[list[Machine], dict]:
         """Run one provider read and convert the instances it returns to machines."""
         try:
@@ -152,7 +152,7 @@ class MachineSyncService:
 
             operation = ProviderOperation(
                 operation_type=operation_type,
-                parameters=parameters,
+                **fields,
                 context={
                     "correlation_id": str(request.request_id),
                     "request_id": str(request.request_id),
@@ -206,7 +206,7 @@ class MachineSyncService:
                 # For return requests: instances missing from AWS response have been
                 # terminated and purged (~1hr window). Treat them as terminated.
                 if request.request_type.value == "return":
-                    queried_ids = set(parameters.get("instance_ids", []))
+                    queried_ids = set(fields.get("instance_ids", []))
                     missing_ids = queried_ids - returned_ids
                     for missing_id in missing_ids:
                         self.logger.info(

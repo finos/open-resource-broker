@@ -153,8 +153,7 @@ async def test_requests_list_offset_forwarded_to_orchestrator():
 
     ns = argparse.Namespace(offset=25, limit=50, status=None)
 
-    ns._container = container
-    await handle_list_requests(ns)
+    await handle_list_requests(ns, container)
 
     call_input = list_req_orch.execute.call_args[0][0]
     assert call_input.offset == 25
@@ -188,8 +187,7 @@ async def test_requests_list_time_range_forwarded_as_strings():
     ns = parser.parse_args(
         ["list", "--start-time", "2026-11-01", "--end-time", "2026-11-02T00:00:00Z"]
     )
-    ns._container = container
-    await handle_list_requests(ns)
+    await handle_list_requests(ns, container)
 
     call_input = list_req_orch.execute.call_args[0][0]
     assert (call_input.start_time, call_input.end_time) == ("2026-11-01", "2026-11-02T00:00:00Z")
@@ -221,8 +219,7 @@ async def test_requests_list_status_forwarded_to_orchestrator():
 
     ns = argparse.Namespace(offset=0, limit=10, status="pending")
 
-    ns._container = container
-    await handle_list_requests(ns)
+    await handle_list_requests(ns, container)
 
     call_input = list_req_orch.execute.call_args[0][0]
     assert call_input.status == "pending"
@@ -358,8 +355,7 @@ async def test_stop_machines_uses_machine_ids_flag():
 
     ns = argparse.Namespace(all=False, force=False, machine_ids=[], machine_ids_flag=["i-flag1"])
 
-    ns._container = container
-    await handle_stop_machines(ns)
+    await handle_stop_machines(ns, container)
 
     call_input = orch.execute.call_args[0][0]
     assert "i-flag1" in call_input.machine_ids
@@ -391,8 +387,7 @@ async def test_start_machines_uses_machine_ids_flag():
 
     ns = argparse.Namespace(all=False, machine_ids=[], machine_ids_flag=["i-flag2"])
 
-    ns._container = container
-    await handle_start_machines(ns)
+    await handle_start_machines(ns, container)
 
     call_input = orch.execute.call_args[0][0]
     assert "i-flag2" in call_input.machine_ids
@@ -424,8 +419,7 @@ async def test_request_return_machines_uses_machine_ids_flag():
 
     ns = argparse.Namespace(all=False, force=False, machine_ids=[], machine_ids_flag=["i-flag3"])
 
-    ns._container = container
-    await handle_request_return_machines(ns)
+    await handle_request_return_machines(ns, container)
 
     call_input = orch.execute.call_args[0][0]
     assert "i-flag3" in call_input.machine_ids

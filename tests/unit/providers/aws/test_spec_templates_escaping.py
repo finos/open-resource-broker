@@ -181,6 +181,7 @@ def _tag_values_from_every_producer() -> dict[str, list[dict[str, Any]]]:
     port.get_resource_prefix.return_value = ""
     port.get_package_info.return_value = {"name": "orb"}
     manager.config_port = port
+    manager.config_sections_port = port
     manager._logger = MagicMock()
 
     return {

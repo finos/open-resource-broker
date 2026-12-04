@@ -45,7 +45,22 @@ class BaseRegistration(ABC):
 
 
 class BaseRegistry(ABC):
-    """Integrated base registry supporting both single-choice and multi-choice patterns."""
+    """Integrated base registry supporting both single-choice and multi-choice patterns.
+
+    Each subclass is a process-wide singleton, cached in ``_instances`` under the
+    class name. Two consequences follow.
+
+    State persists. Registrations, the factory and the mode live on the cached
+    instance until ``_instances`` is cleared, so anything registered in one test or
+    one call site is visible to every later one. Tests that need a clean registry
+    must clear ``_instances`` (the ``reset_registries`` fixture does this).
+
+    Later constructor arguments are ignored. ``__new__`` returns the cached
+    instance and ``__init__`` returns early once ``_initialized`` is set, so a
+    second ``Registry(mode=..., factory=...)`` call with different arguments is
+    silently discarded. Initialise the registry once at startup with its factory
+    and mode, and pass the same arguments, or none, from every other call site.
+    """
 
     _instances: dict[str, "BaseRegistry"] = {}
     _lock = threading.Lock()

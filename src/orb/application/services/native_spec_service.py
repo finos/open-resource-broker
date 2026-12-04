@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigSectionsPort
 from orb.domain.base.ports.logging_port import LoggingPort
 from orb.domain.base.ports.native_spec_port import NativeSpecPort
 from orb.domain.base.ports.spec_rendering_port import SpecRenderingPort
@@ -12,7 +12,7 @@ class NativeSpecService(NativeSpecPort):
     """Generic native spec processing service - provider agnostic."""
 
     def __init__(
-        self, config_port: ConfigurationPort, spec_renderer: SpecRenderingPort, logger: LoggingPort
+        self, config_port: ConfigSectionsPort, spec_renderer: SpecRenderingPort, logger: LoggingPort
     ):
         self.config_port = config_port
         self.spec_renderer = spec_renderer

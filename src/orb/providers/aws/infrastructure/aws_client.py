@@ -3,63 +3,15 @@
 import threading
 from typing import TYPE_CHECKING, Any, Optional, TypeVar
 
-# Exact-match keys whose values are always sensitive, regardless of surrounding
-# characters.  Also used as suffix patterns ("ends with").
-_SECRET_EXACT_KEYS = frozenset({"access_key_id", "secret_access_key", "session_token"})
-
-# Substring fragments that indicate a sensitive key when found anywhere in the
-# lowercased field name.  Deliberately excludes bare "key" to avoid hiding
-# legitimate debug fields such as key_file, public_key, region_key, etc.
-_SECRET_FRAGMENTS = ("secret", "password", "token", "credential")
-
-
-def _is_sensitive_key(key: str) -> bool:
-    """Return True when *key* (case-insensitive) refers to a sensitive value.
-
-    Rules (applied in order, first match wins):
-    1. Exact match against the known-secret set (access_key_id, etc.).
-    2. The lowercased key ends with one of the exact-match suffixes.
-    3. The lowercased key contains one of the sensitive fragments
-       (secret, password, token, credential) — NOT bare "key".
-    """
-    lower = key.lower()
-    if lower in _SECRET_EXACT_KEYS:
-        return True
-    for exact in _SECRET_EXACT_KEYS:
-        if lower.endswith(exact):
-            return True
-    return any(frag in lower for frag in _SECRET_FRAGMENTS)
-
-
-def _mask_config_dict(config: dict) -> dict:
-    """Return a deep copy of *config* with sensitive values replaced by '***'.
-
-    Recursion rules:
-    - dict values: recurse (so nested secrets such as {"auth": {"secret_access_key": "..."}}
-      are masked regardless of depth).
-    - list values: iterate elements, recursing into any dict elements.
-    - scalar values: replaced with '***' only when the key is deemed sensitive
-      by ``_is_sensitive_key``; otherwise passed through unchanged.
-    """
-    masked: dict = {}
-    for k, v in config.items():
-        if isinstance(v, dict):
-            # Recurse unconditionally: the child dict may contain sensitive keys
-            # even when the parent key itself is not sensitive.
-            masked[k] = _mask_config_dict(v)
-        elif isinstance(v, list):
-            masked[k] = [_mask_config_dict(item) if isinstance(item, dict) else item for item in v]
-        elif _is_sensitive_key(k):
-            masked[k] = "***"
-        else:
-            masked[k] = v
-    return masked
-
-
 from botocore import __version__ as botocore_version
 from botocore.exceptions import ClientError
 
-from orb.domain.base.ports import ConfigurationPort, LoggingPort
+from orb.domain.base.ports import (
+    ConfigSectionsPort,
+    ConfigValuePort,
+    LoggingPort,
+    ProviderConfigPort,
+)
 from orb.infrastructure.di.injectable import injectable
 from orb.infrastructure.utilities.network_utils import TimeoutConfig
 from orb.providers.aws.exceptions.aws_exceptions import (
@@ -67,6 +19,7 @@ from orb.providers.aws.exceptions.aws_exceptions import (
     AWSConfigurationError,
     NetworkError,
 )
+from orb.providers.aws.infrastructure.aws_config_masking import _mask_config_dict
 from orb.providers.aws.infrastructure.instrumentation.botocore_metrics import BotocoreMetricsHandler
 from orb.providers.aws.resilience.botocore_retry_gate import install_retry_gate
 from orb.providers.aws.utilities.boto_config import (
@@ -88,23 +41,30 @@ class AWSClient:
 
     def __init__(
         self,
-        config: ConfigurationPort,
+        config: ProviderConfigPort,
         logger: LoggingPort,
         provider_name: Optional[str] = None,
         active_provider_name_resolver: Optional[Any] = None,
+        *,
+        config_sections_port: ConfigSectionsPort,
+        config_value_port: ConfigValuePort,
     ) -> None:
         """
         Initialize AWS client wrapper with optional metrics collection.
 
         Args:
-            config: Configuration port for accessing configuration
+            config: Provider configuration port
             logger: Logger for logging messages
             provider_name: Specific provider instance name (for multi-provider support)
             active_provider_name_resolver: Optional callable returning the active provider
                 instance name. Replaces the service-locator pattern: when provider_name
                 is None this callable is invoked instead of get_container().
+            config_sections_port: Sections port for the metrics configuration
+            config_value_port: Value port for typed configuration lookups
         """
         self._config_manager = config
+        self._config_sections_port = config_sections_port
+        self._config_value_port = config_value_port
         self._logger = logger
         self._provider_name = provider_name
         self._active_provider_name_resolver = active_provider_name_resolver
@@ -382,7 +342,7 @@ class AWSClient:
 
         # Fallback: try legacy AWSProviderConfig approach
         try:
-            aws_provider_config = self._config_manager.get_typed(AWSProviderConfig)  # type: ignore[call-arg]  # ConfigurationPort.get_typed(key, expected_type) differs from the concrete get_typed(config_type) called here
+            aws_provider_config = self._config_value_port.get_typed(AWSProviderConfig)  # type: ignore[call-arg]  # ConfigValuePort.get_typed(key, expected_type) differs from the concrete get_typed(config_type) called here
             self._aws_config = aws_provider_config
             return aws_provider_config
         except Exception as e:
@@ -410,7 +370,7 @@ class AWSClient:
         try:
             from orb.config import PerformanceConfig
 
-            perf_config = self._config_manager.get_typed(PerformanceConfig)  # type: ignore[call-arg]  # ConfigurationPort.get_typed(key, expected_type) differs from the concrete get_typed(config_type) called here
+            perf_config = self._config_value_port.get_typed(PerformanceConfig)  # type: ignore[call-arg]  # ConfigValuePort.get_typed(key, expected_type) differs from the concrete get_typed(config_type) called here
             if perf_config:
                 self._logger.debug("Loaded performance configuration from ConfigurationManager")
                 return {
@@ -538,7 +498,7 @@ class AWSClient:
     def _get_aws_metrics_config(self) -> dict:
         """Return the provider_metrics sub-section of the metrics config."""
         try:
-            metrics_config = self._config_manager.get_metrics_config()
+            metrics_config = self._config_sections_port.get_metrics_config()
             if isinstance(metrics_config, dict):
                 return metrics_config.get("provider_metrics", {})
         except Exception as e:
@@ -599,7 +559,7 @@ class AWSClient:
                         self._logger,
                         handler_type=service,
                         provider_name=self._provider_name,
-                        config_port=self._config_manager,
+                        config_port=self._config_value_port,
                         attempts_provider=self.retry_attempts,
                     )
                     self._call_executors[service] = executor

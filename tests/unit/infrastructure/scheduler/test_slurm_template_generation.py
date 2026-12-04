@@ -180,6 +180,12 @@ def test_generate_scheduler_templates_honors_user_instance_type_preference(
 
     strategy._config_manager = _FakeConfigManager()
 
+    strategy._config_value_port = strategy._config_manager
+
+    strategy._provider_config_port = strategy._config_manager
+
+    strategy._config_paths_port = strategy._config_manager
+
     templates = strategy.generate_scheduler_templates(
         slurm_conf=slurm_conf_path, skip_validation=True
     )
@@ -202,6 +208,12 @@ def test_generate_scheduler_templates_raises_on_undersized_user_instance_type(
 
     strategy._config_manager = _FakeConfigManager()
 
+    strategy._config_value_port = strategy._config_manager
+
+    strategy._provider_config_port = strategy._config_manager
+
+    strategy._config_paths_port = strategy._config_manager
+
     with pytest.raises(ValueError, match="validation failed"):
         strategy.generate_scheduler_templates(slurm_conf=slurm_conf_path)
 
@@ -216,6 +228,12 @@ def test_generate_scheduler_templates_skip_validation_bypasses_undersized_check(
             return default
 
     strategy._config_manager = _FakeConfigManager()
+
+    strategy._config_value_port = strategy._config_manager
+
+    strategy._provider_config_port = strategy._config_manager
+
+    strategy._config_paths_port = strategy._config_manager
 
     templates = strategy.generate_scheduler_templates(
         slurm_conf=slurm_conf_path, skip_validation=True
@@ -257,6 +275,12 @@ def test_generate_scheduler_templates_user_instance_types_as_weighted_dict(
 
     strategy._config_manager = _FakeConfigManager()
 
+    strategy._config_value_port = strategy._config_manager
+
+    strategy._provider_config_port = strategy._config_manager
+
+    strategy._config_paths_port = strategy._config_manager
+
     templates = strategy.generate_scheduler_templates(
         slurm_conf=slurm_conf_path, skip_validation=True
     )
@@ -285,6 +309,12 @@ def test_generate_scheduler_templates_honors_allocation_strategy_preference(
 
     strategy._config_manager = _FakeConfigManager()
 
+    strategy._config_value_port = strategy._config_manager
+
+    strategy._provider_config_port = strategy._config_manager
+
+    strategy._config_paths_port = strategy._config_manager
+
     templates = strategy.generate_scheduler_templates(
         slurm_conf=slurm_conf_path, skip_validation=True
     )
@@ -305,6 +335,12 @@ def test_generate_scheduler_templates_unknown_user_instance_type_skips_validatio
             return default
 
     strategy._config_manager = _FakeConfigManager()
+
+    strategy._config_value_port = strategy._config_manager
+
+    strategy._provider_config_port = strategy._config_manager
+
+    strategy._config_paths_port = strategy._config_manager
 
     templates = strategy.generate_scheduler_templates(slurm_conf=slurm_conf_path)
 
@@ -328,6 +364,12 @@ def test_get_partition_preferences_swallows_config_errors(strategy):
 
     strategy._config_manager = _ExplodingConfigManager()
 
+    strategy._config_value_port = strategy._config_manager
+
+    strategy._provider_config_port = strategy._config_manager
+
+    strategy._config_paths_port = strategy._config_manager
+
     assert strategy._get_partition_preferences() == {}
 
 
@@ -349,6 +391,12 @@ def test_find_slurm_conf_falls_back_to_config_path(strategy, slurm_conf_path):
 
     strategy._config_manager = _FakeConfigManager()
 
+    strategy._config_value_port = strategy._config_manager
+
+    strategy._provider_config_port = strategy._config_manager
+
+    strategy._config_paths_port = strategy._config_manager
+
     assert strategy._find_slurm_conf() == slurm_conf_path
 
 
@@ -358,6 +406,12 @@ def test_find_slurm_conf_config_manager_error_is_swallowed(strategy, monkeypatch
             raise RuntimeError("config backend down")
 
     strategy._config_manager = _ExplodingConfigManager()
+
+    strategy._config_value_port = strategy._config_manager
+
+    strategy._provider_config_port = strategy._config_manager
+
+    strategy._config_paths_port = strategy._config_manager
     monkeypatch.delenv("SLURM_CONF", raising=False)
     monkeypatch.setenv("ORB_ROOT_DIR", str(tmp_path))
 

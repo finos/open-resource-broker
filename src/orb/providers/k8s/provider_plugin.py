@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Optional
 
+from orb.domain.base.ports import ConfigSectionsPort
 from orb.providers.base.provider_plugin import ProviderPlugin
 
 if TYPE_CHECKING:
@@ -212,7 +213,6 @@ class K8sPlugin(ProviderPlugin):
         from contextlib import suppress
 
         with suppress(ImportError):
-            from orb.domain.base.ports.configuration_port import ConfigurationPort
             from orb.providers.k8s.infrastructure.services.k8s_native_spec_service import (
                 K8sNativeSpecService,
             )
@@ -224,7 +224,7 @@ class K8sPlugin(ProviderPlugin):
 
                 return K8sNativeSpecService(
                     native_spec_service=_container.get(NativeSpecPort),
-                    config_port=_container.get(ConfigurationPort),
+                    config_port=_container.get(ConfigSectionsPort),
                 )
 
             container.register_singleton(K8sNativeSpecService, _create_k8s_native_spec_service)

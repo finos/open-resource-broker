@@ -15,9 +15,14 @@ from orb.application.dto.commands import CreateRequestCommand
 from orb.domain.base import UnitOfWorkFactory
 from orb.domain.base.exceptions import EntityNotFoundError
 from orb.domain.base.ports import (
+    ConfigLifecyclePort,
+    ConfigPathsPort,
+    ConfigSectionsPort,
+    ConfigValuePort,
     ErrorHandlingPort,
     EventPublisherPort,
     LoggingPort,
+    ProviderConfigPort,
     ProviderSelectionPort,
 )
 from orb.domain.request.fulfilment_state_machine import FulfilmentStateMachine
@@ -56,7 +61,14 @@ class TestCQRSArchitectureIntegration:
             from orb.application.ports.scheduler_port import SchedulerPort
             from orb.domain.base.ports.configuration_port import ConfigurationPort
 
-            if service_type == ConfigurationPort:
+            if service_type in (
+                ConfigurationPort,
+                ConfigValuePort,
+                ProviderConfigPort,
+                ConfigSectionsPort,
+                ConfigPathsPort,
+                ConfigLifecyclePort,
+            ):
                 return mock_config_manager
             elif service_type == SchedulerPort:
                 return mock_scheduler

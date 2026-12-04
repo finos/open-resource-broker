@@ -59,7 +59,9 @@ class TestReloadProviderConfigHandler:
         config_manager = MagicMock()
         config_manager.get_provider_config.return_value = provider_config
 
-        handler = ReloadProviderConfigHandler(config_manager=config_manager, **_ports())
+        handler = ReloadProviderConfigHandler(
+            config_manager=config_manager, provider_config_port=config_manager, **_ports()
+        )
         command = ReloadProviderConfigCommand(config_path="/tmp/x.yaml")
 
         await handler.handle(command)
@@ -73,7 +75,9 @@ class TestReloadProviderConfigHandler:
         config_manager = MagicMock()
         config_manager.reload.side_effect = RuntimeError("bad config")
 
-        handler = ReloadProviderConfigHandler(config_manager=config_manager, **_ports())
+        handler = ReloadProviderConfigHandler(
+            config_manager=config_manager, provider_config_port=config_manager, **_ports()
+        )
         command = ReloadProviderConfigCommand(config_path="/tmp/x.yaml")
 
         await handler.handle(command)
@@ -86,7 +90,9 @@ class TestReloadProviderConfigHandler:
         config_manager = MagicMock()
         config_manager.get_provider_config.return_value = None
 
-        handler = ReloadProviderConfigHandler(config_manager=config_manager, **_ports())
+        handler = ReloadProviderConfigHandler(
+            config_manager=config_manager, provider_config_port=config_manager, **_ports()
+        )
         command = ReloadProviderConfigCommand()
 
         await handler.handle(command)
@@ -146,7 +152,9 @@ class TestSetConfigurationHandler:
     async def test_sets_value_and_reports_success(self):
         config_manager = MagicMock()
 
-        handler = SetConfigurationHandler(config_manager=config_manager, **_ports())
+        handler = SetConfigurationHandler(
+            config_manager=config_manager, config_lifecycle_port=config_manager, **_ports()
+        )
         command = SetConfigurationCommand(key="log.level", value="DEBUG")
 
         await handler.handle(command)
@@ -160,7 +168,9 @@ class TestSetConfigurationHandler:
         config_manager = MagicMock()
         config_manager.save_config.return_value = "/etc/orb/config.json"
 
-        handler = SetConfigurationHandler(config_manager=config_manager, **_ports())
+        handler = SetConfigurationHandler(
+            config_manager=config_manager, config_lifecycle_port=config_manager, **_ports()
+        )
         command = SetConfigurationCommand(key="log.level", value="DEBUG")
 
         await handler.handle(command)
@@ -173,7 +183,9 @@ class TestSetConfigurationHandler:
     async def test_no_persist_skips_disk_write(self):
         config_manager = MagicMock()
 
-        handler = SetConfigurationHandler(config_manager=config_manager, **_ports())
+        handler = SetConfigurationHandler(
+            config_manager=config_manager, config_lifecycle_port=config_manager, **_ports()
+        )
         command = SetConfigurationCommand(key="log.level", value="DEBUG", persist=False)
 
         await handler.handle(command)
@@ -188,7 +200,9 @@ class TestSetConfigurationHandler:
         config_manager = MagicMock()
         config_manager.set_configuration_value.side_effect = RuntimeError("locked")
 
-        handler = SetConfigurationHandler(config_manager=config_manager, **_ports())
+        handler = SetConfigurationHandler(
+            config_manager=config_manager, config_lifecycle_port=config_manager, **_ports()
+        )
         command = SetConfigurationCommand(key="log.level", value="DEBUG")
 
         await handler.handle(command)
@@ -200,7 +214,9 @@ class TestSetConfigurationHandler:
     async def test_missing_key_fails_validation(self):
         config_manager = MagicMock()
 
-        handler = SetConfigurationHandler(config_manager=config_manager, **_ports())
+        handler = SetConfigurationHandler(
+            config_manager=config_manager, config_lifecycle_port=config_manager, **_ports()
+        )
         command = SetConfigurationCommand(key="", value="DEBUG")
 
         with pytest.raises(ValueError):

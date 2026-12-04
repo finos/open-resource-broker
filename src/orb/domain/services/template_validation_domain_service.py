@@ -4,8 +4,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from orb.domain.base.exceptions import ConfigurationError, EntityNotFoundError
-from orb.domain.base.ports.configuration_port import ConfigurationPort
 from orb.domain.base.ports.logging_port import LoggingPort
+from orb.domain.base.ports.provider_config_port import ProviderConfigPort
 from orb.domain.base.results import ValidationLevel, ValidationResult
 
 
@@ -41,7 +41,7 @@ class TemplateValidationDomainService:
         # Return None if not available - service should handle gracefully
         return self._logger
 
-    def inject_dependencies(self, config: ConfigurationPort, logger: LoggingPort):
+    def inject_dependencies(self, config: ProviderConfigPort, logger: LoggingPort):
         """Inject dependencies after container is ready."""
         self._config = config
         self._logger = logger

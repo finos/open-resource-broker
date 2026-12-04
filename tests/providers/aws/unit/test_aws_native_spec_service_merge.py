@@ -14,7 +14,11 @@ class TestAWSNativeSpecServiceMerge:
         """Set up test fixtures."""
         self.mock_native_spec_service = Mock()
         self.mock_config_port = Mock()
-        self.service = AWSNativeSpecService(self.mock_native_spec_service, self.mock_config_port)
+        self.service = AWSNativeSpecService(
+            self.mock_native_spec_service,
+            self.mock_config_port,
+            config_sections_port=self.mock_config_port,
+        )
 
     def test_merge_mode_replace(self):
         """Test replace mode returns only native spec."""

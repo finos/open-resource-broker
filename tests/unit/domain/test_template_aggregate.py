@@ -591,104 +591,106 @@ class TestTemplateDeprecatedAliases:
 
 
 @pytest.mark.unit
-class TestTemplateDeprecatedAliasesLoggerWarning:
-    """Tests that deprecated field names emit logger.warning on ALL deserialization paths.
+class TestTemplateDeprecatedAliasesReporter:
+    """Deprecated field names reach the operator reporter on ALL deserialization paths.
 
-    AliasChoices silently accepts old keys via model_validate — these tests
-    assert that operators see a warning in server logs even when using the
-    YAML/JSON deserialization path (not just the Python-kwarg path).
+    AliasChoices silently accepts old keys via model_validate, so the reporter
+    installed by bootstrap must see a warning on the YAML/JSON path as well as
+    the Python-kwarg path.
     """
 
-    def test_model_validate_instance_type_emits_logger_warning(self, caplog):
-        """model_validate with deprecated 'instance_type' emits a logger.warning."""
-        import logging
+    @pytest.fixture
+    def reporter(self):
+        from unittest.mock import MagicMock
 
-        with caplog.at_level(logging.WARNING, logger="orb.domain.template.template_aggregate"):
-            t = Template.model_validate({"template_id": "lw-1", "instance_type": "m5.large"})
+        from orb.domain.base.ports.logging_port import LoggingPort
+        from orb.domain.template.template_aggregate import set_deprecation_reporter
+
+        mock = MagicMock(spec=LoggingPort)
+        set_deprecation_reporter(mock)
+        yield mock
+        set_deprecation_reporter(None)
+
+    @staticmethod
+    def _messages(reporter):
+        return [c.args[0] for c in reporter.warning.call_args_list]
+
+    def test_model_validate_instance_type_reports_warning(self, reporter):
+        t = Template.model_validate({"template_id": "lw-1", "instance_type": "m5.large"})
         assert t.machine_type == "m5.large"
         assert any(
-            "instance_type" in r.message and "deprecated" in r.message for r in caplog.records
-        ), f"Expected deprecation log for instance_type; got: {[r.message for r in caplog.records]}"
+            "instance_type" in m and "machine_type" in m and "deprecated" in m
+            for m in self._messages(reporter)
+        )
 
-    def test_model_validate_instance_profile_emits_logger_warning(self, caplog):
-        """model_validate with deprecated 'instance_profile' emits a logger.warning."""
-        import logging
-
-        with caplog.at_level(logging.WARNING, logger="orb.domain.template.template_aggregate"):
-            t = Template.model_validate(
-                {
-                    "template_id": "lw-2",
-                    "instance_profile": "arn:aws:iam::123456789012:instance-profile/legacy",
-                }
-            )
+    def test_model_validate_instance_profile_reports_warning(self, reporter):
+        t = Template.model_validate(
+            {
+                "template_id": "lw-2",
+                "instance_profile": "arn:aws:iam::123456789012:instance-profile/legacy",
+            }
+        )
         assert t.machine_role == "arn:aws:iam::123456789012:instance-profile/legacy"
         assert any(
-            "instance_profile" in r.message and "deprecated" in r.message for r in caplog.records
-        ), (
-            f"Expected deprecation log for instance_profile; got: {[r.message for r in caplog.records]}"
+            "instance_profile" in m and "machine_role" in m and "deprecated" in m
+            for m in self._messages(reporter)
         )
 
-    def test_kwarg_instance_type_emits_logger_warning(self, caplog):
-        """Template(instance_type=...) kwarg path also emits logger.warning (via model_validator)."""
-        import logging
-
-        with caplog.at_level(logging.WARNING, logger="orb.domain.template.template_aggregate"):
-            with pytest.warns(DeprecationWarning):
-                t = Template(template_id="lw-3", instance_type="c5.xlarge")
+    def test_kwarg_instance_type_reports_warning(self, reporter):
+        # DeprecationWarning is globally ignored in pyproject filterwarnings, so assert with pytest.warns.
+        with pytest.warns(DeprecationWarning):
+            t = Template(template_id="lw-3", instance_type="c5.xlarge")
         assert t.machine_type == "c5.xlarge"
-        assert any(
-            "instance_type" in r.message and "deprecated" in r.message for r in caplog.records
-        ), (
-            f"Expected deprecation log for instance_type kwarg; got: {[r.message for r in caplog.records]}"
-        )
+        assert any("instance_type" in m for m in self._messages(reporter))
 
-    def test_kwarg_instance_profile_emits_logger_warning(self, caplog):
-        """Template(instance_profile=...) kwarg path also emits logger.warning (via model_validator)."""
-        import logging
-
-        with caplog.at_level(logging.WARNING, logger="orb.domain.template.template_aggregate"):
-            with pytest.warns(DeprecationWarning):
-                t = Template(
-                    template_id="lw-4",
-                    instance_profile="arn:aws:iam::123456789012:instance-profile/worker",
-                )
-        assert t.machine_role == "arn:aws:iam::123456789012:instance-profile/worker"
-        assert any(
-            "instance_profile" in r.message and "deprecated" in r.message for r in caplog.records
-        ), (
-            f"Expected deprecation log for instance_profile kwarg; got: {[r.message for r in caplog.records]}"
-        )
-
-    def test_new_field_names_emit_no_logger_warning(self, caplog):
-        """Using machine_type / machine_role directly produces no deprecation log."""
-        import logging
-
-        with caplog.at_level(logging.WARNING, logger="orb.domain.template.template_aggregate"):
-            t = Template.model_validate(
-                {
-                    "template_id": "lw-5",
-                    "machine_type": "t3.medium",
-                    "machine_role": "arn:aws:iam::123456789012:instance-profile/new",
-                }
+    def test_kwarg_instance_profile_reports_warning(self, reporter):
+        with pytest.warns(DeprecationWarning):
+            t = Template(
+                template_id="lw-4",
+                instance_profile="arn:aws:iam::123456789012:instance-profile/worker",
             )
-        assert t.machine_type == "t3.medium"
-        assert t.machine_role == "arn:aws:iam::123456789012:instance-profile/new"
-        assert not caplog.records, (
-            f"Expected no deprecation log with new field names; got: {[r.message for r in caplog.records]}"
-        )
+        assert t.machine_role == "arn:aws:iam::123456789012:instance-profile/worker"
+        assert any("instance_profile" in m for m in self._messages(reporter))
 
-    def test_model_validate_instance_type_warns_once(self, caplog):
-        """Exactly one warning is emitted per deprecated key per model_validate call."""
-        import logging
-
-        with caplog.at_level(logging.WARNING, logger="orb.domain.template.template_aggregate"):
-            Template.model_validate({"template_id": "lw-6", "instance_type": "r5.large"})
-        instance_type_warnings = [
-            r for r in caplog.records if "instance_type" in r.message and "deprecated" in r.message
-        ]
-        assert len(instance_type_warnings) == 1, (
-            f"Expected exactly 1 warning; got {len(instance_type_warnings)}"
+    def test_new_field_names_report_nothing(self, reporter):
+        Template.model_validate(
+            {
+                "template_id": "lw-5",
+                "machine_type": "t3.medium",
+                "machine_role": "arn:aws:iam::123456789012:instance-profile/new",
+            }
         )
+        reporter.warning.assert_not_called()
+
+    def test_model_validate_instance_type_warns_once(self, reporter):
+        Template.model_validate({"template_id": "lw-6", "instance_type": "r5.large"})
+        assert len(self._messages(reporter)) == 1
+
+    def test_no_reporter_installed_is_silent(self):
+        from orb.domain.template.template_aggregate import set_deprecation_reporter
+
+        set_deprecation_reporter(None)
+        t = Template.model_validate({"template_id": "lw-7", "instance_type": "m5.large"})
+        assert t.machine_type == "m5.large"
+
+    def test_bootstrap_installs_reporter_before_template_factory_resolves(self):
+        from unittest.mock import patch
+
+        from orb.bootstrap.port_registrations import register_port_adapters
+        from orb.domain.base.ports.logging_port import LoggingPort
+        from orb.domain.template.template_aggregate import set_deprecation_reporter
+        from orb.infrastructure.di.container import DIContainer
+
+        container = DIContainer()
+        set_deprecation_reporter(None)
+        try:
+            register_port_adapters(container)
+            port = container.get(LoggingPort)
+            with patch.object(type(port), "warning") as warn:
+                Template.model_validate({"template_id": "lw-8", "instance_type": "m5.large"})
+            assert warn.call_count == 1
+        finally:
+            set_deprecation_reporter(None)
 
 
 @pytest.mark.unit
@@ -728,7 +730,13 @@ _INT_FIELDS = {"max_instances": 1, "root_device_volume_size": 8}
 
 
 class TestDeprecatedAliasTable:
-    """The alias table drives both the operator log and the developer warning."""
+    """The alias table drives both the operator warning and the developer warning.
+
+    Covers the Template aggregate only. The k8s validators in
+    providers/k8s/configuration/template_extension.py and
+    providers/k8s/domain/template/k8s_template_dto_config.py still log through
+    the stdlib logger of their own module.
+    """
 
     def test_table_lists_every_deprecated_name(self):
         assert Template.deprecated_aliases_in(dict.fromkeys(_DEPRECATED_NAMES)) == _DEPRECATED_NAMES
@@ -738,12 +746,19 @@ class TestDeprecatedAliasTable:
         assert Template.deprecated_aliases_in(data) == {}
 
     @pytest.mark.parametrize(("old", "new"), list(_DEPRECATED_NAMES.items()))
-    def test_each_name_logs_once_and_warns_once(self, old, new, caplog):
-        import logging
+    def test_each_name_reports_once_and_warns_once(self, old, new):
+        from unittest.mock import MagicMock
 
-        with caplog.at_level(logging.WARNING, logger="orb.domain.template.template_aggregate"):
+        from orb.domain.base.ports.logging_port import LoggingPort
+        from orb.domain.template.template_aggregate import set_deprecation_reporter
+
+        reporter = MagicMock(spec=LoggingPort)
+        set_deprecation_reporter(reporter)
+        try:
             with pytest.warns(DeprecationWarning) as recorded:
                 Template(template_id="alias-1", **{old: _INT_FIELDS.get(old, "x")})
+        finally:
+            set_deprecation_reporter(None)
         expected = f"Template field '{old}' is deprecated; use '{new}' instead."
-        assert [r.message for r in caplog.records].count(expected) == 1
+        assert [c.args[0] for c in reporter.warning.call_args_list].count(expected) == 1
         assert [str(w.message) for w in recorded].count(expected) == 1

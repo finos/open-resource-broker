@@ -22,6 +22,7 @@ from ..components.provider_columns import build_provider_columns, resolve_provid
 from ..components.refresh_control import refresh_control
 from ..components.request_modal import request_modal, request_success_banner
 from ..components.status_badge import machine_status_badge
+from ..components.view_prefs import decode_columns, encode_columns, normalize_columns
 from ..components.view_toggle import view_toggle
 from ..state import AppState
 
@@ -303,8 +304,8 @@ _SELECT_COL = ColumnDef(
 
 ALL_MACHINE_COLUMNS = [_SELECT_COL] + MACHINE_COLUMNS
 
-_MACHINE_VISIBLE_DEFAULT = (
-    ",machine_id,status,instance_type,private_ip,uptime_human,request_id,availability_zone,"
+_MACHINE_VISIBLE_DEFAULT = encode_columns(
+    "machine_id status instance_type private_ip uptime_human request_id availability_zone".split()
 )
 
 
@@ -650,11 +651,8 @@ class MachinesState(AppState):
     # -----------------------------------------------------------------------
 
     def _normalize_visible_columns(self) -> None:
-        """Ensure visible_columns uses the fenced format ,k1,k2,...,kN,."""
-        vc = self.visible_columns
-        if vc and not vc.startswith(","):
-            keys = [k for k in vc.split(",") if k]
-            self.visible_columns = "," + ",".join(keys) + "," if keys else ","
+        """Rewrite a stored comma-delimited value as the JSON array."""
+        self.visible_columns = normalize_columns(self.visible_columns)
 
     @rx.event
     async def load(self) -> None:
@@ -913,9 +911,8 @@ class MachinesState(AppState):
 
     @rx.event
     def toggle_column(self, key: str, checked: bool) -> None:
-        # visible_columns is stored as ",k1,k2,...,kN," (fenced format).
         """Show or hide a column, keeping locked columns and the visible-column limit."""
-        keys = [k for k in self.visible_columns.split(",") if k]
+        keys = decode_columns(self.visible_columns)
         locked_keys = {c.key for c in ALL_MACHINE_COLUMNS_WITH_ACTIONS if c.lockable}
         visible_non_locked = [k for k in keys if k not in locked_keys]
         if checked and key not in keys:
@@ -925,7 +922,7 @@ class MachinesState(AppState):
             keys.append(key)
         elif not checked and key in keys:
             keys.remove(key)
-        self.visible_columns = "," + ",".join(keys) + "," if keys else ","
+        self.visible_columns = encode_columns(keys)
 
     @rx.event
     def set_sort(self, key: str) -> None:

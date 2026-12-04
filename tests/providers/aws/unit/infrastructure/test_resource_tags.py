@@ -243,6 +243,7 @@ class TestASGHandlerTags:
             aws_ops=MagicMock(),
             launch_template_manager=MagicMock(),
             config_port=_make_config_port(),
+            config_sections_port=_make_config_port(),
         )
         handler._retry_with_backoff = MagicMock()
         return handler
@@ -369,6 +370,7 @@ class TestEC2FleetHandlerTags:
             aws_ops=MagicMock(),
             launch_template_manager=MagicMock(),
             config_port=_make_config_port(),
+            config_sections_port=_make_config_port(),
         )
         return handler
 
@@ -446,6 +448,7 @@ class TestSpotFleetHandlerTags:
             aws_ops=MagicMock(),
             launch_template_manager=MagicMock(),
             config_port=_make_config_port(),
+            config_sections_port=_make_config_port(),
         )
         return handler
 
@@ -504,6 +507,7 @@ class TestLaunchTemplateManagerTags:
         manager.aws_client = MagicMock()
         manager._logger = MagicMock()
         manager.config_port = _make_config_port()
+        manager.config_sections_port = _make_config_port()
         manager.aws_native_spec_service = None
         return manager
 

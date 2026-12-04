@@ -8,6 +8,10 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 import orb.interface.init_command_handler as _mod
+import orb.interface.init_provider_helpers as _helpers
+from tests.utilities.cli_handlers import handler_method
+
+_handle_init = handler_method(_mod.InitHandlers, "handle")
 
 # ---------------------------------------------------------------------------
 # helpers
@@ -29,9 +33,13 @@ def _make_console():
 
 def _make_container(console=None):
 
+    from orb.interface.provider_resource_release import ProviderInitResourceReleaser
+
     container = MagicMock()
     mock_console = console or _make_console()
-    container.get.return_value = mock_console
+    container.get.side_effect = lambda port: (
+        MagicMock() if port is ProviderInitResourceReleaser else mock_console
+    )
     return container, mock_console
 
 
@@ -63,9 +71,8 @@ class TestHandleInitAlreadyInitialized:
             provider_type="aws",
             scheduler="default",
         )
-        args._container = container
 
-        result = await _mod.handle_init(args)
+        result = await _handle_init(args, container)
 
         assert result == 1
 
@@ -90,7 +97,6 @@ class TestHandleInitAlreadyInitialized:
             provider_type="aws",
             scheduler="default",
         )
-        args._container = container
 
         with patch.object(
             _mod,
@@ -119,7 +125,7 @@ class TestHandleInitAlreadyInitialized:
                                         "orb.interface.init_command_handler.CLISpecRegistry.get_or_none",
                                         return_value=None,
                                     ):
-                                        result = await _mod.handle_init(args)
+                                        result = await _handle_init(args, container)
 
         assert result == 0
 
@@ -149,7 +155,6 @@ class TestHandleInitNonInteractive:
             provider_type="aws",
             scheduler="default",
         )
-        args._container = container
 
         with patch.object(
             _mod,
@@ -178,7 +183,7 @@ class TestHandleInitNonInteractive:
                                         "orb.interface.init_command_handler.CLISpecRegistry.get_or_none",
                                         return_value=None,
                                     ):
-                                        result = await _mod.handle_init(args)
+                                        result = await _handle_init(args, container)
 
         assert result == 0
         assert (tmp_path / "config.json").exists()
@@ -195,10 +200,9 @@ class TestHandleInitNonInteractive:
             provider_type=None,
             scheduler="default",
         )
-        args._container = container
 
         with patch.object(_mod, "_get_available_providers", return_value=[]):
-            result = await _mod.handle_init(args)
+            result = await _handle_init(args, container)
 
         assert result == 1
 
@@ -214,10 +218,9 @@ class TestHandleInitNonInteractive:
             provider_type="aws",
             scheduler="default",
         )
-        args._container = container
 
         with patch.object(_mod, "_get_available_providers", side_effect=KeyboardInterrupt):
-            result = await _mod.handle_init(args)
+            result = await _handle_init(args, container)
 
         assert result == 1
 
@@ -233,10 +236,9 @@ class TestHandleInitNonInteractive:
             provider_type="aws",
             scheduler="default",
         )
-        args._container = container
 
         with patch.object(_mod, "_get_available_providers", side_effect=RuntimeError("unexpected")):
-            result = await _mod.handle_init(args)
+            result = await _handle_init(args, container)
 
         assert result == 1
 
@@ -271,7 +273,7 @@ class TestGetDefaultConfig:
                         "R", (), {"get_or_none": staticmethod(lambda _: None)}
                     ),
                 ):
-                    result = _mod._get_default_config(args, container)
+                    result = _mod._get_default_config(args, None)
 
         assert result["providers"][0]["type"] == "k8s"
 
@@ -298,7 +300,7 @@ class TestGetDefaultConfig:
                         "R", (), {"get_or_none": staticmethod(lambda _: None)}
                     ),
                 ):
-                    result = _mod._get_default_config(args, container)
+                    result = _mod._get_default_config(args, None)
 
         assert result["providers"][0]["type"] == "aws"
 
@@ -310,7 +312,7 @@ class TestGetDefaultConfig:
 
         with patch.object(_mod, "_get_available_providers", return_value=[]):
             with pytest.raises(ValueError, match="No providers registered"):
-                _mod._get_default_config(args, container)
+                _mod._get_default_config(args, None)
 
     def test_scheduler_type_forwarded(self):
         """scheduler from args is forwarded into result dict."""
@@ -335,7 +337,7 @@ class TestGetDefaultConfig:
                         "R", (), {"get_or_none": staticmethod(lambda _: None)}
                     ),
                 ):
-                    result = _mod._get_default_config(args, container)
+                    result = _mod._get_default_config(args, None)
 
         assert result["scheduler_type"] == "hostfactory"
 
@@ -349,7 +351,7 @@ class TestGetDefaultConfig:
 class TestGetAvailableProviders:
     def test_returns_empty_list_when_no_registry(self):
         """No registry provided and container.get fails → returns []."""
-        result = _mod._get_available_providers(container=None, registry=None)
+        result = _mod._get_available_providers(registry=None)
         assert result == []
 
     def test_registry_with_no_providers_returns_empty_list(self):
@@ -392,8 +394,8 @@ class TestGetAvailableProviders:
 class TestTestProviderCredentials:
     def test_strategy_none_returns_failure(self):
         """No strategy for provider type → (False, 'Provider type not supported')."""
-        with patch.object(_mod, "_get_provider_strategy", return_value=None):
-            ok, msg = _mod._test_provider_credentials("unknown", None)
+        with patch.object(_helpers, "_get_provider_strategy", return_value=None):
+            ok, msg = _helpers._test_provider_credentials("unknown", None)
 
         assert ok is False
         assert "not supported" in msg.lower()
@@ -403,8 +405,8 @@ class TestTestProviderCredentials:
         mock_strategy = MagicMock()
         mock_strategy.test_credentials.return_value = {"success": True}
 
-        with patch.object(_mod, "_get_provider_strategy", return_value=mock_strategy):
-            ok, msg = _mod._test_provider_credentials("aws", "default")
+        with patch.object(_helpers, "_get_provider_strategy", return_value=mock_strategy):
+            ok, msg = _helpers._test_provider_credentials("aws", "default")
 
         assert ok is True
         assert msg == ""
@@ -417,8 +419,8 @@ class TestTestProviderCredentials:
             "error": "invalid token",
         }
 
-        with patch.object(_mod, "_get_provider_strategy", return_value=mock_strategy):
-            ok, msg = _mod._test_provider_credentials("aws", "default")
+        with patch.object(_helpers, "_get_provider_strategy", return_value=mock_strategy):
+            ok, msg = _helpers._test_provider_credentials("aws", "default")
 
         assert ok is False
         assert "invalid token" in msg
@@ -428,8 +430,8 @@ class TestTestProviderCredentials:
         mock_strategy = MagicMock()
         mock_strategy.test_credentials.side_effect = Exception("connection refused")
 
-        with patch.object(_mod, "_get_provider_strategy", return_value=mock_strategy):
-            ok, msg = _mod._test_provider_credentials("aws", "default")
+        with patch.object(_helpers, "_get_provider_strategy", return_value=mock_strategy):
+            ok, msg = _helpers._test_provider_credentials("aws", "default")
 
         assert ok is False
         assert "connection refused" in msg
@@ -444,8 +446,8 @@ class TestTestProviderCredentials:
 class TestGetAvailableCredentialSources:
     def test_no_strategy_returns_default(self):
         """No strategy → [{'name': None, 'description': 'Default credentials'}]."""
-        with patch.object(_mod, "_get_provider_strategy", return_value=None):
-            sources = _mod._get_available_credential_sources("aws")
+        with patch.object(_helpers, "_get_provider_strategy", return_value=None):
+            sources = _helpers._get_available_credential_sources("aws")
 
         assert len(sources) == 1
         assert sources[0]["name"] is None
@@ -457,8 +459,8 @@ class TestGetAvailableCredentialSources:
             {"name": "profile", "description": "AWS profile"}
         ]
 
-        with patch.object(_mod, "_get_provider_strategy", return_value=mock_strategy):
-            sources = _mod._get_available_credential_sources("aws")
+        with patch.object(_helpers, "_get_provider_strategy", return_value=mock_strategy):
+            sources = _helpers._get_available_credential_sources("aws")
 
         assert sources[0]["name"] == "profile"
 
@@ -467,8 +469,8 @@ class TestGetAvailableCredentialSources:
         mock_strategy = MagicMock()
         mock_strategy.get_available_credential_sources.return_value = []
 
-        with patch.object(_mod, "_get_provider_strategy", return_value=mock_strategy):
-            sources = _mod._get_available_credential_sources("aws")
+        with patch.object(_helpers, "_get_provider_strategy", return_value=mock_strategy):
+            sources = _helpers._get_available_credential_sources("aws")
 
         assert len(sources) == 1
         assert sources[0]["name"] is None
@@ -478,8 +480,8 @@ class TestGetAvailableCredentialSources:
         mock_strategy = MagicMock()
         mock_strategy.get_available_credential_sources.side_effect = RuntimeError("err")
 
-        with patch.object(_mod, "_get_provider_strategy", return_value=mock_strategy):
-            sources = _mod._get_available_credential_sources("aws")
+        with patch.object(_helpers, "_get_provider_strategy", return_value=mock_strategy):
+            sources = _helpers._get_available_credential_sources("aws")
 
         assert sources[0]["name"] is None
 
@@ -546,12 +548,12 @@ class TestCreateDirectories:
 class TestDiscoverInfrastructureErrors:
     def test_strategy_is_none_returns_empty(self):
         """create_strategy_by_type returning None → empty dict returned."""
-        container, mock_console = _make_container()
+        mock_console = _make_console()
         mock_registry = MagicMock()
         mock_registry.create_strategy_by_type.return_value = None
 
-        result = _mod._discover_infrastructure(
-            "aws", {"region": "us-east-1"}, mock_registry, container
+        result = _helpers._discover_infrastructure(
+            "aws", {"region": "us-east-1"}, mock_registry, mock_console
         )
 
         assert result == {}
@@ -559,25 +561,25 @@ class TestDiscoverInfrastructureErrors:
 
     def test_no_discover_interactive_method_returns_empty(self):
         """Strategy without discover_infrastructure_interactive → empty dict."""
-        container, _ = _make_container()
+        mock_console = _make_console()
         mock_strategy = MagicMock(spec=[])  # no methods
         mock_registry = MagicMock()
         mock_registry.create_strategy_by_type.return_value = mock_strategy
 
-        result = _mod._discover_infrastructure(
-            "aws", {"region": "us-east-1"}, mock_registry, container
+        result = _helpers._discover_infrastructure(
+            "aws", {"region": "us-east-1"}, mock_registry, mock_console
         )
 
         assert result == {}
 
     def test_discovery_exception_returns_empty(self):
         """Exception during discovery → empty dict, no re-raise."""
-        container, _ = _make_container()
+        mock_console = _make_console()
         mock_registry = MagicMock()
         mock_registry.create_strategy_by_type.side_effect = RuntimeError("auth failed")
 
-        result = _mod._discover_infrastructure(
-            "aws", {"region": "us-east-1"}, mock_registry, container
+        result = _helpers._discover_infrastructure(
+            "aws", {"region": "us-east-1"}, mock_registry, mock_console
         )
 
         assert result == {}

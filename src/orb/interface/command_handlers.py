@@ -6,7 +6,7 @@ This module provides a integrated interface to all command handlers organized by
 - Machine operations (MachineHandlers)
 - Config, storage and scheduler operations (ConfigHandlers, StorageHandlers,
   SchedulerHandlers)
-- System operations (handle_provider_health, etc.)
+- System operations (SystemHandlers)
 """
 
 # Import base handler
@@ -17,15 +17,7 @@ from orb.interface.request_command_handlers import RequestWriteHandlers
 from orb.interface.request_query_handlers import RequestReadHandlers
 from orb.interface.scheduler_command_handlers import SchedulerHandlers
 from orb.interface.storage_command_handlers import StorageHandlers
-from orb.interface.system_command_handlers import (
-    handle_execute_provider_operation,
-    handle_list_providers,
-    handle_provider_config,
-    handle_provider_health,
-    handle_provider_metrics,
-    handle_reload_provider_config,
-    handle_select_provider_strategy,
-)
+from orb.interface.system_command_handlers import SystemHandlers
 
 # Import specialized handlers by category
 from orb.interface.template_command_handlers import (
@@ -36,13 +28,11 @@ from orb.interface.template_command_handlers import (
 __all__: list[str] = [
     # Base handler
     "CLICommandHandler",
-    "handle_execute_provider_operation",
     # Machine handlers (class-based)
     "MachineHandlers",
     # Request handlers (class-based)
     "RequestWriteHandlers",
     "RequestReadHandlers",
-    "handle_list_providers",
     # Config handlers (class-based)
     "ConfigHandlers",
     # Scheduler handlers (class-based)
@@ -52,10 +42,6 @@ __all__: list[str] = [
     # Template handlers (class-based)
     "TemplateWriteHandlers",
     "TemplateReadHandlers",
-    "handle_provider_config",
-    # System handlers (function-based)
-    "handle_provider_health",
-    "handle_provider_metrics",
-    "handle_reload_provider_config",
-    "handle_select_provider_strategy",
+    # System handlers (class-based)
+    "SystemHandlers",
 ]

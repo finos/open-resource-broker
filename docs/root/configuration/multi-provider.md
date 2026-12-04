@@ -33,6 +33,11 @@ providers:
       # Default template settings
 ```
 
+A key under `config` that the provider does not define is ignored and logged as
+a warning that names the key, with a suggestion when one is close (`regoin`
+suggests `region`). A future major release will reject unknown keys, so fix any
+key named in a warning.
+
 ### Multi-Provider Operations
 
 ```bash

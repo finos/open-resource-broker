@@ -17,8 +17,7 @@ Subclasses implement the three variation points:
 from abc import ABC, abstractmethod
 from typing import Any, Optional
 
-from orb.domain.base.ports import LoggingPort
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigSectionsPort, LoggingPort
 from orb.domain.request.aggregate import Request
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 
@@ -29,7 +28,7 @@ class BaseConfigBuilder(ABC):
     def __init__(
         self,
         native_spec_service: Optional[Any],
-        config_port: Optional[ConfigurationPort],
+        config_port: Optional[ConfigSectionsPort],
         logger: LoggingPort,
     ) -> None:
         self._native_spec_service = native_spec_service

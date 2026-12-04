@@ -135,6 +135,7 @@ def run_instances_handler(moto_vpc_resources):
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
 
 
@@ -392,6 +393,7 @@ class TestPartialReturnCapacityReduction:
             aws_ops=aws_ops,
             launch_template_manager=lt_manager,
             config_port=config_port,
+            config_sections_port=config_port,
         )
 
         template = AWSTemplate(
@@ -453,6 +455,7 @@ class TestPartialReturnCapacityReduction:
             aws_ops=aws_ops,
             launch_template_manager=lt_manager,
             config_port=config_port,
+            config_sections_port=config_port,
         )
         handler.aws_native_spec_service = None  # force legacy config-builder path
 
@@ -523,6 +526,7 @@ class TestPartialReturnCapacityReduction:
             aws_ops=aws_ops,
             launch_template_manager=lt_manager,
             config_port=config_port,
+            config_sections_port=config_port,
             config_builder=config_builder,
         )
 
@@ -625,6 +629,7 @@ class TestMaintainFleetReturnBelowLiveCount:
             aws_ops=aws_ops,
             launch_template_manager=lt_manager,
             config_port=config_port,
+            config_sections_port=config_port,
         )
         handler.aws_native_spec_service = None
 
@@ -714,6 +719,7 @@ class TestMaintainFleetReturnBelowLiveCount:
             aws_ops=aws_ops,
             launch_template_manager=lt_manager,
             config_port=config_port,
+            config_sections_port=config_port,
             config_builder=config_builder,
         )
 

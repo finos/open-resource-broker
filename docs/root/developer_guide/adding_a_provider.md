@@ -50,6 +50,34 @@ src/orb/providers/<name>/
     defaults_loader.py
 ```
 
+## Quick start: scaffold
+
+`orb providers scaffold <name>` writes a skeleton package in the layout above. The name uses lowercase letters, digits and single underscores. The command refuses to overwrite an existing directory and needs no configuration file.
+
+```bash
+orb providers scaffold my_cloud --output-dir src/orb/providers
+```
+
+`--output-dir` defaults to `src/orb/providers` and must already exist. The command generates:
+
+- `__init__.py`
+- `provider_plugin.py`
+- `registration.py`
+- `configuration/config.py`
+- `strategy/<name>_provider_strategy.py`
+- `cli/<name>_cli_spec.py`
+- `defaults_loader.py`
+- `scheduler/hostfactory_field_mapping.py`
+- `domain/template/<name>_template_aggregate.py`
+- `domain/template/<name>_template_dto_config.py`
+
+The generated package registers and passes the structural checks in `tests/providers/contract/test_provider_conformance.py`. The strategy's `execute_operation` and `check_health` raise `NotImplementedError` until you add the provider's cloud calls.
+
+The command does not edit shared files. You still:
+
+1. Add the printed line under `[project.entry-points."orb.providers"]` in `pyproject.toml`.
+2. Add the provider to `KNOWN_PROVIDERS`, `MINIMAL_VALIDATOR_CONFIG` and `EXEMPT` in `tests/providers/contract/test_provider_conformance.py`.
+
 ## Mandatory steps
 
 Complete these steps in order. Each one has a corresponding section in the extension points reference below.

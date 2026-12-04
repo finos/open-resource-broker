@@ -44,7 +44,7 @@ from orb.providers.aws.resilience.call_executor import AWSCallExecutor
 from orb.providers.base.strategy import ProviderOperation, ProviderResult
 
 if TYPE_CHECKING:
-    from orb.domain.base.ports.configuration_port import ConfigurationPort
+    from orb.domain.base.ports import ConfigSectionsPort, ProviderConfigPort
     from orb.providers.aws.infrastructure.aws_client import AWSClient
 
 MANAGED_BY_TAG = "orb:managed-by"
@@ -75,11 +75,13 @@ class AWSLaunchTemplateSweepService:
         self,
         aws_client: "AWSClient",
         logger: LoggingPort,
-        config_port: Optional["ConfigurationPort"] = None,
+        config_port: Optional["ConfigSectionsPort"] = None,
+        provider_config_port: Optional["ProviderConfigPort"] = None,
     ) -> None:
         self._aws_client = aws_client
         self._logger = logger
         self._config_port = config_port
+        self._provider_config_port = provider_config_port
         self._executor = AWSCallExecutor.for_client(aws_client, "launch_template_sweep", logger)
 
     async def cleanup_orphaned_templates(self, operation: ProviderOperation) -> ProviderResult:
@@ -365,7 +367,10 @@ class AWSLaunchTemplateSweepService:
         )
 
         return LaunchTemplateCleanupService(
-            self._aws_client, self._config_port, self._logger
+            self._aws_client,
+            self._provider_config_port,
+            self._logger,
+            config_sections_port=self._config_port,
         ).get_cleanup_config()
 
     def _cleanup_allowed(self) -> bool:

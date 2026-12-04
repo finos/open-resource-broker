@@ -210,7 +210,7 @@ class CreateMachineRequestHandler(BaseCommandHandler[CreateRequestCommand, None]
 
             operation = ProviderOperation(
                 operation_type=ProviderOperationType.TAG_INSTANCES,
-                parameters={"instance_tags": instance_tags},
+                instance_tags=instance_tags,
                 context={"correlation_id": str(request.request_id)},
             )
             await self._provider_selection_port.execute_operation(request.provider_name, operation)

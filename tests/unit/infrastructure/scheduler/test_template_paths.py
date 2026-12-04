@@ -47,9 +47,21 @@ def _make_strategy(
     config_manager.get_provider_config = MagicMock(return_value=provider_config)
 
     if use_hf:
-        strategy = HostFactorySchedulerStrategy(config_port=config_manager, logger=MagicMock())
+        strategy = HostFactorySchedulerStrategy(
+            config_port=config_manager,
+            config_value_port=config_manager,
+            logger=MagicMock(),
+            provider_config_port=config_manager,
+            config_paths_port=config_manager,
+        )
     else:
-        strategy = DefaultSchedulerStrategy(config_port=config_manager, logger=MagicMock())
+        strategy = DefaultSchedulerStrategy(
+            config_port=config_manager,
+            config_value_port=config_manager,
+            logger=MagicMock(),
+            provider_config_port=config_manager,
+            config_paths_port=config_manager,
+        )
 
     # Make provider registry resolve to the given name
     registry = MagicMock()
@@ -115,7 +127,13 @@ class TestActiveProviderTypePaths:
         monkeypatch.setenv("ORB_CONFIG_DIR", str(tmp_path))
         config_manager = ConfigurationManager(config_dict={})
         config_manager.get_provider_config = MagicMock(side_effect=RuntimeError("boom"))
-        strategy = DefaultSchedulerStrategy(config_port=config_manager, logger=MagicMock())
+        strategy = DefaultSchedulerStrategy(
+            config_port=config_manager,
+            config_value_port=config_manager,
+            logger=MagicMock(),
+            provider_config_port=config_manager,
+            config_paths_port=config_manager,
+        )
         # Also make the registry fail so the inner fallback also fails
         strategy._provider_registry_service = MagicMock(
             side_effect=RuntimeError("registry also down")

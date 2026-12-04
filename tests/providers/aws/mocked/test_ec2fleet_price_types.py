@@ -90,6 +90,7 @@ def _make_handler(_moto_vpc_resources: dict) -> EC2FleetHandler:
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
     # Force legacy config-builder path (no native spec service)
     handler.aws_native_spec_service = None

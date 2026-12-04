@@ -29,6 +29,9 @@ class TestSymphonyHostFactorySchedulerStrategy:
 
         self.strategy = HostFactorySchedulerStrategy()
         self.strategy._config_manager = self.mock_config_manager
+        self.strategy._config_value_port = self.strategy._config_manager
+        self.strategy._provider_config_port = self.strategy._config_manager
+        self.strategy._config_paths_port = self.strategy._config_manager
         self.strategy._logger = self.mock_logger
 
     def test_get_config_file_path(self):

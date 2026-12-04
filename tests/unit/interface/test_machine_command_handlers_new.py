@@ -59,7 +59,6 @@ class TestHandleGetMachineStatus:
         }.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             all=True,
             machine_ids=None,
             machine_ids_flag=None,
@@ -72,7 +71,7 @@ class TestHandleGetMachineStatus:
             timestamp_format=None,
             filter=None,
         )
-        result = await handle_get_machine_status(args)
+        result = await handle_get_machine_status(args, container)
 
         list_orch.execute.assert_awaited_once()
         assert isinstance(result, InterfaceResponse)
@@ -84,12 +83,11 @@ class TestHandleGetMachineStatus:
         container.get.return_value = fmt
 
         args = Namespace(
-            _container=container,
             all=True,
             machine_ids=["m1"],
             machine_ids_flag=None,
         )
-        result = await handle_get_machine_status(args)
+        result = await handle_get_machine_status(args, container)
 
         assert result.exit_code == 1
         assert "Cannot use --all" in result.data.get("error", "")
@@ -101,12 +99,11 @@ class TestHandleGetMachineStatus:
         container.get.return_value = fmt
 
         args = Namespace(
-            _container=container,
             all=False,
             machine_ids=None,
             machine_ids_flag=None,
         )
-        result = await handle_get_machine_status(args)
+        result = await handle_get_machine_status(args, container)
 
         assert result.exit_code == 1
         assert "No machine IDs" in result.data.get("error", "")
@@ -127,12 +124,11 @@ class TestHandleGetMachineStatus:
         }.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             all=False,
             machine_ids=["m-aaa"],
             machine_ids_flag=None,
         )
-        result = await handle_get_machine_status(args)
+        result = await handle_get_machine_status(args, container)
 
         get_orch.execute.assert_awaited()
         assert isinstance(result, InterfaceResponse)
@@ -153,12 +149,11 @@ class TestHandleGetMachineStatus:
         }.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             all=False,
             machine_ids=None,
             machine_ids_flag=["m-flag"],
         )
-        result = await handle_get_machine_status(args)
+        result = await handle_get_machine_status(args, container)
 
         get_orch.execute.assert_awaited_once()
         assert isinstance(result, InterfaceResponse)
@@ -183,7 +178,6 @@ class TestHandleListMachines:
         }.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             status=None,
             provider_name=None,
             provider_type=None,
@@ -193,7 +187,7 @@ class TestHandleListMachines:
             timestamp_format=None,
             filter=None,
         )
-        result = await handle_list_machines(args)
+        result = await handle_list_machines(args, container)
 
         orch.execute.assert_awaited_once()
         fmt.format_machine_list.assert_called_once()
@@ -215,7 +209,6 @@ class TestHandleListMachines:
         }.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             status=None,
             provider_name=None,
             provider_type=None,
@@ -225,7 +218,7 @@ class TestHandleListMachines:
             timestamp_format=None,
             filter=None,
         )
-        await handle_list_machines(args)
+        await handle_list_machines(args, container)
 
         call_input = orch.execute.call_args[0][0]
         assert call_input.limit == 100
@@ -246,7 +239,6 @@ class TestHandleListMachines:
         }.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             status="active",
             provider_name=None,
             provider_type=None,
@@ -256,7 +248,7 @@ class TestHandleListMachines:
             timestamp_format=None,
             filter=None,
         )
-        await handle_list_machines(args)
+        await handle_list_machines(args, container)
 
         call_input = orch.execute.call_args[0][0]
         assert call_input.limit == 5
@@ -271,13 +263,12 @@ class TestHandleStopMachines:
     async def test_all_without_force_returns_error(self):
         container = MagicMock()
         args = Namespace(
-            _container=container,
             all=True,
             force=False,
             machine_ids=None,
             machine_ids_flag=None,
         )
-        result = await handle_stop_machines(args)
+        result = await handle_stop_machines(args, container)
 
         assert isinstance(result, InterfaceResponse)
         assert result.exit_code == 1
@@ -287,13 +278,12 @@ class TestHandleStopMachines:
     async def test_all_and_specific_ids_returns_error(self):
         container = MagicMock()
         args = Namespace(
-            _container=container,
             all=True,
             force=True,
             machine_ids=["m1"],
             machine_ids_flag=None,
         )
-        result = await handle_stop_machines(args)
+        result = await handle_stop_machines(args, container)
 
         assert result.exit_code == 1
         assert "Cannot use --all" in result.data.get("error", "")
@@ -302,13 +292,12 @@ class TestHandleStopMachines:
     async def test_no_ids_no_all_returns_error(self):
         container = MagicMock()
         args = Namespace(
-            _container=container,
             all=False,
             force=False,
             machine_ids=None,
             machine_ids_flag=None,
         )
-        result = await handle_stop_machines(args)
+        result = await handle_stop_machines(args, container)
 
         assert result.exit_code == 1
         assert "No machines specified" in result.data.get("error", "")
@@ -332,7 +321,6 @@ class TestHandleStopMachines:
         }.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             all=False,
             force=False,
             machine_ids=["m1"],
@@ -341,7 +329,7 @@ class TestHandleStopMachines:
             provider_type=None,
             filter=None,
         )
-        result = await handle_stop_machines(args)
+        result = await handle_stop_machines(args, container)
 
         orch.execute.assert_awaited_once()
         assert isinstance(result, InterfaceResponse)
@@ -363,7 +351,6 @@ class TestHandleStopMachines:
         }.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             all=True,
             force=True,
             machine_ids=None,
@@ -372,7 +359,7 @@ class TestHandleStopMachines:
             provider_type=None,
             filter=None,
         )
-        result = await handle_stop_machines(args)
+        result = await handle_stop_machines(args, container)
 
         orch.execute.assert_awaited_once()
         call_input = orch.execute.call_args[0][0]
@@ -389,12 +376,11 @@ class TestHandleStartMachines:
     async def test_all_and_specific_ids_returns_error(self):
         container = MagicMock()
         args = Namespace(
-            _container=container,
             all=True,
             machine_ids=["m1"],
             machine_ids_flag=None,
         )
-        result = await handle_start_machines(args)
+        result = await handle_start_machines(args, container)
 
         assert result.exit_code == 1
         assert "Cannot use --all" in result.data.get("error", "")
@@ -403,12 +389,11 @@ class TestHandleStartMachines:
     async def test_no_ids_no_all_returns_error(self):
         container = MagicMock()
         args = Namespace(
-            _container=container,
             all=False,
             machine_ids=None,
             machine_ids_flag=None,
         )
-        result = await handle_start_machines(args)
+        result = await handle_start_machines(args, container)
 
         assert result.exit_code == 1
         assert "No machines specified" in result.data.get("error", "")
@@ -430,7 +415,6 @@ class TestHandleStartMachines:
         }.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             all=False,
             machine_ids=["m1"],
             machine_ids_flag=None,
@@ -438,7 +422,7 @@ class TestHandleStartMachines:
             provider_type=None,
             filter=None,
         )
-        result = await handle_start_machines(args)
+        result = await handle_start_machines(args, container)
 
         orch.execute.assert_awaited_once()
         assert isinstance(result, InterfaceResponse)
@@ -460,7 +444,6 @@ class TestHandleStartMachines:
         }.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             all=True,
             machine_ids=None,
             machine_ids_flag=None,
@@ -468,7 +451,7 @@ class TestHandleStartMachines:
             provider_type=None,
             filter=None,
         )
-        await handle_start_machines(args)
+        await handle_start_machines(args, container)
 
         call_input = orch.execute.call_args[0][0]
         assert call_input.all_machines is True
@@ -486,8 +469,8 @@ class TestHandleGetMachine:
             ResponseFormattingService: fmt,
         }.get(t, MagicMock())
 
-        args = Namespace(_container=container, machine_id=None, flag_machine_id=None)
-        result = await handle_get_machine(args)
+        args = Namespace(machine_id=None, flag_machine_id=None)
+        result = await handle_get_machine(args, container)
 
         fmt.format_error.assert_called_once()
         assert isinstance(result, InterfaceResponse)
@@ -506,8 +489,8 @@ class TestHandleGetMachine:
             ResponseFormattingService: fmt,
         }.get(t, MagicMock())
 
-        args = Namespace(_container=container, machine_id="m-missing", flag_machine_id=None)
-        result = await handle_get_machine(args)
+        args = Namespace(machine_id="m-missing", flag_machine_id=None)
+        result = await handle_get_machine(args, container)
 
         fmt.format_error.assert_called_once()
         assert isinstance(result, InterfaceResponse)
@@ -528,8 +511,8 @@ class TestHandleGetMachine:
             ResponseFormattingService: fmt,
         }.get(t, MagicMock())
 
-        args = Namespace(_container=container, machine_id="m-123", flag_machine_id=None)
-        result = await handle_get_machine(args)
+        args = Namespace(machine_id="m-123", flag_machine_id=None)
+        result = await handle_get_machine(args, container)
 
         fmt.format_machine_operation.assert_called_once_with({"machine_id": "m-123"})
         assert isinstance(result, InterfaceResponse)
@@ -550,8 +533,8 @@ class TestHandleGetMachine:
             ResponseFormattingService: fmt,
         }.get(t, MagicMock())
 
-        args = Namespace(_container=container, machine_id=None, flag_machine_id="m-flag")
-        result = await handle_get_machine(args)
+        args = Namespace(machine_id=None, flag_machine_id="m-flag")
+        result = await handle_get_machine(args, container)
 
         orch.execute.assert_awaited_once()
         call_input = orch.execute.call_args[0][0]
@@ -567,12 +550,11 @@ class TestHandleGetMultipleMachines:
     async def test_no_ids_returns_error_dict(self):
         container = MagicMock()
         args = Namespace(
-            _container=container,
             machine_ids=None,
             flag_machine_ids=None,
             flag_ids=None,
         )
-        result = await handle_get_multiple_machines(args)
+        result = await handle_get_multiple_machines(args, container)
 
         assert isinstance(result, dict)
         assert "error" in result
@@ -595,13 +577,12 @@ class TestHandleGetMultipleMachines:
         }.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             machine_ids=["m1", "m2"],
             flag_machine_ids=None,
             flag_ids=None,
             include_requests=True,
         )
-        result = await handle_get_multiple_machines(args)
+        result = await handle_get_multiple_machines(args, container)
 
         mock_bus.execute.assert_awaited_once()
         assert result["total_requested"] == 2
@@ -623,13 +604,12 @@ class TestHandleGetMultipleMachines:
         container.get.side_effect = lambda t: {QueryBusPort: mock_bus}.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             machine_ids=None,
             flag_machine_ids=None,
             flag_ids=["m-via-flag"],
             include_requests=False,
         )
-        result = await handle_get_multiple_machines(args)
+        result = await handle_get_multiple_machines(args, container)
 
         query_arg = mock_bus.execute.call_args[0][0]
         assert "m-via-flag" in query_arg.machine_ids

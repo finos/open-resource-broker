@@ -10,6 +10,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from orb.domain.base.exceptions import InfrastructureError
 from orb.domain.base.value_objects import InstanceType
 from orb.domain.machine.aggregate import Machine
 from orb.domain.machine.machine_identifiers import MachineId
@@ -80,6 +81,7 @@ class TestAdditionalEndToEnd:
             aws_client=self.mock_aws_client,
             logger=self.mock_logger,
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Create handlers
@@ -90,6 +92,7 @@ class TestAdditionalEndToEnd:
             launch_template_manager=self.launch_template_manager,
             request_adapter=self.mock_request_adapter,
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         self.ec2_fleet_handler = EC2FleetHandler(
@@ -99,6 +102,7 @@ class TestAdditionalEndToEnd:
             launch_template_manager=self.launch_template_manager,
             request_adapter=self.mock_request_adapter,
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Sample AWS template
@@ -170,40 +174,37 @@ class TestAdditionalEndToEnd:
         self.request_repository.save(self.request)
 
         # 3. Execute provisioning through handler
-        resource_id = self.spot_fleet_handler.acquire_hosts(self.request, self.aws_template)
+        result = self.spot_fleet_handler.acquire_hosts(self.request, self.aws_template)
+        assert result["success"] is True
+        resource_id = result["resource_ids"][0]
 
-        # Only proceed if we got a valid resource ID
-        if isinstance(resource_id, str):
-            # 4. Update request with resource information
-            self.request = self.request.add_resource_id(resource_id)
-            self.request.provider_name = "aws-primary"
-            self.request.provider_type = "aws"
-            self.request.provider_api = "SpotFleet"
-            self.request.status = RequestStatus.IN_PROGRESS
+        # 4. Update request with resource information
+        self.request = self.request.add_resource_id(resource_id)
+        self.request.provider_name = "aws-primary"
+        self.request.provider_type = "aws"
+        self.request.provider_api = "SpotFleet"
+        self.request.status = RequestStatus.IN_PROGRESS
 
-            # 5. Save updated request
-            self.request_repository.save(self.request)
+        # 5. Save updated request
+        self.request_repository.save(self.request)
 
-            # 6. Create machine entities (simulated)
-            machines = self._create_sample_machines(resource_id, self.request)
-            for machine in machines:
-                self.machine_repository.save(machine)
+        # 6. Create machine entities (simulated)
+        machines = self._create_sample_machines(resource_id, self.request)
+        for machine in machines:
+            self.machine_repository.save(machine)
 
-            # Verify the flow
-            assert resource_id == "sfr-12345678"
-            assert self.request.provider_api == "SpotFleet"
-            assert len(self.request.resource_ids) == 1
-            assert self.request.resource_ids[0] == "sfr-12345678"
+        # Verify the flow
+        assert resource_id == "sfr-12345678"
+        assert self.request.provider_api == "SpotFleet"
+        assert len(self.request.resource_ids) == 1
+        assert self.request.resource_ids[0] == "sfr-12345678"
 
-            # Verify AWS calls were made
-            self.mock_aws_client.ec2_client.create_launch_template.assert_called_once()
-            self.mock_aws_client.ec2_client.request_spot_fleet.assert_called_once()
+        # Verify AWS calls were made
+        self.mock_aws_client.ec2_client.create_launch_template.assert_called_once()
+        self.mock_aws_client.ec2_client.request_spot_fleet.assert_called_once()
 
-            # Verify storage calls
-            assert self.mock_storage_strategy.save.call_count >= 4  # template, request, 2 machines
-        else:
-            # Handler returned error, skip verification
-            pytest.skip("Handler returned error response")
+        # Verify storage calls
+        assert self.mock_storage_strategy.save.call_count >= 4  # template, request, 2 machines
 
     def test_complete_ec2_fleet_flow(self):
         """Test complete flow with EC2 Fleet handler."""
@@ -233,30 +234,27 @@ class TestAdditionalEndToEnd:
         self.template_repository.save(self.aws_template)
 
         # 2. Execute provisioning through EC2 Fleet handler
-        resource_id = self.ec2_fleet_handler.acquire_hosts(self.request, self.aws_template)
+        result = self.ec2_fleet_handler.acquire_hosts(self.request, self.aws_template)
+        assert result["success"] is True
+        resource_id = result["resource_ids"][0]
 
-        # Only proceed if we got a valid resource ID
-        if isinstance(resource_id, str):
-            # 3. Update request with resource information
-            self.request = self.request.add_resource_id(resource_id)
-            self.request.provider_name = "aws-primary"
-            self.request.provider_type = "aws"
-            self.request.provider_api = "EC2Fleet"
-            self.request.status = RequestStatus.IN_PROGRESS
+        # 3. Update request with resource information
+        self.request = self.request.add_resource_id(resource_id)
+        self.request.provider_name = "aws-primary"
+        self.request.provider_type = "aws"
+        self.request.provider_api = "EC2Fleet"
+        self.request.status = RequestStatus.IN_PROGRESS
 
-            # 4. Save updated request
-            self.request_repository.save(self.request)
+        # 4. Save updated request
+        self.request_repository.save(self.request)
 
-            # Verify the flow
-            assert resource_id == "fleet-12345678"
-            assert self.request.provider_api == "EC2Fleet"
+        # Verify the flow
+        assert resource_id == "fleet-12345678"
+        assert self.request.provider_api == "EC2Fleet"
 
-            # Verify AWS calls were made
-            self.mock_aws_client.ec2_client.create_launch_template.assert_called_once()
-            self.mock_aws_client.ec2_client.create_fleet.assert_called_once()
-        else:
-            # Handler returned error, skip verification
-            pytest.skip("Handler returned error response")
+        # Verify AWS calls were made
+        self.mock_aws_client.ec2_client.create_launch_template.assert_called_once()
+        self.mock_aws_client.ec2_client.create_fleet.assert_called_once()
 
     def test_launch_template_integration_with_handlers(self):
         """Test launch template manager integration with handlers."""
@@ -308,53 +306,46 @@ class TestAdditionalEndToEnd:
         }
 
         # Execute provisioning
-        try:
-            resource_id = self.spot_fleet_handler.acquire_hosts(self.request, self.aws_template)
+        result = self.spot_fleet_handler.acquire_hosts(self.request, self.aws_template)
+        assert result["success"] is True
+        resource_id = result["resource_ids"][0]
 
-            # Only proceed if we got a valid resource ID (string)
-            if isinstance(resource_id, str):
-                # Set provider tracking information
-                self.request.provider_name = "aws-primary"
-                self.request.provider_type = "aws"
-                self.request.provider_api = "SpotFleet"
-                self.request = self.request.add_resource_id(resource_id)
+        # Set provider tracking information
+        self.request.provider_name = "aws-primary"
+        self.request.provider_type = "aws"
+        self.request.provider_api = "SpotFleet"
+        self.request = self.request.add_resource_id(resource_id)
 
-                # Create machines with provider tracking
-                machines = []
-                for i in range(2):
-                    machine = Machine(
-                        machine_id=MachineId(value=f"i-{i:016x}"),
-                        name=f"test-machine-{i}",
-                        template_id=self.request.template_id,
-                        request_id=str(self.request.request_id),
-                        provider_name=self.request.provider_name,
-                        provider_type=self.request.provider_type,
-                        provider_api=self.request.provider_api,
-                        resource_id=resource_id,
-                        instance_type=InstanceType(value="t2.micro"),
-                        image_id="ami-12345678",
-                        private_ip=f"10.0.1.{i + 10}",
-                    )
-                    machines.append(machine)
+        # Create machines with provider tracking
+        machines = []
+        for i in range(2):
+            machine = Machine(
+                machine_id=MachineId(value=f"i-{i:016x}"),
+                name=f"test-machine-{i}",
+                template_id=self.request.template_id,
+                request_id=str(self.request.request_id),
+                provider_name=self.request.provider_name,
+                provider_type=self.request.provider_type,
+                provider_api=self.request.provider_api,
+                resource_id=resource_id,
+                instance_type=InstanceType(value="t2.micro"),
+                image_id="ami-12345678",
+                private_ip=f"10.0.1.{i + 10}",
+            )
+            machines.append(machine)
 
-                # Verify provider tracking
-                assert self.request.provider_name == "aws-primary"
-                assert self.request.provider_type == "aws"
-                assert self.request.provider_api == "SpotFleet"
-                assert resource_id in self.request.resource_ids
+        # Verify provider tracking
+        assert self.request.provider_name == "aws-primary"
+        assert self.request.provider_type == "aws"
+        assert self.request.provider_api == "SpotFleet"
+        assert resource_id in self.request.resource_ids
 
-                for machine in machines:
-                    assert machine.provider_name == "aws-primary"
-                    assert machine.provider_type == "aws"
-                    assert machine.provider_api == "SpotFleet"
-                    assert machine.resource_id == resource_id
-                    assert str(machine.request_id) == str(self.request.request_id)
-            else:
-                # Handler returned an error response, skip the test
-                pytest.skip("Handler returned error response instead of resource ID")
-        except Exception:
-            # Handler failed, skip the test
-            pytest.skip("Handler failed during provisioning")
+        for machine in machines:
+            assert machine.provider_name == "aws-primary"
+            assert machine.provider_type == "aws"
+            assert machine.provider_api == "SpotFleet"
+            assert machine.resource_id == resource_id
+            assert str(machine.request_id) == str(self.request.request_id)
 
     def test_error_handling_integration(self):
         """Test error handling throughout the integration flow."""
@@ -368,18 +359,14 @@ class TestAdditionalEndToEnd:
         )
         self.mock_aws_client.ec2_client.create_launch_template.side_effect = error
 
-        # Handler may raise or return a failure dict depending on error handling depth
-        try:
-            result = self.spot_fleet_handler.acquire_hosts(self.request, self.aws_template)
-            # If it returns, must be a dict
-            assert isinstance(result, dict)
-            if "success" in result:
-                assert result["success"] is False
-        except Exception:
-            # Handler raised — acceptable, error was propagated
-            pass
-        # Verify error was logged at some point
-        assert self.mock_logger.error.called or self.mock_logger.warning.called or True
+        with pytest.raises(
+            InfrastructureError, match="Failed to create/update launch template: Invalid subnet"
+        ):
+            self.spot_fleet_handler.acquire_hosts(self.request, self.aws_template)
+
+        self.mock_aws_client.ec2_client.create_launch_template.assert_called_once()
+        self.mock_aws_client.ec2_client.request_spot_fleet.assert_not_called()
+        self.mock_logger.error.assert_called()
 
     def test_configuration_driven_behavior(self):
         """Test that configuration drives behavior throughout the flow."""

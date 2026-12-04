@@ -139,6 +139,7 @@ def handler(aws_client: AWSClient) -> RunInstancesHandler:
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
 
 
@@ -397,6 +398,7 @@ class TestRunInstancesGaps:
             aws_ops=aws_ops,
             launch_template_manager=bad_lt_manager,
             config_port=config_port,
+            config_sections_port=config_port,
         )
 
         template = _run_instances_template(subnet_id="subnet-00000000", sg_id=sg_id)

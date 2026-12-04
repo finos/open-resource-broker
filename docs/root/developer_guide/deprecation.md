@@ -163,3 +163,12 @@ report the value the caller set (reading the property emits a
 `get_stats()` also reports `provider_type` on its own.
 
 Removal: the next minor release.
+
+### Unknown provider config keys
+
+A key in an AWS or OCI provider config that the provider does not define is
+ignored and logs a warning naming the key and, when one is close, the intended
+key (for example `regoin` suggests `region`). Fix the key named in the warning.
+
+Removal: a future major release will reject unknown keys instead of ignoring
+them.
