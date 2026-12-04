@@ -1010,9 +1010,7 @@ class AWSProviderStrategy(ProviderStrategy):
         cache_dir = self._config_paths_port.get_cache_dir() if self._config_paths_port else ""
 
         cache = AWSImageCache(
-            # getattr: provider_name is Optional[str] but AWSImageCache takes a str; reading it
-            # through getattr keeps the existing cache file name when no provider name is set
-            provider_name=getattr(self, "provider_name", "aws"),
+            provider_name=self.provider_name or "aws",
             cache_dir=cache_dir,
             ttl_seconds=3600,
         )
