@@ -33,9 +33,10 @@ def handle_aws_client_operation(event: DomainEvent) -> None:
         message_parts.append(f"RequestId: {request_id}")
     message = " | ".join(message_parts)
 
-    log_level = "info" if success else "warning"
-    # getattr: log_level is data, a validated logger method name
-    getattr(_logger, log_level)(message)
+    if success:
+        _logger.info(message)
+    else:
+        _logger.warning(message)
 
 
 def handle_aws_rate_limit(event: DomainEvent) -> None:
