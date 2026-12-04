@@ -137,13 +137,12 @@ class TestContext:
             machine_ssh_key="my-key",
             machine_bootstrap="#!/bin/bash",
             machine_role="my-profile",
-            ebs_optimized=True,
             monitoring_enabled=False,
         )
 
         flags = _builder()._prepare_standard_flags(template)
 
-        assert all(flags.values())
+        assert all(v for k, v in flags.items() if k != "has_ebs_optimized")
 
     def test_standard_flags_minimal(self):
         template = _template(
@@ -167,7 +166,6 @@ class TestContext:
             ("machine_ssh_key", "has_key_name"),
             ("machine_bootstrap", "has_user_data"),
             ("machine_role", "has_instance_profile"),
-            ("ebs_optimized", "has_ebs_optimized"),
             ("monitoring_enabled", "has_monitoring"),
         ],
     )
@@ -179,6 +177,16 @@ class TestContext:
 
         setattr(template, attribute, True)
         assert _builder()._prepare_standard_flags(template)[flag] is True
+
+    def test_ebs_optimized_flag_is_never_set(self):
+        template = SimpleNamespace(
+            subnet_ids=[],
+            security_group_ids=[],
+            machine_types={},
+            allocation_strategy=None,
+            ebs_optimized=True,
+        )
+        assert _builder()._prepare_standard_flags(template)["has_ebs_optimized"] is False
 
     def test_missing_config_port_is_a_configuration_error(self):
         with pytest.raises(AWSConfigurationError):

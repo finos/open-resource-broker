@@ -144,8 +144,7 @@ class RunInstancesConfigBuilder(BaseConfigBuilder):
             and bool(template.machine_bootstrap),
             "has_instance_profile": hasattr(template, "machine_role")
             and bool(template.machine_role),
-            "has_ebs_optimized": hasattr(template, "ebs_optimized")
-            and template.ebs_optimized is not None,  # type: ignore[attr-defined]  # ebs_optimized is not declared on AWSTemplate; it exists on the runtime object
+            "has_ebs_optimized": False,  # AWSTemplate declares no ebs_optimized field and no code path sets one
             "has_monitoring": hasattr(template, "monitoring_enabled")
             and template.monitoring_enabled is not None,
         }
