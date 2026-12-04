@@ -956,6 +956,7 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
         # On TERMINATE_INSTANCES a legacy parameters["request_id"] folds into origin_request_id.
         request_id = operation.request_id or operation.origin_request_id
         if not request_id and operation.request is not None:
+            # getattr: request is an untyped caller-supplied object that may lack request_id
             request_id = getattr(operation.request, "request_id", None)
         if not request_id:
             return ProviderResult.error_result(
