@@ -307,14 +307,15 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
         # :meth:`_get_discovery_service` on first use.
         self._discovery_service: Optional[K8sInfrastructureDiscoveryService] = None
         # Focused service objects — mirror the AWS provider's layout.
+        supported_apis = self.get_supported_apis()
         self._capability_service = self._CAPABILITY_SERVICE_CLASS(
             logger=self._logger,
             config=self._k8s_config,
             provider_type=self._PROVIDER_TYPE,
             orphan_gc_available="orphan_gc" in self._DAEMON_SERVICES,
-            supported_apis=self.get_supported_apis(),
+            supported_apis=supported_apis,
         )
-        self._template_service = K8sTemplateValidationService(self._logger, self._HANDLER_CLASSES)
+        self._template_service = K8sTemplateValidationService(self._logger, supported_apis)
         self._health_check_service = K8sHealthCheckService(
             config=self._k8s_config,
             logger=self._logger,

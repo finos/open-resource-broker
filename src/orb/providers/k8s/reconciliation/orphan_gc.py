@@ -129,6 +129,8 @@ class OrphanGarbageCollector:
         kinds: Sequence[OrphanKind],
     ) -> None:
         self._kinds: tuple[OrphanKind, ...] = tuple(dict.fromkeys(kinds))
+        if not self._kinds:
+            raise ValueError("orphan GC needs at least one kind to sweep")
         for kind in self._kinds:
             if kind != PODS and not isinstance(kind, K8sCustomResource):
                 raise TypeError(f"orphan GC kind must be PODS or a K8sCustomResource, got {kind!r}")
@@ -205,7 +207,7 @@ class OrphanGarbageCollector:
         self.stats.runs += 1
         self.stats.last_run_at = time.monotonic()
         self.stats.last_orphans_found = 0
-        self.stats.last_error = None
+        self._set_last_error(None)
 
         instance_id = self._config.orb_instance_id
         if not instance_id:
@@ -221,7 +223,7 @@ class OrphanGarbageCollector:
         try:
             known_ids = await asyncio.to_thread(self._read_known_ids)
         except Exception as exc:
-            self.stats.last_error = f"known_request_ids lookup failed: {exc}"
+            self._set_last_error(f"known_request_ids lookup failed: {exc}")
             self._logger.warning(
                 "Orphan GC: known_request_ids lookup failed; skipping sweep: %s",
                 exc,
@@ -261,7 +263,7 @@ class OrphanGarbageCollector:
         for (kind, ns), result in zip(targets, results, strict=True):
             if isinstance(result, BaseException):
                 ns_label = ns if ns is not None else "*"
-                self.stats.last_error = f"gc_namespace failed for {ns_label} ({kind}): {result}"
+                self._set_last_error(f"gc_namespace failed for {ns_label} ({kind}): {result}")
                 self._logger.warning(
                     "Orphan GC: namespace=%s kind=%s raised an exception (continuing): %s",
                     ns_label,
@@ -305,9 +307,14 @@ class OrphanGarbageCollector:
         assert self._known_request_ids_fn is not None  # noqa: S101  # narrowed by caller
         return {str(rid) for rid in self._known_request_ids_fn()}
 
+    def _set_last_error(self, message: Optional[str]) -> None:
+        """Record *message* as the last error, under the stats lock like the counters."""
+        with self._stats_lock:
+            self.stats.last_error = message
+
     def _skip(self, reason: str, detail: str) -> None:
         """Record a refused sweep; warn the first time per reason, debug afterwards."""
-        self.stats.last_error = f"sweep skipped: {detail}"
+        self._set_last_error(f"sweep skipped: {detail}")
         log = self._logger.debug if reason in self._warned else self._logger.warning
         self._warned.add(reason)
         log("Orphan GC: skipping sweep and deleting nothing: %s", detail)
@@ -375,7 +382,7 @@ class OrphanGarbageCollector:
             except asyncio.CancelledError:  # pragma: no cover — propagated by stop()
                 raise
             except Exception as exc:
-                self.stats.last_error = str(exc)
+                self._set_last_error(str(exc))
                 self._logger.warning("Orphan GC sweep raised: %s (continuing)", exc, exc_info=True)
             try:
                 await asyncio.wait_for(self._stop_event.wait(), timeout=self._interval)
@@ -410,7 +417,7 @@ class OrphanGarbageCollector:
                     timeout_seconds=_LIST_TIMEOUT_SECONDS,
                 )
         except Exception as exc:
-            self.stats.last_error = f"list pods failed: {exc}"
+            self._set_last_error(f"list pods failed: {exc}")
             self._logger.warning(
                 "Orphan GC: list pods failed for namespace=%s: %s",
                 namespace if namespace is not None else "*",
@@ -539,7 +546,7 @@ class OrphanGarbageCollector:
                 return
             with self._stats_lock:
                 self.stats.delete_failures += 1
-            self.stats.last_error = f"delete pod {orphan.pod_name}: {exc}"
+                self.stats.last_error = f"delete pod {orphan.pod_name}: {exc}"
             self._logger.warning(
                 "Orphan pod delete failed: pod=%s namespace=%s error=%s",
                 orphan.pod_name,
