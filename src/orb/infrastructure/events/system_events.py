@@ -54,7 +54,7 @@ class ApplicationStartedEvent(SystemEvent, TimedEvent):
     startup_duration_ms: float = Field(alias="duration_ms")  # Use inherited duration_ms
     mode: str  # "script", "rest", "eda"
     configuration_loaded: bool
-    version: Optional[str] = None  # type: ignore[assignment]
+    version: Optional[str] = None
     environment: Optional[str] = None
 
 

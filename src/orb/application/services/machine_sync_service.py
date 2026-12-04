@@ -24,7 +24,7 @@ from orb.domain.request.aggregate import Request
 PROVIDER_FETCH_FAILED = "provider_fetch_failed"
 
 
-class FailedProviderFetch(list):  # type: ignore[type-arg]
+class FailedProviderFetch(list):
     """Stored machines handed back because the provider fetch failed.
 
     Behaves as the plain list of stored machines for callers that only want to

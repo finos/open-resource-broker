@@ -20,6 +20,7 @@ from orb.providers.aws.infrastructure.handlers.asg.handler import ASGHandler
 from orb.providers.aws.infrastructure.handlers.run_instances.handler import RunInstancesHandler
 from orb.providers.aws.infrastructure.launch_template.manager import AWSLaunchTemplateManager
 from orb.providers.aws.utilities.aws_operations import AWSOperations
+from tests.providers.aws.conftest import _make_aws_client, _make_config_port, _make_logger
 from tests.utilities.reset_singletons import reset_all_singletons
 
 REGION = "eu-west-2"
@@ -83,36 +84,6 @@ def moto_vpc_resources(moto_aws):
 # ---------------------------------------------------------------------------
 # Low-level helpers
 # ---------------------------------------------------------------------------
-
-
-def _make_logger() -> Any:
-    logger = MagicMock()
-    logger.debug = MagicMock()
-    logger.info = MagicMock()
-    logger.warning = MagicMock()
-    logger.error = MagicMock()
-    return logger
-
-
-def _make_config_port(prefix: str = "") -> Any:
-    from orb.config.schemas.cleanup_schema import CleanupConfig
-    from orb.config.schemas.provider_strategy_schema import ProviderDefaults
-
-    config_port = MagicMock()
-    config_port.get_resource_prefix.return_value = prefix
-    provider_defaults = ProviderDefaults(cleanup=CleanupConfig(enabled=False).model_dump())
-    provider_config = MagicMock()
-    provider_config.provider_defaults = {"aws": provider_defaults}
-    config_port.get_provider_config.return_value = provider_config
-    return config_port
-
-
-def _make_aws_client(region: str = REGION) -> AWSClient:
-    aws_client = MagicMock(spec=AWSClient)
-    aws_client.ec2_client = boto3.client("ec2", region_name=region)
-    aws_client.autoscaling_client = boto3.client("autoscaling", region_name=region)
-    aws_client.sts_client = boto3.client("sts", region_name=region)
-    return aws_client
 
 
 def _make_lt_manager(aws_client: AWSClient, logger: Any) -> Any:
@@ -219,7 +190,7 @@ def _logger():
 
 @pytest.fixture
 def _config_port():
-    return _make_config_port()
+    return _make_config_port(cleanup_enabled=False)
 
 
 class _HandlerMonitoringAdapter:

@@ -21,7 +21,7 @@ class GetProviderMetricsOrchestrator(
         self._query_bus = query_bus
         self._logger = logger
 
-    async def execute(self, input: GetProviderMetricsInput) -> GetProviderMetricsOutput:  # type: ignore[return]
+    async def execute(self, input: GetProviderMetricsInput) -> GetProviderMetricsOutput:
         self._logger.info(
             "GetProviderMetricsOrchestrator: provider_name=%s, timeframe=%s",
             input.provider_name,

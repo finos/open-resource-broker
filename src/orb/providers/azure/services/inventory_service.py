@@ -324,7 +324,7 @@ class VmssResourceErrorReader(Protocol):
         self,
         resource_group: str,
         resource_id: str,
-    ) -> list[ProviderErrorEntry]:  # type: ignore[return]
+    ) -> list[ProviderErrorEntry]:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Return VMSS resource-level errors for one scale set."""
         pass
 

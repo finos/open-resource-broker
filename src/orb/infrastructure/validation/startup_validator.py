@@ -54,7 +54,7 @@ class StartupValidator:
 
         # 2. Config is valid JSON
         try:
-            with open(self.config_path or "") as f:  # type: ignore[arg-type]
+            with open(self.config_path or "") as f:
                 self.config_data = json.load(f)
         except json.JSONDecodeError as e:
             self._console.error(f"Invalid JSON in config file: {self.config_path}")

@@ -19,15 +19,15 @@ class TemplateId(ResourceId):
 class FleetTypePort(Protocol):
     """Contract for provider-specific fleet type implementations."""
 
-    def get_valid_types_for_handler(self, handler_type: "ProviderHandlerTypePort") -> list[str]:  # type: ignore[return]
+    def get_valid_types_for_handler(self, handler_type: "ProviderHandlerTypePort") -> list[str]:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Get valid fleet types for a specific handler type."""
         pass
 
-    def get_default_for_handler(self, handler_type: "ProviderHandlerTypePort") -> str:  # type: ignore[return]
+    def get_default_for_handler(self, handler_type: "ProviderHandlerTypePort") -> str:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Get default fleet type for a specific handler type."""
         pass
 
-    def validate_for_handler(self, handler_type: "ProviderHandlerTypePort") -> bool:  # type: ignore[return]
+    def validate_for_handler(self, handler_type: "ProviderHandlerTypePort") -> bool:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Validate if this fleet type is supported by the handler type."""
         pass
 
@@ -35,11 +35,11 @@ class FleetTypePort(Protocol):
 class ProviderHandlerTypePort(Protocol):
     """Contract for provider-specific handler type implementations."""
 
-    def validate(self, value: str) -> bool:  # type: ignore[return]
+    def validate(self, value: str) -> bool:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Validate if the handler type value is supported."""
         pass
 
-    def get_supported_types(self) -> list[str]:  # type: ignore[return]
+    def get_supported_types(self) -> list[str]:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Get all supported handler type values."""
         pass
 

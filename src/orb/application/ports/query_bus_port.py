@@ -14,7 +14,7 @@ class QueryBusPort(ABC):
     """
 
     @abstractmethod
-    async def execute(self, query: Query) -> Any:  # type: ignore[return]
+    async def execute(self, query: Query) -> Any:
         """Execute a query and return the result.
 
         Args:

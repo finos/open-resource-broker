@@ -62,7 +62,7 @@ class OrchestratorBase(ABC, Generic[InputT, OutputT]):
     _clock: Clock = SystemClock()
 
     @abstractmethod
-    async def execute(self, input: InputT) -> OutputT:  # type: ignore[return]
+    async def execute(self, input: InputT) -> OutputT:
         pass
 
     async def _dispatch(self, operation: str, awaitable: Awaitable[DispatchT]) -> DispatchT:

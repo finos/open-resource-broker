@@ -722,7 +722,7 @@ def _activity_row(row) -> rx.Component:
     content. Lifecycle hugs the right edge with a fixed 200px width so
     it never collides with the Template overflow.
     """
-    vc = DashboardState.visible_columns  # type: ignore[attr-defined]
+    vc = DashboardState.visible_columns  # type: ignore[attr-defined]  # Reflex Var methods such as contains exist at render time; the stubs type this as a plain value
     return rx.table.row(
         rx.cond(
             vc.contains(",time,"),

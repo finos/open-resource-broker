@@ -57,7 +57,7 @@ def _bulk_delete(repo: object, id_field: str, entities: list) -> int:
         pk = getattr(entity, id_field, None)
         if pk is None:
             continue
-        repo.delete(pk)  # type: ignore[attr-defined]
+        repo.delete(pk)  # type: ignore[attr-defined]  # receiver is typed object, so delete is not known to the checker
         deleted += 1
     return deleted
 

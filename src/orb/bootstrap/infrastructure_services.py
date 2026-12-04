@@ -85,7 +85,7 @@ def _register_template_services(container: DIContainer):
         return TemplateDefaultsService(
             config_manager=c.get(ConfigurationPort),
             logger=c.get(LoggingPort),
-            template_factory=template_factory,  # type: ignore[arg-type]
+            template_factory=template_factory,
             extension_registry=TemplateExtensionRegistryAdapter(),
             provider_registry=c.get_optional(ProviderRegistryPort),
         )
@@ -186,7 +186,7 @@ def _register_template_services(container: DIContainer):
             scheduler_strategy=c.get(SchedulerPort),
             logger=c.get(LoggingPort),
             event_publisher=None,
-            template_defaults_service=c.get(TemplateDefaultsPort),  # type: ignore[arg-type]
+            template_defaults_service=c.get(TemplateDefaultsPort),  # type: ignore[arg-type]  # __init__ declares template_defaults_service as TemplateDefaultsService | None; the value passed is TemplateDefaultsPort
             provider_registry_service=c.get(ProviderRegistryService),
             template_factory=c.get(TemplateFactory),
             registry=c.get(ProviderRegistryPort),

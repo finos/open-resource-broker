@@ -21,7 +21,7 @@ class ListSchedulerStrategiesOrchestrator(
         self._query_bus = query_bus
         self._logger = logger
 
-    async def execute(self, input: ListSchedulerStrategiesInput) -> ListSchedulerStrategiesOutput:  # type: ignore[return]
+    async def execute(self, input: ListSchedulerStrategiesInput) -> ListSchedulerStrategiesOutput:
         self._logger.info("ListSchedulerStrategiesOrchestrator: executing")
         query = ListSchedulerStrategiesQuery()
         response = await self._dispatch("ListSchedulerStrategies", self._query_bus.execute(query))

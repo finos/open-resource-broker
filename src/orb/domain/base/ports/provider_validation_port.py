@@ -18,7 +18,7 @@ class ProviderValidationPort(Protocol):
     - Provider-specific constraint validation
     """
 
-    def validate_provider_api(self, api: str) -> bool:  # type: ignore[return]
+    def validate_provider_api(self, api: str) -> bool:  # type: ignore[return]  # protocol stub: body intentionally empty
         """
         Validate if a provider API is supported by this provider.
 
@@ -30,7 +30,7 @@ class ProviderValidationPort(Protocol):
         """
         pass
 
-    def get_supported_provider_apis(self) -> list[str]:  # type: ignore[return]
+    def get_supported_provider_apis(self) -> list[str]:  # type: ignore[return]  # protocol stub: body intentionally empty
         """
         Get list of all supported provider APIs.
 
@@ -39,7 +39,7 @@ class ProviderValidationPort(Protocol):
         """
         pass
 
-    def get_default_fleet_type_for_api(self, api: str) -> str:  # type: ignore[return]
+    def get_default_fleet_type_for_api(self, api: str) -> str:  # type: ignore[return]  # protocol stub: body intentionally empty
         """
         Get the default fleet type for a specific provider API.
 
@@ -54,7 +54,7 @@ class ProviderValidationPort(Protocol):
         """
         pass
 
-    def get_valid_fleet_types_for_api(self, api: str) -> list[str]:  # type: ignore[return]
+    def get_valid_fleet_types_for_api(self, api: str) -> list[str]:  # type: ignore[return]  # protocol stub: body intentionally empty
         """
         Get valid fleet types for a specific provider API.
 
@@ -69,7 +69,7 @@ class ProviderValidationPort(Protocol):
         """
         pass
 
-    def validate_fleet_type_for_api(self, fleet_type: str, api: str) -> bool:  # type: ignore[return]
+    def validate_fleet_type_for_api(self, fleet_type: str, api: str) -> bool:  # type: ignore[return]  # protocol stub: body intentionally empty
         """
         Validate if a fleet type is compatible with a provider API.
 
@@ -82,7 +82,7 @@ class ProviderValidationPort(Protocol):
         """
         pass
 
-    def get_provider_type(self) -> str:  # type: ignore[return]
+    def get_provider_type(self) -> str:  # type: ignore[return]  # protocol stub: body intentionally empty
         """
         Get the provider type this validation port supports.
 
@@ -91,7 +91,7 @@ class ProviderValidationPort(Protocol):
         """
         pass
 
-    def validate_template_configuration(self, template_config: dict[str, Any]) -> dict[str, Any]:  # type: ignore[return]
+    def validate_template_configuration(self, template_config: dict[str, Any]) -> dict[str, Any]:  # type: ignore[return]  # protocol stub: body intentionally empty
         """
         Validate a complete template configuration for this provider.
 

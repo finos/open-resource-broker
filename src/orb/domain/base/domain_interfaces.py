@@ -25,7 +25,7 @@ class RepositoryProtocol(Protocol[T]):
         """Save an entity."""
         pass
 
-    def find_by_id(self, id_value: Any) -> Optional[T]:  # type: ignore[return]
+    def find_by_id(self, id_value: Any) -> Optional[T]:
         """Find entity by ID."""
         pass
 
@@ -33,7 +33,7 @@ class RepositoryProtocol(Protocol[T]):
         """Delete entity by ID."""
         pass
 
-    def find_all(self) -> list[T]:  # type: ignore[return]
+    def find_all(self) -> list[T]:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Find all entities."""
         pass
 
@@ -86,7 +86,7 @@ class AggregateRepository(Generic[A], ABC):
 class UnitOfWork(Protocol):
     """Unit of work pattern for transaction management."""
 
-    def __enter__(self) -> UnitOfWork:  # type: ignore[return]
+    def __enter__(self) -> UnitOfWork:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Enter the unit of work context."""
         pass
 

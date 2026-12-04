@@ -78,4 +78,4 @@ class AzureFieldMapping:
         return None
 
 
-_: FieldMappingPort = AzureFieldMapping()  # type: ignore[assignment]
+_: FieldMappingPort = AzureFieldMapping()

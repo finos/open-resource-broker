@@ -14,7 +14,7 @@ class RegistryPort(ABC, Generic[T]):
     """
 
     @abstractmethod
-    def get(self, key: str) -> T:  # type: ignore[return]
+    def get(self, key: str) -> T:
         """Get a provider by key.
 
         Args:
@@ -39,7 +39,7 @@ class RegistryPort(ABC, Generic[T]):
         pass
 
     @abstractmethod
-    def list_keys(self) -> list[str]:  # type: ignore[return]
+    def list_keys(self) -> list[str]:
         """List all registered provider keys.
 
         Returns:

@@ -220,7 +220,7 @@ class K8sNamingConfig(BaseModel):
         return self
 
 
-class K8sProviderConfig(BaseSettings, BaseProviderConfig):  # type: ignore[misc]
+class K8sProviderConfig(BaseSettings, BaseProviderConfig):
     """Top-level Kubernetes provider configuration.
 
     Field semantics:
@@ -276,7 +276,7 @@ class K8sProviderConfig(BaseSettings, BaseProviderConfig):  # type: ignore[misc]
       race.  Default 300 seconds (5 minutes).
     """
 
-    model_config = SettingsConfigDict(  # type: ignore[assignment]
+    model_config = SettingsConfigDict(
         env_prefix="ORB_K8S_",
         case_sensitive=False,
         populate_by_name=True,
@@ -681,7 +681,7 @@ class K8sProviderConfig(BaseSettings, BaseProviderConfig):  # type: ignore[misc]
 
     # Resource naming policy
     naming: K8sNamingConfig = Field(
-        default_factory=K8sNamingConfig,  # type: ignore[call-arg]
+        default_factory=K8sNamingConfig,  # type: ignore[call-arg]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
         description=(
             "Configurable resource-naming policy.  The generated name is "
             "``<prefix>-<uuid_segment>`` for controller kinds (Deployment, "

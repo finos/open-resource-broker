@@ -100,7 +100,7 @@ class BaseProviderHandler(Generic[TRequest, TResponse], ProviderHandler[TRequest
         self.error_handler = error_handler
         self._metrics: dict[str, Any] = {}
 
-    async def handle(self, request: TRequest, context: Optional[object] = None) -> TResponse:  # type: ignore[override]
+    async def handle(self, request: TRequest, context: Optional[object] = None) -> TResponse:
         """
         Handle provider request with monitoring and error management.
 

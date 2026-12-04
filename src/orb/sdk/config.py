@@ -102,7 +102,7 @@ class SDKConfig:
     # Backward-compatibility shims — deprecated in v1.8, removed in v2.0
     # ------------------------------------------------------------------
 
-    @property  # type: ignore[misc]
+    @property
     def region(self) -> Optional[str]:
         """Deprecated: read ``provider_config['region']`` instead."""
         import warnings
@@ -115,7 +115,7 @@ class SDKConfig:
         )
         return self.provider_config.get("region")
 
-    @region.setter  # type: ignore[misc]
+    @region.setter
     def region(self, value: Optional[str]) -> None:
         """Deprecated: write ``provider_config['region']`` instead."""
         import warnings
@@ -131,7 +131,7 @@ class SDKConfig:
         else:
             self.provider_config["region"] = value
 
-    @property  # type: ignore[misc]
+    @property
     def profile(self) -> Optional[str]:
         """Deprecated: read ``provider_config['profile']`` instead."""
         import warnings
@@ -144,7 +144,7 @@ class SDKConfig:
         )
         return self.provider_config.get("profile")
 
-    @profile.setter  # type: ignore[misc]
+    @profile.setter
     def profile(self, value: Optional[str]) -> None:
         """Deprecated: write ``provider_config['profile']`` instead."""
         import warnings

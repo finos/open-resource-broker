@@ -72,11 +72,11 @@ class ProviderLaunchTemplate:
 class ProviderStateMapper(Protocol):
     """Protocol for mapping provider-specific states to domain states."""
 
-    def map_to_domain_state(self, provider_state: str) -> ProviderInstanceState:  # type: ignore[return]
+    def map_to_domain_state(self, provider_state: str) -> ProviderInstanceState:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Map provider-specific state to domain state."""
         pass
 
-    def map_from_domain_state(self, domain_state: ProviderInstanceState) -> str:  # type: ignore[return]
+    def map_from_domain_state(self, domain_state: ProviderInstanceState) -> str:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Map domain state to provider-specific state."""
         pass
 
@@ -84,15 +84,15 @@ class ProviderStateMapper(Protocol):
 class ProviderResourceValidator(Protocol):
     """Protocol for provider-specific resource validation."""
 
-    def validate_resource_identifier(self, identifier: str, resource_type: str) -> bool:  # type: ignore[return]
+    def validate_resource_identifier(self, identifier: str, resource_type: str) -> bool:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Validate provider-specific resource identifier format."""
         pass
 
-    def validate_tag(self, tag: ProviderResourceTag) -> bool:  # type: ignore[return]
+    def validate_tag(self, tag: ProviderResourceTag) -> bool:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Validate provider-specific tag constraints."""
         pass
 
-    def validate_launch_template(self, template: ProviderLaunchTemplate) -> bool:  # type: ignore[return]
+    def validate_launch_template(self, template: ProviderLaunchTemplate) -> bool:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Validate provider-specific launch template format."""
         pass
 
@@ -101,29 +101,29 @@ class ProviderAdapter(Protocol):
     """Main provider adapter interface."""
 
     @property
-    def provider_type(self) -> str:  # type: ignore[return]
+    def provider_type(self) -> str:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Get the provider type (e.g. ``"aws"``)."""
         pass
 
     @property
-    def state_mapper(self) -> ProviderStateMapper:  # type: ignore[return]
+    def state_mapper(self) -> ProviderStateMapper:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Get the state mapper for this provider."""
         pass
 
     @property
-    def resource_validator(self) -> ProviderResourceValidator:  # type: ignore[return]
+    def resource_validator(self) -> ProviderResourceValidator:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Get the resource validator for this provider."""
         pass
 
     def create_resource_identifier(
         self, resource_type: str, identifier: str, region: Optional[str] = None
-    ) -> ProviderResourceIdentifier:  # type: ignore[return]
+    ) -> ProviderResourceIdentifier:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Create a provider-specific resource identifier."""
         pass
 
     def create_launch_template(
         self, template_id: str, version: Optional[str] = None
-    ) -> ProviderLaunchTemplate:  # type: ignore[return]
+    ) -> ProviderLaunchTemplate:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Create a provider-specific launch template."""
         pass
 
@@ -132,10 +132,10 @@ class ProviderAdapter(Protocol):
 class ProviderAdapterFactory(Protocol):
     """Factory for creating provider adapters."""
 
-    def create_adapter(self, provider_type: str) -> ProviderAdapter:  # type: ignore[return]
+    def create_adapter(self, provider_type: str) -> ProviderAdapter:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Create a provider adapter for the specified type (e.g. ``"aws"``)."""
         pass
 
-    def get_supported_providers(self) -> list[str]:  # type: ignore[return]
+    def get_supported_providers(self) -> list[str]:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Get list of supported provider type names."""
         pass

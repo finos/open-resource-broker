@@ -60,7 +60,7 @@ def compute_fleet_release_decision(
     # Using .value if available gives us the underlying "maintain" string directly.
     raw = input.fleet_type
     if hasattr(input.fleet_type, "value"):
-        raw = input.fleet_type.value  # type: ignore[union-attr]
+        raw = input.fleet_type.value  # type: ignore[union-attr]  # value is not declared on str; it exists on the runtime object
     fleet_type_lower = str(raw).lower()
 
     remaining = max(0, input.target_capacity_units - input.instance_weighted_capacity_units)

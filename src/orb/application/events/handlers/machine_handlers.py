@@ -13,7 +13,7 @@ from orb.domain.base.events import DomainEvent
 from orb.domain.base.ports import ErrorHandlingPort, EventPublisherPort, LoggingPort
 
 
-@event_handler("MachineCreatedEvent")  # type: ignore[arg-type]
+@event_handler("MachineCreatedEvent")  # type: ignore[arg-type]  # decorator declares handler_class as type[EventHandler]; the value passed is type[MachineCreatedHandler]
 class MachineCreatedHandler(BaseLoggingEventHandler[DomainEvent]):
     """Handle machine creation events using BaseEventHandler pattern."""
 
@@ -44,7 +44,7 @@ class MachineCreatedHandler(BaseLoggingEventHandler[DomainEvent]):
         return message
 
 
-@event_handler("MachineStatusChangedEvent")  # type: ignore[arg-type]
+@event_handler("MachineStatusChangedEvent")  # type: ignore[arg-type]  # decorator declares handler_class as type[EventHandler]; the value passed is type[MachineStatusChangedHandler]
 class MachineStatusChangedHandler(BaseLoggingEventHandler[DomainEvent]):
     """Handle machine status update events using BaseEventHandler pattern."""
 
@@ -68,7 +68,7 @@ class MachineStatusChangedHandler(BaseLoggingEventHandler[DomainEvent]):
         )
 
 
-@event_handler("MachineTerminatedEvent")  # type: ignore[arg-type]
+@event_handler("MachineTerminatedEvent")  # type: ignore[arg-type]  # decorator declares handler_class as type[EventHandler]; the value passed is type[MachineTerminatedHandler]
 class MachineTerminatedHandler(BaseLoggingEventHandler[DomainEvent]):
     """Handle machine termination events using BaseEventHandler pattern."""
 
@@ -96,7 +96,7 @@ class MachineTerminatedHandler(BaseLoggingEventHandler[DomainEvent]):
             return "warning"
 
 
-@event_handler("MachineHealthCheckEvent")  # type: ignore[arg-type]
+@event_handler("MachineHealthCheckEvent")  # type: ignore[arg-type]  # decorator declares handler_class as type[EventHandler]; the value passed is type[MachineHealthCheckHandler]
 class MachineHealthCheckHandler(BaseLoggingEventHandler[DomainEvent]):
     """Handle machine health check events using BaseEventHandler pattern."""
 

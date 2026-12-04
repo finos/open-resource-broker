@@ -331,7 +331,7 @@ class SDKMethodDiscovery:
 
                     is_required = (
                         field.default is dataclasses.MISSING
-                        and field.default_factory is dataclasses.MISSING  # type: ignore[misc]
+                        and field.default_factory is dataclasses.MISSING
                     )
                     parameters[field_name] = {
                         "type": type_hints.get(field_name, "Any"),

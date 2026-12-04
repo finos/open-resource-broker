@@ -59,7 +59,7 @@ class StorageStrategy(StoragePort[T], ABC, Generic[T]):
         """
 
     @abstractmethod
-    def save(self, entity_id: str, data: dict[str, Any]) -> None:  # type: ignore[override]
+    def save(self, entity_id: str, data: dict[str, Any]) -> None:
         """
         Save entity data.
 
@@ -72,7 +72,7 @@ class StorageStrategy(StoragePort[T], ABC, Generic[T]):
         """
 
     @abstractmethod
-    def find_by_id(self, entity_id: str) -> Optional[dict[str, Any]]:  # type: ignore[override]
+    def find_by_id(self, entity_id: str) -> Optional[dict[str, Any]]:
         """
         Find entity by ID.
 
@@ -84,7 +84,7 @@ class StorageStrategy(StoragePort[T], ABC, Generic[T]):
         """
 
     @abstractmethod
-    def find_all(self) -> list[dict[str, Any]] | dict[str, dict[str, Any]]:  # type: ignore[override]
+    def find_all(self) -> list[dict[str, Any]] | dict[str, dict[str, Any]]:
         """
         Find all entities.
 
@@ -117,7 +117,7 @@ class StorageStrategy(StoragePort[T], ABC, Generic[T]):
         """
 
     @abstractmethod
-    def find_by_criteria(self, criteria: dict[str, Any]) -> list[dict[str, Any]]:  # type: ignore[override]
+    def find_by_criteria(self, criteria: dict[str, Any]) -> list[dict[str, Any]]:
         """
         Find entities by criteria.
 

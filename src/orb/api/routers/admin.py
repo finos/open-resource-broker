@@ -89,7 +89,7 @@ def _forbidden(code: str, message: str):
 )
 async def wipe_database(
     request: Request,
-    body: Annotated[dict[str, Any], Body()] = None,  # type: ignore[assignment]
+    body: Annotated[dict[str, Any], Body()] = None,  # type: ignore[assignment]  # default None does not match the annotation dict[str, Any]
     _user=Depends(require_role("admin")),
 ) -> JSONResponse:
     """Truncate all ORB data tables.

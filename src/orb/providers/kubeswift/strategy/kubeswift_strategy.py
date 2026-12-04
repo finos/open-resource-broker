@@ -44,9 +44,5 @@ class KubeSwiftStrategy(K8sProviderStrategy):
     _RESOURCE_NAME_KEYS: ClassVar[tuple[str, ...]] = ()
     _HEALTH_CHECK_NAME: ClassVar[str] = "kubeswift_api"
 
-    def get_supported_apis(self) -> list[str]:
-        """Return the provider APIs of this type: the handler table's keys."""
-        return list(self._HANDLER_CLASSES)
-
 
 __all__ = ["KubeSwiftStrategy"]

@@ -81,4 +81,4 @@ class AWSFieldMapping:
 
 
 # Verify the class satisfies the protocol at import time.
-_: FieldMappingPort = AWSFieldMapping()  # type: ignore[assignment]
+_: FieldMappingPort = AWSFieldMapping()

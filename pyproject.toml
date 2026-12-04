@@ -220,9 +220,9 @@ monitoring-aws = [
 # All optional runtime features (providers + features + UI).  This is the
 # "give me everything a user could run" extra.  It deliberately includes `ui`
 # (reflex) so `pip install orb-py[all]` yields a fully-functional install incl.
-# the embedded web UI.  NOTE: `ui` conflicts with the `ci`/`dev` dependency
-# groups (reflex→click>=8.2 vs semgrep→click<8.2), so never combine
-# `--extra all` with `--group ci`/`--group dev`; use `--no-dev` when syncing it.
+# the embedded web UI.  NOTE: the `ui` extra needs click>=8.2 (reflex); no
+# other group caps click, so `--extra all` can be combined with `--group ci`
+# or `--group dev`.
 all = [
     "orb-py[cli,api,mcp,sql,monitoring,monitoring-aws,all-providers,ui]",
 ]
@@ -261,7 +261,8 @@ test-gcp = [
 test-k8s = [
     "orb-py[k8s]",
     "kmock>=0.7",
-    "filelock>=4.1.0",  # cross-worker lock in live Kubernetes tests
+    "filelock>=4.2.1; python_version >= '3.11'",  # cross-worker lock in live Kubernetes tests
+    "filelock>=4.1.0,<4.2; python_version < '3.11'",  # no fixed release supports 3.10, see #664
 ]
 
 # KubeSwift test dependencies — the unit tests mock the Kubernetes client.
@@ -327,7 +328,8 @@ dev = [
     "tenacity>=9.0.0",
     "pg8000>=1.31.0",
     "kmock>=0.7",
-    "filelock>=4.1.0",  # cross-worker lock in live Kubernetes tests
+    "filelock>=4.2.1; python_version >= '3.11'",  # cross-worker lock in live Kubernetes tests
+    "filelock>=4.1.0,<4.2; python_version < '3.11'",  # no fixed release supports 3.10, see #664
     "defusedxml>=0.7.1,<1.0.0",  # SDK license gate parses registry XML
     # --- toolchain from dependency-groups.docs ---
     "mkdocs>=1.5.0,<2.0.0",
@@ -471,7 +473,8 @@ test = [
     "opentelemetry-instrumentation-logging>=0.64b0,<1.0",
     # k8s HTTP-level mock server (test-only, not shipped with the package)
     "kmock>=0.7",
-    "filelock>=4.1.0",  # cross-worker lock in live Kubernetes tests
+    "filelock>=4.2.1; python_version >= '3.11'",  # cross-worker lock in live Kubernetes tests
+    "filelock>=4.1.0,<4.2; python_version < '3.11'",  # no fixed release supports 3.10, see #664
     "defusedxml>=0.7.1,<1.0.0",  # SDK license gate parses registry XML
 ]
 
@@ -562,16 +565,6 @@ Repository = "https://github.com/finos/open-resource-broker"
 "Bug Reports" = "https://github.com/finos/open-resource-broker/issues"
 
 [tool.uv]
-conflicts = [
-    [
-        { group = "ci" },
-        { extra = "ui" },
-    ],
-    [
-        { group = "dev" },
-        { extra = "ui" },
-    ],
-]
 # Overrides pin transitive deps across every resolution split (including
 # the ``ui``-only one that isn't reachable through the ``ci`` group's own
 # ``lxml>=6.1.0`` override).  GHSA-vfmq-68hx-4jfw affects lxml 5.x.

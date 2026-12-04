@@ -38,23 +38,26 @@ class TestLazyLoadingPerformance:
         print(f"PASS: Startup time: {startup_time:.1f}ms (target: <3000ms)")
 
     def test_help_command_performance(self):
-        """Test that help command executes quickly (lightweight command test)."""
+        """--help stays close to bare interpreter start, so slow runners do not flake it."""
         import subprocess
         import sys
 
-        start_time = time.time()
-        result = subprocess.run(
-            [sys.executable, f"{PACKAGE_ROOT_STR}/run.py", "--help"],
-            check=False,
-            capture_output=True,
-            text=True,
-            cwd=".",
-        )
-        execution_time = (time.time() - start_time) * 1000
+        def best_of_three_ms(cmd):
+            best = float("inf")
+            for _ in range(3):
+                start = time.perf_counter()
+                result = subprocess.run(cmd, check=False, capture_output=True, text=True, cwd=".")
+                best = min(best, (time.perf_counter() - start) * 1000)
+                assert result.returncode == 0, f"{cmd} failed: {result.stderr}"
+            return best
 
-        assert result.returncode == 0, "Help command failed"
-        assert execution_time < 2000, f"Help command took {execution_time:.1f}ms, expected <2000ms"
-        print(f"PASS: Help command: {execution_time:.1f}ms (target: <2000ms)")
+        bare = best_of_three_ms([sys.executable, "-c", "pass"])
+        help_ms = best_of_three_ms([sys.executable, f"{PACKAGE_ROOT_STR}/run.py", "--help"])
+
+        limit = 5 * bare + 500
+        assert help_ms <= limit, (
+            f"Help command took {help_ms:.1f}ms, expected <={limit:.1f}ms (bare start {bare:.1f}ms)"
+        )
 
     def test_memory_usage_with_lazy_loading(self):
         """Test memory usage with lazy loading enabled."""

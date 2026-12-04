@@ -132,11 +132,11 @@ class SQLQueryBuilder(QueryManager):
         """Build SELECT query (implements QueryManager interface)."""
         if entity_id:
             id_column = kwargs.get("id_column", "id")
-            return self.build_select_by_id(id_column)  # type: ignore[return-value]
+            return self.build_select_by_id(id_column)  # type: ignore[return-value]  # returns tuple[str, str] where the declared type is tuple[str, dict[str, Any]]
         elif criteria:
             return self.build_select_by_criteria(criteria)
         else:
-            return self.build_select_all(), {}  # type: ignore[return-value]
+            return self.build_select_all(), {}
 
     def build_update_query(
         self, data: dict[str, Any], entity_id: str, id_column: str = "id", **kwargs

@@ -21,7 +21,7 @@ class GetTemplateOrchestrator(OrchestratorBase[GetTemplateInput, GetTemplateOutp
         self._query_bus = query_bus
         self._logger = logger
 
-    async def execute(self, input: GetTemplateInput) -> GetTemplateOutput:  # type: ignore[return]
+    async def execute(self, input: GetTemplateInput) -> GetTemplateOutput:
         self._logger.info(
             "GetTemplateOrchestrator: template_id=%s provider=%s",
             input.template_id,

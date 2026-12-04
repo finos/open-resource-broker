@@ -1006,7 +1006,7 @@ class RequestsState(AppState):
         self.provider_filter = value
         self.next_cursor = ""
         self.api_total_count = 0
-        await self.load()  # type: ignore[misc]
+        await self.load()  # type: ignore[misc]  # Reflex wraps event handlers; the checker sees the unwrapped coroutine
 
     @rx.var
     def request_rows(self) -> list[dict[str, Any]]:
@@ -2271,7 +2271,7 @@ def _filter_row() -> rx.Component:
     Layout matches the canonical pattern:
         [Filter pills] [Provider dropdown] [Search input] <spacer> [refresh_control]
     """
-    provider_options = rx.Var.create(["All"]) + AppState.provider_schemas.keys().to(list)  # type: ignore[attr-defined]
+    provider_options = rx.Var.create(["All"]) + AppState.provider_schemas.keys().to(list)  # type: ignore[attr-defined]  # Reflex Var methods such as contains exist at render time; the stubs type this as a plain value
     return rx.hstack(
         rx.hstack(
             *[

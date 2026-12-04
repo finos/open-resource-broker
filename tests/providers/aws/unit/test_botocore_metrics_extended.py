@@ -545,13 +545,16 @@ class TestRegisterEvents:
     def test_wraps_session_client_when_enabled(self):
         h = _make_handler(enabled=True)
         session = MagicMock()
-        original_client = MagicMock(return_value=MagicMock())
+        boto_client = MagicMock()
+        original_client = MagicMock(return_value=boto_client)
         session.client = original_client
 
         h.register_events(session)
+        wrapped = session.client("ec2", region_name="eu-west-1")
 
-        # session.client should now be the wrapped version
-        assert session.client is not original_client
+        original_client.assert_called_once_with("ec2", region_name="eu-west-1")
+        assert wrapped is boto_client
+        boto_client.meta.events.register.assert_called()
 
     def test_wrapped_client_registers_events(self):
         h = _make_handler(enabled=True)

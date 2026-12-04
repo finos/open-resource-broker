@@ -20,15 +20,15 @@ from typing import Protocol, runtime_checkable
 class Clock(Protocol):
     """Source of wall-clock time, monotonic time and sleeping."""
 
-    def now(self) -> datetime:  # type: ignore[return]
+    def now(self) -> datetime:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Timezone-aware current UTC time."""
         pass
 
-    def time(self) -> float:  # type: ignore[return]
+    def time(self) -> float:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Seconds since the epoch."""
         pass
 
-    def monotonic(self) -> float:  # type: ignore[return]
+    def monotonic(self) -> float:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Monotonic seconds, for measuring elapsed time."""
         pass
 

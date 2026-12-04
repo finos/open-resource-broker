@@ -66,7 +66,7 @@ def injectable(cls: type[T]) -> type[T]:
             def __init__(self, repository: UserRepository) -> None:
                 self.repository = repository
     """
-    cls._injectable = True  # type: ignore[attr-defined]
+    cls._injectable = True  # type: ignore[attr-defined]  # _injectable is set on type[object] dynamically, outside its declared attributes
 
     metadata = InjectableMetadata(
         auto_wire=True,
@@ -76,10 +76,10 @@ def injectable(cls: type[T]) -> type[T]:
         lazy=getattr(cls, "_lazy", False),
     )
 
-    cls._injectable_metadata = metadata  # type: ignore[attr-defined]
+    cls._injectable_metadata = metadata  # type: ignore[attr-defined]  # _injectable_metadata is set on type[object] dynamically, outside its declared attributes
 
     if hasattr(cls, "__init__"):
-        cls._original_init = cls.__init__  # type: ignore[attr-defined]
+        cls._original_init = cls.__init__  # type: ignore[attr-defined]  # _original_init is set on type[object] dynamically, outside its declared attributes
 
         sig = inspect.signature(cls.__init__)
         dependencies = []
@@ -102,7 +102,7 @@ def singleton(cls: type[T]) -> type[T]:
     Returns:
         The decorated class with singleton metadata.
     """
-    cls._singleton = True  # type: ignore[attr-defined]
+    cls._singleton = True  # type: ignore[attr-defined]  # _singleton is set on type[object] dynamically, outside its declared attributes
     return cls
 
 
@@ -119,7 +119,7 @@ def requires(*dependencies: type) -> Callable[[type[T]], type[T]]:
 
     def decorator(cls: type[T]) -> type[T]:
         """Apply requires decorator to the class."""
-        cls._dependencies = list(dependencies)  # type: ignore[attr-defined]
+        cls._dependencies = list(dependencies)  # type: ignore[attr-defined]  # _dependencies is set on type[object] dynamically, outside its declared attributes
         return cls
 
     return decorator
@@ -138,7 +138,7 @@ def factory(factory_func: Callable[[], T]) -> Callable[[type[T]], type[T]]:
 
     def decorator(cls: type[T]) -> type[T]:
         """Attach factory function to class."""
-        cls._factory = factory_func  # type: ignore[attr-defined]
+        cls._factory = factory_func  # type: ignore[attr-defined]  # _factory is set on type[object] dynamically, outside its declared attributes
         return cls
 
     return decorator
@@ -154,7 +154,7 @@ def lazy(cls: type[T]) -> type[T]:
     Returns:
         The decorated class with lazy metadata.
     """
-    cls._lazy = True  # type: ignore[attr-defined]
+    cls._lazy = True  # type: ignore[attr-defined]  # _lazy is set on type[object] dynamically, outside its declared attributes
     return cls
 
 
@@ -176,9 +176,9 @@ def command_handler(command_type: type) -> Callable[[type[T]], type[T]]:
 
     def decorator(cls: type[T]) -> type[T]:
         """Register class as command handler."""
-        cls._command_type = command_type  # type: ignore[attr-defined]
-        cls._handler_type = "command"  # type: ignore[attr-defined]
-        cls._cqrs_handler = True  # type: ignore[attr-defined]
+        cls._command_type = command_type  # type: ignore[attr-defined]  # _command_type is set on type[object] dynamically, outside its declared attributes
+        cls._handler_type = "command"  # type: ignore[attr-defined]  # _handler_type is set on type[object] dynamically, outside its declared attributes
+        cls._cqrs_handler = True  # type: ignore[attr-defined]  # _cqrs_handler is set on type[object] dynamically, outside its declared attributes
         return injectable(cls)
 
     return decorator
@@ -199,9 +199,9 @@ def query_handler(query_type: type) -> Callable[[type[T]], type[T]]:
 
     def decorator(cls: type[T]) -> type[T]:
         """Register class as query handler."""
-        cls._query_type = query_type  # type: ignore[attr-defined]
-        cls._handler_type = "query"  # type: ignore[attr-defined]
-        cls._cqrs_handler = True  # type: ignore[attr-defined]
+        cls._query_type = query_type  # type: ignore[attr-defined]  # _query_type is set on type[object] dynamically, outside its declared attributes
+        cls._handler_type = "query"  # type: ignore[attr-defined]  # _handler_type is set on type[object] dynamically, outside its declared attributes
+        cls._cqrs_handler = True  # type: ignore[attr-defined]  # _cqrs_handler is set on type[object] dynamically, outside its declared attributes
         return injectable(cls)
 
     return decorator
@@ -222,9 +222,9 @@ def event_handler(event_type: type) -> Callable[[type[T]], type[T]]:
 
     def decorator(cls: type[T]) -> type[T]:
         """Register class as event handler."""
-        cls._event_type = event_type  # type: ignore[attr-defined]
-        cls._handler_type = "event"  # type: ignore[attr-defined]
-        cls._cqrs_handler = True  # type: ignore[attr-defined]
+        cls._event_type = event_type  # type: ignore[attr-defined]  # _event_type is set on type[object] dynamically, outside its declared attributes
+        cls._handler_type = "event"  # type: ignore[attr-defined]  # _handler_type is set on type[object] dynamically, outside its declared attributes
+        cls._cqrs_handler = True  # type: ignore[attr-defined]  # _cqrs_handler is set on type[object] dynamically, outside its declared attributes
         return injectable(cls)
 
     return decorator

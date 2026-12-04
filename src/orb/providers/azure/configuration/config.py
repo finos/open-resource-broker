@@ -71,7 +71,7 @@ class AzureProviderConfig(BaseSettings, BaseProviderConfig):  # type: ignore[mis
     """
 
     # Pydantic's inherited model_config annotations disagree despite compatible runtime values.
-    model_config = SettingsConfigDict(  # type: ignore[assignment]
+    model_config = SettingsConfigDict(
         env_prefix="ORB_AZURE_",
         case_sensitive=False,
         populate_by_name=True,

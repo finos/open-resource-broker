@@ -30,7 +30,7 @@ def entity_columns(table: str) -> dict[str, str]:
         raise ConfigurationError(
             f"Unknown SQL entity '{table}'. Expected one of: {', '.join(SQL_ENTITY_TABLES)}."
         )
-    return {col.key: "TEXT" for col in model.__table__.columns}  # type: ignore[attr-defined]
+    return {col.key: "TEXT" for col in model.__table__.columns}
 
 
 def create_entity_strategy(config: dict[str, Any], table: str) -> Any:

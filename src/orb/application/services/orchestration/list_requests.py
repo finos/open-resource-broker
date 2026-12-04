@@ -60,7 +60,7 @@ class ListRequestsOrchestrator(OrchestratorBase[ListRequestsInput, ListRequestsO
         self._query_bus = query_bus
         self._logger = logger
 
-    async def execute(self, input: ListRequestsInput) -> ListRequestsOutput:  # type: ignore[return]
+    async def execute(self, input: ListRequestsInput) -> ListRequestsOutput:
         self._logger.info(
             "ListRequestsOrchestrator: status=%s limit=%s sync=%s",
             input.status,
@@ -111,7 +111,7 @@ class ListRequestsOrchestrator(OrchestratorBase[ListRequestsInput, ListRequestsO
                 filter_expressions=input.filter_expressions,
             )
         else:
-            query = ListRequestsQuery(  # type: ignore[assignment]
+            query = ListRequestsQuery(
                 status=input.status,
                 limit=input.limit,
                 offset=offset,
@@ -153,7 +153,7 @@ class ListRequestsOrchestrator(OrchestratorBase[ListRequestsInput, ListRequestsO
     @staticmethod
     def _to_dict(obj: object) -> dict:
         if hasattr(obj, "to_dict"):
-            return obj.to_dict()  # type: ignore[union-attr]
+            return obj.to_dict()  # type: ignore[union-attr]  # receiver is typed object, so to_dict is not known to the checker
         if hasattr(obj, "model_dump"):
-            return obj.model_dump()  # type: ignore[union-attr]
+            return obj.model_dump()  # type: ignore[union-attr]  # receiver is typed object, so model_dump is not known to the checker
         return dict(obj) if isinstance(obj, dict) else {"data": str(obj)}

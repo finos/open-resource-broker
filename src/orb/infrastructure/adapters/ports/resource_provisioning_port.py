@@ -44,7 +44,7 @@ class ResourceProvisioningPort(ABC):
         machine_ids: list[str],
         template_id: str,
         provider_api: str,
-        context: dict = None,  # type: ignore[assignment]
+        context: dict = None,  # type: ignore[assignment]  # default None does not match the annotation dict[Unknown, Unknown]
     ) -> None:
         """
         Release provisioned resources.

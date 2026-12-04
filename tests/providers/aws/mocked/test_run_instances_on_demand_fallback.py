@@ -27,11 +27,9 @@ from orb.providers.aws.infrastructure.launch_template.manager import (
 )
 from orb.providers.aws.infrastructure.services.aws_native_spec_service import AWSNativeSpecService
 from orb.providers.aws.utilities.aws_operations import AWSOperations
+from tests.providers.aws.conftest import _make_aws_client, _make_config_port, _make_logger
 from tests.providers.aws.mocked.test_run_instances_gaps import (
-    _make_aws_client,
-    _make_config_port,
     _make_launch_template_manager,
-    _make_logger,
     _make_request,
     _run_instances_template,
 )
@@ -43,7 +41,7 @@ pytestmark = [pytest.mark.moto]
 def _handler(*, spec: bool, lt_manager: Any = None) -> RunInstancesHandler:
     aws_client = _make_aws_client()
     logger = _make_logger()
-    config_port = _make_config_port()
+    config_port = _make_config_port(cleanup_enabled=False)
     config_port.get_package_info.return_value = {"name": "open-resource-broker"}
     native_service = None
     if spec:
@@ -199,7 +197,7 @@ def _user_lt_handler(market_options: bool) -> tuple[RunInstancesHandler, str]:
     )["LaunchTemplate"]["LaunchTemplateId"]
     aws_client = _make_aws_client()
     logger = _make_logger()
-    config_port = _make_config_port()
+    config_port = _make_config_port(cleanup_enabled=False)
     handler = RunInstancesHandler(
         aws_client=aws_client,
         logger=logger,

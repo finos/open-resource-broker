@@ -74,10 +74,10 @@ case "$MODE" in
         # (i.e. pre-first-release).  Once a release sets default=latest we
         # must never stomp it back to dev on subsequent dev pushes.
         echo "==> Checking whether a 'latest' alias exists..."
-        if uv run mike list \
-                --config-file docs/mkdocs.yml \
-                --branch gh-pages 2>/dev/null \
-                | grep -q '\blatest\b'; then
+        mike_list=$(uv run mike list \
+            --config-file docs/mkdocs.yml \
+            --branch gh-pages 2>/dev/null) || mike_list=""
+        if grep -q '\blatest\b' <<<"$mike_list"; then
             echo "==> 'latest' alias found — leaving default unchanged (root stays on latest)."
         else
             echo "==> 'latest' alias not found — setting default to 'dev' so site root is reachable."

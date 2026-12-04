@@ -64,8 +64,8 @@ class NoOpTemplateCacheService(TemplateCacheService):
             self._logger.debug("NoOpTemplateCacheService: Loading fresh templates")
         result = loader_func()
         if hasattr(result, "__await__"):
-            return await result  # type: ignore[misc]
-        return result  # type: ignore[return-value]
+            return await result  # type: ignore[misc]  # awaited only after a runtime check; the declared type is not Awaitable
+        return result  # type: ignore[return-value]  # returns list[TemplateDTO] | Awaitable[list[TemplateDTO]] where the declared type is list[TemplateDTO]
 
     def get_all(self) -> Optional[list[TemplateDTO]]:
         """Return None as nothing is cached."""
@@ -127,15 +127,15 @@ class TTLTemplateCacheService(TemplateCacheService):
         # Load outside the lock to avoid blocking
         result = loader_func()
         if hasattr(result, "__await__"):
-            templates = await result  # type: ignore[misc]
+            templates = await result  # type: ignore[misc]  # awaited only after a runtime check; the declared type is not Awaitable
         else:
-            templates = result  # type: ignore[assignment]
+            templates = result
 
         with self._lock:
-            self._cached_templates = templates  # type: ignore[assignment]
+            self._cached_templates = templates  # type: ignore[assignment]  # _cached_templates is set on TTLTemplateCacheService dynamically, outside its declared attributes
             self._cache_time = datetime.now()
 
-        return templates  # type: ignore[return-value]
+        return templates  # type: ignore[return-value]  # returns Unknown | list[TemplateDTO] | Awaitable[list[... where the declared type is list[TemplateDTO]
 
     def invalidate(self) -> None:
         """Invalidate the cache by clearing cached data."""
@@ -223,7 +223,7 @@ class AutoRefreshTemplateCacheService(TTLTemplateCacheService):
         Returns:
             List of templates from cache or freshly loaded
         """
-        self._loader_func = loader_func  # type: ignore[assignment]
+        self._loader_func = loader_func
 
         templates = await super().get_or_load(loader_func)
 
@@ -257,7 +257,7 @@ class AutoRefreshTemplateCacheService(TTLTemplateCacheService):
                                 new_loop = asyncio.new_event_loop()
                                 asyncio.set_event_loop(new_loop)
                                 try:
-                                    templates = new_loop.run_until_complete(result)  # type: ignore[arg-type]
+                                    templates = new_loop.run_until_complete(result)  # type: ignore[arg-type]  # run_until_complete declares future as _AwaitableLike[_T@run_until_complete]; the value passed is list[TemplateDTO] | Awaitable[list[TemplateDTO]]
                                     with self._lock:
                                         self._cached_templates = templates
                                         self._cache_time = datetime.now()
@@ -266,13 +266,13 @@ class AutoRefreshTemplateCacheService(TTLTemplateCacheService):
 
                             threading.Thread(target=async_refresh, daemon=True).start()
                         except RuntimeError:
-                            templates = asyncio.run(result)  # type: ignore[arg-type]
+                            templates = asyncio.run(result)  # type: ignore[arg-type]  # run declares main as Coroutine[Any, Any, _T@run]; the value passed is list[TemplateDTO] | Awaitable[list[TemplateDTO]]
                             with self._lock:
                                 self._cached_templates = templates
                                 self._cache_time = datetime.now()
                     else:
                         with self._lock:
-                            self._cached_templates = result  # type: ignore[assignment]
+                            self._cached_templates = result  # type: ignore[assignment]  # _cached_templates is set on AutoRefreshTemplateCacheService dynamically, outside its declared attributes
                             self._cache_time = datetime.now()
                 except Exception as e:
                     if self._logger:

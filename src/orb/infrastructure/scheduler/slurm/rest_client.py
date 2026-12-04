@@ -128,7 +128,7 @@ class SlurmRestClient:
                     "slurmrestd %s returned HTTP %d: %s", url, resp.status_code, resp.text
                 )
                 raise SlurmRestClientError(f"slurmrestd HTTP {resp.status_code}: {resp.text[:200]}")
-            return resp.json()  # type: ignore[no-any-return]
+            return resp.json()
         except requests.ConnectionError as e:
             self._logger.error("slurmrestd connection failed for %s: %s", url, e)
             return {}

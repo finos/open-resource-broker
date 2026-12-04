@@ -69,9 +69,9 @@ def register_system_routes(app: Any, server_config: Any, auth_port: Any) -> None
             return False
 
     @app.get("/health", tags=["System"], operation_id="healthCheck")
-    async def health_check(  # type: ignore[misc]
+    async def health_check(
         request: Request,
-        health_port: Any = Depends(get_health_check_port),  # type: ignore[misc]
+        health_port: Any = Depends(get_health_check_port),
     ) -> Any:
         """Health check endpoint."""
         # With authentication enabled, anonymous callers get only the service,
@@ -86,10 +86,10 @@ def register_system_routes(app: Any, server_config: Any, auth_port: Any) -> None
         http_status = 503 if status.get("status") == "unhealthy" else 200
         if not await _may_see_health_detail(request):
             status = {key: status.get(key) for key in ("service", "version", "status")}
-        return JSONResponse(content=status, status_code=http_status)  # type: ignore[misc]
+        return JSONResponse(content=status, status_code=http_status)
 
     @app.get("/livez", tags=["System"], operation_id="livenessCheck")
-    async def liveness_check() -> Any:  # type: ignore[misc]
+    async def liveness_check() -> Any:
         """Liveness probe.
 
         Returns 200 whenever the process is up. Never gates on any
@@ -97,12 +97,12 @@ def register_system_routes(app: Any, server_config: Any, auth_port: Any) -> None
         should be restarted, which is not the right response to an
         unreachable downstream dependency.
         """
-        return JSONResponse(content={"status": "alive"}, status_code=200)  # type: ignore[misc]
+        return JSONResponse(content={"status": "alive"}, status_code=200)
 
     @app.get("/readyz", tags=["System"], operation_id="readinessCheck")
-    async def readiness_check(  # type: ignore[misc]
+    async def readiness_check(
         request: Request,
-        health_port: Any = Depends(get_health_check_port),  # type: ignore[misc]
+        health_port: Any = Depends(get_health_check_port),
     ) -> Any:
         """Readiness probe.
 
@@ -134,7 +134,7 @@ def register_system_routes(app: Any, server_config: Any, auth_port: Any) -> None
                     for name, check in status["checks"].items()
                 },
             }
-        return JSONResponse(content=status, status_code=http_status)  # type: ignore[misc]
+        return JSONResponse(content=status, status_code=http_status)
 
     # Add metrics endpoint
     @app.get("/metrics", tags=["System"], operation_id="getMetrics")
@@ -163,7 +163,7 @@ def register_system_routes(app: Any, server_config: Any, auth_port: Any) -> None
         except Exception:  # noqa: BLE001 — ImportError or prometheus_client internal error
             body = ""
 
-        return Response(content=body, media_type="text/plain; version=0.0.4")  # type: ignore[misc]
+        return Response(content=body, media_type="text/plain; version=0.0.4")
 
     # Add info endpoint
     @app.get("/info", tags=["System"], operation_id="getServiceInfo")
@@ -196,4 +196,4 @@ def register_system_routes(app: Any, server_config: Any, auth_port: Any) -> None
 
         @app.get("/favicon.ico", include_in_schema=False)
         async def favicon() -> Any:
-            return Response(content=_favicon_bytes, media_type="image/png")  # type: ignore[misc]
+            return Response(content=_favicon_bytes, media_type="image/png")

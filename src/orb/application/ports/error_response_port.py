@@ -12,7 +12,7 @@ class ErrorResponsePort(ABC):
     """
 
     @abstractmethod
-    def to_dict(self) -> dict[str, Any]:  # type: ignore[return]
+    def to_dict(self) -> dict[str, Any]:
         """Convert error response to dictionary.
 
         Returns:
@@ -22,18 +22,18 @@ class ErrorResponsePort(ABC):
 
     @property
     @abstractmethod
-    def error_code(self) -> str:  # type: ignore[return]
+    def error_code(self) -> str:
         """Get error code."""
         pass
 
     @property
     @abstractmethod
-    def error_message(self) -> str:  # type: ignore[return]
+    def error_message(self) -> str:
         """Get error message."""
         pass
 
     @property
     @abstractmethod
-    def status_code(self) -> int:  # type: ignore[return]
+    def status_code(self) -> int:
         """Get HTTP status code."""
         pass

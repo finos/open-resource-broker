@@ -1,10 +1,11 @@
 """Tests for Dockerfile and container build process."""
 
 import subprocess
-import time
 from pathlib import Path
 
 import pytest
+
+from tests.docker.readiness import wait_until_ready
 
 pytestmark = pytest.mark.slow
 
@@ -203,8 +204,26 @@ class TestDockerfile:
             container_id = container_result.stdout.strip()
 
             try:
-                # Wait for container to start
-                time.sleep(10)
+                # Wait for the health endpoint, or the container to exit
+                wait_until_ready(
+                    container_id,
+                    lambda: (
+                        subprocess.run(
+                            [
+                                "docker",
+                                "exec",
+                                container_id,
+                                "curl",
+                                "-f",
+                                "http://localhost:8000/health",
+                            ],
+                            check=False,
+                            capture_output=True,
+                            timeout=10,
+                        ).returncode
+                        == 0
+                    ),
+                )
 
                 # Check container health
                 _ = subprocess.run(

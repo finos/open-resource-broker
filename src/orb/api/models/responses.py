@@ -376,7 +376,7 @@ def format_success_for_api(message: str, data: Optional[dict[str, Any]] = None) 
     """Format success response for API consumption."""
     response = {"status": "success", "message": message}
     if data is not None:
-        response["data"] = data  # type: ignore[assignment]
+        response["data"] = data  # type: ignore[assignment]  # __setitem__ declares value as str; the value passed is dict[str, Any]
     return response
 
 

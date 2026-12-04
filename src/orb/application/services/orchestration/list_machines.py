@@ -39,7 +39,7 @@ class ListMachinesOrchestrator(OrchestratorBase[ListMachinesInput, ListMachinesO
         self._query_bus = query_bus
         self._logger = logger
 
-    async def execute(self, input: ListMachinesInput) -> ListMachinesOutput:  # type: ignore[return]
+    async def execute(self, input: ListMachinesInput) -> ListMachinesOutput:
         self._logger.info(
             "ListMachinesOrchestrator: status=%s provider_name=%s provider_type=%s request_id=%s limit=%s",
             input.status,

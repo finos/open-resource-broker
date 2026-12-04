@@ -139,7 +139,7 @@ class AWSPlugin(ProviderPlugin):
             )
 
             logger = container.get(LoggingPort)
-            aws_handler_factory = AWSHandlerFactory(aws_client=None, logger=logger)  # type: ignore[arg-type]
+            aws_handler_factory = AWSHandlerFactory(aws_client=None, logger=logger)  # type: ignore[arg-type]  # __init__ declares aws_client as AWSClient; the value passed is None
             return AWSTemplateExampleGeneratorAdapter(aws_handler_factory=aws_handler_factory)
         except ImportError:
             return None

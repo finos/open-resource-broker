@@ -33,22 +33,22 @@ class AppConfig(BaseModel):
 
     version: str = Field("2.0.0", description="Configuration version")
     provider: ProviderConfig
-    scheduler: SchedulerConfig = Field(default_factory=SchedulerConfig)  # type: ignore[call-arg]
-    naming: NamingConfig = Field(default_factory=NamingConfig)  # type: ignore[call-arg]
-    logging: LoggingConfig = Field(default_factory=LoggingConfig)  # type: ignore[call-arg]
-    metrics: MetricsConfig = Field(default_factory=MetricsConfig)  # type: ignore[call-arg]
-    observability: OtelConfig = Field(default_factory=OtelConfig)  # type: ignore[call-arg]
+    scheduler: SchedulerConfig = Field(default_factory=SchedulerConfig)  # type: ignore[call-arg]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
+    naming: NamingConfig = Field(default_factory=NamingConfig)
+    logging: LoggingConfig = Field(default_factory=LoggingConfig)  # type: ignore[call-arg]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
+    metrics: MetricsConfig = Field(default_factory=MetricsConfig)  # type: ignore[call-arg]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
+    observability: OtelConfig = Field(default_factory=OtelConfig)  # type: ignore[call-arg]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
     template: Optional[TemplateConfig] = None
-    events: EventsConfig = Field(default_factory=EventsConfig)  # type: ignore[call-arg]
-    storage: StorageConfig = Field(default_factory=StorageConfig)  # type: ignore[call-arg]
-    resource: ResourceConfig = Field(default_factory=ResourceConfig)  # type: ignore[call-arg]
-    request: RequestConfig = Field(default_factory=RequestConfig)  # type: ignore[call-arg]
-    circuit_breaker: CircuitBreakerConfig = Field(default_factory=CircuitBreakerConfig)  # type: ignore[call-arg]
-    performance: PerformanceConfig = Field(default_factory=PerformanceConfig)  # type: ignore[call-arg]
-    server: ServerConfig = Field(default_factory=ServerConfig)  # type: ignore[call-arg]
+    events: EventsConfig = Field(default_factory=EventsConfig)  # type: ignore[call-arg]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
+    storage: StorageConfig = Field(default_factory=StorageConfig)  # type: ignore[call-arg]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
+    resource: ResourceConfig = Field(default_factory=ResourceConfig)  # type: ignore[call-arg]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
+    request: RequestConfig = Field(default_factory=RequestConfig)  # type: ignore[call-arg]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
+    circuit_breaker: CircuitBreakerConfig = Field(default_factory=CircuitBreakerConfig)  # type: ignore[call-arg]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
+    performance: PerformanceConfig = Field(default_factory=PerformanceConfig)  # type: ignore[call-arg]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
+    server: ServerConfig = Field(default_factory=ServerConfig)  # type: ignore[call-arg]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
     cli: CliConfig = Field(default_factory=CliConfig)
-    ui: UIConfig = Field(default_factory=UIConfig)  # type: ignore[arg-type]
-    native_spec: NativeSpecConfig = Field(default_factory=NativeSpecConfig)  # type: ignore[call-arg]
+    ui: UIConfig = Field(default_factory=UIConfig)  # type: ignore[arg-type]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
+    native_spec: NativeSpecConfig = Field(default_factory=NativeSpecConfig)  # type: ignore[call-arg]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
     environment: str = Field("development", description="Environment")
     debug: bool = Field(False, description="Debug mode")
     allow_destructive_admin: bool = Field(
@@ -68,7 +68,7 @@ class AppConfig(BaseModel):
             object.__setattr__(
                 self,
                 "template",
-                TemplateConfig(),  # type: ignore[call-arg]
+                TemplateConfig(),  # type: ignore[call-arg]  # every field has a default; the checker's generated __init__ asks for the aliased names
             )
         return self
 

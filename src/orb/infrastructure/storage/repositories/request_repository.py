@@ -229,7 +229,7 @@ class RequestSerializer(BaseEntitySerializer):
                 "error_details": request.error_details or {},
                 "provider_data": request.provider_data or {},
                 # Timestamps
-                "created_at": request.created_at.isoformat(),  # type: ignore[union-attr]
+                "created_at": request.created_at.isoformat(),  # type: ignore[union-attr]  # declared Optional; isoformat is only reached once the value is set
                 "started_at": self._dt.serialize_datetime(request.started_at),
                 "completed_at": self._dt.serialize_datetime(request.completed_at),
                 "first_status_check": self._dt.serialize_datetime(request.first_status_check),
@@ -487,7 +487,7 @@ class StorageRequestRepository(StorageRepositoryMixin, RequestRepository):
     def get_by_id(self, request_id: RequestId) -> Optional[Request]:
         """Get request by ID using storage strategy."""
         try:
-            return self._load_by_id(_id_str(request_id))  # type: ignore[return-value]
+            return self._load_by_id(_id_str(request_id))
         except Exception as e:
             self.logger.error("Failed to get request %s: %s", request_id, e)
             raise
@@ -512,7 +512,7 @@ class StorageRequestRepository(StorageRepositoryMixin, RequestRepository):
     def find_by_status(self, status: RequestStatus) -> list[Request]:
         """Find requests by status."""
         try:
-            return self._load_by_criteria({"status": _id_str(status)})  # type: ignore[return-value]
+            return self._load_by_criteria({"status": _id_str(status)})
         except Exception as e:
             self.logger.error("Failed to find requests by status %s: %s", status, e)
             raise
@@ -537,7 +537,7 @@ class StorageRequestRepository(StorageRepositoryMixin, RequestRepository):
     def find_by_template_id(self, template_id: str) -> list[Request]:
         """Find requests by template ID."""
         try:
-            return self._load_by_criteria({"template_id": template_id})  # type: ignore[return-value]
+            return self._load_by_criteria({"template_id": template_id})
         except Exception as e:
             self.logger.error("Failed to find requests by template_id %s: %s", template_id, e)
             raise
@@ -546,7 +546,7 @@ class StorageRequestRepository(StorageRepositoryMixin, RequestRepository):
     def find_by_type(self, request_type: RequestType) -> list[Request]:
         """Find requests by type."""
         try:
-            return self._load_by_criteria({"request_type": _id_str(request_type)})  # type: ignore[return-value]
+            return self._load_by_criteria({"request_type": _id_str(request_type)})
         except Exception as e:
             self.logger.error("Failed to find requests by type %s: %s", request_type, e)
             raise
@@ -604,7 +604,7 @@ class StorageRequestRepository(StorageRepositoryMixin, RequestRepository):
     def find_all(self) -> list[Request]:
         """Find all requests."""
         try:
-            return self._load_all()  # type: ignore[return-value]
+            return self._load_all()
         except Exception as e:
             self.logger.error("Failed to find all requests: %s", e)
             raise

@@ -34,7 +34,7 @@ class ListReclaimedMachinesOrchestrator(
         self._logger = logger
         self._default_grace_period = default_grace_period
 
-    async def execute(self, input: ListReclaimedMachinesInput) -> ListReclaimedMachinesOutput:  # type: ignore[return]
+    async def execute(self, input: ListReclaimedMachinesInput) -> ListReclaimedMachinesOutput:
         self._logger.info(
             "ListReclaimedMachinesOrchestrator: %d machine(s) to check", len(input.identifiers)
         )

@@ -109,7 +109,7 @@ class K8sTemplateAdapter(TemplateAdapterPort):
     # Domain-level template operations
     # ------------------------------------------------------------------
 
-    def validate_template(self, template: Template) -> list[str]:  # type: ignore[override]
+    def validate_template(self, template: Template) -> list[str]:
         """Validate *template* for kubernetes-specific requirements.
 
         Returns a list of error messages — empty when the template is valid.
@@ -216,19 +216,19 @@ class K8sTemplateAdapter(TemplateAdapterPort):
     # Port interface — TemplateDTO surface
     # ------------------------------------------------------------------
 
-    async def get_template_by_id(self, template_id: str) -> Optional[TemplateDTO]:  # type: ignore[override]
+    async def get_template_by_id(self, template_id: str) -> Optional[TemplateDTO]:
         return await self._template_config_manager.get_template_by_id(template_id)
 
-    async def get_all_templates(self) -> list[TemplateDTO]:  # type: ignore[override]
+    async def get_all_templates(self) -> list[TemplateDTO]:
         return await self._template_config_manager.get_all_templates()
 
-    async def get_templates_by_provider_api(self, provider_api: str) -> list[TemplateDTO]:  # type: ignore[override]
+    async def get_templates_by_provider_api(self, provider_api: str) -> list[TemplateDTO]:
         return await self._template_config_manager.get_templates_by_provider(provider_api)
 
     async def validate_template_dto(self, template: TemplateDTO) -> dict[str, Any]:
         return await self._template_config_manager.validate_template(template)
 
-    async def save_template(self, template: TemplateDTO) -> None:  # type: ignore[override]
+    async def save_template(self, template: TemplateDTO) -> None:
         await self._template_config_manager.save_template(template)
 
     async def delete_template(self, template_id: str) -> None:
@@ -287,5 +287,5 @@ def create_k8s_template_adapter(
     so the DI container registration in :mod:`registration` can use the same
     callable shape.
     """
-    template_config_manager = TemplateConfigurationManager(kubernetes_client, logger, config)  # type: ignore[arg-type]
+    template_config_manager = TemplateConfigurationManager(kubernetes_client, logger, config)  # type: ignore[arg-type]  # __init__ declares config_manager as ConfigurationManager; the value passed is K8sClient
     return K8sTemplateAdapter(template_config_manager, kubernetes_client, logger)

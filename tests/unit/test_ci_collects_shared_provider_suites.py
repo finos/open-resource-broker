@@ -15,6 +15,7 @@ from __future__ import annotations
 import shlex
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -68,3 +69,28 @@ def test_unit_leg_collects_shared_provider_suites() -> None:
         f"suites under tests/providers/ with no testconf.mk are never run by CI: {missing}; "
         "add them to TESTS_PROVIDERS_SHARED in makefiles/common.mk"
     )
+
+
+@pytest.mark.unit
+def test_microvm_live_scenario_uses_standard_live_markers() -> None:
+    """The MicroVM scenario opts in through the shared aws/manual_aws gate."""
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "tests/e2e/microvm/test_microvm_e2e.py",
+            "--collect-only",
+            "-q",
+            "--no-cov",
+            "-p",
+            "no:cacheprovider",
+            "-m",
+            "aws and manual_aws",
+        ],
+        cwd=_REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=180,
+    )
+    assert "test_microvm_e2e_scenario" in result.stdout, result.stdout + result.stderr

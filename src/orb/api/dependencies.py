@@ -60,7 +60,7 @@ def get_service(service_type: type[T]) -> T:
         container = get_di_container()
         return container.get(service_type)
 
-    return _get_service  # type: ignore[return-value]
+    return _get_service  # type: ignore[return-value]  # returns () -> T@get_service where the declared type is T@get_service
 
 
 def get_query_bus() -> QueryBus:
@@ -86,7 +86,7 @@ def get_config_manager() -> ConfigurationPort:
 def get_server_config() -> ServerConfig:
     """Get ServerConfig from configuration manager."""
     config_manager = get_config_manager()
-    return config_manager.get_typed(ServerConfig)  # type: ignore[arg-type]
+    return config_manager.get_typed(ServerConfig)  # type: ignore[arg-type]  # ConfigurationPort.get_typed(key, expected_type) differs from the concrete get_typed(config_type) called here
 
 
 # Orchestrator dependencies
@@ -381,7 +381,7 @@ def check_destructive_admin_allowed(request: Request) -> None:
                 "DESTRUCTIVE_ADMIN blocked: authentication is disabled; "
                 "destructive operations require an authenticated identity"
             )
-            raise HTTPException(  # type: ignore[misc]
+            raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail={
                     "code": "AUTH_DISABLED",
@@ -395,7 +395,7 @@ def check_destructive_admin_allowed(request: Request) -> None:
                 "a real authentication strategy is required",
                 getattr(auth_cfg, "strategy", None),
             )
-            raise HTTPException(  # type: ignore[misc]
+            raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail={
                     "code": "AUTH_STRATEGY_NONE",
@@ -409,7 +409,7 @@ def check_destructive_admin_allowed(request: Request) -> None:
         raise
     except Exception:
         # If we cannot determine auth config, fail closed.
-        raise HTTPException(  # type: ignore[misc]
+        raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={
                 "code": "CONFIG_UNAVAILABLE",
@@ -435,7 +435,7 @@ def check_destructive_admin_allowed(request: Request) -> None:
 
     if environment == _PRODUCTION_ENVIRONMENT:
         _logger.warning("ADMIN_WIPE blocked: environment is '%s'", environment)
-        raise HTTPException(  # type: ignore[misc]
+        raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={
                 "code": "PRODUCTION_ENVIRONMENT",
@@ -445,7 +445,7 @@ def check_destructive_admin_allowed(request: Request) -> None:
 
     if not allow_destructive:
         _logger.warning("ADMIN_WIPE blocked: allow_destructive_admin=False")
-        raise HTTPException(  # type: ignore[misc]
+        raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={
                 "code": "DESTRUCTIVE_ADMIN_DISABLED",
@@ -487,7 +487,7 @@ def require_role(min_role: str) -> Callable[..., CurrentUser]:
 
     def _check(user: CurrentUser = Depends(get_current_user)) -> CurrentUser:
         if _ROLE_RANK.get(user.role, 0) < required_rank:
-            raise HTTPException(  # type: ignore[misc]
+            raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"Insufficient permissions. Required role: {min_role}.",
             )

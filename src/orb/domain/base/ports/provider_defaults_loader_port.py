@@ -16,7 +16,7 @@ class ProviderDefaultsLoaderPort(Protocol):
     all registered loaders without knowing concrete provider classes.
     """
 
-    def load_defaults(self) -> dict:  # type: ignore[return]
+    def load_defaults(self) -> dict:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Return the provider's contributed config defaults.
 
         Returns:

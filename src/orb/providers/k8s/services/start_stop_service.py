@@ -566,7 +566,7 @@ class K8sStartStopService:
             Exception: Any exception raised by the Kubernetes SDK is
                 propagated to the ``asyncio.to_thread`` caller.
         """
-        from kubernetes.client import V1Scale, V1ScaleSpec  # type: ignore[import-untyped]
+        from kubernetes.client import V1Scale, V1ScaleSpec  # type: ignore[import-untyped]  # optional dependency, absent in some installs
 
         scale_body = V1Scale(
             api_version="autoscaling/v1",

@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
 
-import boto3
 import pytest
 
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
@@ -24,6 +23,7 @@ from orb.providers.aws.infrastructure.launch_template.manager import (
     LaunchTemplateResult,
 )
 from orb.providers.aws.utilities.aws_operations import AWSOperations
+from tests.providers.aws.conftest import _make_aws_client, _make_logger
 
 REGION = "eu-west-2"
 
@@ -31,23 +31,6 @@ REGION = "eu-west-2"
 # ---------------------------------------------------------------------------
 # Local helpers (mirror conftest pattern, avoid import coupling)
 # ---------------------------------------------------------------------------
-
-
-def _make_logger() -> Any:
-    logger = MagicMock()
-    logger.debug = MagicMock()
-    logger.info = MagicMock()
-    logger.warning = MagicMock()
-    logger.error = MagicMock()
-    return logger
-
-
-def _make_aws_client(region: str = REGION) -> AWSClient:
-    aws_client = MagicMock(spec=AWSClient)
-    aws_client.ec2_client = boto3.client("ec2", region_name=region)
-    aws_client.autoscaling_client = boto3.client("autoscaling", region_name=region)
-    aws_client.sts_client = boto3.client("sts", region_name=region)
-    return aws_client
 
 
 def _make_lt_manager(aws_client: AWSClient, logger: Any) -> Any:

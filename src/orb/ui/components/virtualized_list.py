@@ -268,7 +268,7 @@ def virtualized_list(
         )
         # 3. Reactively fire on_load_more when near_bottom[container_id] is True.
         #    rx.cond returns an EventCastedVar that Reflex accepts in event lists.
-        nb_var: rx.Var = VirtualizedListState.near_bottom[container_id]  # type: ignore[index]
+        nb_var: rx.Var = VirtualizedListState.near_bottom[container_id]  # type: ignore[index]  # Reflex Var indexing resolves at render time; the stubs type the row as a plain value
         scroll_events.append(rx.cond(nb_var, on_load_more, rx.noop()))
 
     # ── main container ─────────────────────────────────────────────────────────

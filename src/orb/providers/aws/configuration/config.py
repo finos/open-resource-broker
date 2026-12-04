@@ -80,8 +80,8 @@ class TaggingConfiguration(BaseModel):
 class HandlersConfig(BaseModel):
     """Handlers configuration."""
 
-    capabilities: HandlerCapabilityConfig = Field(default_factory=HandlerCapabilityConfig)  # type: ignore[call-arg]
-    defaults: HandlerDefaultsConfig = Field(default_factory=HandlerDefaultsConfig)  # type: ignore[call-arg]
+    capabilities: HandlerCapabilityConfig = Field(default_factory=HandlerCapabilityConfig)  # type: ignore[call-arg]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
+    defaults: HandlerDefaultsConfig = Field(default_factory=HandlerDefaultsConfig)  # type: ignore[call-arg]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
 
     # Legacy fields for backward compatibility
     ec2_fleet: bool = Field(True, description="Enable EC2 Fleet handler (legacy)")
@@ -117,7 +117,7 @@ class HandlersConfig(BaseModel):
         return self
 
 
-class AWSProviderConfig(BaseSettings, BaseProviderConfig):  # type: ignore[misc]
+class AWSProviderConfig(BaseSettings, BaseProviderConfig):
     """Complete AWS provider configuration - single source of truth.
 
     This class consolidates all AWS configuration needs:
@@ -127,7 +127,7 @@ class AWSProviderConfig(BaseSettings, BaseProviderConfig):  # type: ignore[misc]
     - Environment variable support with ORB_AWS_ prefix
     """
 
-    model_config = SettingsConfigDict(  # type: ignore[assignment]
+    model_config = SettingsConfigDict(
         env_prefix="ORB_AWS_",
         case_sensitive=False,
         populate_by_name=True,
@@ -191,33 +191,33 @@ class AWSProviderConfig(BaseSettings, BaseProviderConfig):  # type: ignore[misc]
         "AWSServiceRoleForEC2SpotFleet", description="Service role for Spot Fleet"
     )
     # Handler configuration
-    handlers: HandlersConfig = Field(default_factory=HandlersConfig)  # type: ignore[call-arg]
+    handlers: HandlersConfig = Field(default_factory=HandlersConfig)  # type: ignore[call-arg]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
 
     # Launch template configuration
     launch_template: LaunchTemplateConfiguration = Field(
-        default_factory=LaunchTemplateConfiguration  # type: ignore[call-arg]
+        default_factory=LaunchTemplateConfiguration  # type: ignore[call-arg]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
     )
 
     # Tagging configuration
     tagging: TaggingConfiguration = Field(
-        default_factory=TaggingConfiguration  # type: ignore[call-arg]
+        default_factory=TaggingConfiguration  # type: ignore[call-arg]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
     )
 
     # AWS-specific batch sizes configuration
     batch_sizes: AWSBatchSizesConfig = Field(
-        default_factory=AWSBatchSizesConfig,  # type: ignore[call-arg]
+        default_factory=AWSBatchSizesConfig,  # type: ignore[call-arg]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
         description="Batch sizes for AWS EC2 API operations",
     )
 
     # AWS-specific naming patterns configuration
     naming: AWSNamingConfig = Field(
-        default_factory=AWSNamingConfig,  # type: ignore[call-arg]
+        default_factory=AWSNamingConfig,  # type: ignore[call-arg]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
         description="Regex patterns for validating AWS resource IDs",
     )
 
     # AWS storage backend configuration
     storage: AWSStorageConfig = Field(
-        default_factory=AWSStorageConfig,  # type: ignore[call-arg]
+        default_factory=AWSStorageConfig,  # type: ignore[call-arg]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
         description="AWS storage backend configuration",
     )
 

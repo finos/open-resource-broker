@@ -27,7 +27,7 @@ class AzureSshPublicKeyOperationsProtocol(Protocol):
         resource_group_name: str,
         ssh_public_key_name: str,
         **kwargs: Any,
-    ) -> Awaitable[AzureSshPublicKeyResourceProtocol]:  # type: ignore[return]
+    ) -> Awaitable[AzureSshPublicKeyResourceProtocol]:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Fetch an Azure SSH public key resource."""
         pass
 
@@ -36,7 +36,7 @@ class AzureComputeSshKeyClientProtocol(Protocol):
     """Azure Compute client surface used for SSH key lookup."""
 
     @property
-    def ssh_public_keys(self) -> AzureSshPublicKeyOperationsProtocol:  # type: ignore[return]
+    def ssh_public_keys(self) -> AzureSshPublicKeyOperationsProtocol:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Return SSH public key operations."""
         pass
 

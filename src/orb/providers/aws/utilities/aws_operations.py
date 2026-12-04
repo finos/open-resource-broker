@@ -341,7 +341,7 @@ class AWSOperations:
             for path_part in status_path.split("."):
                 if isinstance(current_status, list) and current_status:
                     current_status = current_status[0]  # Take first item for lists
-                current_status = current_status.get(path_part, "unknown")  # type: ignore[union-attr]
+                current_status = current_status.get(path_part, "unknown")  # type: ignore[union-attr]  # get is not declared on list[Unknown]; it exists on the runtime object
 
             self._logger.debug("%s %s status: %s", resource_type, resource_id, current_status)
 

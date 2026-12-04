@@ -14,10 +14,10 @@ _REGION_RE = re.compile(r"^[a-z]+-[a-z0-9]+[0-9]$")
 _ZONE_RE = re.compile(r"^[a-z]+-[a-z0-9]+[0-9]-[a-z]$")
 
 
-class GCPProviderConfig(BaseSettings, BaseProviderConfig):  # type: ignore[misc]
+class GCPProviderConfig(BaseSettings, BaseProviderConfig):
     """Configuration for the GCP provider."""
 
-    model_config = SettingsConfigDict(  # type: ignore[assignment]
+    model_config = SettingsConfigDict(
         env_prefix="ORB_GCP_",
         case_sensitive=False,
         populate_by_name=True,

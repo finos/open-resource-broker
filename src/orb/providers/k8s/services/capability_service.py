@@ -339,7 +339,7 @@ class K8sCapabilityService:
 
             api = _k8s_client.CoreV1Api(api_client=api_client)
             resources = api.get_api_resources(_request_timeout=5)
-            endpoint = api_client.configuration.host  # type: ignore[attr-defined]
+            endpoint = api_client.configuration.host
 
             return {
                 "success": True,

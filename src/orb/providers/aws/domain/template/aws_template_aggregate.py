@@ -53,8 +53,8 @@ class AWSOptionalIntegerRange(BaseModel):
 class AWSRequiredIntegerRange(AWSOptionalIntegerRange):
     """Required integer range used by AWS instance requirements."""
 
-    min: int = Field(default=..., alias="Min", validation_alias=AliasChoices("Min", "min"))  # type: ignore[override]
-    max: int = Field(default=..., alias="Max", validation_alias=AliasChoices("Max", "max"))  # type: ignore[override]
+    min: int = Field(default=..., alias="Min", validation_alias=AliasChoices("Min", "min"))
+    max: int = Field(default=..., alias="Max", validation_alias=AliasChoices("Max", "max"))
 
 
 class AWSOptionalFloatRange(BaseModel):
@@ -216,7 +216,7 @@ class AWSTemplate(Template):
     provider_config: Optional[dict[str, Any]] = None
 
     # AWS-specific fields
-    provider_api: Optional[ProviderApi] = None  # type: ignore[assignment]
+    provider_api: Optional[ProviderApi] = None
     fleet_type: Optional[AWSFleetType] = None
     fleet_role: Optional[str] = None
 
@@ -228,7 +228,7 @@ class AWSTemplate(Template):
     # AWS instance configuration — override the generic disk-type default with the
     # AWS-native default (gp3).  Old ``volume_type`` input keeps working via the base
     # AliasChoices seam.
-    machine_disk_type: Optional[str] = Field(  # type: ignore[assignment]
+    machine_disk_type: Optional[str] = Field(
         default="gp3",  # gp2, gp3, io1, io2, standard
         validation_alias=AliasChoices("machine_disk_type", "volume_type"),
         deprecated="use 'machine_disk_type' instead of 'volume_type'",
@@ -236,7 +236,7 @@ class AWSTemplate(Template):
 
     # AWS spot configuration
     spot_fleet_request_expiry: Optional[int] = None
-    allocation_strategy_on_demand: Optional[AWSAllocationStrategy] = None  # type: ignore[assignment]
+    allocation_strategy_on_demand: Optional[AWSAllocationStrategy] = None
     percent_on_demand: Optional[int] = None
     pools_count: Optional[int] = None
 

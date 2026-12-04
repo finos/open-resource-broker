@@ -23,7 +23,7 @@ try:
 
     _FCNTL_AVAILABLE = True
 except ImportError:  # pragma: no cover — Windows-only path
-    _fcntl = None  # type: ignore[assignment]
+    _fcntl = None
     _FCNTL_AVAILABLE = False
     warnings.warn(
         "fcntl is not available on this platform; JSON storage cross-process "

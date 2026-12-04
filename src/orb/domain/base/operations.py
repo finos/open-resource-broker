@@ -68,7 +68,7 @@ class OperationResult:
     data: Any = None
     error_message: Optional[str] = None
     error_code: Optional[str] = None
-    metadata: dict[str, Any] = None  # type: ignore[assignment]
+    metadata: dict[str, Any] = None  # type: ignore[assignment]  # assigns None to a name declared dict[str, Any]
 
     def __post_init__(self) -> None:
         """Initialize metadata if not provided."""
@@ -99,5 +99,5 @@ class OperationResult:
 
 
 # Imported last: the aggregates import this package, and Operation names them in annotations.
-from orb.domain.request.aggregate import Request  # noqa: E402
-from orb.domain.template.template_aggregate import Template  # noqa: E402
+from orb.domain.request.aggregate import Request  # noqa: E402  # imported last: the aggregates import this package first
+from orb.domain.template.template_aggregate import Template  # noqa: E402  # imported last: the aggregates import this package first

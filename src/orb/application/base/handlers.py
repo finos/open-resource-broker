@@ -222,7 +222,7 @@ class BaseHandler(ABC):
         raise error
 
 
-class BaseCommandHandler(BaseHandler, CommandHandler[TCommand, TResponse]):  # type: ignore[type-var]
+class BaseCommandHandler(BaseHandler, CommandHandler[TCommand, TResponse]):
     """
     Base for all CQRS command handlers.
 
@@ -271,8 +271,8 @@ class BaseCommandHandler(BaseHandler, CommandHandler[TCommand, TResponse]):  # t
         result = await self.execute_command(command)
 
         # Publish events if any
-        if result is not None and hasattr(result, "events") and result.events:  # type: ignore[union-attr]
-            await self.publish_events(result.events)  # type: ignore[union-attr]
+        if result is not None and hasattr(result, "events") and result.events:  # type: ignore[union-attr]  # receiver is typed object, so events is not known to the checker
+            await self.publish_events(result.events)  # type: ignore[union-attr]  # receiver is typed object, so events is not known to the checker
 
         # Log completion
         duration = time.time() - start_time

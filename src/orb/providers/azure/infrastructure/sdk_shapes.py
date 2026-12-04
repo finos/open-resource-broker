@@ -90,7 +90,7 @@ class AzureInstanceViewWithStatusesProtocol(Protocol):
     """Azure instance-view-like object exposing ``statuses``."""
 
     @property
-    def statuses(self) -> list[Any]:  # type: ignore[return]
+    def statuses(self) -> list[Any]:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Return Azure instance-view status entries."""
         pass
 

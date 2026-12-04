@@ -7,16 +7,16 @@ from typing import Callable, Protocol, TypeVar
 class Comparable(Protocol):
     """Protocol for types that support comparison operators."""
 
-    def __lt__(self, other: "Comparable") -> bool:  # type: ignore[return]
+    def __lt__(self, other: "Comparable") -> bool:  # type: ignore[return]  # protocol stub: body intentionally empty
         pass
 
-    def __le__(self, other: "Comparable") -> bool:  # type: ignore[return]
+    def __le__(self, other: "Comparable") -> bool:  # type: ignore[return]  # protocol stub: body intentionally empty
         pass
 
-    def __gt__(self, other: "Comparable") -> bool:  # type: ignore[return]
+    def __gt__(self, other: "Comparable") -> bool:  # type: ignore[return]  # protocol stub: body intentionally empty
         pass
 
-    def __ge__(self, other: "Comparable") -> bool:  # type: ignore[return]
+    def __ge__(self, other: "Comparable") -> bool:  # type: ignore[return]  # protocol stub: body intentionally empty
         pass
 
 

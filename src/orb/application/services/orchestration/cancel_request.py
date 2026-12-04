@@ -89,7 +89,7 @@ class CancelRequestOrchestrator(OrchestratorBase[CancelRequestInput, CancelReque
         self._logger = logger
         self._provider_selection_port = provider_selection_port
 
-    async def execute(self, input: CancelRequestInput) -> CancelRequestOutput:  # type: ignore[return]
+    async def execute(self, input: CancelRequestInput) -> CancelRequestOutput:
         self._logger.info(
             "CancelRequestOrchestrator: request_id=%s reason=%s",
             input.request_id,

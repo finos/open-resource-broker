@@ -68,7 +68,7 @@ class ProviderMetricsPort(ABC):
             success: ``True`` if the operation completed without error.
             error_code: Optional error code string when ``success=False``.
         """
-        pass  # type: ignore[return]
+        pass
 
     @abstractmethod
     def record_counter(self, name: str, labels: Optional[dict[str, str]] = None) -> None:
@@ -78,7 +78,7 @@ class ProviderMetricsPort(ABC):
             name: Instrument name (dot-separated, e.g. ``"circuit_breaker.opened"``).
             labels: Optional label set attached to the data point.
         """
-        pass  # type: ignore[return]
+        pass
 
     @abstractmethod
     def record_gauge(
@@ -96,7 +96,7 @@ class ProviderMetricsPort(ABC):
             value: Absolute value to record.
             labels: Optional label set.
         """
-        pass  # type: ignore[return]
+        pass
 
     @abstractmethod
     def record_histogram(
@@ -113,7 +113,7 @@ class ProviderMetricsPort(ABC):
                 ``"duration_seconds"`` → seconds).
             labels: Optional label set.
         """
-        pass  # type: ignore[return]
+        pass
 
 
 class NoOpProviderMetrics(ProviderMetricsPort):
@@ -190,7 +190,7 @@ class OtelProviderMetrics(ProviderMetricsPort):
     def _get_meter(self) -> object:
         """Return the OTel Meter (or a no-op if SDK absent)."""
         try:
-            from opentelemetry import metrics as otel_metrics  # type: ignore[import-not-found]
+            from opentelemetry import metrics as otel_metrics  # type: ignore[import-not-found]  # optional dependency, absent in some installs
 
             return otel_metrics.get_meter(self._meter_name)
         except ImportError:
@@ -332,13 +332,16 @@ def _to_otel_name(name: str) -> str:
 class _NoOpMeter:
     """Fallback no-op meter when opentelemetry-api is not installed."""
 
-    def create_counter(self, *a, **kw) -> "_NoOpInstrument":  # type: ignore[return]
+    def create_counter(self, *a, **kw) -> "_NoOpInstrument":
+        """Create counter."""
         return _NoOpInstrument()
 
-    def create_up_down_counter(self, *a, **kw) -> "_NoOpInstrument":  # type: ignore[return]
+    def create_up_down_counter(self, *a, **kw) -> "_NoOpInstrument":
+        """Create up down counter."""
         return _NoOpInstrument()
 
-    def create_histogram(self, *a, **kw) -> "_NoOpInstrument":  # type: ignore[return]
+    def create_histogram(self, *a, **kw) -> "_NoOpInstrument":
+        """Create histogram."""
         return _NoOpInstrument()
 
 
@@ -354,21 +357,21 @@ class _NoOpInstrument:
 
 def _create_counter(meter: object, name: str, description: str, unit: str) -> object:
     try:
-        return meter.create_counter(name, description=description, unit=unit)  # type: ignore[union-attr]
+        return meter.create_counter(name, description=description, unit=unit)  # type: ignore[union-attr]  # receiver is typed object, so create_counter is not known to the checker
     except Exception:
         return _NoOpInstrument()
 
 
 def _create_updown_counter(meter: object, name: str, description: str, unit: str) -> object:
     try:
-        return meter.create_up_down_counter(name, description=description, unit=unit)  # type: ignore[union-attr]
+        return meter.create_up_down_counter(name, description=description, unit=unit)  # type: ignore[union-attr]  # receiver is typed object, so create_up_down_counter is not known to the checker
     except Exception:
         return _NoOpInstrument()
 
 
 def _create_histogram(meter: object, name: str, description: str, unit: str) -> object:
     try:
-        return meter.create_histogram(name, description=description, unit=unit)  # type: ignore[union-attr]
+        return meter.create_histogram(name, description=description, unit=unit)  # type: ignore[union-attr]  # receiver is typed object, so create_histogram is not known to the checker
     except Exception:
         return _NoOpInstrument()
 
@@ -376,10 +379,10 @@ def _create_histogram(meter: object, name: str, description: str, unit: str) -> 
 def _add(instrument: object, value: float, attrs: dict) -> None:
     # Metrics recording must never break the caller; swallow all errors.
     with suppress(Exception):
-        instrument.add(value, attributes=attrs)  # type: ignore[union-attr]
+        instrument.add(value, attributes=attrs)  # type: ignore[union-attr]  # receiver is typed object, so add is not known to the checker
 
 
 def _record(instrument: object, value: float, attrs: dict) -> None:
     # Metrics recording must never break the caller; swallow all errors.
     with suppress(Exception):
-        instrument.record(value, attributes=attrs)  # type: ignore[union-attr]
+        instrument.record(value, attributes=attrs)  # type: ignore[union-attr]  # receiver is typed object, so record is not known to the checker

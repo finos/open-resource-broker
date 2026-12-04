@@ -29,7 +29,7 @@ class ResourceConfig(BaseModel):
     """Resource configuration."""
 
     default_prefix: str = Field("", description="Default prefix for all resources")
-    prefixes: ResourcePrefixConfig = Field(default_factory=ResourcePrefixConfig)  # type: ignore[call-arg]
+    prefixes: ResourcePrefixConfig = Field(default_factory=ResourcePrefixConfig)  # type: ignore[call-arg]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
 
     @model_validator(mode="after")
     def set_default_prefix(self) -> "ResourceConfig":
@@ -137,7 +137,7 @@ class NamingConfig(BaseModel):
             "own naming configuration, not declared here."
         ),
     )
-    prefixes: PrefixConfig = Field(default_factory=PrefixConfig)  # type: ignore[call-arg]
+    prefixes: PrefixConfig = Field(default_factory=PrefixConfig)  # type: ignore[call-arg]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
 
 
 class RequestConfig(BaseModel):

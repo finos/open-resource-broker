@@ -137,7 +137,7 @@ class AWSValidationAdapter(BaseProviderValidationAdapter):
 
         try:
             # Get handler capabilities from configuration
-            handler_capabilities = self._config.handlers.capabilities.get(api, {})  # type: ignore[attr-defined]
+            handler_capabilities = self._config.handlers.capabilities.get(api, {})  # type: ignore[attr-defined]  # get is not declared on HandlerCapabilityConfig; it exists on the runtime object
 
             if handler_capabilities and hasattr(handler_capabilities, "default_fleet_type"):
                 return handler_capabilities.default_fleet_type

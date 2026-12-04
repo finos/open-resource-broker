@@ -178,15 +178,15 @@ class GenericEntitySerializer(Generic[T]):
 
             # Use Pydantic's model_validate if available
             if hasattr(self.entity_class, "model_validate"):
-                model_validate = self.entity_class.model_validate  # type: ignore[union-attr]
-                return model_validate(processed_data)  # type: ignore
+                model_validate = self.entity_class.model_validate  # type: ignore[union-attr]  # receiver is typed object, so model_validate is not known to the checker
+                return model_validate(processed_data)
             # Fallback to from_dict if available
             elif hasattr(self.entity_class, "from_dict"):
-                from_dict = self.entity_class.from_dict  # type: ignore[union-attr]
-                return from_dict(processed_data)  # type: ignore
+                from_dict = self.entity_class.from_dict  # type: ignore[union-attr]  # receiver is typed object, so from_dict is not known to the checker
+                return from_dict(processed_data)
             # Last resort: direct instantiation
             else:
-                return self.entity_class(**processed_data)  # type: ignore
+                return self.entity_class(**processed_data)
 
         except Exception as e:
             entity_id = data.get(self.id_field, "unknown")

@@ -367,7 +367,7 @@ class ResourceTag(ValueObject):
             return cls(key=data["Key"], value=data["Value"])
         else:
             # Handle case where data is in key-value format
-            return [cls(key=k, value=v) for k, v in data.items()]  # type: ignore[return-value]
+            return [cls(key=k, value=v) for k, v in data.items()]  # type: ignore[return-value]  # returns list[Self@ResourceTag] where the declared type is ResourceTag
 
     @classmethod
     def get_default_tags(cls) -> list[ResourceTag]:

@@ -19,6 +19,7 @@ import boto3
 import pytest
 
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
+from tests.providers.aws.conftest import _make_config_port, _make_logger
 
 REGION = "eu-west-2"
 
@@ -287,27 +288,6 @@ class TestEC2FleetSpotWithLaunchTemplateId:
     def ec2_client(self, moto_aws):
         return boto3.client("ec2", region_name=REGION)
 
-    def _make_logger(self) -> Any:
-        logger = MagicMock()
-        logger.debug = MagicMock()
-        logger.info = MagicMock()
-        logger.warning = MagicMock()
-        logger.error = MagicMock()
-        return logger
-
-    def _make_config_port(self) -> Any:
-        from orb.config.schemas.cleanup_schema import CleanupConfig
-        from orb.config.schemas.provider_strategy_schema import ProviderDefaults
-
-        config_port = MagicMock()
-        config_port.get_resource_prefix.return_value = ""
-        provider_defaults = ProviderDefaults(cleanup=CleanupConfig(enabled=False).model_dump())
-        provider_config = MagicMock()
-        provider_config.provider_defaults = {"aws": provider_defaults}
-        config_port.get_provider_config.return_value = provider_config
-        config_port.app_config = None
-        return config_port
-
     def _make_lt_manager(self, aws_client: Any, logger: Any) -> Any:
         """LT manager that uses the existing launch_template_id from the template."""
         from orb.providers.aws.infrastructure.launch_template.manager import (
@@ -382,8 +362,8 @@ class TestEC2FleetSpotWithLaunchTemplateId:
 
         subnet_id = moto_vpc_resources["subnet_ids"][0]
         sg_id = moto_vpc_resources["sg_id"]
-        logger = self._make_logger()
-        config_port = self._make_config_port()
+        logger = _make_logger()
+        config_port = _make_config_port(cleanup_enabled=False)
         lt_manager = self._make_lt_manager(aws_client, logger)
         aws_ops = AWSOperations(aws_client, logger, config_port)
 
@@ -429,8 +409,8 @@ class TestEC2FleetSpotWithLaunchTemplateId:
 
         subnet_id = moto_vpc_resources["subnet_ids"][0]
         sg_id = moto_vpc_resources["sg_id"]
-        logger = self._make_logger()
-        config_port = self._make_config_port()
+        logger = _make_logger()
+        config_port = _make_config_port(cleanup_enabled=False)
         lt_manager = self._make_lt_manager(aws_client, logger)
         aws_ops = AWSOperations(aws_client, logger, config_port)
 

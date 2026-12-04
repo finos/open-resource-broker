@@ -148,7 +148,7 @@ class ContextLogger(logging.Logger):
         for key in keys:
             self._context.pop(key, None)
 
-    def _log(  # type: ignore[override]
+    def _log(
         self,
         level: int,
         msg: str,
@@ -277,13 +277,13 @@ def get_logger(name: str) -> ContextLogger:
     Returns:
         Logger instance
     """
-    return logging.getLogger(name)  # type: ignore[return-value]
+    return logging.getLogger(name)  # type: ignore[return-value]  # returns Logger where the declared type is ContextLogger
 
 
 class LoggerAdapter(logging.LoggerAdapter):
     """Adapter that adds context to log records."""
 
-    def process(self, msg: str, kwargs: Dict[str, Any]) -> tuple[str, Dict[str, Any]]:  # type: ignore[override]
+    def process(self, msg: str, kwargs: Dict[str, Any]) -> tuple[str, Dict[str, Any]]:
         """Process log record to add context."""
         if "extra" not in kwargs:
             kwargs["extra"] = {}

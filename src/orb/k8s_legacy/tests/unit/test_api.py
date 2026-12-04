@@ -388,7 +388,7 @@ def test_validate_request_id_rejects_traversal_and_separators(request_id: str) -
 
 def test_validate_request_id_rejects_non_string() -> None:
     with pytest.raises(ValueError, match="Invalid request id"):
-        api._validate_request_id(None)  # type: ignore[arg-type]
+        api._validate_request_id(None)  # type: ignore[arg-type]  # k8s_legacy is outside the pyright run; the argument is deliberately invalid for this test
 
 
 def test_resolve_within_workdir_rejects_escaping_path(temp_workdir) -> None:
@@ -471,7 +471,7 @@ def test_validate_machine_name_rejects_unsafe_values(name: str) -> None:
 
 def test_validate_machine_name_rejects_non_string() -> None:
     with pytest.raises(ValueError, match="Invalid machine name"):
-        api._validate_machine_name(None)  # type: ignore[arg-type]
+        api._validate_machine_name(None)  # type: ignore[arg-type]  # k8s_legacy is outside the pyright run; the argument is deliberately invalid for this test
 
 
 @mock.patch("orb.k8s_legacy.events.EventsBuffer")

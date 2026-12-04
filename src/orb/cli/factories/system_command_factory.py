@@ -9,8 +9,8 @@ from orb.application.commands.system import (
 )
 from orb.application.dto.queries import (
     GetConfigurationQuery,
-    ValidateMCPQuery,  # type: ignore[attr-defined]
-    ValidateStorageQuery,  # type: ignore[attr-defined]
+    ValidateMCPQuery,
+    ValidateStorageQuery,
 )
 from orb.application.provider.queries import GetProviderMetricsQuery
 from orb.application.queries.system import (

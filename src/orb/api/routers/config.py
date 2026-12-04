@@ -97,7 +97,7 @@ async def get_full_config(
 
             config_file: str | None = None
             try:
-                config_file = config_manager.get_loaded_config_file()  # type: ignore[attr-defined]
+                config_file = config_manager.get_loaded_config_file()
             except AttributeError as exc:
                 import logging as _logging
 

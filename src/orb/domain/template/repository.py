@@ -8,7 +8,7 @@ from orb.domain.base.domain_interfaces import AggregateRepository
 from .template_aggregate import Template
 
 
-class TemplateRepository(AggregateRepository[Template]):  # type: ignore[type-var]
+class TemplateRepository(AggregateRepository[Template]):  # type: ignore[type-var]  # Template is accepted at runtime but does not satisfy the bound declared for A
     """Repository interface for template aggregates."""
 
     @abstractmethod

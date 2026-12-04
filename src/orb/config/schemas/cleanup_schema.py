@@ -11,7 +11,7 @@ try:
         CleanupResourcesConfig,
     )
 except ImportError:
-    CleanupConfig = None  # type: ignore[assignment,misc]
-    CleanupResourcesConfig = None  # type: ignore[assignment,misc]
+    CleanupConfig = None
+    CleanupResourcesConfig = None
 
 __all__ = ["CleanupConfig", "CleanupResourcesConfig"]

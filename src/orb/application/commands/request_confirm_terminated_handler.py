@@ -24,10 +24,8 @@ from orb.domain.request.termination_confirmation import (
 )
 
 
-@command_handler(ConfirmMachinesTerminatedCommand)  # type: ignore[arg-type]
-class ConfirmMachinesTerminatedHandler(
-    BaseCommandHandler[ConfirmMachinesTerminatedCommand, None]  # type: ignore[type-var]
-):
+@command_handler(ConfirmMachinesTerminatedCommand)
+class ConfirmMachinesTerminatedHandler(BaseCommandHandler[ConfirmMachinesTerminatedCommand, None]):
     """Append confirmation records to a return request.
 
     The request is re-read and re-validated inside every write attempt and

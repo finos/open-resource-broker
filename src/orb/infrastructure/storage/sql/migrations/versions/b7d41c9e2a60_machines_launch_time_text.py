@@ -75,7 +75,7 @@ def _downgraded(value: object) -> str | None:
     return None if moment is None else str(int(moment.timestamp()))
 
 
-def _plan(convert, direction: str) -> list[dict[str, object]]:  # type: ignore[no-untyped-def]
+def _plan(convert, direction: str) -> list[dict[str, object]]:
     """The updates that rewrite every launch_time through ``convert``.
 
     Nothing is changed here. A value ``convert`` cannot handle stops the migration

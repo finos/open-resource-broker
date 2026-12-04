@@ -46,7 +46,7 @@ class WatchRequestStatusOrchestrator(
             self._template_cache[template_id] = ({}, False)
             return {}, False
 
-    async def execute(self, input: WatchRequestStatusInput) -> WatchRequestStatusOutput:  # type: ignore[return]
+    async def execute(self, input: WatchRequestStatusInput) -> WatchRequestStatusOutput:
         query = SyncAndGetRequestQuery(
             request_id=input.request_id, lightweight=False, skip_cache=True
         )

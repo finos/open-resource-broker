@@ -12,7 +12,7 @@ class TemplateDTOPort(ABC):
     """
 
     @abstractmethod
-    def to_dict(self) -> dict[str, Any]:  # type: ignore[return]
+    def to_dict(self) -> dict[str, Any]:
         """Convert template to dictionary.
 
         Returns:
@@ -21,7 +21,7 @@ class TemplateDTOPort(ABC):
         pass
 
     @abstractmethod
-    def from_dict(self, data: dict[str, Any]) -> "TemplateDTOPort":  # type: ignore[return]
+    def from_dict(self, data: dict[str, Any]) -> "TemplateDTOPort":
         """Create template from dictionary.
 
         Args:
@@ -34,12 +34,12 @@ class TemplateDTOPort(ABC):
 
     @property
     @abstractmethod
-    def template_id(self) -> str:  # type: ignore[return]
+    def template_id(self) -> str:
         """Get template ID."""
         pass
 
     @property
     @abstractmethod
-    def name(self) -> str:  # type: ignore[return]
+    def name(self) -> str:
         """Get template name."""
         pass

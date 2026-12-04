@@ -105,7 +105,7 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
                     provider_config = self._config_port.get_provider_config()
 
                     if provider_config:
-                        for instance in provider_config.get_active_providers():  # type: ignore[union-attr]
+                        for instance in provider_config.get_active_providers():
                             if instance.name == provider_identifier:
                                 config = instance
                                 break
@@ -277,7 +277,7 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
                 )
             return False
 
-    def register(  # type: ignore[override]
+    def register(
         self,
         provider_type: str,
         strategy_factory: Callable,
@@ -443,7 +443,7 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
         except ValueError:
             raise ValueError(f"Provider instance '{instance_name}' is already registered")
 
-    def create_strategy(self, provider_type: str, config: Any = None) -> Any:  # type: ignore[override]
+    def create_strategy(self, provider_type: str, config: Any = None) -> Any:
         """Create strategy - implements abstract method by delegating to cached method."""
         return self.get_or_create_strategy(provider_type, config)
 
@@ -625,14 +625,14 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
                     # get_supported_apis may be an instance or classmethod depending
                     # on the provider — call it on a minimal stub when it is not a classmethod.
                     try:
-                        supported = strategy_class.get_supported_apis(strategy_class)  # type: ignore[call-arg]
+                        supported = strategy_class.get_supported_apis(strategy_class)
                     except TypeError:
-                        supported = strategy_class.get_supported_apis()  # type: ignore[call-arg]
+                        supported = strategy_class.get_supported_apis()
                     apis.extend(supported)
                 elif hasattr(registration, "default_api") and getattr(
                     registration, "default_api", None
                 ):
-                    apis.append(getattr(registration, "default_api"))  # type: ignore[arg-type]
+                    apis.append(getattr(registration, "default_api"))
                 else:
                     # Fall back to the provider type name itself as a minimal key.
                     apis.append(provider_type)
@@ -643,7 +643,7 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
                 self._logger.debug("Provider API listing failed", exc_info=True)
                 continue
         seen: set[str] = set()
-        return [a for a in sorted(apis) if not (a in seen or seen.add(a))]  # type: ignore[func-returns-value]
+        return [a for a in sorted(apis) if not (a in seen or seen.add(a))]
 
     def get_provider_instance_registration(
         self, instance_name: str
@@ -697,7 +697,7 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
 
             self._selection_service = ProviderSelectionService(
                 registry=self,
-                config_port=self._config_port,  # type: ignore[arg-type]
+                config_port=self._config_port,  # type: ignore[arg-type]  # __init__ declares config_port as ConfigurationPort; the value passed is ConfigurationPort | None
             )
         return self._selection_service
 
@@ -799,8 +799,8 @@ def get_provider_registry() -> ProviderRegistry:
     if _provider_registry_instance is None:
         with _registry_lock:
             if _provider_registry_instance is None:
-                _provider_registry_instance = ProviderRegistry()  # type: ignore[assignment]
+                _provider_registry_instance = ProviderRegistry()  # type: ignore[assignment]  # assigns BaseRegistry to a name declared ProviderRegistry | None
 
     if _provider_registry_instance is None:
         raise RuntimeError("Provider registry not initialized")
-    return _provider_registry_instance  # type: ignore[return-value]
+    return _provider_registry_instance

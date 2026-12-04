@@ -21,7 +21,7 @@ class GetMachineOrchestrator(OrchestratorBase[GetMachineInput, GetMachineOutput]
         self._query_bus = query_bus
         self._logger = logger
 
-    async def execute(self, input: GetMachineInput) -> GetMachineOutput:  # type: ignore[return]
+    async def execute(self, input: GetMachineInput) -> GetMachineOutput:
         self._logger.info("GetMachineOrchestrator: machine_id=%s", input.machine_id)
 
         # EntityNotFoundError is a legitimate business outcome here (machine

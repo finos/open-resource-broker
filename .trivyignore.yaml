@@ -454,6 +454,19 @@ vulnerabilities:
       vulnerable; checked 2026-11-26). ORB source does not use CMS.
     expired_at: 2027-01-27
 
+  - id: CVE-2026-120666
+    purls:
+      - pkg:deb/debian/libssl3t64
+      - pkg:deb/debian/openssl
+      - pkg:deb/debian/openssl-provider-legacy
+    statement: >-
+      openssl: AES-SIV additional authenticated data passed to EVP_EncryptUpdate() or
+      EVP_DecryptUpdate() after the plaintext is left unauthenticated while the call reports
+      success. Debian security tracker lists no fixed version for trixie (source package openssl,
+      trixie 3.5.9-1~deb13u1 and trixie-security 3.5.7-1~deb13u3: vulnerable; fixed only in sid
+      3.6.5-2; checked 2026-12-03). ORB source does not use AES-SIV.
+    expired_at: 2027-01-02
+
   - id: CVE-2026-121482
     purls:
       - pkg:deb/debian/libssl3t64
@@ -533,6 +546,26 @@ vulnerabilities:
       glibc: Converting crafted CP949 input to UTF-8 with //IGNORE can make iconv read past the
       end of the input buffer. Debian security tracker lists no fixed version for trixie (source
       package glibc, trixie 2.41-12+deb13u5: vulnerable; checked 2026-11-26).
+    expired_at: 2027-01-27
+
+  - id: CVE-2026-124024
+    purls:
+      - pkg:deb/debian/libc-bin
+      - pkg:deb/debian/libc6
+    statement: >-
+      glibc: Converting crafted UCS-4 input to IBM1390 or IBM1399 can make iconv read past the end
+      of the input buffer. Debian security tracker lists no fixed version for trixie (source
+      package glibc, trixie 2.41-12+deb13u5: vulnerable, no-dsa minor issue; checked 2026-12-02).
+    expired_at: 2027-01-27
+
+  - id: CVE-2026-121758
+    purls:
+      - pkg:deb/debian/libc-bin
+      - pkg:deb/debian/libc6
+    statement: >-
+      glibc: Converting crafted ISO-2022-CN-EXT input can make iconv read past the end of the input
+      buffer. Debian security tracker lists no fixed version for trixie (source package glibc,
+      trixie 2.41-12+deb13u5: vulnerable, no-dsa minor issue; checked 2026-12-02).
     expired_at: 2027-01-27
 
   - id: CVE-2026-125709

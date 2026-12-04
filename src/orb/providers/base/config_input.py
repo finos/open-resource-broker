@@ -33,7 +33,7 @@ def provider_config_mapping(data: Any) -> Any:
         return {}
     if not isinstance(data, Mapping):
         # A typed settings model has no mapping form; keys are only stripped from mappings.
-        return data  # type: ignore[no-any-return]
+        return data
     return {k: v for k, v in data.items() if k not in DISCRIMINATOR_KEYS}
 
 

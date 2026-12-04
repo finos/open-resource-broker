@@ -12,7 +12,7 @@ class CacheServicePort(ABC):
     """
 
     @abstractmethod
-    async def get(self, key: str) -> Optional[Any]:  # type: ignore[return]
+    async def get(self, key: str) -> Optional[Any]:
         """Get value from cache.
 
         Args:
@@ -49,7 +49,7 @@ class CacheServicePort(ABC):
         pass
 
     @abstractmethod
-    async def exists(self, key: str) -> bool:  # type: ignore[return]
+    async def exists(self, key: str) -> bool:
         """Check if key exists in cache.
 
         Args:

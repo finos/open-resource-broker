@@ -158,9 +158,7 @@ class K8sNativeSpecService:
         )
 
         try:
-            return self.spec_renderer.render_spec_from_file(  # type: ignore[attr-defined]
-                spec_file_path, context
-            )
+            return self.spec_renderer.render_spec_from_file(spec_file_path, context)
         except Exception as e:
             self.native_spec_service.logger.error(
                 "Failed to render default k8s spec for %s: %s", key, e
@@ -369,9 +367,7 @@ class K8sNativeSpecService:
 
         if k8s_template.native_spec_path:
             resolved_path = self._resolve_native_spec_path(k8s_template.native_spec_path)
-            rendered_override = self.spec_renderer.render_spec_from_file(  # type: ignore[attr-defined]
-                resolved_path, context
-            )
+            rendered_override = self.spec_renderer.render_spec_from_file(resolved_path, context)
             result = deep_merge(default_spec, rendered_override)
             _validate_api_version_and_kind(result, k8s_template.template_id)
             return result

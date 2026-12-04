@@ -20,9 +20,8 @@ UV_SYNC_GROUPS ?=
 UV_SYNC_LABEL ?= all-groups
 
 install: venv-setup  ## Install dependencies (auto-detects UV/pip, environment-aware)
-	@# The ``ui`` extra (reflex>=0.9 → click>=8.2) conflicts with the
-	@# ``ci`` and ``dev`` groups (semgrep → click<8.2), which uv rejects
-	@# under ``--all-extras --all-groups``.  UI-specific jobs (see
+	@# The ``ui`` extra (reflex>=0.9) needs click>=8.2; no group caps click.
+	@# UI-specific jobs (see
 	@# dev-tools/ci/run_ui_smoke.sh) install the ``[ui]`` extra
 	@# separately after this baseline sync; every other CI job is
 	@# UI-agnostic so leaving the extra out of the shared env is safe.

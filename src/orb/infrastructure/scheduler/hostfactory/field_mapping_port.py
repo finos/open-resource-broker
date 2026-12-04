@@ -11,7 +11,7 @@ class FieldMappingPort(Protocol):
     registered via ``FieldMappingRegistry`` during provider bootstrap.
     """
 
-    def get_mappings(self) -> dict[str, str]:  # type: ignore[return]
+    def get_mappings(self) -> dict[str, str]:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Return the provider-specific HF-field → internal-field name dict.
 
         The shared ``HostFactoryFieldMappings.MAPPINGS["generic"]`` table is
@@ -20,7 +20,7 @@ class FieldMappingPort(Protocol):
         """
         pass
 
-    def apply_defaults(self, mapped: dict) -> dict:  # type: ignore[return]
+    def apply_defaults(self, mapped: dict) -> dict:  # type: ignore[return]  # protocol stub: body intentionally empty
         """Apply provider-specific ``setdefault`` logic after field mapping.
 
         Args:

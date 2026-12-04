@@ -21,7 +21,7 @@ class DeleteTemplateOrchestrator(OrchestratorBase[DeleteTemplateInput, DeleteTem
         self._query_bus = query_bus  # reserved for future query-side operations
         self._logger = logger
 
-    async def execute(self, input: DeleteTemplateInput) -> DeleteTemplateOutput:  # type: ignore[return]
+    async def execute(self, input: DeleteTemplateInput) -> DeleteTemplateOutput:
         self._logger.info("DeleteTemplateOrchestrator: template_id=%s", input.template_id)
 
         # EntityNotFoundError is a legitimate business outcome here (nothing to

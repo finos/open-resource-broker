@@ -23,7 +23,7 @@ class ValidateTemplateOrchestrator(OrchestratorBase[ValidateTemplateInput, Valid
         self._query_bus = query_bus
         self._logger = logger
 
-    async def execute(self, input: ValidateTemplateInput) -> ValidateTemplateOutput:  # type: ignore[return]
+    async def execute(self, input: ValidateTemplateInput) -> ValidateTemplateOutput:
         self._logger.info(
             "ValidateTemplateOrchestrator: template_id=%s",
             input.template_id,

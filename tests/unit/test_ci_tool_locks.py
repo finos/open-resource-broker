@@ -542,3 +542,48 @@ def test_typescript_sdk_lock_is_at_or_above_advisory_floor(package: str) -> None
 
 def test_version_tuple_compares_numerically() -> None:
     assert _version_tuple("11.0.10") > _version_tuple("11.0.8")
+
+
+def test_uv_conflicts_block_stays_removed() -> None:
+    """The `ui` extra and the `ci`/`dev` groups resolve together.
+
+    The old ``[tool.uv].conflicts`` block cited semgrep capping click<8.2, but
+    semgrep is in no dependency group and nothing else caps click below the
+    8.2 that reflex needs.
+    """
+    text = (ROOT / "pyproject.toml").read_text()
+    assert "conflicts" not in text.split("[tool.uv]", 1)[1].split("\n[", 1)[0]
+    assert "conflicts" not in (ROOT / "uv.lock").read_text().split("[[package]]", 1)[0]
+
+
+def test_changelog_lock_semver_is_past_the_redos_fix() -> None:
+    """semver 3.1.0 has a ReDoS; git-changelog pulls it in, so the lock pins it."""
+    text = (REQUIREMENTS / "changelog-tools.txt").read_text()
+    pins = dict(PIN.findall(text))
+    assert _version_tuple(pins["semver"]) >= (3, 1, 3)
+
+
+def test_src_does_not_import_filelock() -> None:
+    """filelock stays a dev-only transitive dependency (its newer releases need Python 3.11)."""
+    offenders = [
+        str(path.relative_to(ROOT))
+        for path in (ROOT / "src").rglob("*.py")
+        if re.search(r"^\s*(import|from)\s+filelock\b", path.read_text(), re.MULTILINE)
+    ]
+    assert offenders == []
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        GITHUB / "workflows" / "dev-pypi.yml",
+        GITHUB / "actions" / "build-release-wheel" / "action.yml",
+    ],
+    ids=lambda p: p.name,
+)
+def test_spa_web_cache_key_does_not_hash_uv_lock(path: Path) -> None:
+    """The frontend cache keys on bun.lock/package.json and the reflex version, so a Python lock change does not evict it."""
+    keys = re.findall(r"key:\s*(spa-web-.*)", path.read_text())
+    assert keys
+    assert all("uv.lock" not in key for key in keys)
+    assert all("bun.lock" in key for key in keys)

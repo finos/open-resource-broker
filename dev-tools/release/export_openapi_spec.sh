@@ -34,22 +34,14 @@ fi
 orb "${CONFIG_FLAG[@]}" server start --foreground --api-only --socket-path "$SOCK" &
 SERVER_PID=$!
 
-for _ in $(seq 1 30); do
-    # Poll the OpenAPI endpoint directly: it becomes available as soon as uvicorn
-    # is serving, regardless of provider health (AWS creds, etc.).  The old loop
-    # polled /health whose status depends on backend provider checks that always
-    # fail in CI (no credentials), so the loop never broke early.
-    if curl -sf --unix-socket "$SOCK" http://localhost/openapi.json >/dev/null 2>&1; then
-        break
-    fi
-    sleep 1
-done
-
-# Explicit readiness gate: if the server never became ready the loop above
-# exited without breaking, and the curl below would hang or error with a
-# confusing message.  Fail loudly here instead so CI shows the real cause.
-curl -sf --unix-socket "$SOCK" http://localhost/openapi.json >/dev/null 2>&1 \
-    || { echo "ERROR: ORB server never became ready after 30s; aborting spec export" >&2; exit 1; }
+# Poll the OpenAPI endpoint directly: it becomes available as soon as uvicorn
+# is serving, regardless of provider health (AWS creds, etc.).  /health depends
+# on backend provider checks that always fail in CI (no credentials).  The
+# helper exits 2 when the server process dies, 1 on timeout.
+if ! dev-tools/ci/wait_for_http.sh http://localhost/openapi.json 30 "$SERVER_PID" --unix-socket "$SOCK"; then
+    echo "ERROR: ORB server never became ready; aborting spec export" >&2
+    exit 1
+fi
 
 mkdir -p sdk/spec
 # Fetch to a temp file, then re-serialise with a canonical, stable formatting

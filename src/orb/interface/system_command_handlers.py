@@ -335,7 +335,7 @@ async def handle_system_metrics(args) -> InterfaceResponse:
                 try:
                     value = float(value_str)
                 except ValueError:
-                    value = value_str  # type: ignore[assignment]
+                    value = value_str
                 metrics_dict[bare_name] = value
         return InterfaceResponse(
             data={"metrics": metrics_dict, "message": "System metrics retrieved successfully"},

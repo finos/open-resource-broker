@@ -10,7 +10,8 @@ class StorageBackend(Protocol):
     def find_by_id(self, entity_id: str) -> Optional[dict[str, Any]]:
         pass
 
-    def find_by_criteria(self, criteria: dict[str, Any]) -> list[dict[str, Any]]:  # type: ignore[return]
+    def find_by_criteria(self, criteria: dict[str, Any]) -> list[dict[str, Any]]:  # type: ignore[return]  # protocol stub: body intentionally empty
+        """Find by criteria."""
         pass
 
     def find_all(self) -> Optional[dict[str, Any]]:
@@ -19,7 +20,8 @@ class StorageBackend(Protocol):
     def delete(self, entity_id: str) -> None:
         pass
 
-    def exists(self, entity_id: str) -> bool:  # type: ignore[return]
+    def exists(self, entity_id: str) -> bool:  # type: ignore[return]  # protocol stub: body intentionally empty
+        """Exists."""
         pass
 
 
@@ -54,9 +56,9 @@ class StorageRepositoryMixin:
     def _get_storage(self) -> Any:
         """Return the storage backend, supporting both attribute names used in the codebase."""
         if hasattr(self, "storage_port"):
-            return self.storage_port  # type: ignore[attr-defined]
+            return self.storage_port  # type: ignore[attr-defined]  # storage_port is not declared on StorageRepositoryMixin; it exists on the runtime object
         if hasattr(self, "storage_strategy"):
-            return self.storage_strategy  # type: ignore[attr-defined]
+            return self.storage_strategy  # type: ignore[attr-defined]  # storage_strategy is not declared on StorageRepositoryMixin; it exists on the runtime object
         raise AttributeError(
             f"{type(self).__name__} must define 'storage_port' or 'storage_strategy'"
         )
@@ -64,7 +66,7 @@ class StorageRepositoryMixin:
     def _deserialize(self, data: dict[str, Any]) -> Any:
         """Deserialize a dict to an entity. Subclasses must override or set self.serializer."""
         if hasattr(self, "serializer"):
-            return self.serializer.from_dict(data)  # type: ignore[attr-defined]
+            return self.serializer.from_dict(data)  # type: ignore[attr-defined]  # serializer is not declared on StorageRepositoryMixin; it exists on the runtime object
         raise NotImplementedError(
             f"{type(self).__name__} must define 'serializer' or override '_deserialize'"
         )

@@ -15,6 +15,7 @@ import pytest
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.infrastructure.aws_client import AWSClient
 from orb.providers.aws.infrastructure.aws_handler_factory import AWSHandlerFactory
+from tests.providers.aws.conftest import _make_aws_client, _make_config_port, _make_logger
 
 REGION = "eu-west-2"
 
@@ -22,37 +23,6 @@ REGION = "eu-west-2"
 # ---------------------------------------------------------------------------
 # Helpers (mirror test_provision_lifecycle.py pattern exactly)
 # ---------------------------------------------------------------------------
-
-
-def _make_logger() -> Any:
-    logger = MagicMock()
-    logger.debug = MagicMock()
-    logger.info = MagicMock()
-    logger.warning = MagicMock()
-    logger.error = MagicMock()
-    return logger
-
-
-def _make_config_port(prefix: str = "") -> Any:
-    from orb.config.schemas.cleanup_schema import CleanupConfig
-    from orb.config.schemas.provider_strategy_schema import ProviderDefaults
-
-    config_port = MagicMock()
-    config_port.get_resource_prefix.return_value = prefix
-    provider_defaults = ProviderDefaults(cleanup=CleanupConfig(enabled=False).model_dump())
-    provider_config = MagicMock()
-    provider_config.provider_defaults = {"aws": provider_defaults}
-    config_port.get_provider_config.return_value = provider_config
-    config_port.app_config = None
-    return config_port
-
-
-def _make_aws_client(region: str = REGION) -> AWSClient:
-    aws_client = MagicMock(spec=AWSClient)
-    aws_client.ec2_client = boto3.client("ec2", region_name=region)
-    aws_client.autoscaling_client = boto3.client("autoscaling", region_name=region)
-    aws_client.sts_client = boto3.client("sts", region_name=region)
-    return aws_client
 
 
 def _make_request(
@@ -310,7 +280,7 @@ def sg_id(moto_vpc_resources):
 @pytest.fixture
 def factory(aws_client):
     logger = _make_logger()
-    config_port = _make_config_port()
+    config_port = _make_config_port(cleanup_enabled=False)
     return _make_factory(aws_client, logger, config_port)
 
 
@@ -355,7 +325,7 @@ class TestLaunchTemplateTags:
         sg_id = moto_vpc_resources["sg_id"]
         aws_client = _make_aws_client()
         logger = _make_logger()
-        config_port = _make_config_port()
+        config_port = _make_config_port(cleanup_enabled=False)
 
         factory = _make_factory_with_real_lt(aws_client, logger, config_port, "EC2Fleet")
         handler = factory.create_handler("EC2Fleet")
@@ -385,7 +355,7 @@ class TestLaunchTemplateTags:
         sg_id = moto_vpc_resources["sg_id"]
         aws_client = _make_aws_client()
         logger = _make_logger()
-        config_port = _make_config_port()
+        config_port = _make_config_port(cleanup_enabled=False)
 
         factory = _make_factory_with_real_lt(aws_client, logger, config_port, "RunInstances")
         handler = factory.create_handler("RunInstances")

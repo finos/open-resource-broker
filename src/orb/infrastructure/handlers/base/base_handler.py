@@ -32,7 +32,7 @@ R = TypeVar("R")
 def _get_meter():
     """Return an OTel Meter (or a no-op when SDK is absent)."""
     try:
-        from opentelemetry import metrics as otel_metrics  # type: ignore[import-not-found]
+        from opentelemetry import metrics as otel_metrics  # type: ignore[import-not-found]  # optional dependency, absent in some installs
 
         return otel_metrics.get_meter(__name__)
     except ImportError:
@@ -180,19 +180,19 @@ class BaseHandler:
             try:
                 result = func(*args, **kwargs)
                 duration = time.time() - start_time
-                self._otel_counter(method_name).add(  # type: ignore[union-attr]
+                self._otel_counter(method_name).add(  # type: ignore[union-attr]  # receiver is typed object, so add is not known to the checker
                     1, attributes={"outcome": "success"}
                 )
-                self._otel_histogram(method_name).record(  # type: ignore[union-attr]
+                self._otel_histogram(method_name).record(  # type: ignore[union-attr]  # receiver is typed object, so record is not known to the checker
                     duration, attributes={"outcome": "success"}
                 )
                 return result
             except Exception as e:
                 duration = time.time() - start_time
-                self._otel_counter(method_name).add(  # type: ignore[union-attr]
+                self._otel_counter(method_name).add(  # type: ignore[union-attr]  # receiver is typed object, so add is not known to the checker
                     1, attributes={"outcome": "error", "error": type(e).__name__}
                 )
-                self._otel_histogram(method_name).record(  # type: ignore[union-attr]
+                self._otel_histogram(method_name).record(  # type: ignore[union-attr]  # receiver is typed object, so record is not known to the checker
                     duration, attributes={"outcome": "error"}
                 )
                 raise

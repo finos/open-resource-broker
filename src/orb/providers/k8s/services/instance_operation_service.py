@@ -207,7 +207,7 @@ class K8sInstanceOperationService:
                 )
                 result.failed.append((f"list:{cancel_kind.kind}", str(names_or_exc)))
             else:
-                for name in list(names_or_exc):  # type: ignore[arg-type]
+                for name in list(names_or_exc):  # type: ignore[arg-type]  # __init__ declares iterable as Iterable[_T@list]; the value passed is list[str] | BaseException
                     items.append((cancel_kind, name))
 
         if not items:
@@ -314,7 +314,7 @@ class K8sInstanceOperationService:
             client.apps_v1.delete_namespaced_stateful_set(name=name, namespace=ns)
         elif kind == "Job":
             # propagationPolicy=Foreground ensures pods are deleted with the Job.
-            from kubernetes.client import V1DeleteOptions  # type: ignore[import-untyped]
+            from kubernetes.client import V1DeleteOptions  # type: ignore[import-untyped]  # optional dependency, absent in some installs
 
             client.batch_v1.delete_namespaced_job(
                 name=name,

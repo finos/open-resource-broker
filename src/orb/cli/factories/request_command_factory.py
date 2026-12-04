@@ -84,7 +84,7 @@ class RequestCommandFactory:
         **kwargs: Any,
     ) -> SyncAndListReturnRequestsQuery:
         """Create query to list return requests (with live provider sync)."""
-        return SyncAndListReturnRequestsQuery.model_validate(  # type: ignore[attr-defined]
+        return SyncAndListReturnRequestsQuery.model_validate(
             {
                 "status": status,
                 "limit": min(limit or 50, 1000),
@@ -100,7 +100,7 @@ class RequestCommandFactory:
         **kwargs: Any,
     ) -> SyncAndListActiveRequestsQuery:
         """Create query to list active requests (with live provider sync)."""
-        return SyncAndListActiveRequestsQuery.model_validate(  # type: ignore[attr-defined]
+        return SyncAndListActiveRequestsQuery.model_validate(
             {
                 "provider_name": provider_name,
                 "limit": min(limit or 50, 1000),

@@ -188,7 +188,7 @@ class StartupReconciler:
                         self._cache.upsert(classified.state)
                         report.pods_adopted += 1
                     else:
-                        report.orphans.append(classified.orphan)  # type: ignore[arg-type]
+                        report.orphans.append(classified.orphan)  # type: ignore[arg-type]  # append declares object as OrphanPod; the value passed is OrphanPod | None
 
             # ``requests_warmed`` counts distinct request ids that the
             # reconciler populated into the cache.
@@ -336,7 +336,7 @@ class StartupReconciler:
                 self._cache.upsert(classified.state)
                 adopted += 1
             else:
-                orphans.append(classified.orphan)  # type: ignore[arg-type]
+                orphans.append(classified.orphan)  # type: ignore[arg-type]  # append declares object as OrphanPod; the value passed is OrphanPod | None
         return len(pods), adopted, orphans
 
     # ------------------------------------------------------------------

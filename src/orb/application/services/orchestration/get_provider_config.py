@@ -21,7 +21,7 @@ class GetProviderConfigOrchestrator(
         self._query_bus = query_bus
         self._logger = logger
 
-    async def execute(self, input: GetProviderConfigInput) -> GetProviderConfigOutput:  # type: ignore[return]
+    async def execute(self, input: GetProviderConfigInput) -> GetProviderConfigOutput:
         self._logger.info("GetProviderConfigOrchestrator: executing")
         query = GetProviderConfigQuery()
         config_dto = await self._dispatch("GetProviderConfig", self._query_bus.execute(query))

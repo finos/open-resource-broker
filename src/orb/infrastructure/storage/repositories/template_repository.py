@@ -285,7 +285,7 @@ class StorageTemplateRepository(StorageRepositoryMixin, TemplateRepository):
         """Save template using storage strategy."""
         try:
             template_id_str = (
-                str(template.template_id.value)  # type: ignore[union-attr]
+                str(template.template_id.value)  # type: ignore[union-attr]  # value is not declared on str; it exists on the runtime object
                 if hasattr(template.template_id, "value")
                 else str(template.template_id)
             )
@@ -297,9 +297,9 @@ class StorageTemplateRepository(StorageRepositoryMixin, TemplateRepository):
 
             self.cache.put(template_id_str, template)
 
-            events = template.get_domain_events() if hasattr(template, "get_domain_events") else []  # type: ignore[attr-defined]
+            events = template.get_domain_events() if hasattr(template, "get_domain_events") else []  # type: ignore[attr-defined]  # get_domain_events is not declared on Template; it exists on the runtime object
             if hasattr(template, "clear_domain_events"):
-                template.clear_domain_events()  # type: ignore[attr-defined]
+                template.clear_domain_events()  # type: ignore[attr-defined]  # clear_domain_events is not declared on Template; it exists on the runtime object
 
             if events:
                 self.event_publisher.publish_events(events)
@@ -326,7 +326,7 @@ class StorageTemplateRepository(StorageRepositoryMixin, TemplateRepository):
                 self.logger.debug("Retrieved template %s from cache", template_id)
                 return cached
 
-            template = self._load_by_id(key)  # type: ignore[assignment]
+            template = self._load_by_id(key)
             if template:
                 self.cache.put(key, template)
             return template
@@ -352,7 +352,7 @@ class StorageTemplateRepository(StorageRepositoryMixin, TemplateRepository):
     def find_active_templates(self) -> list[Template]:
         """Find active templates."""
         try:
-            return self._load_by_criteria({"is_active": True})  # type: ignore[return-value]
+            return self._load_by_criteria({"is_active": True})
         except Exception as e:
             self.logger.error("Failed to find active templates: %s", e)
             raise
@@ -361,7 +361,7 @@ class StorageTemplateRepository(StorageRepositoryMixin, TemplateRepository):
     def find_by_provider_api(self, provider_api: str) -> list[Template]:
         """Find templates by provider API."""
         try:
-            return self._load_by_criteria({"provider_api": provider_api})  # type: ignore[return-value]
+            return self._load_by_criteria({"provider_api": provider_api})
         except Exception as e:
             self.logger.error("Failed to find templates by provider_api %s: %s", provider_api, e)
             raise
@@ -370,7 +370,7 @@ class StorageTemplateRepository(StorageRepositoryMixin, TemplateRepository):
     def find_all(self) -> list[Template]:
         """Find all templates."""
         try:
-            return self._load_all()  # type: ignore[return-value]
+            return self._load_all()
         except Exception as e:
             self.logger.error("Failed to find all templates: %s", e)
             raise
@@ -398,7 +398,7 @@ class StorageTemplateRepository(StorageRepositoryMixin, TemplateRepository):
     def search_templates(self, criteria: dict[str, Any]) -> list[Template]:
         """Search templates by criteria."""
         try:
-            return self._load_by_criteria(criteria)  # type: ignore[return-value]
+            return self._load_by_criteria(criteria)
         except Exception as e:
             self.logger.error("Failed to search templates with criteria %s: %s", criteria, e)
             raise

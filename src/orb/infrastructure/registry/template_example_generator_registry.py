@@ -36,7 +36,7 @@ class TemplateExampleGeneratorRegistry(SimpleRegistry[TemplateExampleGeneratorPo
     _store: dict[str, TemplateExampleGeneratorPort] = {}
 
     @classmethod
-    def get(cls, provider_type: str) -> TemplateExampleGeneratorPort | None:  # type: ignore[override]
+    def get(cls, provider_type: str) -> TemplateExampleGeneratorPort | None:
         """Return the generator for *provider_type*, or ``None`` if not registered.
 
         Overrides :meth:`SimpleRegistry.get` (which raises on miss) so this

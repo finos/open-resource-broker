@@ -14,5 +14,5 @@ __all__: list[str] = ["Command", "CommandHandler", "Query", "QueryHandler"]
 class QueryHandler(Generic[T, R]):
     """Base interface for query handlers."""
 
-    async def handle(self, query: T) -> R:  # type: ignore[return]
+    async def handle(self, query: T) -> R:  # type: ignore[return]  # base interface: subclasses implement handle
         pass

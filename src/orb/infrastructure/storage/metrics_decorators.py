@@ -26,7 +26,7 @@ from typing import Callable, Optional
 
 def _get_meter():
     try:
-        from opentelemetry import metrics as otel_metrics  # type: ignore[import-not-found]
+        from opentelemetry import metrics as otel_metrics  # type: ignore[import-not-found]  # optional dependency, absent in some installs
 
         return otel_metrics.get_meter(__name__)
     except ImportError:
@@ -120,10 +120,10 @@ def instrument_storage(get_metrics: Callable[[object], Optional[object]], op_nam
             finally:
                 duration = time.time() - start
                 if error_occurred:
-                    _error_counter(op_name).add(1)  # type: ignore[union-attr]
+                    _error_counter(op_name).add(1)  # type: ignore[union-attr]  # receiver is typed object, so add is not known to the checker
                 else:
-                    _success_counter(op_name).add(1)  # type: ignore[union-attr]
-                _duration_histogram(op_name).record(duration)  # type: ignore[union-attr]
+                    _success_counter(op_name).add(1)  # type: ignore[union-attr]  # receiver is typed object, so add is not known to the checker
+                _duration_histogram(op_name).record(duration)  # type: ignore[union-attr]  # receiver is typed object, so record is not known to the checker
 
         return wrapper
 

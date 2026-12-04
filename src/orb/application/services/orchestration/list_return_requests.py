@@ -42,7 +42,7 @@ class ListReturnRequestsOrchestrator(
         self._logger = logger
         self._default_grace_period = default_grace_period
 
-    async def execute(self, input: ListReturnRequestsInput) -> ListReturnRequestsOutput:  # type: ignore[return]
+    async def execute(self, input: ListReturnRequestsInput) -> ListReturnRequestsOutput:
         self._logger.info(
             "ListReturnRequestsOrchestrator: status=%s limit=%s provider_name=%s provider_type=%s",
             input.status,
@@ -112,7 +112,7 @@ class ListReturnRequestsOrchestrator(
     @staticmethod
     def _to_dict(obj: object) -> dict:
         if hasattr(obj, "to_dict"):
-            return obj.to_dict()  # type: ignore[union-attr]
+            return obj.to_dict()  # type: ignore[union-attr]  # receiver is typed object, so to_dict is not known to the checker
         if hasattr(obj, "model_dump"):
-            return obj.model_dump()  # type: ignore[union-attr]
+            return obj.model_dump()  # type: ignore[union-attr]  # receiver is typed object, so model_dump is not known to the checker
         return dict(obj) if isinstance(obj, dict) else {"data": str(obj)}

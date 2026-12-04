@@ -137,3 +137,21 @@ def test_list_returns_is_empty_on_fresh_storage(orb_home: Path) -> None:
 
     assert result.returncode == 0, result.stderr
     assert _json_from(result.stdout) == {"return_requests": []}
+
+
+@pytest.mark.parametrize("args", [("--help",), ("templates", "list"), ("config", "show")])
+def test_clean_run_has_no_deprecation_or_unsupported_warnings(
+    orb_home: Path, args: tuple[str, ...]
+) -> None:
+    """A normal run with a valid config does not warn about deprecated or unsupported settings.
+
+    Checks ORB's own warning text rather than ``-W error``, which would also
+    trip on third-party deprecations.
+    """
+    result = _run_orb(orb_home, *args)
+
+    # stderr only: stdout is command data and echoes paths built from the test name.
+    warnings = result.stderr.lower()
+    assert result.returncode == 0, result.stderr
+    assert "deprecat" not in warnings, warnings
+    assert "unsupported" not in warnings, warnings

@@ -163,7 +163,7 @@ class TemplateConfigurationManager:
         converted is logged and skipped.
         """
         # Get template file paths from scheduler strategy
-        template_paths = self.scheduler_strategy.get_template_paths()  # type: ignore[attr-defined]
+        template_paths = self.scheduler_strategy.get_template_paths()
         if not template_paths:
             self.logger.warning("No template paths available from scheduler strategy")
             return []
@@ -597,7 +597,7 @@ class TemplateConfigurationManager:
         Raises ``TemplateConfigurationError`` when a templates file cannot be
         read or parsed, as the async path does.
         """
-        template_paths = self.scheduler_strategy.get_template_paths()  # type: ignore[attr-defined]
+        template_paths = self.scheduler_strategy.get_template_paths()
         if not template_paths:
             return []
         all_template_dicts, file_types = load_rows(self.scheduler_strategy, template_paths, None)
@@ -771,7 +771,7 @@ class TemplateConfigurationManager:
             if not hasattr(registry, "validate_template_requirements"):
                 result["warnings"].append("Provider registry does not support template validation")
                 return
-            capability_result = registry.validate_template_requirements(  # type: ignore[attr-defined]
+            capability_result = registry.validate_template_requirements(
                 domain_template, provider_instance, "strict"
             )
 

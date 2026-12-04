@@ -83,7 +83,7 @@ async def run_api_foreground(
     caller to log/return.
     """
     try:
-        import uvicorn  # type: ignore
+        import uvicorn
 
         from orb.api.server import create_fastapi_app
     except ImportError:

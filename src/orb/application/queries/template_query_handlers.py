@@ -68,7 +68,7 @@ class GetTemplateHandler(BaseQueryHandler[GetTemplateQuery, TemplateDTOPort]):
         self._template_factory = template_factory
         self._template_dto_factory = template_dto_factory
 
-    async def execute_query(self, query: GetTemplateQuery) -> Template:  # type: ignore[override]
+    async def execute_query(self, query: GetTemplateQuery) -> Template:
         """Execute get template query."""
         self.logger.info("Getting template: %s", query.template_id)
 
@@ -93,7 +93,7 @@ class GetTemplateHandler(BaseQueryHandler[GetTemplateQuery, TemplateDTOPort]):
             resolved_template = self._template_factory.create_template(resolved_data)
 
             self.logger.info("Retrieved template: %s", query.template_id)
-            return self._template_dto_factory.from_domain(resolved_template)  # type: ignore[return-value]
+            return self._template_dto_factory.from_domain(resolved_template)  # type: ignore[return-value]  # returns TemplateDTO where the declared type is Template
 
         except EntityNotFoundError:
             self.logger.error("Template not found: %s", query.template_id)
@@ -160,7 +160,7 @@ class ListTemplatesHandler(BaseQueryHandler[ListTemplatesQuery, Paginated[Templa
                 filtered_dicts = self._generic_filter_service.apply_filters(
                     template_dicts, query.filter_expressions
                 )
-                template_dtos = filtered_dicts  # type: ignore[assignment]
+                template_dtos = filtered_dicts
 
             # q: case-insensitive substring search across user-visible fields
             if query.q:
@@ -225,7 +225,7 @@ class ListTemplatesHandler(BaseQueryHandler[ListTemplatesQuery, Paginated[Templa
                 offset,
             )
             return Paginated(
-                items=list(page),  # type: ignore[arg-type]
+                items=list(page),
                 total_count=total_count,
                 total_unfiltered=total_unfiltered,
             )
@@ -250,7 +250,7 @@ class ValidateTemplateHandler(BaseQueryHandler[ValidateTemplateQuery, Validation
         self._template_manager = template_manager
         self._template_defaults_service = template_defaults_service
 
-    async def execute_query(self, query: ValidateTemplateQuery) -> dict[str, Any]:  # type: ignore[override]
+    async def execute_query(self, query: ValidateTemplateQuery) -> dict[str, Any]:
         """Execute validate template query."""
         template_config = query.template_config
         template_id = getattr(query, "template_id", None)

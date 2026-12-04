@@ -159,7 +159,7 @@ class DeploymentStatusResolver:
         with self._cache_lock:
             entry = self._controller_cache.get(cache_key)
             if entry is not None:
-                view, ts, stored_requested = entry  # type: ignore[misc]
+                view, ts, stored_requested = entry
                 ready = view.get("ready_replicas")
                 # Finding 1: only serve when stored requested_count matches current
                 # AND workload was fully ready when stored.
@@ -177,8 +177,8 @@ class DeploymentStatusResolver:
             existing = self._controller_cache.get(cache_key)
             # Only overwrite if there is no existing entry or the existing entry
             # is older than this fetch (Finding 2: don't clobber a newer entry).
-            if existing is None or existing[1] < fetch_ts:  # type: ignore[misc]
-                self._controller_cache[cache_key] = (view, fetch_ts, requested_count)  # type: ignore[assignment]
+            if existing is None or existing[1] < fetch_ts:
+                self._controller_cache[cache_key] = (view, fetch_ts, requested_count)
 
         return view
 

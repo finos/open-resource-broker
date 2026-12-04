@@ -166,7 +166,7 @@ def test_missing_required_option_returns_usage_error() -> None:
 
 
 @pytest.mark.integration
-def test_request_machines_accepts_json_file_path() -> None:
+def test_request_machines_accepts_json_file_path(tmp_path_factory: pytest.TempPathFactory) -> None:
     """`request-machines` accepts a JSON file path as positional arg.
 
     Symphony invokes the HF shell scripts as
@@ -178,6 +178,7 @@ def test_request_machines_accepts_json_file_path() -> None:
     A malformed JSON payload should be REJECTED by the validator (proving
     the file was opened and parsed), not crash with a Python traceback.
     """
+    confdir = tmp_path_factory.mktemp("k8s-legacy-conf")
     with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as tmp:
         # Deliberately incomplete payload: missing template.templateId — the
         # legacy validator should reject this with a usage error, but only
@@ -187,8 +188,8 @@ def test_request_machines_accepts_json_file_path() -> None:
 
     try:
         env = {
-            "HF_K8S_PROVIDER_CONFDIR": "/tmp",
-            "HF_K8S_WORKDIR": tempfile.mkdtemp(prefix="orb-k8s-legacy-test-"),
+            "HF_K8S_PROVIDER_CONFDIR": str(confdir),
+            "HF_K8S_WORKDIR": str(confdir / "workdir"),
         }
         result = _run_orb("k8s-legacy", "request-machines", tmp_path, env=env)
         # The validator will likely reject the payload, but the failure

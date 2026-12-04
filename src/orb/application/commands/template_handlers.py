@@ -31,8 +31,8 @@ def _resolve_candidate(
     return defaults_service.resolve_template_defaults(candidate)
 
 
-@command_handler(CreateTemplateCommand)  # type: ignore[arg-type]
-class CreateTemplateHandler(BaseCommandHandler[CreateTemplateCommand, None]):  # type: ignore[type-var]
+@command_handler(CreateTemplateCommand)
+class CreateTemplateHandler(BaseCommandHandler[CreateTemplateCommand, None]):
     """
     Handler for creating templates.
 
@@ -130,8 +130,8 @@ class CreateTemplateHandler(BaseCommandHandler[CreateTemplateCommand, None]):  #
         command.created = True
 
 
-@command_handler(UpdateTemplateCommand)  # type: ignore[arg-type]
-class UpdateTemplateHandler(BaseCommandHandler[UpdateTemplateCommand, None]):  # type: ignore[type-var]
+@command_handler(UpdateTemplateCommand)
+class UpdateTemplateHandler(BaseCommandHandler[UpdateTemplateCommand, None]):
     """
     Handler for updating templates.
 
@@ -208,7 +208,7 @@ class UpdateTemplateHandler(BaseCommandHandler[UpdateTemplateCommand, None]):  #
         if existing is not None:
             candidate = existing.model_copy(update=update_fields).model_dump()
         else:
-            candidate = {**rejection.row, **update_fields}  # type: ignore[union-attr]
+            candidate = {**rejection.row, **update_fields}  # type: ignore[union-attr]  # declared Optional; row is only reached once the value is set
 
         # Validate the fully-merged template (not the raw partial patch)
         validation_errors = self._template_port.validate_template_config(
@@ -241,8 +241,8 @@ class UpdateTemplateHandler(BaseCommandHandler[UpdateTemplateCommand, None]):  #
         return self._template_dto_factory.from_domain(self._template_factory.create_template(row))
 
 
-@command_handler(DeleteTemplateCommand)  # type: ignore[arg-type]
-class DeleteTemplateHandler(BaseCommandHandler[DeleteTemplateCommand, None]):  # type: ignore[type-var]
+@command_handler(DeleteTemplateCommand)
+class DeleteTemplateHandler(BaseCommandHandler[DeleteTemplateCommand, None]):
     """
     Handler for deleting templates.
 

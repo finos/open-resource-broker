@@ -35,10 +35,10 @@ class CachingConfig(BaseModel):
     """
 
     handler_discovery: HandlerDiscoveryCacheConfig = Field(
-        default_factory=HandlerDiscoveryCacheConfig  # type: ignore[call-arg]
+        default_factory=HandlerDiscoveryCacheConfig  # type: ignore[call-arg]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
     )
     request_status: RequestStatusCacheConfig = Field(
-        default_factory=RequestStatusCacheConfig  # type: ignore[call-arg]
+        default_factory=RequestStatusCacheConfig  # type: ignore[call-arg]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
     )
 
 
@@ -60,14 +60,14 @@ class PerformanceConfig(BaseModel):
     """Performance optimization configuration."""
 
     lazy_loading: LazyLoadingConfig = Field(
-        default_factory=LazyLoadingConfig  # type: ignore[call-arg]
+        default_factory=LazyLoadingConfig  # type: ignore[call-arg]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
     )
     enable_batching: bool = Field(True, description="Whether to enable batching of API calls")
     enable_parallel: bool = Field(True, description="Whether to enable parallel processing")
     max_workers: int = Field(
         10, description="Maximum number of worker threads for parallel processing"
     )
-    caching: CachingConfig = Field(default_factory=CachingConfig)  # type: ignore[call-arg]
+    caching: CachingConfig = Field(default_factory=CachingConfig)
     sync_timeout_seconds: float = Field(
         30.0,
         description=(

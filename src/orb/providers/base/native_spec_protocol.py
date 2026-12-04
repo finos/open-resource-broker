@@ -26,11 +26,13 @@ class NativeSpecServiceProtocol(Protocol):
     spec_renderer: Any
     logger: Any
 
-    def is_native_spec_enabled(self) -> bool:  # pyright: ignore[reportReturnType]
-        pass  # type: ignore[empty-body]
+    def is_native_spec_enabled(self) -> bool:  # pyright: ignore[reportReturnType]  # protocol stub: body intentionally empty
+        """Is native spec enabled."""
+        pass
 
-    def render_spec(self, spec: dict, context: dict) -> dict:  # pyright: ignore[reportReturnType]
-        pass  # type: ignore[empty-body]
+    def render_spec(self, spec: dict, context: dict) -> dict:  # pyright: ignore[reportReturnType]  # protocol stub: body intentionally empty
+        """Render spec."""
+        pass
 
 
 __all__ = ["NativeSpecServiceProtocol"]

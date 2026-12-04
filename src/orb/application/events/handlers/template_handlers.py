@@ -11,7 +11,7 @@ from orb.application.events.decorators import event_handler
 from orb.domain.base.events import DomainEvent
 
 
-@event_handler("TemplateValidatedEvent")  # type: ignore[arg-type]
+@event_handler("TemplateValidatedEvent")
 class TemplateValidatedHandler(LoggingEventHandler):
     """Handle template validation events - DRY compliant."""
 
@@ -41,7 +41,7 @@ class TemplateValidatedHandler(LoggingEventHandler):
         return message
 
 
-@event_handler("TemplateUpdatedEvent")  # type: ignore[arg-type]
+@event_handler("TemplateUpdatedEvent")
 class TemplateUpdatedHandler(LoggingEventHandler):
     """Handle template update events - DRY compliant."""
 

@@ -14,7 +14,6 @@ Covers:
 from typing import Any
 from unittest.mock import MagicMock, patch
 
-import boto3
 import pytest
 
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
@@ -22,6 +21,7 @@ from orb.providers.aws.infrastructure.launch_template.manager import (
     _OVERRIDE_FIELDS,
     AWSLaunchTemplateManager,
 )
+from tests.providers.aws.conftest import _make_config_port, _make_logger, _make_moto_aws_client
 
 REGION = "eu-west-2"
 FAKE_LT_ID = "lt-0123456789abcdef0"
@@ -30,40 +30,6 @@ FAKE_LT_ID = "lt-0123456789abcdef0"
 # ---------------------------------------------------------------------------
 # Shared helpers (mirror conftest pattern without importing from conftest)
 # ---------------------------------------------------------------------------
-
-
-def _make_logger() -> Any:
-    logger = MagicMock()
-    logger.debug = MagicMock()
-    logger.info = MagicMock()
-    logger.warning = MagicMock()
-    logger.error = MagicMock()
-    return logger
-
-
-def _make_config_port(prefix: str = "") -> Any:
-    from orb.config.schemas.cleanup_schema import CleanupConfig
-    from orb.config.schemas.provider_strategy_schema import ProviderDefaults
-
-    config_port = MagicMock()
-    config_port.get_resource_prefix.return_value = prefix
-    provider_defaults = ProviderDefaults(cleanup=CleanupConfig(enabled=False).model_dump())
-    provider_config = MagicMock()
-    provider_config.provider_defaults = {"aws": provider_defaults}
-    config_port.get_provider_config.return_value = provider_config
-    config_port.app_config = None
-    return config_port
-
-
-def _make_aws_client(region: str = REGION) -> Any:
-    from orb.providers.aws.infrastructure.aws_client import AWSClient
-
-    client = MagicMock(spec=AWSClient)
-    client.ec2_client = boto3.client("ec2", region_name=region)
-    client.autoscaling_client = boto3.client("autoscaling", region_name=region)
-    client.sts_client = boto3.client("sts", region_name=region)
-    client.ssm_client = boto3.client("ssm", region_name=region)
-    return client
 
 
 def _make_request(request_id: str = "req-lt-test-001") -> Any:
@@ -138,7 +104,7 @@ class TestExistingLTNoOverrides:
 
         aws_client = MagicMock()
         logger = _make_logger()
-        config_port = _make_config_port()
+        config_port = _make_config_port(cleanup_enabled=False)
         lt_manager = MagicMock(spec=AWSLaunchTemplateManager)
         aws_ops = MagicMock()
 
@@ -157,9 +123,9 @@ class TestExistingLTNoOverrides:
         self, moto_aws, moto_vpc_resources
     ):
         """When launch_template_id is set and no overrides, manager returns existing LT without creating."""
-        aws_client = _make_aws_client()
+        aws_client = _make_moto_aws_client()
         logger = _make_logger()
-        config_port = _make_config_port()
+        config_port = _make_config_port(cleanup_enabled=False)
 
         # Register the LT in moto first
         real_lt_id = _register_lt_in_moto(aws_client.ec2_client)
@@ -188,7 +154,7 @@ class TestExistingLTNoOverrides:
         """_has_overrides returns False when all _OVERRIDE_FIELDS are None on the template."""
         aws_client = MagicMock()
         logger = _make_logger()
-        config_port = _make_config_port()
+        config_port = _make_config_port(cleanup_enabled=False)
 
         manager = AWSLaunchTemplateManager(
             aws_client=aws_client,
@@ -216,7 +182,7 @@ class TestExistingLTWithImageIdOverride:
         """_has_overrides returns True when image_id is set alongside launch_template_id."""
         aws_client = MagicMock()
         logger = _make_logger()
-        config_port = _make_config_port()
+        config_port = _make_config_port(cleanup_enabled=False)
 
         manager = AWSLaunchTemplateManager(
             aws_client=aws_client,
@@ -244,9 +210,9 @@ class TestExistingLTWithImageIdOverride:
 
     def test_new_lt_version_created_when_image_id_override_set(self, moto_aws, moto_vpc_resources):
         """When image_id override is set, a new LT version is created on the existing template."""
-        aws_client = _make_aws_client()
+        aws_client = _make_moto_aws_client()
         logger = _make_logger()
-        config_port = _make_config_port()
+        config_port = _make_config_port(cleanup_enabled=False)
 
         real_lt_id = _register_lt_in_moto(aws_client.ec2_client)
 
@@ -292,9 +258,9 @@ class TestExistingLTWithOverridePermissionFailure:
         """A CreateLaunchTemplateVersion failure falls back to the existing LT and warns."""
         from botocore.exceptions import ClientError as BotoCE
 
-        aws_client = _make_aws_client()
+        aws_client = _make_moto_aws_client()
         logger = _make_logger()
-        config_port = _make_config_port()
+        config_port = _make_config_port(cleanup_enabled=False)
 
         real_lt_id = _register_lt_in_moto(aws_client.ec2_client)
 
@@ -342,9 +308,9 @@ class TestExistingLTWithOverridePermissionFailure:
 
         from orb.providers.aws.exceptions.aws_exceptions import InfrastructureError
 
-        aws_client = _make_aws_client()
+        aws_client = _make_moto_aws_client()
         logger = _make_logger()
-        config_port = _make_config_port()
+        config_port = _make_config_port(cleanup_enabled=False)
 
         real_lt_id = _register_lt_in_moto(aws_client.ec2_client)
 
@@ -401,10 +367,10 @@ class TestExistingLTWithOverridePermissionFailure:
 
         from orb.providers.aws.exceptions.aws_exceptions import InfrastructureError
 
-        aws_client = _make_aws_client()
+        aws_client = _make_moto_aws_client()
         self._patch_aws_client_lt_mode(aws_client, "fail")
         logger = _make_logger()
-        config_port = _make_config_port()
+        config_port = _make_config_port(cleanup_enabled=False)
 
         real_lt_id = _register_lt_in_moto(aws_client.ec2_client)
         subnet_id = moto_vpc_resources["subnet_ids"][0]
@@ -450,10 +416,10 @@ class TestExistingLTWithOverridePermissionFailure:
         """
         from orb.providers.aws.exceptions.aws_exceptions import InfrastructureError
 
-        aws_client = _make_aws_client()
+        aws_client = _make_moto_aws_client()
         self._patch_aws_client_lt_mode(aws_client, "warn")
         logger = _make_logger()
-        config_port = _make_config_port()
+        config_port = _make_config_port(cleanup_enabled=False)
 
         real_lt_id = _register_lt_in_moto(aws_client.ec2_client)
         subnet_id = moto_vpc_resources["subnet_ids"][0]
@@ -498,10 +464,10 @@ class TestExistingLTWithOverridePermissionFailure:
 
         from orb.providers.aws.exceptions.aws_exceptions import InfrastructureError
 
-        aws_client = _make_aws_client()
+        aws_client = _make_moto_aws_client()
         self._patch_aws_client_lt_mode(aws_client, "warn")
         logger = _make_logger()
-        config_port = _make_config_port()
+        config_port = _make_config_port(cleanup_enabled=False)
 
         real_lt_id = _register_lt_in_moto(aws_client.ec2_client)
         subnet_id = moto_vpc_resources["subnet_ids"][0]
@@ -540,10 +506,10 @@ class TestExistingLTWithOverridePermissionFailure:
         """on_update_failure='warn' falls back to existing LT even on transient errors."""
         from botocore.exceptions import ClientError as BotoCE
 
-        aws_client = _make_aws_client()
+        aws_client = _make_moto_aws_client()
         self._patch_aws_client_lt_mode(aws_client, "warn")
         logger = _make_logger()
-        config_port = _make_config_port()
+        config_port = _make_config_port(cleanup_enabled=False)
 
         real_lt_id = _register_lt_in_moto(aws_client.ec2_client)
         subnet_id = moto_vpc_resources["subnet_ids"][0]
@@ -593,9 +559,9 @@ class TestExistingLTWithOverridePermissionFailure:
 class TestTagFailureResilience:
     def test_create_tags_failure_does_not_abort_lt_creation(self, moto_aws, moto_vpc_resources):
         """A create_tags failure during LT creation is swallowed and the LT result is still returned."""
-        aws_client = _make_aws_client()
+        aws_client = _make_moto_aws_client()
         logger = _make_logger()
-        config_port = _make_config_port()
+        config_port = _make_config_port(cleanup_enabled=False)
 
         subnet_id = moto_vpc_resources["subnet_ids"][0]
         sg_id = moto_vpc_resources["sg_id"]
@@ -634,7 +600,7 @@ class TestTagFailureResilience:
         """User-supplied tags with 'orb:' prefix are stripped from the merged tag list."""
         from orb.providers.aws.infrastructure.tags import build_resource_tags
 
-        config_port = _make_config_port()
+        config_port = _make_config_port(cleanup_enabled=False)
         config_port.get_resource_prefix.return_value = "orb-"
 
         tags = build_resource_tags(
@@ -662,9 +628,9 @@ class TestTagFailureResilience:
 class TestLTInDeletingState:
     def test_per_request_lt_reuses_existing_when_healthy(self, moto_aws, moto_vpc_resources):
         """_create_per_request_version reuses the existing LT when it already exists and is healthy."""
-        aws_client = _make_aws_client()
+        aws_client = _make_moto_aws_client()
         logger = _make_logger()
-        config_port = _make_config_port()
+        config_port = _make_config_port(cleanup_enabled=False)
 
         subnet_id = moto_vpc_resources["subnet_ids"][0]
         sg_id = moto_vpc_resources["sg_id"]
@@ -801,9 +767,9 @@ class TestExistingLTEdgeCases:
         create_or_update_launch_template must return is_new_template=False,
         is_new_version=False and must not raise.
         """
-        aws_client = _make_aws_client()
+        aws_client = _make_moto_aws_client()
         logger = _make_logger()
-        config_port = _make_config_port()
+        config_port = _make_config_port(cleanup_enabled=False)
 
         # Create a moto LT with NO ImageId
         resp = aws_client.ec2_client.create_launch_template(
@@ -833,9 +799,9 @@ class TestExistingLTEdgeCases:
 
     def test_image_id_override_written_to_moto_version(self, moto_aws, moto_vpc_resources):
         """image_id override must appear in the new LT version's LaunchTemplateData."""
-        aws_client = _make_aws_client()
+        aws_client = _make_moto_aws_client()
         logger = _make_logger()
-        config_port = _make_config_port()
+        config_port = _make_config_port(cleanup_enabled=False)
 
         # Create moto LT with original ImageId
         resp = aws_client.ec2_client.create_launch_template(
@@ -888,9 +854,9 @@ class TestExistingLTEdgeCases:
         Fleet-level overrides (EC2Fleet LaunchTemplateOverrides) handle the diversity;
         the LT itself carries only a single fallback type, not a list.
         """
-        aws_client = _make_aws_client()
+        aws_client = _make_moto_aws_client()
         logger = _make_logger()
-        config_port = _make_config_port()
+        config_port = _make_config_port(cleanup_enabled=False)
 
         resp = aws_client.ec2_client.create_launch_template(
             LaunchTemplateName="existing-mixed",
@@ -938,9 +904,9 @@ class TestExistingLTEdgeCases:
 
     def test_mixed_purchasing_no_market_options_in_lt(self, moto_aws, moto_vpc_resources):
         """price_type='mixed' must not inject InstanceMarketOptions into the LT version."""
-        aws_client = _make_aws_client()
+        aws_client = _make_moto_aws_client()
         logger = _make_logger()
-        config_port = _make_config_port()
+        config_port = _make_config_port(cleanup_enabled=False)
 
         resp = aws_client.ec2_client.create_launch_template(
             LaunchTemplateName="existing-mixed-purchasing",
@@ -988,27 +954,12 @@ class TestExistingLTEdgeCases:
 
 
 class TestFailureModeConfig:
-    def _make_config_port_with_tag_config(self, on_tag_failure: str) -> Any:
-        """Return a config_port whose provider_config has tagging.on_tag_failure set."""
-        from orb.providers.aws.configuration.config import (
-            LaunchTemplateConfiguration,
-            TaggingConfiguration,
-        )
-
-        config_port = _make_config_port()
-        tag_config = TaggingConfiguration(on_tag_failure=on_tag_failure)  # type: ignore[call-arg]
-        provider_config = MagicMock()
-        provider_config.tagging = tag_config
-        provider_config.launch_template = LaunchTemplateConfiguration()  # type: ignore[call-arg]
-        config_port.get_provider_config.return_value = provider_config
-        return config_port
-
     def test_version_path_never_tags_user_launch_template_as_managed(
         self, moto_aws, moto_vpc_resources
     ):
         """A user-owned launch template with overrides applied must not become ORB-managed."""
-        aws_client = _make_aws_client()
-        config_port = self._make_config_port_with_tag_config("fail")
+        aws_client = _make_moto_aws_client()
+        config_port = _make_config_port(cleanup_enabled=False, on_tag_failure="fail")
         real_lt_id = _register_lt_in_moto(aws_client.ec2_client)
         template = AWSTemplate(
             template_id="tpl-user-lt",
@@ -1040,7 +991,7 @@ class TestFailureModeConfig:
         self, moto_aws, moto_vpc_resources
     ):
         """Launch templates ORB creates keep the tags its cleanup relies on."""
-        aws_client = _make_aws_client()
+        aws_client = _make_moto_aws_client()
         template = AWSTemplate(
             template_id="tpl-orb-lt",
             name="orb-lt",
@@ -1053,7 +1004,9 @@ class TestFailureModeConfig:
             security_group_ids=[moto_vpc_resources["sg_id"]],
         )
         manager = AWSLaunchTemplateManager(
-            aws_client=aws_client, logger=_make_logger(), config_port=_make_config_port()
+            aws_client=aws_client,
+            logger=_make_logger(),
+            config_port=_make_config_port(cleanup_enabled=False),
         )
 
         result = manager.create_or_update_launch_template(template, _make_request("req-orb-lt-1"))
@@ -1092,9 +1045,11 @@ class TestFailureModeConfig:
         self, moto_aws, moto_vpc_resources
     ):
         """The follow-up tagging call replaces the create-time name with the AWS ID."""
-        aws_client = _make_aws_client()
+        aws_client = _make_moto_aws_client()
         manager = AWSLaunchTemplateManager(
-            aws_client=aws_client, logger=_make_logger(), config_port=_make_config_port()
+            aws_client=aws_client,
+            logger=_make_logger(),
+            config_port=_make_config_port(cleanup_enabled=False),
         )
 
         result = manager.create_or_update_launch_template(
@@ -1108,11 +1063,13 @@ class TestFailureModeConfig:
         self, moto_aws, moto_vpc_resources
     ):
         """The ID does not exist yet at create time, so the create call carries the name."""
-        aws_client = _make_aws_client()
+        aws_client = _make_moto_aws_client()
         real_create = aws_client.ec2_client.create_launch_template
         aws_client.ec2_client.create_launch_template = MagicMock(side_effect=real_create)
         manager = AWSLaunchTemplateManager(
-            aws_client=aws_client, logger=_make_logger(), config_port=_make_config_port()
+            aws_client=aws_client,
+            logger=_make_logger(),
+            config_port=_make_config_port(cleanup_enabled=False),
         )
 
         result = manager.create_or_update_launch_template(
@@ -1131,10 +1088,12 @@ class TestFailureModeConfig:
         self, moto_aws, moto_vpc_resources
     ):
         """Warn mode: a failed follow-up tag call leaves the create-time name in place."""
-        aws_client = _make_aws_client()
+        aws_client = _make_moto_aws_client()
         aws_client.ec2_client.create_tags = MagicMock(side_effect=Exception("tags denied"))
         manager = AWSLaunchTemplateManager(
-            aws_client=aws_client, logger=_make_logger(), config_port=_make_config_port()
+            aws_client=aws_client,
+            logger=_make_logger(),
+            config_port=_make_config_port(cleanup_enabled=False),
         )
 
         with patch("orb.infrastructure.resilience.retry_decorator.time.sleep"):

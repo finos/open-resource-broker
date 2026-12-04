@@ -20,6 +20,8 @@ import boto3
 import pytest
 from moto import mock_aws
 
+from tests.providers.aws.conftest import _make_logger
+
 REGION = "eu-west-2"
 REQUEST_ID_RE = re.compile(r"^req-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
@@ -262,15 +264,6 @@ def _make_moto_aws_client():
     aws_client.sts_client = boto3.client("sts", region_name=REGION)
     aws_client.ssm_client = boto3.client("ssm", region_name=REGION)
     return aws_client
-
-
-def _make_logger():
-    logger = MagicMock()
-    logger.debug = MagicMock()
-    logger.info = MagicMock()
-    logger.warning = MagicMock()
-    logger.error = MagicMock()
-    return logger
 
 
 def _inject_moto_factory(aws_client, logger) -> None:

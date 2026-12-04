@@ -18,7 +18,7 @@ class GetStorageConfigOrchestrator(OrchestratorBase[GetStorageConfigInput, GetSt
         self._query_bus = query_bus
         self._logger = logger
 
-    async def execute(self, input: GetStorageConfigInput) -> GetStorageConfigOutput:  # type: ignore[return]
+    async def execute(self, input: GetStorageConfigInput) -> GetStorageConfigOutput:
         self._logger.info("GetStorageConfigOrchestrator: executing")
         from orb.application.queries.system import GetConfigurationSectionQuery
 

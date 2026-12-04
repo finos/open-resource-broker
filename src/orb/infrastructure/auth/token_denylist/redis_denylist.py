@@ -41,10 +41,10 @@ class RedisTokenDenylist(TokenDenylistPort):
             if expires_at:
                 # Calculate TTL in seconds
                 ttl = max(1, int(expires_at - time.time()))
-                await self._redis.setex(key, ttl, "1")  # type: ignore[union-attr]
+                await self._redis.setex(key, ttl, "1")  # type: ignore[union-attr]  # declared Optional; setex is only reached once the value is set
             else:
                 # No expiration, set indefinitely
-                await self._redis.set(key, "1")  # type: ignore[union-attr]
+                await self._redis.set(key, "1")  # type: ignore[union-attr]  # declared Optional; set is only reached once the value is set
 
             self._logger.info("Token added to Redis denylist (expires_at=%s)", expires_at)
             return True
@@ -60,7 +60,7 @@ class RedisTokenDenylist(TokenDenylistPort):
 
         try:
             key = f"{self._key_prefix}{token}"
-            result = await self._redis.exists(key)  # type: ignore[union-attr]
+            result = await self._redis.exists(key)  # type: ignore[union-attr]  # declared Optional; exists is only reached once the value is set
             return bool(result)
 
         except Exception as e:
@@ -75,7 +75,7 @@ class RedisTokenDenylist(TokenDenylistPort):
 
         try:
             key = f"{self._key_prefix}{token}"
-            result = await self._redis.delete(key)  # type: ignore[union-attr]
+            result = await self._redis.delete(key)  # type: ignore[union-attr]  # declared Optional; delete is only reached once the value is set
             self._logger.info("Token removed from Redis denylist")
             return bool(result)
 
@@ -103,7 +103,7 @@ class RedisTokenDenylist(TokenDenylistPort):
         try:
             # Count keys matching our prefix
             pattern = f"{self._key_prefix}*"
-            keys = await self._redis.keys(pattern)  # type: ignore[union-attr]
+            keys = await self._redis.keys(pattern)  # type: ignore[union-attr]  # declared Optional; keys is only reached once the value is set
             return len(keys)
 
         except Exception as e:

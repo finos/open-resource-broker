@@ -143,10 +143,10 @@ def is_retryable_aws_error(exception: Exception, service: str = "ec2") -> bool:
         True if exception is retryable, False otherwise
     """
     # Check if it's a boto3 ClientError with response
-    if not hasattr(exception, "response") or not isinstance(exception.response, dict):  # type: ignore[union-attr]
+    if not hasattr(exception, "response") or not isinstance(exception.response, dict):  # type: ignore[union-attr]  # response is not declared on Exception; it exists on the runtime object
         return False
 
-    error_code = exception.response.get("Error", {}).get("Code", "")  # type: ignore[union-attr]
+    error_code = exception.response.get("Error", {}).get("Code", "")  # type: ignore[union-attr]  # response is not declared on Exception; it exists on the runtime object
 
     # Check service-specific retryable errors
     service_errors = AWS_RETRYABLE_ERRORS.get(service, [])
@@ -170,8 +170,8 @@ def get_aws_error_info(exception: Exception) -> dict[str, str]:
     Returns:
         Dictionary with error code and message
     """
-    if hasattr(exception, "response") and isinstance(exception.response, dict):  # type: ignore[union-attr]
-        error_info = exception.response.get("Error", {})  # type: ignore[union-attr]
+    if hasattr(exception, "response") and isinstance(exception.response, dict):  # type: ignore[union-attr]  # response is not declared on Exception; it exists on the runtime object
+        error_info = exception.response.get("Error", {})  # type: ignore[union-attr]  # response is not declared on Exception; it exists on the runtime object
         return {
             "code": error_info.get("Code", "Unknown"),
             "message": error_info.get("Message", str(exception)),

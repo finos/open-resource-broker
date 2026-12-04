@@ -73,7 +73,7 @@ class RequestStatusManagementService:
             try:
                 if event == FulfilmentEvent.PROVIDER_VERDICT:
                     verdict = fulfilment or ProviderFulfilment(
-                        state=state,  # type: ignore[arg-type]
+                        state=state,  # type: ignore[arg-type]  # __init__ declares state as FulfilmentState; the value passed is str
                         message=message,
                         final=final,
                     )
@@ -325,7 +325,7 @@ class RequestStatusManagementService:
                 request = request._rebuild_preserving_events(fields)
             else:
                 # Fallback for mock objects in tests
-                request.error_details = current  # type: ignore[attr-defined]
+                request.error_details = current
 
         return request
 
@@ -437,7 +437,7 @@ class RequestStatusManagementService:
                 request = request.model_copy(update={"successful_count": instance_count})
             else:
                 try:
-                    request.successful_count = instance_count  # type: ignore[attr-defined]
+                    request.successful_count = instance_count
                 except Exception as e:
                     # Best-effort: this branch runs on legacy non-pydantic
                     # request stand-ins in tests. Log so a real assignment

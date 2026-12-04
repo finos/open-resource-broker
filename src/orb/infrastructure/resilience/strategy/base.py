@@ -8,7 +8,7 @@ class RetryStrategy(Protocol):
     """Strategy interface for retry mechanisms."""
 
     @abstractmethod
-    def should_retry(self, attempt: int, exception: Exception) -> bool:  # type: ignore[return]
+    def should_retry(self, attempt: int, exception: Exception) -> bool:
         """
         Determine if operation should be retried.
 
@@ -22,7 +22,7 @@ class RetryStrategy(Protocol):
         pass
 
     @abstractmethod
-    def get_delay(self, attempt: int) -> float:  # type: ignore[return]
+    def get_delay(self, attempt: int) -> float:
         """
         Calculate delay before next attempt.
 

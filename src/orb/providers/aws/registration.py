@@ -135,7 +135,7 @@ def create_aws_strategy(provider_config: Any) -> Any:
 
         # Set provider name for identification
         if hasattr(strategy, "name") and provider_name:
-            strategy.name = provider_name  # type: ignore[misc]
+            strategy.name = provider_name  # type: ignore[misc]  # name is set on AWSProviderStrategy dynamically, outside its declared attributes
 
         return strategy
 
@@ -700,7 +700,7 @@ def register_aws_services_with_di(container) -> None:
         )
         from orb.providers.aws.infrastructure.aws_handler_factory import AWSHandlerFactory
 
-        aws_handler_factory = AWSHandlerFactory(aws_client=None, logger=logger)  # type: ignore[arg-type]
+        aws_handler_factory = AWSHandlerFactory(aws_client=None, logger=logger)  # type: ignore[arg-type]  # __init__ declares aws_client as AWSClient; the value passed is None
         TemplateExampleGeneratorRegistry.register(
             "aws", AWSTemplateExampleGeneratorAdapter(aws_handler_factory=aws_handler_factory)
         )

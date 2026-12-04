@@ -236,7 +236,7 @@ class KubeAuthStrategy(AuthPort):
 
             logger: LoggingPort = get_container().get(LoggingPort)
         except Exception:
-            logger = LoggingAdapter()  # type: ignore[assignment]
+            logger = LoggingAdapter()
 
         # Resolve the K8sClient from the DI container when available.
         # Falls back to None; the strategy will construct an in-cluster
@@ -279,7 +279,7 @@ class KubeAuthStrategy(AuthPort):
 
         load_in_cluster_config()
         self._kubernetes_client = K8sClient(
-            config=K8sProviderConfig(in_cluster=True),  # type: ignore[call-arg]
+            config=K8sProviderConfig(in_cluster=True),  # type: ignore[call-arg]  # every field has a default; the checker's generated __init__ asks for the aliased names
             logger=self._logger,
         )
         return self._kubernetes_client
@@ -294,7 +294,7 @@ class KubeAuthStrategy(AuthPort):
         clean — no coroutines needed inside the thread.
         """
         try:
-            from kubernetes.client import (  # type: ignore[import-untyped]
+            from kubernetes.client import (  # type: ignore[import-untyped]  # optional dependency, absent in some installs
                 AuthenticationV1Api,
                 V1TokenReview,
                 V1TokenReviewSpec,

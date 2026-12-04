@@ -90,7 +90,7 @@ def column_picker(
     def _checkbox(col: ColumnDef) -> rx.Component:
         return rx.hstack(
             rx.checkbox(
-                checked=visible_columns.contains("," + col.key + ","),  # type: ignore[attr-defined]
+                checked=visible_columns.contains("," + col.key + ","),  # type: ignore[attr-defined]  # Reflex Var methods such as contains exist at render time; the stubs type this as a plain value
                 on_change=on_toggle(col.key),
                 id=f"col-toggle-{col.key}",
             ),

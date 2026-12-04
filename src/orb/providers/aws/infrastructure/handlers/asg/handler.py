@@ -237,12 +237,12 @@ class ASGHandler(AWSHandler, FleetGroupingMixin):
 
         # Enable instance protection if specified
         if getattr(aws_template, "instance_protection", None):
-            self._enable_instance_protection(asg_name)  # type: ignore[attr-defined]
+            self._enable_instance_protection(asg_name)  # type: ignore[attr-defined]  # _enable_instance_protection is not declared on ASGHandler; it exists on the runtime object
 
         # Set instance lifecycle hooks if needed
         lifecycle_hooks = getattr(aws_template, "lifecycle_hooks", None)
         if lifecycle_hooks:
-            self._set_lifecycle_hooks(asg_name, lifecycle_hooks)  # type: ignore[attr-defined]
+            self._set_lifecycle_hooks(asg_name, lifecycle_hooks)  # type: ignore[attr-defined]  # _set_lifecycle_hooks is not declared on ASGHandler; it exists on the runtime object
 
         return asg_name
 

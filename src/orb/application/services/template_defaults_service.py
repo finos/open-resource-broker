@@ -574,7 +574,7 @@ class TemplateDefaultsService(TemplateDefaultsPort):
         try:
             template_config = self.config_manager.get_template_config()
             if hasattr(template_config, "model_dump"):
-                config_dict = template_config.model_dump(exclude_none=True)  # type: ignore[union-attr]
+                config_dict = template_config.model_dump(exclude_none=True)  # type: ignore[union-attr]  # model_dump is not declared on dict[str, Any]; it exists on the runtime object
             elif isinstance(template_config, dict):
                 config_dict = template_config
             else:
@@ -609,7 +609,7 @@ class TemplateDefaultsService(TemplateDefaultsPort):
             provider_config = self.config_manager.get_provider_config()
 
             if hasattr(provider_config, "provider_defaults"):
-                provider_defaults = provider_config.provider_defaults.get(provider_type)  # type: ignore[union-attr]
+                provider_defaults = provider_config.provider_defaults.get(provider_type)  # type: ignore[union-attr]  # declared Optional; provider_defaults is only reached once the value is set
                 if provider_defaults and hasattr(provider_defaults, "template_defaults"):
                     result = provider_defaults.template_defaults or {}
                     # Fallback: if no provider_api in template_defaults, delegate to the
@@ -633,7 +633,7 @@ class TemplateDefaultsService(TemplateDefaultsPort):
             provider_config = self.config_manager.get_provider_config()
 
             if hasattr(provider_config, "providers"):
-                for provider in provider_config.providers:  # type: ignore[union-attr]
+                for provider in provider_config.providers:  # type: ignore[union-attr]  # declared Optional; providers is only reached once the value is set
                     if provider.name == provider_instance_name:
                         return provider.template_defaults or {}
 
@@ -653,7 +653,7 @@ class TemplateDefaultsService(TemplateDefaultsPort):
             provider_config = self.config_manager.get_provider_config()
 
             if hasattr(provider_config, "providers"):
-                for provider in provider_config.providers:  # type: ignore[union-attr]
+                for provider in provider_config.providers:  # type: ignore[union-attr]  # declared Optional; providers is only reached once the value is set
                     if provider.name == provider_instance_name:
                         return provider.type
 
@@ -844,7 +844,7 @@ class TemplateDefaultsService(TemplateDefaultsPort):
             provider_config = self.config_manager.get_provider_config()
 
             if hasattr(provider_config, "providers"):
-                for provider in provider_config.providers:  # type: ignore[union-attr]
+                for provider in provider_config.providers:  # type: ignore[union-attr]  # declared Optional; providers is only reached once the value is set
                     if (
                         provider.name == provider_instance_name
                         and hasattr(provider, "extensions")

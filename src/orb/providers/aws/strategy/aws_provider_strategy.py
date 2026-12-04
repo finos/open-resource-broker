@@ -142,7 +142,7 @@ class AWSProviderStrategy(ProviderStrategy):
         return self._API_ALIASES.get(raw_api, raw_api)
 
     @classmethod
-    def get_ui_column_schema(cls) -> list:  # type: ignore[override]
+    def get_ui_column_schema(cls) -> list:
         """Return AWS-specific UI column descriptors for all resource types."""
         from orb.application.dto.system import UIColumnDescriptor
 
@@ -510,7 +510,7 @@ class AWSProviderStrategy(ProviderStrategy):
                     provider_defaults=provider_defaults,
                     logger=self._logger,
                 )
-        return self._handler_registry  # type: ignore[return-value]
+        return self._handler_registry  # type: ignore[return-value]  # returns AWSHandlerRegistry | None where the declared type is AWSHandlerRegistry
 
     def _get_provider_defaults(self) -> Optional[Any]:
         """Get provider defaults from configuration."""
@@ -558,17 +558,17 @@ class AWSProviderStrategy(ProviderStrategy):
             from orb.providers.aws.infrastructure.adapters.machine_adapter import AWSMachineAdapter
 
             provisioning_adapter = AWSProvisioningAdapter(
-                aws_client=self.aws_client,  # type: ignore[arg-type]
+                aws_client=self.aws_client,  # type: ignore[arg-type]  # __init__ declares aws_client as AWSClient; the value passed is AWSClient | None
                 logger=self._logger,
                 provider_strategy=self,
                 config_port=self._config_port,
             )
             machine_adapter = AWSMachineAdapter(
-                aws_client=self.aws_client,  # type: ignore[arg-type]
+                aws_client=self.aws_client,  # type: ignore[arg-type]  # __init__ declares aws_client as AWSClient; the value passed is AWSClient | None
                 logger=self._logger,
             )
             self._instance_service = AWSInstanceOperationService(
-                aws_client=self.aws_client,  # type: ignore[arg-type]
+                aws_client=self.aws_client,  # type: ignore[arg-type]  # __init__ declares aws_client as AWSClient; the value passed is AWSClient | None
                 logger=self._logger,
                 provisioning_adapter=provisioning_adapter,
                 machine_adapter=machine_adapter,
@@ -581,7 +581,7 @@ class AWSProviderStrategy(ProviderStrategy):
         """Get the launch template sweep service with lazy initialization."""
         if self._launch_template_sweep_service is None:
             self._launch_template_sweep_service = AWSLaunchTemplateSweepService(
-                aws_client=self.aws_client,  # type: ignore[arg-type]
+                aws_client=self.aws_client,  # type: ignore[arg-type]  # __init__ declares aws_client as AWSClient; the value passed is AWSClient | None
                 logger=self._logger,
                 config_port=self._config_port,
             )
@@ -591,7 +591,7 @@ class AWSProviderStrategy(ProviderStrategy):
         """Get health check service with lazy initialization."""
         if self._health_service is None:
             self._health_service = AWSHealthCheckService(
-                aws_client=self.aws_client,  # type: ignore[arg-type]
+                aws_client=self.aws_client,  # type: ignore[arg-type]  # __init__ declares aws_client as AWSClient; the value passed is AWSClient | None
                 config=self._aws_config,
                 logger=self._logger,
             )
@@ -982,7 +982,7 @@ class AWSProviderStrategy(ProviderStrategy):
         """Clean up AWS provider resources."""
         try:
             if self.aws_client:
-                self.aws_client.cleanup()  # type: ignore[attr-defined]
+                self.aws_client.cleanup()  # type: ignore[attr-defined]  # cleanup is not declared on AWSClient; it exists on the runtime object
             self._aws_client = None
             self._initialized = False
         except Exception as e:

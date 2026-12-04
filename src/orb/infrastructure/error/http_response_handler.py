@@ -52,7 +52,7 @@ class HTTPErrorResponseHandler:
     def __init__(self) -> None:
         """Initialize HTTP error response handler."""
         self._logger = get_logger(__name__)
-        self._http_handlers: dict[type[Exception], Callable[[Exception], ErrorResponse]] = {}  # type: ignore[misc]
+        self._http_handlers: dict[type[Exception], Callable[[Exception], ErrorResponse]] = {}
         self._register_http_handlers()
 
     def handle_error_for_http(self, exception: Exception) -> ErrorResponse:
@@ -78,7 +78,7 @@ class HTTPErrorResponseHandler:
 
     def _register_http_handlers(self) -> None:
         """Register HTTP error handlers."""
-        self._http_handlers = {  # type: ignore[misc]
+        self._http_handlers = {  # type: ignore[misc]  # _http_handlers is set on HTTPErrorResponseHandler dynamically, outside its declared attributes
             # Domain errors
             ValidationError: self._handle_validation_error_http,
             EntityNotFoundError: self._handle_not_found_error_http,

@@ -28,26 +28,31 @@ class StatusResolverHandler(Protocol):
     _logger: LoggingPort
 
     @property
-    def client(self) -> K8sClient:  # type: ignore[return]
+    def client(self) -> K8sClient:  # type: ignore[return]  # protocol stub: body intentionally empty
+        """Client."""
         pass
 
     @property
-    def config(self) -> K8sProviderConfig:  # type: ignore[return]
+    def config(self) -> K8sProviderConfig:  # type: ignore[return]  # protocol stub: body intentionally empty
+        """Config."""
         pass
 
-    def _timed_api_call(self, operation: str) -> ContextManager[None]:  # type: ignore[return]
+    def _timed_api_call(self, operation: str) -> ContextManager[None]:  # type: ignore[return]  # protocol stub: body intentionally empty
         pass
 
     def _record_api_exception(self, exc: BaseException, *, operation: str) -> None:
         pass
 
-    def build_label_selector(self, request: Request) -> str:  # type: ignore[return]
+    def build_label_selector(self, request: Request) -> str:  # type: ignore[return]  # protocol stub: body intentionally empty
+        """Build label selector."""
         pass
 
-    def apply_pod_timeouts(self, instances: list[dict[str, Any]]) -> list[dict[str, Any]]:  # type: ignore[return]
+    def apply_pod_timeouts(self, instances: list[dict[str, Any]]) -> list[dict[str, Any]]:  # type: ignore[return]  # protocol stub: body intentionally empty
+        """Apply pod timeouts."""
         pass
 
-    def is_not_found(self, exc: BaseException) -> bool:  # type: ignore[return]
+    def is_not_found(self, exc: BaseException) -> bool:  # type: ignore[return]  # protocol stub: body intentionally empty
+        """Is not found."""
         pass
 
     def with_retry(
@@ -56,35 +61,35 @@ class StatusResolverHandler(Protocol):
         *args: Any,
         operation_name: str = "kubernetes_operation",
         **kwargs: Any,
-    ) -> T:  # type: ignore[return]
+    ) -> T:  # type: ignore[return]  # protocol stub: body intentionally empty
         pass
 
-    def _instance_dict_for_pod(self, pod: Any, namespace: str) -> dict[str, Any]:  # type: ignore[return]
+    def _instance_dict_for_pod(self, pod: Any, namespace: str) -> dict[str, Any]:  # type: ignore[return]  # protocol stub: body intentionally empty
         pass
 
-    def _resolve_request_namespace(self, request: Request) -> str:  # type: ignore[return]
+    def _resolve_request_namespace(self, request: Request) -> str:  # type: ignore[return]  # protocol stub: body intentionally empty
         pass
 
-    def _read_from_cache(self, request: Request) -> Optional[CheckHostsStatusResult]:  # type: ignore[return]
+    def _read_from_cache(self, request: Request) -> Optional[CheckHostsStatusResult]:
         pass
 
 
 class DeploymentStatusHandler(StatusResolverHandler, Protocol):
     """Handler surface for the Deployment status resolver."""
 
-    def _resolve_deployment_name(self, request: Request) -> str:  # type: ignore[return]
+    def _resolve_deployment_name(self, request: Request) -> str:  # type: ignore[return]  # protocol stub: body intentionally empty
         pass
 
 
 class JobStatusHandler(StatusResolverHandler, Protocol):
     """Handler surface for the Job status resolver."""
 
-    def _resolve_job_name(self, request: Request) -> str:  # type: ignore[return]
+    def _resolve_job_name(self, request: Request) -> str:  # type: ignore[return]  # protocol stub: body intentionally empty
         pass
 
 
 class StatefulSetStatusHandler(StatusResolverHandler, Protocol):
     """Handler surface for the StatefulSet status resolver."""
 
-    def _resolve_statefulset_name(self, request: Request) -> str:  # type: ignore[return]
+    def _resolve_statefulset_name(self, request: Request) -> str:  # type: ignore[return]  # protocol stub: body intentionally empty
         pass

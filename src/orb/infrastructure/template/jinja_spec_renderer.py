@@ -67,7 +67,7 @@ class JinjaSpecRenderer(SpecRenderingPort):
             if suffix in ("yaml", "yml"):
                 import yaml
 
-                return yaml.safe_load(rendered_content)  # type: ignore[no-any-return]
+                return yaml.safe_load(rendered_content)
             else:
                 import json
 
@@ -76,7 +76,7 @@ class JinjaSpecRenderer(SpecRenderingPort):
         except Exception as e:
             rendered_content_safe = (
                 rendered_content if "rendered_content" in dir() else "<unrendered>"
-            )  # type: ignore[possibly-undefined]
+            )
             self.logger.error(
                 f"Failed to render spec from file {file_path}: {e} context: {context} \n file: {rendered_content_safe} "
             )

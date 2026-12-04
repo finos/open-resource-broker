@@ -60,7 +60,7 @@ class DependencyResolver:
 
         # Check for circular dependencies
         if cls in dependency_chain:
-            raise CircularDependencyError(list(dependency_chain) + [cls])  # type: ignore[arg-type]
+            raise CircularDependencyError(list(dependency_chain) + [cls])
 
         # Add current class to dependency chain
         new_chain = dependency_chain | {cls}
@@ -120,7 +120,7 @@ class DependencyResolver:
                 # Factory functions expect the container as their parameter: lambda c:
                 # SomeClass(c.get(...))
                 container = self._get_container_instance()
-                return registration.factory(container)  # type: ignore[call-arg]
+                return registration.factory(container)  # type: ignore[call-arg]  # callee is declared without parameters but is called with arguments here
             except Exception as e:
                 raise FactoryError(
                     registration.dependency_type,
@@ -458,7 +458,7 @@ class DependencyResolver:
 
         if len(non_none_args) == 1:
             # Optional[X] or X | None — resolve the concrete arm
-            return non_none_args[0]  # type: ignore[return-value]
+            return non_none_args[0]
 
         # Multi-type union with no unambiguous concrete arm
         return None

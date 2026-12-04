@@ -19,7 +19,7 @@ from orb.domain.base.exceptions import ConfigurationError
 from orb.domain.base.ports import ErrorHandlingPort, EventPublisherPort, LoggingPort
 
 
-@command_handler(ExecuteProviderOperationCommand)  # type: ignore[arg-type]
+@command_handler(ExecuteProviderOperationCommand)
 class ExecuteProviderOperationHandler(BaseCommandHandler[ExecuteProviderOperationCommand, None]):
     """Handler for executing provider operations.
 
@@ -95,7 +95,7 @@ class ExecuteProviderOperationHandler(BaseCommandHandler[ExecuteProviderOperatio
             command.result = {"success": False, "data": None, "error_message": str(e)}
 
 
-@command_handler(RegisterProviderStrategyCommand)  # type: ignore[arg-type]
+@command_handler(RegisterProviderStrategyCommand)
 class RegisterProviderStrategyHandler(BaseCommandHandler[RegisterProviderStrategyCommand, None]):
     """Handler for registering new provider strategies.
 
@@ -151,7 +151,7 @@ class RegisterProviderStrategyHandler(BaseCommandHandler[RegisterProviderStrateg
             raise
 
 
-@command_handler(UpdateProviderHealthCommand)  # type: ignore[arg-type]
+@command_handler(UpdateProviderHealthCommand)
 class UpdateProviderHealthHandler(BaseCommandHandler[UpdateProviderHealthCommand, None]):
     """Handler for updating provider health status.
 

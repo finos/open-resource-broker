@@ -181,5 +181,5 @@ def get_scheduler_registry() -> SchedulerRegistry:
     """Get the singleton scheduler registry instance."""
     global _scheduler_registry_instance
     if _scheduler_registry_instance is None:
-        _scheduler_registry_instance = SchedulerRegistry()  # type: ignore[assignment]
-    return _scheduler_registry_instance  # type: ignore[return-value]
+        _scheduler_registry_instance = SchedulerRegistry()  # type: ignore[assignment]  # assigns BaseRegistry to a name declared SchedulerRegistry | None
+    return _scheduler_registry_instance  # type: ignore[return-value]  # returns SchedulerRegistry | None where the declared type is SchedulerRegistry

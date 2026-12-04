@@ -37,7 +37,7 @@ class ContainerAdapter(ContainerPort):
         """Register service factory in container."""
         self._container.register_factory(service_type, factory_func)
 
-    def register_singleton(self, service_type: type[T], factory_func=None) -> None:  # type: ignore[override]
+    def register_singleton(self, service_type: type[T], factory_func=None) -> None:
         """Register singleton service in container."""
         self._container.register_singleton(service_type, factory_func)
 

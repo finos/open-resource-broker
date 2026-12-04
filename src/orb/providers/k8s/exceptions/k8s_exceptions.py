@@ -77,7 +77,7 @@ class K8sError(InfrastructureError):
 
     def to_dict(self) -> dict[str, Any]:
         """Convert error to dictionary for structured logging and API responses."""
-        result: dict[str, Any] = super().to_dict()  # type: ignore[attr-defined]
+        result: dict[str, Any] = super().to_dict()
         if self.error_code and self.error_code != self.__class__.__name__:
             result["error_code"] = self.error_code
         if self.http_status is not None:

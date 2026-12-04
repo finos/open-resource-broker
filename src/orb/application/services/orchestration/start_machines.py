@@ -36,7 +36,7 @@ class StartMachinesOrchestrator(OrchestratorBase[StartMachinesInput, StartMachin
         self._logger = logger
         self._provider_registry_service = provider_registry_service
 
-    async def execute(self, input: StartMachinesInput) -> StartMachinesOutput:  # type: ignore[return]
+    async def execute(self, input: StartMachinesInput) -> StartMachinesOutput:
         self._logger.info(
             "StartMachinesOrchestrator: machine_ids=%s all=%s",
             input.machine_ids,

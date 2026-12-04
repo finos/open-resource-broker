@@ -1120,7 +1120,7 @@ class TemplatesState(AppState):
     async def set_provider_filter(self, value: str) -> None:
         """Update the active provider filter and reload the template list."""
         self.provider_filter = value
-        await self.load()  # type: ignore[misc]
+        await self.load()  # type: ignore[misc]  # Reflex wraps event handlers; the checker sees the unwrapped coroutine
 
     # ── Auto-refresh events ──────────────────────────────────────────────────
 
@@ -1236,7 +1236,7 @@ class TemplatesState(AppState):
                         f"Generated {total} template(s) across {created} provider file(s)."
                     )
                     self.generate_dialog_open = False
-                await self.load()  # type: ignore[misc]
+                await self.load()  # type: ignore[misc]  # Reflex wraps event handlers; the checker sees the unwrapped coroutine
         except Exception as exc:
             async with self:
                 self.generate_error = str(exc)
@@ -1480,7 +1480,7 @@ def _filter_row() -> rx.Component:
     (``provider_filter``) is driven from live backend schemas and lets users scope
     the table to a specific registered provider's machines/requests.
     """
-    provider_options = rx.Var.create(["All"]) + AppState.provider_schemas.keys().to(list)  # type: ignore[attr-defined]
+    provider_options = rx.Var.create(["All"]) + AppState.provider_schemas.keys().to(list)  # type: ignore[attr-defined]  # Reflex Var methods such as contains exist at render time; the stubs type this as a plain value
     return rx.hstack(
         rx.foreach(
             PROVIDER_FILTER_OPTIONS,

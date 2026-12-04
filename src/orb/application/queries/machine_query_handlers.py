@@ -389,7 +389,7 @@ class SyncAndListMachinesHandler(BaseQueryHandler[ListMachinesQuery, Paginated[M
                         list[MachineDTO],
                         self._generic_filter_service.apply_filters(
                             machine_dtos,
-                            query.filter_expressions,  # type: ignore[arg-type]
+                            query.filter_expressions,
                         ),
                     )
 

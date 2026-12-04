@@ -107,7 +107,7 @@ def retry(
 
                     # Record success for circuit breaker
                     if hasattr(retry_strategy, "record_success"):
-                        retry_strategy.record_success()  # type: ignore[attr-defined]
+                        retry_strategy.record_success()  # type: ignore[attr-defined]  # record_success is not declared on ExponentialBackoffStrategy; it exists on the runtime object
 
                     # Log successful retry if this wasn't the first attempt
                     if attempt > 0:

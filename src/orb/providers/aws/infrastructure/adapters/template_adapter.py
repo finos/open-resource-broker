@@ -92,7 +92,7 @@ class AWSTemplateAdapter(TemplateAdapterPort):
         self._logger = logger
         self._config_manager = config_manager
 
-    def validate_template(self, template: Template) -> list[str]:  # type: ignore[override]
+    def validate_template(self, template: Template) -> list[str]:
         """
         Validate template for AWS-specific requirements.
 
@@ -228,15 +228,15 @@ class AWSTemplateAdapter(TemplateAdapterPort):
 
     # === PORT INTERFACE METHODS ===
 
-    async def get_template_by_id(self, template_id: str) -> Optional[TemplateDTO]:  # type: ignore[override]
+    async def get_template_by_id(self, template_id: str) -> Optional[TemplateDTO]:
         """Get a template by its ID."""
         return await self._template_config_manager.get_template_by_id(template_id)
 
-    async def get_all_templates(self) -> list[TemplateDTO]:  # type: ignore[override]
+    async def get_all_templates(self) -> list[TemplateDTO]:
         """Get all available templates."""
         return await self._template_config_manager.get_all_templates()
 
-    async def get_templates_by_provider_api(self, provider_api: str) -> list[TemplateDTO]:  # type: ignore[override]
+    async def get_templates_by_provider_api(self, provider_api: str) -> list[TemplateDTO]:
         """Get templates filtered by provider API."""
         return await self._template_config_manager.get_templates_by_provider(provider_api)
 
@@ -244,7 +244,7 @@ class AWSTemplateAdapter(TemplateAdapterPort):
         """Validate a template configuration."""
         return await self._template_config_manager.validate_template(template)
 
-    async def save_template(self, template: TemplateDTO) -> None:  # type: ignore[override]
+    async def save_template(self, template: TemplateDTO) -> None:
         """Save a template."""
         await self._template_config_manager.save_template(template)
 

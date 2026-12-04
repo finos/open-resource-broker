@@ -33,7 +33,7 @@ def expand_env_vars(value: str | dict | Any) -> str | dict | Any:
 
 def expand_config_env_vars(config: dict[str, Any]) -> dict[str, Any]:
     """Expand environment variables in entire configuration."""
-    return expand_env_vars(config)  # type: ignore[return-value]
+    return expand_env_vars(config)  # type: ignore[return-value]  # returns str | dict[Unknown, Unknown] | Any where the declared type is dict[str, Any]
 
 
 _UNEXPANDED_PLACEHOLDER = re.compile(r"\$\{([^}]+)\}")

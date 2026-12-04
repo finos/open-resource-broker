@@ -63,7 +63,7 @@ class AuthRegistry(BaseRegistry):
             ValueError: If strategy is not registered
         """
         registration = self._get_type_registration(strategy_name)
-        return registration.strategy_factory.from_auth_config(auth_config)  # type: ignore[union-attr]
+        return registration.strategy_factory.from_auth_config(auth_config)
 
     def list_strategies(self) -> list[str]:
         """
@@ -112,11 +112,11 @@ def get_auth_registry() -> AuthRegistry:
     """
     registry = AuthRegistry()
     # Ensure default strategies are registered
-    _register_default_strategies(registry)  # type: ignore[arg-type]
-    return registry  # type: ignore[return-value]
+    _register_default_strategies(registry)  # type: ignore[arg-type]  # _register_default_strategies declares registry as AuthRegistry; the value passed is BaseRegistry
+    return registry  # type: ignore[return-value]  # returns BaseRegistry where the declared type is AuthRegistry
 
 
-def _register_default_strategies(registry: AuthRegistry) -> None:  # type: ignore[misc]
+def _register_default_strategies(registry: AuthRegistry) -> None:
     """Register default authentication strategies."""
     # Only register if not already registered (idempotent)
     if not registry.get_registered_types():

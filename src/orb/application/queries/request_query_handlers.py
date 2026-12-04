@@ -278,7 +278,7 @@ class SyncAndGetRequestHandler(BaseQueryHandler[SyncAndGetRequestQuery, RequestD
         return swept
 
 
-@query_handler(ListRequestsQuery)  # type: ignore[arg-type]
+@query_handler(ListRequestsQuery)
 class ListRequestsHandler(BaseQueryHandler[ListRequestsQuery, Paginated[RequestDTO]]):
     """Handler for listing requests with filtering."""
 
@@ -347,7 +347,7 @@ class ListRequestsHandler(BaseQueryHandler[ListRequestsQuery, Paginated[RequestD
 
                     # q: substring across user-visible fields
                     if getattr(query, "q", None):
-                        needle = query.q.lower()  # type: ignore[union-attr]
+                        needle = query.q.lower()  # type: ignore[union-attr]  # declared Optional; lower is only reached once the value is set
                         searchable = ("request_id", "template_id", "provider_api", "provider_name")
                         requests = [
                             r
@@ -648,7 +648,7 @@ class SyncAndListReturnRequestsHandler(
 
                 # q + sort BEFORE slice so pagination is honest.
                 if getattr(query, "q", None):
-                    needle = str(query.q).lower()  # type: ignore[union-attr]
+                    needle = str(query.q).lower()
                     searchable = (
                         "request_id",
                         "template_id",
@@ -662,7 +662,7 @@ class SyncAndListReturnRequestsHandler(
                     ]
 
                 total_count = len(request_dtos)
-                offset = query.offset or 0  # type: ignore[union-attr]
+                offset = query.offset or 0
                 limit: Optional[int] = None
                 if query.limit is not None:
                     limit = min(query.limit, 1000)
@@ -801,8 +801,8 @@ class SyncAndListActiveRequestsHandler(
                     requests = [r for r in requests if r.template_id == query.template_id]
 
                 total_count = len(requests)
-                limit = min(query.limit or 50, 1000)  # type: ignore[union-attr]
-                offset = query.offset or 0  # type: ignore[union-attr]
+                limit = min(query.limit or 50, 1000)
+                offset = query.offset or 0
                 requests = requests[offset : offset + limit]
 
             # Read-through sync: refresh each request's read model from live AWS state.

@@ -190,7 +190,7 @@ class TemplateGenerationService:
         if not example_templates:
             raise ValueError(f"No example templates generated for provider: {provider_name}")
 
-        return example_templates  # type: ignore[return-value]
+        return example_templates
 
     def _determine_filename(
         self, provider: Dict[str, str], request: TemplateGenerationRequest
@@ -221,7 +221,7 @@ class TemplateGenerationService:
         template_dicts = []
         for template in examples:
             if hasattr(template, "model_dump"):
-                template_dict = template.model_dump(exclude_none=True, mode="json")  # type: ignore[union-attr]
+                template_dict = template.model_dump(exclude_none=True, mode="json")  # type: ignore[union-attr]  # model_dump is not declared on Dict[str, Any]; it exists on the runtime object
             else:
                 template_dict = template
             template_dicts.append(template_dict)
@@ -248,7 +248,8 @@ class TemplateGenerationService:
         }
 
         class DateTimeEncoder(json.JSONEncoder):
-            def default(self, obj: object) -> object:  # type: ignore[override]
+            def default(self, obj: object) -> object:
+                """Serialise datetime values as ISO strings."""
                 if isinstance(obj, datetime):
                     return obj.isoformat()
                 try:
@@ -268,7 +269,7 @@ class TemplateGenerationService:
         """Get all active providers from configuration."""
         try:
             provider_config = self._config_manager.get_provider_config()
-            providers = provider_config.get_active_providers()  # type: ignore[union-attr]
+            providers = provider_config.get_active_providers()  # type: ignore[union-attr]  # declared Optional; get_active_providers is only reached once the value is set
             return [{"name": p.name, "type": p.type} for p in providers]
         except Exception as e:
             self._logger.warning(
@@ -284,7 +285,7 @@ class TemplateGenerationService:
         """Get configuration for specific provider."""
         try:
             provider_config = self._config_manager.get_provider_config()
-            providers = provider_config.get_active_providers()  # type: ignore[union-attr]
+            providers = provider_config.get_active_providers()  # type: ignore[union-attr]  # declared Optional; get_active_providers is only reached once the value is set
 
             # Find specific provider
             for provider in providers:

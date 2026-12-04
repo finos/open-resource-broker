@@ -14,8 +14,8 @@ try:
     FASTAPI_AVAILABLE = True
 except ImportError:
     FASTAPI_AVAILABLE = False
-    FastAPI = None  # type: ignore[assignment,misc]
-    JSONResponse = None  # type: ignore[assignment,misc]
+    FastAPI = None
+    JSONResponse = None
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -248,7 +248,7 @@ def create_fastapi_app(server_config: Any) -> Any:
                 await publisher.drain()
 
     # Create FastAPI app with configuration
-    app = FastAPI(  # type: ignore[operator]
+    app = FastAPI(  # type: ignore[operator]  # name is bound to None when the optional import fails; guarded before use
         lifespan=_lifespan,
         title="Open Resource Broker API",
         description="REST API for Open Resource Broker - Dynamic cloud resource provisioning",
@@ -271,7 +271,7 @@ def create_fastapi_app(server_config: Any) -> Any:
         try:
             # Use the existing exception handler infrastructure
             error_response = exception_handler.handle_error_for_http(exc)
-            return JSONResponse(  # type: ignore[misc]
+            return JSONResponse(  # type: ignore[misc]  # name is bound to None when the optional import fails; guarded before use
                 status_code=error_response.http_status or 500,
                 content={
                     "success": False,
@@ -293,7 +293,7 @@ def create_fastapi_app(server_config: Any) -> Any:
         except Exception as handler_error:
             # Fallback error response
             logger.error("Exception handler failed: %s", handler_error, exc_info=True)
-            return JSONResponse(  # type: ignore[misc]
+            return JSONResponse(  # type: ignore[misc]  # name is bound to None when the optional import fails; guarded before use
                 status_code=500,
                 content={
                     "success": False,
@@ -327,14 +327,14 @@ def create_fastapi_app(server_config: Any) -> Any:
             from orb.domain.base.ports.configuration_port import ConfigurationPort
 
             _otel_cfg: OtelConfig = (
-                _get_container().get(ConfigurationPort).get_typed(AppConfig).observability  # type: ignore[arg-type]
+                _get_container().get(ConfigurationPort).get_typed(AppConfig).observability  # type: ignore[arg-type]  # ConfigurationPort.get_typed(key, expected_type) differs from the concrete get_typed(config_type) called here
             )
         except Exception:
             _otel_cfg = OtelConfig.model_validate({})
 
         if _otel_cfg.enabled and _otel_cfg.instrument_fastapi:
             try:
-                from opentelemetry.instrumentation.fastapi import (  # type: ignore[import-not-found]
+                from opentelemetry.instrumentation.fastapi import (  # type: ignore[import-not-found]  # optional dependency, absent in some installs
                     FastAPIInstrumentor,
                 )
 

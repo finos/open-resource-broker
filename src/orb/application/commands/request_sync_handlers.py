@@ -20,8 +20,8 @@ from orb.domain.base.ports import (
 )
 
 
-@command_handler(PopulateMachineIdsCommand)  # type: ignore[arg-type]
-class PopulateMachineIdsHandler(BaseCommandHandler[PopulateMachineIdsCommand, None]):  # type: ignore[type-var]
+@command_handler(PopulateMachineIdsCommand)
+class PopulateMachineIdsHandler(BaseCommandHandler[PopulateMachineIdsCommand, None]):  # type: ignore[type-var]  # PopulateMachineIdsCommand is accepted at runtime but does not satisfy the bound declared for TCommand
     """Handler for populating requests with machine IDs."""
 
     def __init__(
@@ -137,8 +137,8 @@ class PopulateMachineIdsHandler(BaseCommandHandler[PopulateMachineIdsCommand, No
             return []
 
 
-@command_handler(SyncRequestCommand)  # type: ignore[arg-type]
-class SyncRequestHandler(BaseCommandHandler[SyncRequestCommand, None]):  # type: ignore[type-var]
+@command_handler(SyncRequestCommand)
+class SyncRequestHandler(BaseCommandHandler[SyncRequestCommand, None]):  # type: ignore[type-var]  # SyncRequestCommand is accepted at runtime but does not satisfy the bound declared for TCommand
     """Handler for syncing request with provider state."""
 
     def __init__(
