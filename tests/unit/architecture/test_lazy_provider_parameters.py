@@ -53,7 +53,7 @@ EXPECTED_PROVIDERS: set[tuple[str, str, str]] = {
     ("StorageTransferHandlers", "uow_factory_provider", "UnitOfWorkFactory"),
     ("StorageTransferHandlers", "event_log_provider", "EventLogRepository"),
     ("StorageTransferHandlers", "logger_provider", "LoggingPort"),
-    ("StorageTransferHandlers", "config_provider", "ConfigurationPort"),
+    ("StorageTransferHandlers", "config_provider", "ConfigValuePort"),
     ("TemplateReadHandlers", "console_provider", "ConsolePort"),
     ("TemplatesGenerateHandler", "template_service_provider", "TemplateGenerationService"),
     ("TemplatesGenerateHandler", "console_provider", "ConsolePort"),

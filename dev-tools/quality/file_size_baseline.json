@@ -23,8 +23,8 @@
     "src/orb/sdk/client.py": 893,
     "src/orb/ui/pages/config.py": 1086,
     "src/orb/ui/pages/dashboard.py": 1006,
-    "src/orb/ui/pages/machines.py": 1340,
-    "src/orb/ui/pages/requests.py": 1941,
+    "src/orb/ui/pages/machines.py": 1309,
+    "src/orb/ui/pages/requests.py": 1918,
     "src/orb/ui/pages/templates.py": 1316
   }
 }
