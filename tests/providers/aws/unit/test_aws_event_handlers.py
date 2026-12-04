@@ -63,6 +63,7 @@ class TestHandleAWSClientOperation:
         with patch("orb.providers.aws.application.events.aws_handlers._logger") as mock_log:
             handle_aws_client_operation(event)
             mock_log.warning.assert_called_once()
+            mock_log.info.assert_not_called()
             message = mock_log.warning.call_args[0][0]
             assert "s3.PutObject" in message
 
@@ -230,11 +231,3 @@ class TestAWSEventHandlersRegistry:
         assert AWS_EVENT_HANDLERS["AWSClientOperationEvent"] is handle_aws_client_operation
         assert AWS_EVENT_HANDLERS["AWSRateLimitEvent"] is handle_aws_rate_limit
         assert AWS_EVENT_HANDLERS["AWSCredentialsEvent"] is handle_aws_credentials_event
-
-
-def test_client_operation_failure_logs_warning_not_info():
-    event = _event(service="ec2", operation="RunInstances", success=False)
-    with patch("orb.providers.aws.application.events.aws_handlers._logger") as log:
-        handle_aws_client_operation(event)
-    log.warning.assert_called_once()
-    log.info.assert_not_called()

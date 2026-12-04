@@ -30,3 +30,13 @@ def test_no_role_when_several_providers():
     cfg = ProviderConfig(providers=[_instance("p1", "r1"), _instance("p2", "r2")])
     port = SimpleNamespace(get_provider_config=lambda: cfg)
     assert _lookup(port, None) is None
+
+
+def test_no_role_when_provider_config_lacks_providers():
+    port = SimpleNamespace(get_provider_config=lambda: SimpleNamespace())
+    assert _lookup(port, None) is None
+
+
+def test_no_role_when_instance_lacks_config():
+    port = SimpleNamespace(get_provider_instance_config=lambda n: SimpleNamespace())
+    assert _lookup(port, "p1") is None
