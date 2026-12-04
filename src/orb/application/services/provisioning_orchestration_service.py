@@ -31,7 +31,7 @@ from orb.domain.base.operation_outcome import (
     OperationOutcome,
     RequiresFollowUp,
 )
-from orb.domain.base.ports import ConfigurationPort, LoggingPort, ProviderConfigPort
+from orb.domain.base.ports import ConfigSectionsPort, LoggingPort, ProviderConfigPort
 from orb.domain.base.results import ProviderSelectionResult
 from orb.domain.request.aggregate import Request
 from orb.domain.request.fulfillment_config import (
@@ -154,7 +154,7 @@ class ProvisioningOrchestrationService(StartupRecovery):
         scheduler: SchedulerPort,
         provider_selection_port: "ProviderSelectionPort",
         provider_config_port: ProviderConfigPort,
-        config_port: ConfigurationPort,
+        config_port: ConfigSectionsPort,
         circuit_breaker_factory: Callable[[str], CircuitBreakerPort],
         state_machine: "FulfilmentStateMachine | None" = None,
         event_publisher: "EventPublisherPort | None" = None,

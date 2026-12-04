@@ -11,7 +11,7 @@ from orb.application.services.template_instance_defaults import (
     sole_enabled_instance,
 )
 from orb.application.services.template_stamp_type import StampTypeResolver
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigSectionsPort, ProviderConfigPort
 from orb.domain.base.ports.logging_port import LoggingPort
 from orb.domain.base.ports.provider_registry_port import ProviderRegistryPort
 from orb.domain.base.utils import extract_provider_type
@@ -118,23 +118,27 @@ class TemplateDefaultsService(TemplateDefaultsPort):
 
     def __init__(
         self,
-        config_manager: ConfigurationPort,
+        config_manager: ProviderConfigPort,
         logger: LoggingPort,
         template_factory: Optional[TemplateFactoryPort] = None,
         extension_registry: Optional[TemplateExtensionRegistryPort] = None,
         provider_registry: Optional[ProviderRegistryPort] = None,
+        *,
+        config_sections_port: ConfigSectionsPort,
     ) -> None:
         """
         Initialize the template defaults service.
 
         Args:
-            config_manager: Configuration port for accessing defaults
+            config_manager: Provider configuration port for accessing defaults
+            config_sections_port: Sections port for the template configuration
             logger: Logger for debugging and monitoring
             template_factory: Factory for creating domain templates
             extension_registry: Registry port for provider extension defaults
             provider_registry: Registry for resolving provider-contributed defaults
         """
         self.config_manager = config_manager
+        self.config_sections_port = config_sections_port
         self.logger = logger
         self.template_factory = template_factory
         self.extension_registry = extension_registry
@@ -572,7 +576,7 @@ class TemplateDefaultsService(TemplateDefaultsPort):
     def _get_global_template_defaults(self) -> dict[str, Any]:
         """Get global template defaults from configuration."""
         try:
-            template_config = self.config_manager.get_template_config()
+            template_config = self.config_sections_port.get_template_config()
             if hasattr(template_config, "model_dump"):
                 config_dict = template_config.model_dump(exclude_none=True)  # type: ignore[union-attr]  # model_dump is not declared on dict[str, Any]; it exists on the runtime object
             elif isinstance(template_config, dict):
@@ -581,23 +585,18 @@ class TemplateDefaultsService(TemplateDefaultsPort):
                 config_dict = {}
 
             # Extract only default-like fields from cleaned schema
-            global_defaults = {}
             default_fields = [
                 "max_number",
                 "default_price_type",
                 "default_fallback_to_ondemand",
                 "default_provider_api",
             ]
-
-            for field in default_fields:
-                if field in config_dict and config_dict[field] is not None:
-                    # Remove 'default_' prefix for clean field names
-                    clean_field = (
-                        field.replace("default_", "") if field.startswith("default_") else field
-                    )
-                    global_defaults[clean_field] = config_dict[field]
-
-            return global_defaults
+            # Remove the 'default_' prefix for clean field names
+            return {
+                field.removeprefix("default_"): config_dict[field]
+                for field in default_fields
+                if config_dict.get(field) is not None
+            }
 
         except Exception as e:
             self.logger.warning("Could not get global template defaults: %s", e)

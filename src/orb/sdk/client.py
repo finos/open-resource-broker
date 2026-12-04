@@ -16,7 +16,7 @@ from typing import Any, Callable, Dict, Optional
 from orb.bootstrap import Application
 from orb.config.managers.configuration_manager import ConfigurationManager
 from orb.infrastructure.di.container import create_container
-from orb.interface.format_selection import select_formatter
+from orb.interface.format_selection import FormatSelector
 
 from .config import SDKConfig
 from .discovery import MethodInfo, SDKMethodDiscovery
@@ -613,7 +613,7 @@ class ORBClient:
         assert self._container is not None  # noqa: S101  # type-narrowing; callers always check self._initialized before invoking this helper
         entry = OPERATION_CATALOG[key]
         orchestrator = self._container.get(entry.orchestrator)
-        formatter = select_formatter(self._container, format)
+        formatter = self._container.get(FormatSelector).select(format)
         result = await orchestrator.execute(dto)
         return entry.renderer_for(Interface.SDK)(formatter, result).data
 
@@ -808,7 +808,7 @@ class ORBClient:
 
         from orb.interface.catalog import OPERATION_CATALOG, Interface
 
-        formatter = select_formatter(self._container, kwargs.get("format"))
+        formatter = self._container.get(FormatSelector).select(kwargs.get("format"))
         entry = OPERATION_CATALOG["get_machine"]
         return entry.renderer_for(Interface.SDK)(formatter, result).data
 
@@ -895,7 +895,7 @@ class ORBClient:
 
         from orb.interface.catalog import OPERATION_CATALOG, Interface
 
-        formatter = select_formatter(self._container, kwargs.get("format"))
+        formatter = self._container.get(FormatSelector).select(kwargs.get("format"))
         entry = OPERATION_CATALOG["get_template"]
         return entry.renderer_for(Interface.SDK)(formatter, result).data
 

@@ -42,6 +42,9 @@ def make_strategy_with_config(
     mock_scheduler.on_scheduler_mismatch = on_mismatch
     mock_config.app_config.scheduler = mock_scheduler
     strategy._config_manager = mock_config
+    strategy._config_value_port = strategy._config_manager
+    strategy._provider_config_port = strategy._config_manager
+    strategy._config_paths_port = strategy._config_manager
     return strategy
 
 
@@ -94,6 +97,9 @@ class TestLoggerProperty:
         strategy = DefaultSchedulerStrategy()
         mock_cm = MagicMock()
         strategy._config_manager = mock_cm
+        strategy._config_value_port = strategy._config_manager
+        strategy._provider_config_port = strategy._config_manager
+        strategy._config_paths_port = strategy._config_manager
         assert strategy.config_manager is mock_cm
 
 
@@ -436,6 +442,9 @@ class TestDirectoryResolution:
         mock_cm.app_config.scheduler.log_level = None
         mock_cm.get_logging_config.return_value = {"level": None}
         strategy._config_manager = mock_cm
+        strategy._config_value_port = strategy._config_manager
+        strategy._provider_config_port = strategy._config_manager
+        strategy._config_paths_port = strategy._config_manager
         result = strategy.get_log_level()
         assert result == "INFO"
 
@@ -445,12 +454,18 @@ class TestDirectoryResolution:
         mock_cm.app_config.scheduler.log_level = None
         mock_cm.get_logging_config.return_value = {"level": "WARNING"}
         strategy._config_manager = mock_cm
+        strategy._config_value_port = strategy._config_manager
+        strategy._provider_config_port = strategy._config_manager
+        strategy._config_paths_port = strategy._config_manager
         result = strategy.get_log_level()
         assert result == "WARNING"
 
     def test_coalesce_directory_prefers_env_var(self):
         strategy = DefaultSchedulerStrategy()
         strategy._config_manager = None
+        strategy._config_value_port = strategy._config_manager
+        strategy._provider_config_port = strategy._config_manager
+        strategy._config_paths_port = strategy._config_manager
 
         mock_resolver = MagicMock()
         mock_resolver.get_config_dir.return_value = Path("/default_dir")
@@ -514,6 +529,9 @@ class TestDelegateLoadToStrategy:
     def test_returns_none_when_scheduler_type_not_registered(self):
         strategy = DefaultSchedulerStrategy()
         strategy._config_manager = None
+        strategy._config_value_port = strategy._config_manager
+        strategy._provider_config_port = strategy._config_manager
+        strategy._config_paths_port = strategy._config_manager
 
         with patch("orb.infrastructure.scheduler.registry.get_scheduler_registry") as mock_reg_fn:
             mock_registry = MagicMock()

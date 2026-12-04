@@ -67,14 +67,10 @@ def create_aws_strategy(provider_config: Any) -> Any:
         # The DI container will inject the appropriate logger later if needed
         logger = LoggingAdapter()
 
-        config_port = None
-        try:
-            from orb.domain.base.ports.configuration_port import ConfigurationPort
-            from orb.infrastructure.di.container import get_container
+        from orb.providers.aws.config_ports import resolve_aws_config_ports
 
-            config_port = get_container().get(ConfigurationPort)
-        except Exception as e:
-            logger.debug("Could not get config port from DI container: %s", e)
+        config_ports = resolve_aws_config_ports(logger)
+        config_port = config_ports.provider_config
 
         console_port = None
         try:
@@ -93,6 +89,9 @@ def create_aws_strategy(provider_config: Any) -> Any:
             provider_instance_config=provider_instance_config,
             config_port=config_port,
             console=console_port,
+            config_sections_port=config_ports.sections,
+            config_paths_port=config_ports.paths,
+            config_value_port=config_ports.value,
         )
 
         # Initialize the strategy
@@ -119,7 +118,7 @@ def create_aws_strategy(provider_config: Any) -> Any:
             ):
                 health_check = get_container().get(HealthCheckPort)
                 try:
-                    _storage_strategy = config_port.get_storage_strategy()
+                    _storage_strategy = config_ports.sections.get_storage_strategy()
                 except Exception:
                     _storage_strategy = "json"
                 # When AWS is the sole enabled provider its connectivity gates
@@ -353,12 +352,12 @@ def _register_aws_template_adapter(logger: "Optional[LoggingPort]" = None) -> No
         def aws_template_adapter_factory(container_instance):
             """Create AWS template adapter."""
             from orb.config.managers.configuration_manager import ConfigurationManager
-            from orb.domain.base.ports import ConfigurationPort, LoggingPort
+            from orb.domain.base.ports import LoggingPort, ProviderConfigPort
             from orb.providers.aws.infrastructure.aws_client import AWSClient
 
             aws_client = container_instance.get(AWSClient)
             logger_port = container_instance.get(LoggingPort)
-            config_port = container_instance.get(ConfigurationPort)
+            config_port = container_instance.get(ProviderConfigPort)
             config_mgr = container_instance.get(ConfigurationManager)
 
             return create_aws_template_adapter(aws_client, logger_port, config_port, config_mgr)

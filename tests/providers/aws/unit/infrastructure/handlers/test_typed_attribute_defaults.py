@@ -102,7 +102,10 @@ def test_spot_fleet_legacy_config_with_expiry_sets_valid_until():
 
 def test_launch_template_data_with_default_optional_fields():
     manager = AWSLaunchTemplateManager(
-        aws_client=MagicMock(), logger=MagicMock(), config_port=MagicMock()
+        aws_client=MagicMock(),
+        logger=MagicMock(),
+        config_port=MagicMock(),
+        config_sections_port=MagicMock(),
     )
 
     data = manager._create_launch_template_data_legacy(_template(), _request())
@@ -113,7 +116,10 @@ def test_launch_template_data_with_default_optional_fields():
 
 def test_launch_template_data_keeps_disk_settings():
     manager = AWSLaunchTemplateManager(
-        aws_client=MagicMock(), logger=MagicMock(), config_port=MagicMock()
+        aws_client=MagicMock(),
+        logger=MagicMock(),
+        config_port=MagicMock(),
+        config_sections_port=MagicMock(),
     )
     template = _template(
         machine_disk_size_gb=50, machine_disk_type="gp3", iops=4000, monitoring_enabled=False
@@ -132,7 +138,10 @@ def test_launch_template_data_keeps_disk_settings():
 
 def test_launch_template_data_without_iops_has_no_iops_entry():
     manager = AWSLaunchTemplateManager(
-        aws_client=MagicMock(), logger=MagicMock(), config_port=MagicMock()
+        aws_client=MagicMock(),
+        logger=MagicMock(),
+        config_port=MagicMock(),
+        config_sections_port=MagicMock(),
     )
     template = _template(machine_disk_size_gb=50, machine_disk_type="gp3")
 
@@ -190,7 +199,10 @@ def _version_lt_data(**template_overrides: Any) -> dict[str, Any]:
     config_port = MagicMock()
     config_port.get_resource_prefix.return_value = ""
     manager = AWSLaunchTemplateManager(
-        aws_client=aws_client, logger=MagicMock(), config_port=config_port
+        aws_client=aws_client,
+        logger=MagicMock(),
+        config_port=config_port,
+        config_sections_port=config_port,
     )
     template = _template(launch_template_id="lt-user", **template_overrides)
 

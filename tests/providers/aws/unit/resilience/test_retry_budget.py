@@ -37,7 +37,12 @@ def _client(monkeypatch, **config_kwargs) -> AWSClient:
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "test")
     provider_config = AWSProviderConfig(region="eu-west-1", **config_kwargs)  # type: ignore[call-arg]
     with patch.object(AWSClient, "get_selected_aws_provider_config", return_value=provider_config):
-        client = AWSClient(config=MagicMock(), logger=MagicMock())
+        client = AWSClient(
+            config=MagicMock(),
+            config_sections_port=MagicMock(),
+            config_value_port=MagicMock(),
+            logger=MagicMock(),
+        )
     client.get_selected_aws_provider_config = lambda: provider_config  # type: ignore[method-assign]
     return client
 
@@ -244,7 +249,9 @@ class TestEveryCallHasOneRetryLayer:
 
         client = _client(monkeypatch)
         seen = _count_requests(client.ec2_client)
-        service = LaunchTemplateCleanupService(client, MagicMock(), MagicMock())
+        service = LaunchTemplateCleanupService(
+            client, MagicMock(), MagicMock(), config_sections_port=MagicMock()
+        )
         with patch("time.sleep"):
             # a failed lookup keeps the template (fail closed) after botocore's retry
             assert service._has_live_instances("tag:x", "y") is True

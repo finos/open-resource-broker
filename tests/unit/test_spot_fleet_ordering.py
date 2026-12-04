@@ -59,6 +59,7 @@ def _make_handler(config_port=None, validator=None) -> Any:
         aws_ops=aws_ops,
         launch_template_manager=launch_template_manager,
         config_port=config_port,
+        config_sections_port=config_port,
         spot_fleet_validator=validator,
     )
     return handler

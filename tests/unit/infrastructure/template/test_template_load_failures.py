@@ -42,6 +42,9 @@ def _default_strategy(on_mismatch: str = "warn") -> DefaultSchedulerStrategy:
     config = MagicMock()
     config.app_config.scheduler.on_scheduler_mismatch = on_mismatch
     strategy._config_manager = config
+    strategy._config_value_port = strategy._config_manager
+    strategy._provider_config_port = strategy._config_manager
+    strategy._config_paths_port = strategy._config_manager
     return strategy
 
 

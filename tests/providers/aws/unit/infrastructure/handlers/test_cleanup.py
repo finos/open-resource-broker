@@ -41,7 +41,14 @@ def _make_asg_handler(config_port=None):
     logger = MagicMock()
     aws_ops = MagicMock()
     lt_manager = MagicMock()
-    handler = ASGHandler(aws_client, logger, aws_ops, lt_manager, config_port=config_port)
+    handler = ASGHandler(
+        aws_client,
+        logger,
+        aws_ops,
+        lt_manager,
+        config_port=config_port,
+        config_sections_port=config_port,
+    )
     handler._machine_adapter = None
     return handler
 
@@ -51,7 +58,14 @@ def _make_ec2_fleet_handler(config_port=None):
     logger = MagicMock()
     aws_ops = MagicMock()
     lt_manager = MagicMock()
-    handler = EC2FleetHandler(aws_client, logger, aws_ops, lt_manager, config_port=config_port)
+    handler = EC2FleetHandler(
+        aws_client,
+        logger,
+        aws_ops,
+        lt_manager,
+        config_port=config_port,
+        config_sections_port=config_port,
+    )
     handler._machine_adapter = None
     return handler
 
@@ -61,7 +75,14 @@ def _make_spot_fleet_handler(config_port=None):
     logger = MagicMock()
     aws_ops = MagicMock()
     lt_manager = MagicMock()
-    handler = SpotFleetHandler(aws_client, logger, aws_ops, lt_manager, config_port=config_port)
+    handler = SpotFleetHandler(
+        aws_client,
+        logger,
+        aws_ops,
+        lt_manager,
+        config_port=config_port,
+        config_sections_port=config_port,
+    )
     handler._machine_adapter = None
     return handler
 

@@ -57,9 +57,21 @@ def _make_stack(scheduler: str) -> TemplateConfigurationManager:
     config_manager = ConfigurationManager(config_dict={})
 
     if scheduler == "hostfactory":
-        strategy = HostFactorySchedulerStrategy(config_port=config_manager, logger=logger)
+        strategy = HostFactorySchedulerStrategy(
+            config_port=config_manager,
+            config_value_port=config_manager,
+            logger=logger,
+            provider_config_port=config_manager,
+            config_paths_port=config_manager,
+        )
     else:
-        strategy = DefaultSchedulerStrategy(config_port=config_manager, logger=logger)
+        strategy = DefaultSchedulerStrategy(
+            config_port=config_manager,
+            config_value_port=config_manager,
+            logger=logger,
+            provider_config_port=config_manager,
+            config_paths_port=config_manager,
+        )
 
     cache_service = create_template_cache_service("noop", logger)
     storage_service = TemplateStorageService(scheduler_strategy=strategy, logger=logger)
@@ -175,7 +187,13 @@ async def test_crud_hf_scheduler_primary_path(config_dir: Path) -> None:
     # Determine what path[0] actually is for HF with no registry
     logger = _make_logger()
     config_manager = ConfigurationManager(config_dict={})
-    strategy = HostFactorySchedulerStrategy(config_port=config_manager, logger=logger)
+    strategy = HostFactorySchedulerStrategy(
+        config_port=config_manager,
+        config_value_port=config_manager,
+        logger=logger,
+        provider_config_port=config_manager,
+        config_paths_port=config_manager,
+    )
     paths = strategy.get_template_paths()
     primary_filename = Path(paths[0]).name
 
@@ -272,7 +290,13 @@ async def test_hf_template_invisible_to_default_scheduler(config_dir: Path) -> N
     # Write to HF's path[0]
     logger = _make_logger()
     config_manager = ConfigurationManager(config_dict={})
-    hf_strategy = HostFactorySchedulerStrategy(config_port=config_manager, logger=logger)
+    hf_strategy = HostFactorySchedulerStrategy(
+        config_port=config_manager,
+        config_value_port=config_manager,
+        logger=logger,
+        provider_config_port=config_manager,
+        config_paths_port=config_manager,
+    )
     hf_paths = hf_strategy.get_template_paths()
     hf_primary_filename = Path(hf_paths[0]).name
 

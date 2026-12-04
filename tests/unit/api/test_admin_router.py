@@ -11,6 +11,13 @@ from fastapi.testclient import TestClient
 
 from orb.api.dependencies import get_current_user
 from orb.api.routers.admin import router as admin_router
+from orb.domain.base.ports import (
+    ConfigLifecyclePort,
+    ConfigPathsPort,
+    ConfigSectionsPort,
+    ConfigValuePort,
+    ProviderConfigPort,
+)
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -117,6 +124,11 @@ def _make_container(
     logger = MagicMock()
     type_map = {
         ConfigurationPort: config_port,
+        ProviderConfigPort: config_port,
+        ConfigSectionsPort: config_port,
+        ConfigPathsPort: config_port,
+        ConfigValuePort: config_port,
+        ConfigLifecyclePort: config_port,
         MachineRepository: machine_repo,
         RequestRepository: request_repo,
         TemplateRepository: template_repo,
@@ -790,6 +802,11 @@ class TestReloadConfigNoInfoLeak:
 
         type_map = {
             ConfigurationPort: config_port,
+            ProviderConfigPort: config_port,
+            ConfigSectionsPort: config_port,
+            ConfigPathsPort: config_port,
+            ConfigValuePort: config_port,
+            ConfigLifecyclePort: config_port,
             MachineRepository: machine_repo,
             RequestRepository: request_repo,
             TemplateRepository: template_repo,

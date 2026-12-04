@@ -94,6 +94,7 @@ def _make_asg_handler(aws_client: AWSClient, logger: Any, config_port: Any) -> A
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
 
 

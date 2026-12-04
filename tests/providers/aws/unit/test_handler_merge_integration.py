@@ -45,6 +45,7 @@ class TestHandlerMergeIntegration:
             mock_aws_ops,
             mock_launch_template_manager,
             config_port=Mock(),
+            config_sections_port=Mock(),
         )
 
         mock_native_service = Mock()
@@ -87,6 +88,7 @@ class TestHandlerMergeIntegration:
             mock_aws_ops,
             mock_launch_template_manager,
             config_port=Mock(),
+            config_sections_port=Mock(),
         )
 
         mock_native_service = Mock()
@@ -127,6 +129,7 @@ class TestHandlerMergeIntegration:
             mock_aws_ops,
             mock_launch_template_manager,
             config_port=Mock(),
+            config_sections_port=Mock(),
         )
 
         mock_native_service = Mock()
@@ -159,6 +162,7 @@ class TestHandlerMergeIntegration:
             mock_aws_ops,
             mock_launch_template_manager,
             config_port=Mock(),
+            config_sections_port=Mock(),
         )
         handler._fleet_config_builder._native_spec_service = None
 

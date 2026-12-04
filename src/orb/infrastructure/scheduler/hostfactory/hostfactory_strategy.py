@@ -12,6 +12,9 @@ if TYPE_CHECKING:
 from orb.application.dto.responses import MachineDTO
 from orb.application.request.dto import RequestDTO
 from orb.infrastructure.scheduler.base.strategy import BaseSchedulerStrategy
+from orb.infrastructure.scheduler.hostfactory.deprecated_field_aliases import (
+    CANONICAL_TO_DEPRECATED_FIELDS,
+)
 from orb.infrastructure.scheduler.hostfactory.field_mapper import HostFactoryFieldMapper
 from orb.infrastructure.scheduler.hostfactory.formatters.status_mapper import (
     generate_status_message,
@@ -55,6 +58,9 @@ class HostFactorySchedulerStrategy(BaseSchedulerStrategy):
         logger: Any = None,
         provider_registry_service: Any = None,
         path_resolver: Any = None,
+        config_value_port: Any = None,
+        provider_config_port: Any = None,
+        config_paths_port: Any = None,
     ) -> None:
         """Initialize the instance."""
         self._template_defaults_service = template_defaults_service
@@ -63,6 +69,9 @@ class HostFactorySchedulerStrategy(BaseSchedulerStrategy):
             logger=logger,
             provider_registry_service=provider_registry_service,
             path_resolver=path_resolver,
+            config_value_port=config_value_port,
+            provider_config_port=provider_config_port,
+            config_paths_port=config_paths_port,
         )
         # Initialize field mapper lazily - will be created when first needed
         self._field_mapper = None
@@ -210,18 +219,7 @@ class HostFactorySchedulerStrategy(BaseSchedulerStrategy):
 
         return mapped
 
-    # Canonical internal name -> deprecated alias kept on the loaded-template
-    # seam dict for backward compatibility.
-    _CANONICAL_TO_DEPRECATED_FIELDS: dict[str, str] = {
-        "machine_image": "image_id",
-        "max_machines": "max_instances",
-        "machine_ssh_key": "key_name",
-        "machine_bootstrap": "user_data",
-        "machine_disk_size_gb": "root_device_volume_size",
-        "machine_disk_type": "volume_type",
-        "machine_role": "instance_profile",
-        "machine_type": "instance_type",
-    }
+    _CANONICAL_TO_DEPRECATED_FIELDS = CANONICAL_TO_DEPRECATED_FIELDS
 
     def _mirror_deprecated_field_names(self, mapped: dict[str, Any]) -> None:
         """Copy canonical ``machine_*`` keys onto their deprecated aliases in place.
@@ -327,12 +325,9 @@ class HostFactorySchedulerStrategy(BaseSchedulerStrategy):
         single platform-scoped source of truth — instead of a bare relative
         ``"config"`` directory that depended on the process working directory.
         """
-        config = self.config_manager.app_config.model_dump()
+        config = self._value_port.app_config.model_dump()
 
-        # Resolve the config root via SchedulerConfig so an explicit
-        # scheduler.config_root override wins and the default falls back to the
-        # platform-scoped config location rather than a relative "config" dir.
-        config_root = self.config_manager.app_config.scheduler.get_config_root()
+        config_root = self._value_port.app_config.scheduler.get_config_root()
 
         # Get provider type from active provider
         provider_config = config.get("provider", {})
@@ -729,7 +724,7 @@ class HostFactorySchedulerStrategy(BaseSchedulerStrategy):
         """
         # 1. Config file override
         if (
-            val := getattr(self.config_manager.app_config.scheduler, "console_enabled", None)
+            val := getattr(self._value_port.app_config.scheduler, "console_enabled", None)
         ) is not None:
             return bool(val)
         # 2. Scheduler-specific env var (HF_LOGGING_CONSOLE_ENABLED via _get_scheduler_env_var)

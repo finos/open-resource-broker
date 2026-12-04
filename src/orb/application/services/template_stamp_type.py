@@ -2,8 +2,8 @@
 
 from typing import Any, Optional
 
-from orb.domain.base.ports.configuration_port import ConfigurationPort
 from orb.domain.base.ports.logging_port import LoggingPort
+from orb.domain.base.ports.provider_config_port import ProviderConfigPort
 from orb.domain.base.ports.provider_registry_port import ProviderRegistryPort
 from orb.domain.base.utils import extract_provider_type
 
@@ -13,7 +13,7 @@ class StampTypeResolver:
 
     def __init__(
         self,
-        config_manager: ConfigurationPort,
+        config_manager: ProviderConfigPort,
         logger: LoggingPort,
         provider_registry: Optional[ProviderRegistryPort] = None,
     ) -> None:

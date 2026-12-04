@@ -35,7 +35,9 @@ def _defaults_service(template_defaults: dict) -> TemplateDefaultsService:
         provider_defaults={"aws": SimpleNamespace(template_defaults=template_defaults)},
         providers=[],
     )
-    return TemplateDefaultsService(config_manager=config_manager, logger=MagicMock())
+    return TemplateDefaultsService(
+        config_manager=config_manager, config_sections_port=config_manager, logger=MagicMock()
+    )
 
 
 def _row(**extra) -> dict:

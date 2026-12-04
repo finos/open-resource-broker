@@ -22,7 +22,7 @@ def _sql_settings(config: Any) -> tuple[Any, Any]:
     * a ``StorageConfig``-like object (has ``sql_strategy``);
     * an application config object (has ``storage``);
     * a configuration object with ``get_typed`` (``ConfigurationManager`` or the
-      ``ConfigurationPort`` adapter), read as ``StorageConfig`` so the loader's
+      ``ConfigValuePort`` adapter), read as ``StorageConfig`` so the loader's
       resolved database location applies;
     * the dumped application config ``{"storage": {"sql_strategy": {...}}}`` or a
       bare ``{"sql_strategy": {...}}`` mapping.

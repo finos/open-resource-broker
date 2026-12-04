@@ -39,6 +39,7 @@ def _build_spot_fleet_handler(aws_client, logger, config_port) -> SpotFleetHandl
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
     # moto rejects the 'instance' TagSpecification on request_spot_fleet.
     original_build = handler._config_builder.build

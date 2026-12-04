@@ -26,7 +26,11 @@ def _defaults_service(instance_defaults: dict[str, Any]) -> TemplateDefaultsServ
         ],
         provider_defaults={},
     )
-    return TemplateDefaultsService(cast(ConfigurationPort, config), cast(LoggingPort, Mock()))
+    return TemplateDefaultsService(
+        cast(ConfigurationPort, config),
+        cast(LoggingPort, Mock()),
+        config_sections_port=cast(ConfigurationPort, config),
+    )
 
 
 def test_serializer_applies_provider_instance_defaults():

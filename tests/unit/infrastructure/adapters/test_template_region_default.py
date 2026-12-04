@@ -80,6 +80,7 @@ def _service(registry, instances, provider_defaults=None) -> TemplateDefaultsSer
     )
     return TemplateDefaultsService(
         config_manager=manager,
+        config_sections_port=manager,
         logger=MagicMock(),
         extension_registry=TemplateExtensionRegistryAdapter(),
         provider_registry=registry,

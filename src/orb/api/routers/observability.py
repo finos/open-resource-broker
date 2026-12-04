@@ -2,6 +2,8 @@
 
 from typing import Any, Optional
 
+from orb.domain.base.ports import ConfigValuePort
+
 try:
     from fastapi import APIRouter, Depends, Query
     from fastapi.responses import JSONResponse
@@ -240,11 +242,10 @@ async def get_telemetry_status(
     """
     try:
         from orb.config.schemas.app_schema import AppConfig
-        from orb.domain.base.ports.configuration_port import ConfigurationPort
         from orb.infrastructure.di.container import get_container
 
-        config_port = get_container().get(ConfigurationPort)
-        app_config: AppConfig = config_port.get_typed(AppConfig)  # type: ignore[arg-type]  # ConfigurationPort.get_typed(key, expected_type) differs from the concrete get_typed(config_type) called here
+        config_port = get_container().get(ConfigValuePort)
+        app_config: AppConfig = config_port.get_typed(AppConfig)  # type: ignore[arg-type]  # ConfigValuePort.get_typed(key, expected_type) differs from the concrete get_typed(config_type) called here
         otel_cfg = app_config.observability
     except Exception:
         return JSONResponse(content={"enabled": False})

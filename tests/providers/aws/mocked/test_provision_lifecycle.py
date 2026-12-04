@@ -99,7 +99,9 @@ def _make_launch_template_manager(aws_client: AWSClient, logger: Any) -> Any:
 
 def _make_factory(aws_client: AWSClient, logger: Any, config_port: Any) -> AWSHandlerFactory:
     """Build an AWSHandlerFactory with a moto-backed launch template manager injected."""
-    factory = AWSHandlerFactory(aws_client=aws_client, logger=logger, config=config_port)
+    factory = AWSHandlerFactory(
+        aws_client=aws_client, logger=logger, config=config_port, config_sections_port=config_port
+    )
     # Pre-populate handler cache with real handlers that use the moto LT manager
     from orb.providers.aws.domain.template.value_objects import ProviderApi
     from orb.providers.aws.infrastructure.handlers.asg.handler import ASGHandler
@@ -117,6 +119,7 @@ def _make_factory(aws_client: AWSClient, logger: Any, config_port: Any) -> AWSHa
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
     factory._handlers[ProviderApi.EC2_FLEET.value] = EC2FleetHandler(
         aws_client=aws_client,
@@ -124,6 +127,7 @@ def _make_factory(aws_client: AWSClient, logger: Any, config_port: Any) -> AWSHa
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
     factory._handlers[ProviderApi.RUN_INSTANCES.value] = RunInstancesHandler(
         aws_client=aws_client,
@@ -131,6 +135,7 @@ def _make_factory(aws_client: AWSClient, logger: Any, config_port: Any) -> AWSHa
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
 
     spot_handler = SpotFleetHandler(
@@ -139,6 +144,7 @@ def _make_factory(aws_client: AWSClient, logger: Any, config_port: Any) -> AWSHa
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
     # Strip instance tag spec that moto rejects
     original_build = spot_handler._config_builder.build

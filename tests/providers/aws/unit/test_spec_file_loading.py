@@ -23,6 +23,7 @@ class TestSpecFileLoading:
         self.mock_native_spec_service.spec_renderer = self.mock_spec_renderer
         self.service = AWSNativeSpecService(
             config_port=self.mock_config_port,
+            config_sections_port=self.mock_config_port,
             native_spec_service=self.mock_native_spec_service,
         )
 

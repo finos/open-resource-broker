@@ -60,8 +60,8 @@ class TestHandleListStorageStrategies:
             ResponseFormattingService: fmt,
         }.get(t, MagicMock())
 
-        args = Namespace(_container=container)
-        result = await handle_list_storage_strategies(args)
+        args = Namespace()
+        result = await handle_list_storage_strategies(args, container)
 
         orch.execute.assert_awaited_once()
         fmt.format_storage_strategy_list.assert_called_once_with(
@@ -87,8 +87,8 @@ class TestHandleListStorageStrategies:
             ResponseFormattingService: fmt,
         }.get(t, MagicMock())
 
-        args = Namespace(_container=container)
-        await handle_list_storage_strategies(args)
+        args = Namespace()
+        await handle_list_storage_strategies(args, container)
 
         call_input = orch.execute.call_args[0][0]
         # ListStorageStrategiesInput is a no-field dataclass
@@ -117,8 +117,8 @@ class TestHandleShowStorageConfig:
             ResponseFormattingService: fmt,
         }.get(t, MagicMock())
 
-        args = Namespace(_container=container, strategy=None)
-        result = await handle_show_storage_config(args)
+        args = Namespace(strategy=None)
+        result = await handle_show_storage_config(args, container)
 
         orch.execute.assert_awaited_once()
         fmt.format_storage_config.assert_called_once_with({"type": "json"})
@@ -140,8 +140,8 @@ class TestHandleShowStorageConfig:
             ResponseFormattingService: fmt,
         }.get(t, MagicMock())
 
-        args = Namespace(_container=container, strategy="sql")
-        await handle_show_storage_config(args)
+        args = Namespace(strategy="sql")
+        await handle_show_storage_config(args, container)
 
         call_input = orch.execute.call_args[0][0]
         assert call_input.strategy_name == "sql"
@@ -167,8 +167,8 @@ class TestHandleValidateStorageConfig:
             QueryBusPort: mock_bus,
         }.get(t, MagicMock())
 
-        args = Namespace(_container=container)
-        await handle_validate_storage_config(args)
+        args = Namespace()
+        await handle_validate_storage_config(args, container)
 
         # The real query path must execute the health query, not fall back.
         mock_bus.execute.assert_awaited_once()
@@ -192,8 +192,8 @@ class TestHandleValidateStorageConfig:
             QueryBusPort: mock_bus,
         }.get(t, MagicMock())
 
-        args = Namespace(_container=container)
-        result = await handle_validate_storage_config(args)
+        args = Namespace()
+        result = await handle_validate_storage_config(args, container)
 
         # The query is executed and its failure is surfaced via format_error.
         mock_bus.execute.assert_awaited_once()
@@ -218,8 +218,8 @@ class TestHandleValidateStorageConfig:
             QueryBusPort: mock_bus,
         }.get(t, MagicMock())
 
-        args = Namespace(_container=container)
-        result = await handle_validate_storage_config(args)
+        args = Namespace()
+        result = await handle_validate_storage_config(args, container)
 
         mock_bus.execute.assert_awaited_once()
         fmt.format_success.assert_called_once()
@@ -238,10 +238,10 @@ class TestHandleStorageHealth:
         container = MagicMock()
         container.get.return_value = fmt
 
-        args = Namespace(_container=container, strategy=None, verbose=False)
+        args = Namespace(strategy=None, verbose=False)
 
         with patch.dict("sys.modules", {"orb.application.queries.storage": None}):
-            result = await handle_storage_health(args)
+            result = await handle_storage_health(args, container)
 
         assert isinstance(result, InterfaceResponse)
 
@@ -260,12 +260,12 @@ class TestHandleStorageHealth:
             QueryBusPort: mock_bus,
         }.get(t, MagicMock())
 
-        args = Namespace(_container=container, strategy="json", verbose=False)
+        args = Namespace(strategy="json", verbose=False)
 
         mock_queries = MagicMock()
         mock_queries.GetStorageHealthQuery = MagicMock(return_value=MagicMock())
         with patch.dict("sys.modules", {"orb.application.queries.storage": mock_queries}):
-            result = await handle_storage_health(args)
+            result = await handle_storage_health(args, container)
 
         assert isinstance(result, InterfaceResponse)
 
@@ -287,12 +287,12 @@ class TestHandleStorageHealth:
             QueryBusPort: mock_bus,
         }.get(t, MagicMock())
 
-        args = Namespace(_container=container, strategy=None, verbose=False)
+        args = Namespace(strategy=None, verbose=False)
 
         mock_queries = MagicMock()
         mock_queries.GetStorageHealthQuery = MagicMock(return_value=MagicMock())
         with patch.dict("sys.modules", {"orb.application.queries.storage": mock_queries}):
-            result = await handle_storage_health(args)
+            result = await handle_storage_health(args, container)
 
         fmt.format_config.assert_called_once_with({"status": "ok"})
         assert isinstance(result, InterfaceResponse)
@@ -374,8 +374,8 @@ class TestHandleStorageMigrate:
         container = MagicMock()
         container.get.return_value = fmt
 
-        args = Namespace(_container=container, migrate_subcommand="unknown-cmd")
-        await handle_storage_migrate(args)
+        args = Namespace(migrate_subcommand="unknown-cmd")
+        await handle_storage_migrate(args, container)
 
         fmt.format_error.assert_called_once()
         assert "Unknown migrate subcommand" in fmt.format_error.call_args[0][0]
@@ -386,10 +386,10 @@ class TestHandleStorageMigrate:
         container = MagicMock()
         container.get.return_value = fmt
 
-        args = Namespace(_container=container, migrate_subcommand="up")
+        args = Namespace(migrate_subcommand="up")
 
         with patch("importlib.util.find_spec", return_value=None):
-            await handle_storage_migrate(args)
+            await handle_storage_migrate(args, container)
 
         fmt.format_error.assert_called()
         assert "Alembic is not installed" in fmt.format_error.call_args[0][0]
@@ -409,14 +409,14 @@ class TestHandleStorageMigrate:
             return MagicMock()
 
         container.get.side_effect = _get
-        args = Namespace(_container=container, migrate_subcommand="up")
+        args = Namespace(migrate_subcommand="up")
         mock_exec = AsyncMock()
 
         with (
             patch("importlib.util.find_spec", return_value=MagicMock()),
             patch("asyncio.create_subprocess_exec", mock_exec),
         ):
-            await handle_storage_migrate(args)
+            await handle_storage_migrate(args, container)
 
         mock_exec.assert_not_called()
         message = fmt.format_error.call_args[0][0]
@@ -432,7 +432,7 @@ class TestHandleStorageMigrate:
         fmt.format_success.return_value = InterfaceResponse(data={"message": "ok"})
         container = _container_with_config(fmt, str(tmp_path / "migrate.db"))
 
-        args = Namespace(_container=container, migrate_subcommand="stamp", revision="abc123")
+        args = Namespace(migrate_subcommand="stamp", revision="abc123")
 
         mock_proc = AsyncMock()
         mock_proc.returncode = 0
@@ -444,7 +444,7 @@ class TestHandleStorageMigrate:
             patch("importlib.util.find_spec", return_value=MagicMock()),
             patch("asyncio.create_subprocess_exec", mock_exec),
         ):
-            await handle_storage_migrate(args)
+            await handle_storage_migrate(args, container)
 
         # The alembic subprocess argv must contain the stamp verb and revision.
         mock_exec.assert_awaited_once()
@@ -461,7 +461,7 @@ class TestHandleStorageMigrate:
         fmt.format_success.return_value = InterfaceResponse(data={"message": "Migration complete"})
         container = _container_with_config(fmt, str(tmp_path / "migrate.db"))
 
-        args = Namespace(_container=container, migrate_subcommand="up")
+        args = Namespace(migrate_subcommand="up")
 
         mock_proc = AsyncMock()
         mock_proc.returncode = 0
@@ -471,7 +471,7 @@ class TestHandleStorageMigrate:
             patch("importlib.util.find_spec", return_value=MagicMock()),
             patch("asyncio.create_subprocess_exec", return_value=mock_proc),
         ):
-            result = await handle_storage_migrate(args)
+            result = await handle_storage_migrate(args, container)
 
         fmt.format_success.assert_called()
         assert isinstance(result, InterfaceResponse)
@@ -482,7 +482,7 @@ class TestHandleStorageMigrate:
         container = MagicMock()
         container.get.return_value = fmt
 
-        args = Namespace(_container=container, migrate_subcommand="up")
+        args = Namespace(migrate_subcommand="up")
 
         mock_proc = AsyncMock()
         mock_proc.returncode = 1
@@ -492,7 +492,7 @@ class TestHandleStorageMigrate:
             patch("importlib.util.find_spec", return_value=MagicMock()),
             patch("asyncio.create_subprocess_exec", return_value=mock_proc),
         ):
-            result = await handle_storage_migrate(args)
+            result = await handle_storage_migrate(args, container)
 
         fmt.format_error.assert_called()
         assert isinstance(result, InterfaceResponse)
@@ -507,7 +507,7 @@ class TestHandleStorageMigrate:
             patch("importlib.util.find_spec", return_value=MagicMock()),
             patch("asyncio.create_subprocess_exec", mock_exec),
         ):
-            await handle_storage_migrate(Namespace(_container=container, migrate_subcommand="up"))
+            await handle_storage_migrate(Namespace(migrate_subcommand="up"), container)
 
         env = mock_exec.call_args.kwargs["env"]
         assert env["ORB_SQL_URL"] == f"sqlite:///{tmp_path / 'migrate.db'}"
@@ -519,7 +519,7 @@ class TestHandleStorageMigrate:
         database = tmp_path / "missing" / "dir" / "orb.db"
         container = _container_with_config(fmt, str(database))
 
-        await handle_storage_migrate(Namespace(_container=container, migrate_subcommand="up"))
+        await handle_storage_migrate(Namespace(migrate_subcommand="up"), container)
 
         fmt.format_error.assert_not_called()
         fmt.format_success.assert_called_once()
@@ -537,7 +537,7 @@ class TestHandleStorageMigrate:
             patch("asyncio.create_subprocess_exec", mock_exec),
             patch("pathlib.Path.mkdir", side_effect=PermissionError(13, "Permission denied")),
         ):
-            await handle_storage_migrate(Namespace(_container=container, migrate_subcommand="up"))
+            await handle_storage_migrate(Namespace(migrate_subcommand="up"), container)
 
         mock_exec.assert_not_called()
         message = fmt.format_error.call_args[0][0]
@@ -557,7 +557,7 @@ class TestHandleStorageMigrate:
             patch("importlib.util.find_spec", return_value=MagicMock()),
             patch("asyncio.create_subprocess_exec", AsyncMock(return_value=proc)),
         ):
-            await handle_storage_migrate(Namespace(_container=container, migrate_subcommand="up"))
+            await handle_storage_migrate(Namespace(migrate_subcommand="up"), container)
 
         message = fmt.format_error.call_args[0][0]
         assert f"database: {database.resolve()}" in message
@@ -575,7 +575,7 @@ class TestHandleStorageMigrate:
             patch.dict("os.environ", {}, clear=False) as environ,
         ):
             environ.pop("ORB_SQL_SSLMODE", None)
-            await handle_storage_migrate(Namespace(_container=container, migrate_subcommand="up"))
+            await handle_storage_migrate(Namespace(migrate_subcommand="up"), container)
 
         mock_exec.assert_awaited_once()
         env = mock_exec.call_args.kwargs["env"]
@@ -606,7 +606,7 @@ class TestHandleStorageMigrate:
             patch("importlib.util.find_spec", return_value=MagicMock()),
             patch("asyncio.create_subprocess_exec", mock_exec),
         ):
-            await handle_storage_migrate(Namespace(_container=container, migrate_subcommand="up"))
+            await handle_storage_migrate(Namespace(migrate_subcommand="up"), container)
 
         mock_exec.assert_not_called()
         message = fmt.format_error.call_args[0][0]
@@ -624,7 +624,7 @@ class TestHandleStorageMigrate:
             patch("importlib.util.find_spec", return_value=MagicMock()),
             patch("asyncio.create_subprocess_exec", mock_exec),
         ):
-            await handle_storage_migrate(Namespace(_container=container, migrate_subcommand="up"))
+            await handle_storage_migrate(Namespace(migrate_subcommand="up"), container)
 
         output = fmt.format_success.call_args[0][0]["output"]
         assert "aurora-pw" not in output
@@ -642,10 +642,10 @@ class TestHandleStorageMetrics:
         container = MagicMock()
         container.get.return_value = fmt
 
-        args = Namespace(_container=container)
+        args = Namespace()
 
         with patch.dict("sys.modules", {"orb.application.queries.storage": None}):
-            result = await handle_storage_metrics(args)
+            result = await handle_storage_metrics(args, container)
 
         assert isinstance(result, InterfaceResponse)
 
@@ -663,12 +663,12 @@ class TestHandleStorageMetrics:
             QueryBusPort: mock_bus,
         }.get(t, MagicMock())
 
-        args = Namespace(_container=container)
+        args = Namespace()
 
         mock_queries = MagicMock()
         mock_queries.GetStorageMetricsQuery = MagicMock(return_value=MagicMock())
         with patch.dict("sys.modules", {"orb.application.queries.storage": mock_queries}):
-            result = await handle_storage_metrics(args)
+            result = await handle_storage_metrics(args, container)
 
         assert isinstance(result, InterfaceResponse)
 
@@ -689,12 +689,12 @@ class TestHandleStorageMetrics:
             QueryBusPort: mock_bus,
         }.get(t, MagicMock())
 
-        args = Namespace(_container=container)
+        args = Namespace()
 
         mock_queries = MagicMock()
         mock_queries.GetStorageMetricsQuery = MagicMock(return_value=MagicMock())
         with patch.dict("sys.modules", {"orb.application.queries.storage": mock_queries}):
-            result = await handle_storage_metrics(args)
+            result = await handle_storage_metrics(args, container)
 
         fmt.format_config.assert_called_once_with({"metric_a": 1})
         assert isinstance(result, InterfaceResponse)

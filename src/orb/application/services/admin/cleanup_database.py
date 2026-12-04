@@ -14,7 +14,7 @@ from typing import Optional
 
 from orb.domain.base import UnitOfWorkFactory
 from orb.domain.base.ports import LoggingPort
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports.provider_config_port import ProviderConfigPort
 from orb.domain.base.ports.provider_registry_port import ProviderRegistryPort
 
 # Non-terminal request status strings — the bulk cleanup body rejects
@@ -78,7 +78,7 @@ class CleanupDatabaseService:
         self,
         uow_factory: UnitOfWorkFactory,
         logger: LoggingPort,
-        configuration_port: Optional[ConfigurationPort] = None,
+        configuration_port: Optional[ProviderConfigPort] = None,
         provider_registry: Optional[ProviderRegistryPort] = None,
     ) -> None:
         self._uow_factory = uow_factory

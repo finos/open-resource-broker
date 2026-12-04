@@ -14,8 +14,13 @@ from typing import TYPE_CHECKING, Any, Callable, Optional
 from botocore.exceptions import BotoCoreError, ClientError
 
 from orb.domain.base.operation_outcome import Accepted, Completed, Failed, OperationOutcome
-from orb.domain.base.ports import LoggingPort
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import (
+    ConfigPathsPort,
+    ConfigSectionsPort,
+    ConfigValuePort,
+    LoggingPort,
+    ProviderConfigPort,
+)
 from orb.infrastructure.di.injectable import injectable
 
 # Import AWS-specific components
@@ -72,8 +77,11 @@ class AWSProviderStrategy(ProviderStrategy):
         aws_client_resolver: Optional[Callable[[], AWSClient]] = None,
         provider_name: Optional[str] = None,
         provider_instance_config: Optional[Any] = None,
-        config_port: Optional[ConfigurationPort] = None,
+        config_port: Optional[ProviderConfigPort] = None,
         console: Optional[Any] = None,
+        config_sections_port: Optional[ConfigSectionsPort] = None,
+        config_paths_port: Optional[ConfigPathsPort] = None,
+        config_value_port: Optional[ConfigValuePort] = None,
     ) -> None:
         """Initialize AWS provider strategy with focused services."""
         if not isinstance(config, AWSProviderConfig):
@@ -90,6 +98,9 @@ class AWSProviderStrategy(ProviderStrategy):
         self._aws_provisioning_port_resolver = aws_provisioning_port_resolver
         self._provider_name = provider_name
         self._config_port = config_port
+        self._config_sections_port = config_sections_port
+        self._config_paths_port = config_paths_port
+        self._config_value_port = config_value_port
 
         # Initialize services (lazy)
         self._instance_service: Optional[AWSInstanceOperationService] = None
@@ -317,12 +328,18 @@ class AWSProviderStrategy(ProviderStrategy):
                     self._logger.debug("AWS client created via resolver")
                 except Exception as exc:
                     self._logger.warning("Failed to resolve AWSClient: %s", exc, exc_info=True)
-            elif self._config_port is not None:
+            elif (
+                self._config_port is not None
+                and self._config_sections_port is not None
+                and self._config_value_port is not None
+            ):
                 try:
                     self._aws_client = AWSClient(
                         config=self._config_port,
                         logger=self._logger,
                         provider_name=self._provider_name,
+                        config_sections_port=self._config_sections_port,
+                        config_value_port=self._config_value_port,
                     )
                     self._logger.debug("AWS client created directly")
                 except Exception as exc:
@@ -538,6 +555,7 @@ class AWSProviderStrategy(ProviderStrategy):
                 aws_client=self.aws_client,
                 logger=self._logger,
                 config=self._config_port,
+                config_sections_port=self._config_sections_port,
                 provider_name=self._provider_name,
             )
         return None
@@ -561,7 +579,7 @@ class AWSProviderStrategy(ProviderStrategy):
                 aws_client=self.aws_client,  # type: ignore[arg-type]  # __init__ declares aws_client as AWSClient; the value passed is AWSClient | None
                 logger=self._logger,
                 provider_strategy=self,
-                config_port=self._config_port,
+                config_port=self._config_paths_port,
             )
             machine_adapter = AWSMachineAdapter(
                 aws_client=self.aws_client,  # type: ignore[arg-type]  # __init__ declares aws_client as AWSClient; the value passed is AWSClient | None
@@ -583,7 +601,8 @@ class AWSProviderStrategy(ProviderStrategy):
             self._launch_template_sweep_service = AWSLaunchTemplateSweepService(
                 aws_client=self.aws_client,  # type: ignore[arg-type]  # __init__ declares aws_client as AWSClient; the value passed is AWSClient | None
                 logger=self._logger,
-                config_port=self._config_port,
+                config_port=self._config_sections_port,
+                provider_config_port=self._config_port,
             )
         return self._launch_template_sweep_service
 
@@ -933,50 +952,10 @@ class AWSProviderStrategy(ProviderStrategy):
         return result
 
     def register_health_checks(self, health_check: HealthCheck) -> None:
-        """Register AWS-specific health checks if this is the default instance.
+        """Register AWS-specific health checks if this is the default instance."""
+        from orb.providers.aws.strategy.health_registration import register_strategy_health_checks
 
-        Connectivity-check registration MUST go through the
-        ``is_default_provider_instance`` scoping gate so a secondary AWS
-        instance does not register a check that drags the overall status down,
-        and the readiness ``kind`` is chosen by ``connectivity_check_kind`` so
-        a sole broken provider gates ``/readyz``. This mirrors
-        ``create_aws_strategy`` (aws/registration.py). This method has no live
-        caller today, but the gate is applied here so a future re-wire cannot
-        silently reintroduce secondary-provider status drag.
-        """
-        if self._aws_client is None and not (self._aws_client_resolver or self._config_port):
-            return
-        from orb.providers.aws.health import lazy_aws_client_getter, register_aws_health_checks
-        from orb.providers.health_scoping import (
-            connectivity_check_kind,
-            is_default_provider_instance,
-        )
-
-        provider_cfg = None
-        storage_strategy = "json"
-        if self._config_port is not None:
-            try:
-                storage_strategy = self._config_port.get_storage_strategy()
-            except Exception as e:
-                self._logger.debug(
-                    "Could not resolve storage strategy from config port; defaulting to %r: %s",
-                    storage_strategy,
-                    e,
-                )
-            try:
-                provider_cfg = self._config_port.get_provider_config()
-            except Exception as e:
-                self._logger.debug("Could not resolve provider config from config port: %s", e)
-
-        if not is_default_provider_instance(self._provider_name, provider_cfg):
-            return
-
-        register_aws_health_checks(
-            health_check,
-            lazy_aws_client_getter(lambda: self.aws_client),
-            storage_strategy,
-            kind=connectivity_check_kind(provider_cfg),
-        )
+        register_strategy_health_checks(self, health_check)
 
     def cleanup(self) -> None:
         """Clean up AWS provider resources."""
@@ -1025,7 +1004,7 @@ class AWSProviderStrategy(ProviderStrategy):
             AWSImageResolutionService,
         )
 
-        cache_dir = self._config_port.get_cache_dir() if self._config_port else ""
+        cache_dir = self._config_paths_port.get_cache_dir() if self._config_paths_port else ""
 
         cache = AWSImageCache(
             provider_name=getattr(self, "provider_name", "aws"),

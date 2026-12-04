@@ -79,6 +79,8 @@ import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Optional, TextIO
 
+from orb.domain.base.ports import ConfigValuePort
+
 if TYPE_CHECKING:
     from orb.infrastructure.di.contracts import DIContainerPort
 
@@ -217,10 +219,9 @@ def configure_telemetry(container: DIContainerPort) -> None:
     # --- resolve OtelConfig from the container ---
     try:
         from orb.config.schemas.app_schema import AppConfig
-        from orb.domain.base.ports.configuration_port import ConfigurationPort
 
-        config_port = container.get(ConfigurationPort)
-        app_config: AppConfig = config_port.get_typed(AppConfig)  # type: ignore[arg-type]  # ConfigurationPort.get_typed(key, expected_type) differs from the concrete get_typed(config_type) called here
+        config_port = container.get(ConfigValuePort)
+        app_config: AppConfig = config_port.get_typed(AppConfig)  # type: ignore[arg-type]  # ConfigValuePort.get_typed(key, expected_type) differs from the concrete get_typed(config_type) called here
         otel_config = app_config.observability
     except Exception:
         # Config resolution failed; stay no-op rather than crash.

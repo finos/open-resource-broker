@@ -288,6 +288,14 @@ class TestProviderRegistryEnsureTypeRegistered:
         with pytest.raises(ValueError, match="Invalid provider type"):
             reg.ensure_provider_type_registered("invalid.type")
 
+    def test_line_break_in_provider_type_is_rejected_without_logging(self):
+        reg = _fresh_registry()
+        logger = MagicMock()
+        reg._logger = logger
+        with pytest.raises(ValueError, match="Invalid provider type"):
+            reg.ensure_provider_type_registered("bad\nx")
+        assert logger.method_calls == []
+
     def test_import_error_returns_false(self):
         reg = _fresh_registry()
         # "nonexistent_xyz" will fail importlib.import_module

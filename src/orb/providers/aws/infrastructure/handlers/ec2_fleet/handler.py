@@ -31,8 +31,7 @@ from typing import Any, Optional
 
 from botocore.exceptions import ClientError
 
-from orb.domain.base.ports import LoggingPort
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigSectionsPort, LoggingPort, ProviderConfigPort
 from orb.domain.base.provider_fulfilment import CheckHostsStatusResult, ProviderFulfilment
 from orb.domain.request.aggregate import Request
 from orb.domain.template.template_aggregate import Template
@@ -87,13 +86,13 @@ class EC2FleetHandler(AWSHandler, FleetGroupingMixin):
         request_adapter: Optional[RequestAdapterPort] = None,
         machine_adapter: Optional[AWSMachineAdapter] = None,
         aws_native_spec_service=None,
-        config_port: Optional[ConfigurationPort] = None,
+        config_port: Optional[ProviderConfigPort] = None,
         provider_name: Optional[str] = None,
+        config_sections_port: Optional[ConfigSectionsPort] = None,
         fleet_config_builder: Optional[EC2FleetConfigBuilder] = None,
         fleet_release_manager: Optional[EC2FleetReleaseManager] = None,
     ) -> None:
-        """
-        Initialize the EC2 Fleet handler.
+        """Initialize the EC2 Fleet handler.
 
         Args:
             aws_client: AWS client instance
@@ -119,11 +118,10 @@ class EC2FleetHandler(AWSHandler, FleetGroupingMixin):
             aws_native_spec_service=aws_native_spec_service,
             config_port=config_port,
             provider_name=provider_name,
+            config_sections_port=config_sections_port,
         )
         self._fleet_config_builder = fleet_config_builder or EC2FleetConfigBuilder(
-            native_spec_service=aws_native_spec_service,
-            config_port=config_port,
-            logger=logger,
+            aws_native_spec_service, config_sections_port, logger
         )
         self._fleet_release_manager = fleet_release_manager or EC2FleetReleaseManager(
             aws_client=aws_client,

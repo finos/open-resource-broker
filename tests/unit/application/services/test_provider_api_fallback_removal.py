@@ -232,7 +232,11 @@ class TestTemplateDefaultsServiceRaisesOnMissingProviderApi:
         self.config_manager.get_provider_config.return_value = MagicMock(
             providers=[], provider_defaults={}
         )
-        self.svc = TemplateDefaultsService(config_manager=self.config_manager, logger=self.logger)
+        self.svc = TemplateDefaultsService(
+            config_manager=self.config_manager,
+            config_sections_port=self.config_manager,
+            logger=self.logger,
+        )
 
     def test_raises_value_error_when_no_provider_api_configured(self):
         with pytest.raises(ValueError, match="provider_api"):

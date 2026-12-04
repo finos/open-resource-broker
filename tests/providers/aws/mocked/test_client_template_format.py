@@ -373,6 +373,7 @@ class TestEC2FleetSpotWithLaunchTemplateId:
             aws_ops=aws_ops,
             launch_template_manager=lt_manager,
             config_port=config_port,
+            config_sections_port=config_port,
         )
 
         template = AWSTemplate(
@@ -420,6 +421,7 @@ class TestEC2FleetSpotWithLaunchTemplateId:
             aws_ops=aws_ops,
             launch_template_manager=lt_manager,
             config_port=config_port,
+            config_sections_port=config_port,
         )
 
         template = AWSTemplate(

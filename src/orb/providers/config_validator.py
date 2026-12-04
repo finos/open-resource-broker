@@ -7,7 +7,7 @@ following SRP and making validation logic reusable and testable.
 from typing import Any
 
 from orb.config.schemas.provider_strategy_schema import ProviderMode
-from orb.domain.base.ports import ConfigurationPort, LoggingPort
+from orb.domain.base.ports import LoggingPort, ProviderConfigPort
 from orb.domain.base.ports.provider_registry_port import ProviderRegistryPort
 from orb.providers.config_builder import ProviderConfigBuilder
 
@@ -17,7 +17,7 @@ class ProviderConfigValidator:
 
     def __init__(
         self,
-        config_manager: ConfigurationPort,
+        config_manager: ProviderConfigPort,
         config_builder: ProviderConfigBuilder,
         logger: LoggingPort,
         registry: ProviderRegistryPort,

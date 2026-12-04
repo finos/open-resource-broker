@@ -425,7 +425,9 @@ class TestConfigurationIntegration:
         mock_logger = Mock()
 
         defaults_service = TemplateDefaultsService(
-            cast(ConfigurationPort, config_manager), mock_logger
+            cast(ConfigurationPort, config_manager),
+            mock_logger,
+            config_sections_port=cast(ConfigurationPort, config_manager),
         )
 
         # Test hierarchical default resolution

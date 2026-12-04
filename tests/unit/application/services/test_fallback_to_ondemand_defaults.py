@@ -70,7 +70,9 @@ def _service(
             )
         ],
     )
-    return TemplateDefaultsService(config_manager=config_manager, logger=MagicMock())
+    return TemplateDefaultsService(
+        config_manager=config_manager, config_sections_port=config_manager, logger=MagicMock()
+    )
 
 
 def _resolve(service: TemplateDefaultsService, row: dict[str, Any], provider_type: str) -> Any:

@@ -42,7 +42,10 @@ def handler(moto_aws):
         aws_ops=AWSOperations(aws_client, logger, config_port),
         launch_template_manager=_make_launch_template_manager(aws_client),
         config_port=config_port,
-        aws_native_spec_service=AWSNativeSpecService(native, config_port),
+        config_sections_port=config_port,
+        aws_native_spec_service=AWSNativeSpecService(
+            native, config_port, config_sections_port=config_port
+        ),
     )
 
 

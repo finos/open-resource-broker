@@ -44,6 +44,7 @@ from ..components.refresh_control import refresh_control
 from ..components.request_drawer import request_drawer
 from ..components.request_modal import RequestModalState, request_modal, request_success_banner
 from ..components.status_badge import request_status_badge
+from ..components.view_prefs import decode_columns, encode_columns, normalize_columns
 from ..components.view_toggle import view_toggle
 from ..state import AppState
 
@@ -443,8 +444,8 @@ _ACTIONS_COL_REQUESTS = ColumnDef(
 
 ALL_REQUEST_COLUMNS = [_SELECT_COL_REQUESTS] + REQUEST_COLUMNS + [_ACTIONS_COL_REQUESTS]
 
-_REQUEST_VISIBLE_DEFAULT = (
-    ",request_id,status,request_type,template_id,progress_pct,created_at,duration_fmt,failed_count,"
+_REQUEST_VISIBLE_DEFAULT = encode_columns(
+    "request_id status request_type template_id progress_pct created_at duration_fmt failed_count".split()
 )
 
 
@@ -1176,11 +1177,8 @@ class RequestsState(AppState):
     # ---------------------------------------------------------------------------
 
     def _normalize_visible_columns(self) -> None:
-        """Ensure visible_columns uses the fenced format ,k1,k2,...,kN,."""
-        vc = self.visible_columns
-        if vc and not vc.startswith(","):
-            keys = [k for k in vc.split(",") if k]
-            self.visible_columns = "," + ",".join(keys) + "," if keys else ","
+        """Rewrite a stored comma-delimited value as the JSON array."""
+        self.visible_columns = normalize_columns(self.visible_columns)
 
     @rx.event
     async def load(self) -> None:
@@ -1967,9 +1965,8 @@ class RequestsState(AppState):
 
     @rx.event
     def toggle_column(self, key: str, checked: bool) -> None:
-        # visible_columns is stored as ",k1,k2,...,kN," (fenced format).
         """Show or hide a column, keeping locked columns and the visible-column limit."""
-        keys = [k for k in self.visible_columns.split(",") if k]
+        keys = decode_columns(self.visible_columns)
         locked_keys = {c.key for c in ALL_REQUEST_COLUMNS if c.lockable}
         visible_non_locked = [k for k in keys if k not in locked_keys]
         if checked and key not in keys:
@@ -1979,7 +1976,7 @@ class RequestsState(AppState):
             keys.append(key)
         elif not checked and key in keys:
             keys.remove(key)
-        self.visible_columns = "," + ",".join(keys) + "," if keys else ","
+        self.visible_columns = encode_columns(keys)
 
     @rx.event
     def set_sort(self, key: str) -> None:

@@ -41,30 +41,30 @@ import asyncio
 import os
 import signal
 import sys
-from typing import Any
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 
 from orb.infrastructure.logging.logger import get_logger
 
+if TYPE_CHECKING:
+    from orb.config.managers.configuration_manager import ConfigurationManager
+    from orb.interface.format_selection import FormatSelector
 
-def _reload_config_from_signal(logger: Any, cm: Any, scheduler_factory: Any = None) -> None:
+
+def _reload_config_from_signal(logger: Any, cm: Any, selector: Any = None) -> None:
     """Invoke ConfigurationManager.reload() using the pre-resolved instance.
 
     Best-effort: any failure is logged but does not abort the running
     server. Called from SIGHUP handlers wired by both API and embedded
     runtimes so ``orb server reload`` works in both modes.
 
-    Args:
-        logger: Logger instance.
-        cm: Pre-resolved ConfigurationManager (obtained at server-start time
-            so the SIGHUP handler does not call get_container() at signal
-            delivery time).
-        scheduler_factory: Pre-resolved SchedulerStrategyFactory whose cached
-            strategies are dropped after the reload.
+    ``cm`` and ``selector`` are resolved at server start so this never touches the
+    container at signal-delivery time. ``selector`` drops cached format strategies.
     """
     try:
         cm.reload()
-        if scheduler_factory is not None:
-            scheduler_factory.invalidate()
+        if selector is not None:
+            selector.invalidate()
         logger.info("SIGHUP: configuration reloaded from disk")
     except Exception as exc:
         logger.error("SIGHUP: ConfigurationManager.reload() failed: %s", exc)
@@ -76,11 +76,14 @@ async def run_api_foreground(
     socket_path: str | None = None,
     reload: bool = False,
     log_level: str | None = None,
+    config_manager_provider: Callable[[], ConfigurationManager],
+    format_selector_provider: Callable[[], FormatSelector],
 ) -> dict[str, Any]:
     """Run uvicorn in-process against ``orb.api.server.create_fastapi_app``.
 
     Blocks until the server exits. Returns a small result dict for the
-    caller to log/return.
+    caller to log/return. The two providers are called once after the server
+    is built so the SIGHUP handler never resolves anything at signal time.
     """
     try:
         import uvicorn
@@ -122,18 +125,17 @@ async def run_api_foreground(
 
     server = uvicorn.Server(config)
 
-    # Pre-resolve ConfigurationManager once so the SIGHUP handler does not
-    # need to call get_container() at signal-delivery time (service-locator
-    # avoided; the reload() call itself is intentional on the live instance).
+    # Pre-resolve ConfigurationManager and FormatSelector once so the SIGHUP handler
+    # does not need to resolve anything at signal-delivery time (the reload() call
+    # itself is intentional on the live instance). The startup invalidate() also
+    # primes the selector's strategy factory for the same reason.
     _cm: Any = None
-    _scheduler_factory: Any = None
+    _selector: Any = None
     try:
-        from orb.config.managers.configuration_manager import ConfigurationManager
-        from orb.infrastructure.di.container import get_container
-        from orb.infrastructure.scheduler.factory import SchedulerStrategyFactory
-
-        _cm = get_container().get(ConfigurationManager)
-        _scheduler_factory = get_container().get(SchedulerStrategyFactory)
+        _cm = config_manager_provider()
+        sel = format_selector_provider()
+        sel.invalidate()
+        _selector = sel
     except Exception as exc:
         logger.warning("Could not pre-resolve ConfigurationManager for SIGHUP: %s", exc)
 
@@ -146,7 +148,7 @@ async def run_api_foreground(
         if _cm is None:
             logger.error("SIGHUP: ConfigurationManager unavailable; reload skipped")
             return
-        _reload_config_from_signal(logger, _cm, _scheduler_factory)
+        _reload_config_from_signal(logger, _cm, _selector)
 
     signal.signal(signal.SIGINT, signal_handler)
     signal.signal(signal.SIGTERM, signal_handler)
@@ -397,7 +399,7 @@ async def run_embedded_foreground(
         # group kills the Bun frontend dev server. The CLI ``orb server
         # reload`` command instead targets the Reflex backend via a
         # loopback IPC call — see
-        # ``server_command_handlers.handle_server_reload``.
+        # ``ServerHandlers.reload``.
         for sig in (signal.SIGINT, signal.SIGTERM):
             try:
                 loop.add_signal_handler(sig, _terminate_group, sig)
@@ -431,14 +433,9 @@ async def run_embedded_foreground(
 
         return {"message": f"Reflex exited with code {rc}", "exit_code": rc}
 
-    # Unknown mode — fall back to API-only and warn
-    logger.warning(
-        "Unknown UI mode %r — falling back to API-only. Expected one of: embedded, split, dev.",
-        mode,
-    )
-    if server_config is None:
-        raise ValueError(f"server_config is required for unknown UI mode {mode!r} fallback")
-    return await run_api_foreground(server_config, log_level=None)
+    # run_embedded_foreground normalises unknown modes to "embedded" above, so every
+    # mode returned already.
+    raise AssertionError(f"unreachable UI mode {mode!r}")
 
 
 async def _run_split_mode(

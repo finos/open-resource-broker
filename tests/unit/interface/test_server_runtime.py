@@ -9,6 +9,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from tests.utilities.server_handlers import api_providers
+
 # ---------------------------------------------------------------------------
 # helpers
 # ---------------------------------------------------------------------------
@@ -96,7 +98,7 @@ class TestRunApiForeground:
                     with patch("signal.signal", side_effect=fake_signal):
                         from orb.interface.server_runtime import run_api_foreground
 
-                        result = await run_api_foreground(server_cfg)
+                        result = await run_api_foreground(server_cfg, **api_providers())
 
         assert result == {"message": "Server stopped"}
         mock_server.serve.assert_awaited_once()
@@ -118,7 +120,7 @@ class TestRunApiForeground:
                     with patch("signal.signal", side_effect=fake_signal):
                         from orb.interface.server_runtime import run_api_foreground
 
-                        await run_api_foreground(server_cfg)
+                        await run_api_foreground(server_cfg, **api_providers())
 
         assert signal.SIGINT in installed
         assert signal.SIGTERM in installed
@@ -137,8 +139,7 @@ class TestRunApiForeground:
             handlers[signum] = handler
 
         mock_cm = MagicMock()
-        mock_container = MagicMock()
-        mock_container.get.return_value = mock_cm
+        mock_selector = MagicMock()
 
         with patch("orb.api.server.create_fastapi_app", return_value=MagicMock()):
             with patch("uvicorn.Config", return_value=MagicMock()):
@@ -147,19 +148,18 @@ class TestRunApiForeground:
                         with patch(
                             "orb.interface.server_runtime._reload_config_from_signal"
                         ) as mock_reload:
-                            with patch(
-                                "orb.infrastructure.di.container.get_container",
-                                return_value=mock_container,
-                            ):
-                                from orb.interface.server_runtime import run_api_foreground
+                            from orb.interface.server_runtime import run_api_foreground
 
-                                await run_api_foreground(server_cfg)
+                            await run_api_foreground(
+                                server_cfg, **api_providers(mock_cm, mock_selector)
+                            )
 
-                                # Must invoke the handler while the patch is still active
-                                sighup_handler = handlers.get(signal.SIGHUP)
-                                assert sighup_handler is not None, "SIGHUP handler not installed"
-                                sighup_handler(signal.SIGHUP, None)
-                                mock_reload.assert_called_once()
+                            sighup_handler = handlers.get(signal.SIGHUP)
+                            assert sighup_handler is not None, "SIGHUP handler not installed"
+                            sighup_handler(signal.SIGHUP, None)
+                            mock_reload.assert_called_once()
+                            assert mock_reload.call_args.args[1:] == (mock_cm, mock_selector)
+                            mock_selector.invalidate.assert_called_once()  # startup only
 
     @pytest.mark.asyncio
     async def test_sigint_sets_should_exit(self):
@@ -179,7 +179,7 @@ class TestRunApiForeground:
                     with patch("signal.signal", side_effect=fake_signal):
                         from orb.interface.server_runtime import run_api_foreground
 
-                        await run_api_foreground(server_cfg)
+                        await run_api_foreground(server_cfg, **api_providers())
 
                         sigint_handler = handlers.get(signal.SIGINT)
                         assert sigint_handler is not None
@@ -341,19 +341,19 @@ class TestReloadInvalidatesSchedulerFormats:
     def test_successful_reload_drops_cached_strategies(self):
         from orb.interface.server_runtime import _reload_config_from_signal
 
-        factory = MagicMock()
+        selector = MagicMock()
 
-        _reload_config_from_signal(MagicMock(), MagicMock(), factory)
+        _reload_config_from_signal(MagicMock(), MagicMock(), selector)
 
-        factory.invalidate.assert_called_once()
+        selector.invalidate.assert_called_once()
 
     def test_failed_reload_keeps_cached_strategies(self):
         from orb.interface.server_runtime import _reload_config_from_signal
 
         cm = MagicMock()
         cm.reload.side_effect = ValueError("bad config")
-        factory = MagicMock()
+        selector = MagicMock()
 
-        _reload_config_from_signal(MagicMock(), cm, factory)
+        _reload_config_from_signal(MagicMock(), cm, selector)
 
-        factory.invalidate.assert_not_called()
+        selector.invalidate.assert_not_called()

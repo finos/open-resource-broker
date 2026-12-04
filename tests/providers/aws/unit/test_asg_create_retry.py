@@ -23,7 +23,14 @@ def _real_retry_handler(handler_cls):
     config_port = MagicMock()
     config_port.app_config = None
     config_port.get_resource_prefix.return_value = ""
-    return handler_cls(aws_client, MagicMock(), MagicMock(), MagicMock(), config_port=config_port)
+    return handler_cls(
+        aws_client,
+        MagicMock(),
+        MagicMock(),
+        MagicMock(),
+        config_port=config_port,
+        config_sections_port=config_port,
+    )
 
 
 class TestAsgCreateAfterALostResponse:
@@ -38,7 +45,7 @@ class TestAsgCreateAfterALostResponse:
         handler._config_builder = MagicMock()
         handler._config_builder.build.return_value = {"AutoScalingGroupName": "req-1"}
         handler._tag_asg = MagicMock()  # type: ignore[method-assign]
-        handler.config_port.get_resource_prefix.return_value = ""
+        handler.config_sections_port.get_resource_prefix.return_value = ""
         return handler
 
     @staticmethod
@@ -98,19 +105,19 @@ class TestCleanupReceivesTheRealRequestId:
     @pytest.mark.parametrize("prefix", ["", "orb-", "other-prefix-"])
     def test_the_request_id_is_recovered_whatever_prefix_the_group_was_created_with(self, prefix):
         handler = _real_retry_handler(ASGHandler)
-        handler.config_port.get_resource_prefix.return_value = "orb-"
+        handler.config_sections_port.get_resource_prefix.return_value = "orb-"
         request_id = "req-0a1b2c3d-1111-2222-3333-444455556666"
 
         assert handler._request_id_for_asg(f"{prefix}{request_id}") == request_id
 
     def test_a_name_without_a_request_id_falls_back_to_the_prefix_rule(self):
         handler = _real_retry_handler(ASGHandler)
-        handler.config_port.get_resource_prefix.return_value = "orb-"
+        handler.config_sections_port.get_resource_prefix.return_value = "orb-"
         assert handler._request_id_for_asg("orb-custom") == "custom"
 
     def test_the_capacity_manager_cleanup_gets_the_request_id_not_the_group_name(self):
         handler = _real_retry_handler(ASGHandler)
-        handler.config_port.get_resource_prefix.return_value = "orb-"
+        handler.config_sections_port.get_resource_prefix.return_value = "orb-"
         handler._cleanup_on_zero_capacity = MagicMock()  # type: ignore[method-assign]
         request_id = "req-0a1b2c3d-1111-2222-3333-444455556666"
 
