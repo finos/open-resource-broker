@@ -298,7 +298,7 @@ async def test_list_serves_recently_synced_requests_from_storage_while_loop_runs
     stale = _with_status_check(_make_fake_request(_REQ_ID_B), 600)
     never = _with_status_check(_make_fake_request(_REQ_ID_C), None)
     handler, _ = _build_handler(requests=[fresh, stale, never])
-    handler._config = _config_with_cache_age(30)
+    handler._config_sections_port = _config_with_cache_age(30)
 
     await handler.execute_query(SyncAndListActiveRequestsQuery(all_resources=True))
 
@@ -316,7 +316,7 @@ async def test_list_always_refreshes_when_no_loop_runs_in_the_process(monkeypatc
     monkeypatch.setattr(request_reconciler, "_loops_running", 0)
     fresh = _with_status_check(_make_fake_request(_REQ_ID_A), 1)
     handler, _ = _build_handler(requests=[fresh])
-    handler._config = _config_with_cache_age(30)
+    handler._config_sections_port = _config_with_cache_age(30)
 
     await handler.execute_query(SyncAndListActiveRequestsQuery(all_resources=True))
 

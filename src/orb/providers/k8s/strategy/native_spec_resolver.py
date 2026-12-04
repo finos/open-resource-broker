@@ -3,7 +3,7 @@
 Extracted from :class:`orb.providers.k8s.strategy.k8s_provider_strategy.
 K8sProviderStrategy`.  Wraps the raw ``NativeSpecService`` from the
 application layer in a :class:`K8sNativeSpecService` on first handler build,
-gated on config + wired ``ConfigurationPort`` + an injected service.
+gated on config + wired ``ConfigSectionsPort`` + an injected service.
 
 The strategy delegates :meth:`resolve` from its
 ``_resolve_native_spec_service`` accessor (which the handler registry calls
@@ -14,8 +14,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from orb.domain.base.ports import LoggingPort
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigSectionsPort, LoggingPort
 from orb.providers.k8s.configuration.config import K8sProviderConfig
 
 
@@ -27,7 +26,7 @@ class K8sNativeSpecResolver:
         *,
         config: K8sProviderConfig,
         logger: LoggingPort,
-        config_port: Optional[ConfigurationPort],
+        config_port: Optional[ConfigSectionsPort],
         injected_native_spec_service: Optional[Any],
     ) -> None:
         self._config = config
@@ -50,7 +49,7 @@ class K8sNativeSpecResolver:
         """Resolve :class:`K8sNativeSpecService` once on first handler build.
 
         Returns ``None`` when the provider config opts out
-        (``native_spec_enabled=False``), when no ``ConfigurationPort`` is
+        (``native_spec_enabled=False``), when no ``ConfigSectionsPort`` is
         wired, or when no ``native_spec_service`` was passed at construction
         time.  All construction paths that need native-spec support must
         supply the service via the constructor parameter — the
@@ -67,7 +66,7 @@ class K8sNativeSpecResolver:
 
         if self._config_port is None:
             self._logger.debug(
-                "Kubernetes native-spec service unavailable: no ConfigurationPort "
+                "Kubernetes native-spec service unavailable: no ConfigSectionsPort "
                 "wired into the strategy (typed builder path will be used)."
             )
             return None

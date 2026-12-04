@@ -28,7 +28,7 @@ import os
 from pathlib import Path
 from typing import Any, Optional
 
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigSectionsPort
 from orb.domain.request.aggregate import Request
 from orb.infrastructure.di.injectable import injectable
 from orb.infrastructure.utilities.common.deep_merge import deep_merge
@@ -83,7 +83,7 @@ class K8sNativeSpecService:
     def __init__(
         self,
         native_spec_service: NativeSpecServiceProtocol,
-        config_port: ConfigurationPort,
+        config_port: ConfigSectionsPort,
         k8s_config: Optional[K8sProviderConfig] = None,
     ) -> None:
         self.native_spec_service = native_spec_service
@@ -217,6 +217,7 @@ class K8sNativeSpecService:
         from orb.providers.k8s.utilities.pod_spec import make_pod_name
         from orb.providers.k8s.utilities.statefulset_spec import make_statefulset_name
 
+        # getattr: a config object that predates the naming section has no naming attribute
         naming = getattr(self._k8s_config, "naming", None) if self._k8s_config is not None else None
         rid = str(request.request_id)
 
@@ -259,6 +260,7 @@ class K8sNativeSpecService:
                 traverses outside the configured ``native_spec_base_path``.
         """
         raw = Path(spec_path)
+        # getattr: K8sProviderConfig.native_spec_base_path is None unless the operator sets it
         base_str = getattr(self._k8s_config, "native_spec_base_path", None)
 
         if raw.is_absolute():
@@ -408,6 +410,7 @@ class K8sNativeSpecService:
         system_labels: dict[str, str] = {
             f"{label_prefix}/managed": "true",
             f"{label_prefix}/request-id": str(request.request_id),
+            # getattr: Request.provider_api is Optional and None on a request that names none
             f"{label_prefix}/provider-api": str(getattr(request, "provider_api", "")),
             f"{label_prefix}/template-id": str(request.template_id),
         }
@@ -437,6 +440,7 @@ class K8sNativeSpecService:
             "image": image,
             "image_id": image,
             "namespace": namespace,
+            # getattr: Request.provider_api is Optional and None on a request that names none
             "provider_api": str(getattr(request, "provider_api", "")),
             "label_prefix": label_prefix,
             "labels": merged_labels,

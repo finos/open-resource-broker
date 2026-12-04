@@ -25,7 +25,9 @@ class TestAWSNativeSpecService:
     @pytest.fixture
     def service(self, native_spec_service, config_port):
         """Create service instance."""
-        return AWSNativeSpecService(native_spec_service, config_port)
+        return AWSNativeSpecService(
+            native_spec_service, config_port, config_sections_port=config_port
+        )
 
     @pytest.fixture
     def aws_template(self):

@@ -72,8 +72,8 @@ class AWSInstanceOperationService:
     ) -> ProviderResult:
         """Handle instance creation operation."""
         try:
-            template_config = operation.parameters.get("template_config", {})
-            count = operation.parameters.get("count", 1)
+            template_config = operation.template_config or {}
+            count = operation.count if operation.count is not None else 1
 
             if not template_config:
                 return ProviderResult.error_result(
@@ -134,8 +134,8 @@ class AWSInstanceOperationService:
                 machine_count=count,
                 provider_type=self._provider_type,
                 provider_name=self._provider_name,
-                metadata=operation.parameters.get("request_metadata", {}),
-                request_id=operation.parameters.get("request_id"),
+                metadata=operation.request_metadata or {},
+                request_id=operation.request_id,
             )
             request.provider_api = provider_api
 
@@ -184,11 +184,10 @@ class AWSInstanceOperationService:
         listing after a successful abort, returns an error result carrying the
         per-resource outcomes; nothing is reported as cancelled in that case.
         """
-        params = operation.parameters
-        provider_api = params.get("provider_api")
-        resource_ids = [str(r) for r in params.get("resource_ids") or []]
-        instance_ids = [str(i) for i in params.get("instance_ids") or []]
-        request_id = str(params.get("request_id") or "")
+        provider_api = operation.provider_api
+        resource_ids = [str(r) for r in operation.resource_ids or []]
+        instance_ids = [str(i) for i in operation.instance_ids or []]
+        request_id = str(operation.request_id or "")
         if not provider_api or not resource_ids:
             return ProviderResult.error_result(
                 "provider_api and resource_ids are required to cancel provisioning",
@@ -278,18 +277,25 @@ class AWSInstanceOperationService:
             if not isinstance(next_token, str) or not next_token:
                 return instance_ids
 
+    @staticmethod
+    def _origin_request_id(operation: ProviderOperation) -> str:
+        """Provisioning request that launched the instances, else the return request."""
+        if operation.origin_request_id is not None:
+            return operation.origin_request_id
+        return str(operation.request.request_id) if operation.request else ""
+
     def terminate_instances(self, operation: ProviderOperation) -> ProviderResult:
         """Handle instance termination operation."""
         try:
-            instance_ids = operation.parameters.get("instance_ids", [])
-            resource_mapping = operation.parameters.get("resource_mapping", {})
+            instance_ids = operation.instance_ids or []
+            resource_mapping = operation.resource_mapping or {}
 
             if not instance_ids:
                 return ProviderResult.error_result(
                     "Instance IDs are required for termination", "MISSING_INSTANCE_IDS"
                 )
 
-            coordinates = operation.parameters.get("machine_coordinates") or {}
+            coordinates = operation.machine_coordinates or {}
             young = recently_launched_ids(coordinates)
             if young:
                 wait_until_visible(self._aws_client.ec2_client, young)
@@ -299,11 +305,11 @@ class AWSInstanceOperationService:
                 try:
                     self._provisioning_adapter.release_resources(
                         machine_ids=instance_ids,
-                        template_id=operation.parameters.get("template_id", "termination-template"),
-                        provider_api=operation.parameters.get("provider_api", "RunInstances"),
+                        template_id=operation.template_id or "termination-template",
+                        provider_api=operation.provider_api or "RunInstances",
                         context={},
                         resource_mapping=resource_mapping,
-                        request_id=operation.parameters.get("request_id", ""),
+                        request_id=self._origin_request_id(operation),
                     )
                     return ProviderResult.success_result(
                         {
@@ -319,7 +325,7 @@ class AWSInstanceOperationService:
                         "provisioning_adapter", partial.successful_ids, partial.failed_ids
                     )
                 except Exception as e:
-                    provider_api = operation.parameters.get("provider_api", "RunInstances")
+                    provider_api = operation.provider_api or "RunInstances"
                     # Fleet-based resources must not silently fall through — their
                     # termination requires fleet-aware logic in the provisioning adapter.
                     # Only RunInstances can safely fall back to direct EC2 termination.
@@ -371,14 +377,14 @@ class AWSInstanceOperationService:
     def get_instance_status(self, operation: ProviderOperation) -> ProviderResult:
         """Handle instance status query operation."""
         try:
-            instance_ids = operation.parameters.get("instance_ids", [])
+            instance_ids = operation.instance_ids or []
 
             if not instance_ids:
                 return ProviderResult.error_result(
                     "Instance IDs are required for status query", "MISSING_INSTANCE_IDS"
                 )
 
-            provider_api = operation.parameters.get("provider_api", "RunInstances")
+            provider_api = operation.provider_api or "RunInstances"
             reservations = self._describe_existing_reservations(instance_ids)
 
             instances = []
@@ -473,7 +479,7 @@ class AWSInstanceOperationService:
     def start_instances(self, operation: ProviderOperation) -> ProviderResult:
         """Handle instance start operation."""
         try:
-            instance_ids = operation.parameters.get("instance_ids", [])
+            instance_ids = operation.instance_ids or []
             if not instance_ids:
                 return ProviderResult.error_result(
                     "Instance IDs are required for start operation", "MISSING_INSTANCE_IDS"
@@ -500,7 +506,7 @@ class AWSInstanceOperationService:
     def stop_instances(self, operation: ProviderOperation) -> ProviderResult:
         """Handle instance stop operation."""
         try:
-            instance_ids = operation.parameters.get("instance_ids", [])
+            instance_ids = operation.instance_ids or []
             if not instance_ids:
                 return ProviderResult.error_result(
                     "Instance IDs are required for stop operation", "MISSING_INSTANCE_IDS"
@@ -527,10 +533,10 @@ class AWSInstanceOperationService:
     def cleanup_machine_resources(self, operation: ProviderOperation) -> ProviderResult:
         """Tear down provider-side resources (volumes, ENIs) for a single machine.
 
-        The machine domain entity is supplied via ``operation.parameters["machine"]``.
+        The machine domain entity is supplied via ``operation.machine``.
         Delegates the actual AWS teardown to the machine adapter.
         """
-        machine = operation.parameters.get("machine")
+        machine = operation.machine
         if machine is None:
             return ProviderResult.error_result(
                 "A machine is required for resource cleanup", "MISSING_MACHINE"
@@ -577,11 +583,11 @@ class AWSInstanceOperationService:
     def get_machine_health(self, operation: ProviderOperation) -> ProviderResult:
         """Perform a live health check for a single machine.
 
-        The machine domain entity is supplied via ``operation.parameters["machine"]``.
+        The machine domain entity is supplied via ``operation.machine``.
         Delegates to the machine adapter, which returns per-dimension system and
         instance health from EC2.
         """
-        machine = operation.parameters.get("machine")
+        machine = operation.machine
         if machine is None:
             return ProviderResult.error_result(
                 "A machine is required for a health check", "MISSING_MACHINE"

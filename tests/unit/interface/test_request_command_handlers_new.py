@@ -52,12 +52,11 @@ class TestHandleGetRequestStatus:
     async def test_all_and_specific_ids_returns_error(self):
         container = MagicMock()
         args = Namespace(
-            _container=container,
             all=True,
             request_ids=["r1"],
             flag_request_ids=None,
         )
-        result = await handle_get_request_status(args)
+        result = await handle_get_request_status(args, container)
 
         assert isinstance(result, dict)
         assert "Cannot use --all" in result.get("error", "")
@@ -79,13 +78,12 @@ class TestHandleGetRequestStatus:
         }.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             all=True,
             request_ids=None,
             flag_request_ids=None,
             verbose=False,
         )
-        result = await handle_get_request_status(args)
+        result = await handle_get_request_status(args, container)
 
         orch.execute.assert_awaited_once()
         call_input = orch.execute.call_args[0][0]
@@ -111,12 +109,11 @@ class TestHandleGetRequestStatus:
         }.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             all=False,
             request_ids=None,
             flag_request_ids=None,
         )
-        result = await handle_get_request_status(args)
+        result = await handle_get_request_status(args, container)
 
         assert isinstance(result, dict)
         assert "No request ID" in result.get("error", "")
@@ -141,13 +138,12 @@ class TestHandleGetRequestStatus:
         }.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             all=False,
             request_ids=["r-1"],
             flag_request_ids=None,
             verbose=False,
         )
-        result = await handle_get_request_status(args)
+        result = await handle_get_request_status(args, container)
 
         orch.execute.assert_awaited_once()
         call_input = orch.execute.call_args[0][0]
@@ -174,7 +170,6 @@ class TestHandleGetRequestStatus:
         }.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             all=False,
             request_ids=["r-1"],
             flag_request_ids=None,
@@ -182,7 +177,7 @@ class TestHandleGetRequestStatus:
             wait=True,
             timeout=120,
         )
-        await handle_get_request_status(args)
+        await handle_get_request_status(args, container)
 
         call_input = orch.execute.call_args[0][0]
         assert call_input.wait is True
@@ -212,13 +207,12 @@ class TestHandleRequestMachines:
         }.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             template_id=None,
             flag_template_id=None,
             machine_count=2,
             flag_machine_count=None,
         )
-        result = await handle_request_machines(args)
+        result = await handle_request_machines(args, container)
 
         assert isinstance(result, dict)
         assert "Template ID is required" in result.get("error", "")
@@ -242,13 +236,12 @@ class TestHandleRequestMachines:
         }.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             template_id="tmpl-1",
             flag_template_id=None,
             machine_count=0,
             flag_machine_count=None,
         )
-        result = await handle_request_machines(args)
+        result = await handle_request_machines(args, container)
 
         assert isinstance(result, dict)
         assert "Machine count is required" in result.get("error", "")
@@ -275,7 +268,6 @@ class TestHandleRequestMachines:
         }.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             template_id="tmpl-1",
             flag_template_id=None,
             machine_count=3,
@@ -283,7 +275,7 @@ class TestHandleRequestMachines:
             wait=False,
             timeout=300,
         )
-        result = await handle_request_machines(args)
+        result = await handle_request_machines(args, container)
 
         orch.execute.assert_awaited_once()
         call_input = orch.execute.call_args[0][0]
@@ -317,12 +309,11 @@ class TestHandleRequestMachines:
         }.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             input_data={"template_id": "tmpl-from-file", "requested_count": 1},
             wait=False,
             timeout=300,
         )
-        result = await handle_request_machines(args)
+        result = await handle_request_machines(args, container)
 
         scheduler.parse_request_data.assert_called_once()
         orch.execute.assert_awaited_once()
@@ -348,7 +339,6 @@ class TestHandleListRequests:
         }.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             status=None,
             limit=None,
             sync=False,
@@ -359,7 +349,7 @@ class TestHandleListRequests:
             provider_type=None,
             filter=None,
         )
-        result = await handle_list_requests(args)
+        result = await handle_list_requests(args, container)
 
         orch.execute.assert_awaited_once()
         assert isinstance(result, InterfaceResponse)
@@ -379,7 +369,6 @@ class TestHandleListRequests:
         }.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             status="active",
             limit=10,
             sync=True,
@@ -390,7 +379,7 @@ class TestHandleListRequests:
             provider_type="aws",
             filter=["k=v"],
         )
-        await handle_list_requests(args)
+        await handle_list_requests(args, container)
 
         call_input = orch.execute.call_args[0][0]
         assert call_input.status == "active"
@@ -408,8 +397,8 @@ class TestHandleCancelRequest:
     @pytest.mark.asyncio
     async def test_no_request_id_returns_error(self):
         container = MagicMock()
-        args = Namespace(_container=container, request_id=None, flag_request_id=None)
-        result = await handle_cancel_request(args)
+        args = Namespace(request_id=None, flag_request_id=None)
+        result = await handle_cancel_request(args, container)
 
         assert isinstance(result, dict)
         assert "Request ID is required" in result.get("error", "")
@@ -429,13 +418,12 @@ class TestHandleCancelRequest:
         }.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             request_id="r-1",
             flag_request_id=None,
             reason=None,
             force=False,
         )
-        result = await handle_cancel_request(args)
+        result = await handle_cancel_request(args, container)
 
         orch.execute.assert_awaited_once()
         call_input = orch.execute.call_args[0][0]
@@ -457,13 +445,12 @@ class TestHandleCancelRequest:
         }.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             request_id=None,
             flag_request_id="r-flag",
             reason="user cancel",
             force=False,
         )
-        result = await handle_cancel_request(args)
+        result = await handle_cancel_request(args, container)
 
         call_input = orch.execute.call_args[0][0]
         assert call_input.request_id == "r-flag"
@@ -485,12 +472,11 @@ class TestHandleCancelRequest:
         }.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             request_id="r-1",
             flag_request_id=None,
             force=False,
         )
-        await handle_cancel_request(args)
+        await handle_cancel_request(args, container)
 
         call_input = orch.execute.call_args[0][0]
         assert call_input.reason == "Cancelled via API"
@@ -520,7 +506,6 @@ class TestHandleGetReturnRequests:
         }.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             status=None,
             limit=50,
             offset=None,
@@ -528,7 +513,7 @@ class TestHandleGetReturnRequests:
             provider_type=None,
             filter=None,
         )
-        result = await handle_get_return_requests(args)
+        result = await handle_get_return_requests(args, container)
 
         orch.execute.assert_awaited_once()
         fmt.format_return_requests.assert_called_once()
@@ -554,7 +539,6 @@ class TestHandleGetReturnRequests:
         }.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             status="pending",
             limit=10,
             offset=5,
@@ -562,7 +546,7 @@ class TestHandleGetReturnRequests:
             provider_type="k8s",
             filter=None,
         )
-        await handle_get_return_requests(args)
+        await handle_get_return_requests(args, container)
 
         call_input = orch.execute.call_args[0][0]
         assert call_input.status == "pending"
@@ -579,13 +563,12 @@ class TestHandleRequestReturnMachines:
     async def test_request_id_and_machine_ids_returns_error(self):
         container = MagicMock()
         args = Namespace(
-            _container=container,
             all=False,
             request_id="req-1",
             machine_ids=["m1"],
             machine_ids_flag=None,
         )
-        result = await handle_request_return_machines(args)
+        result = await handle_request_return_machines(args, container)
 
         assert isinstance(result, dict)
         assert "Cannot use --request-id with specific machine IDs" in result.get("error", "")
@@ -594,13 +577,12 @@ class TestHandleRequestReturnMachines:
     async def test_request_id_and_all_returns_error(self):
         container = MagicMock()
         args = Namespace(
-            _container=container,
             all=True,
             request_id="req-1",
             machine_ids=None,
             machine_ids_flag=None,
         )
-        result = await handle_request_return_machines(args)
+        result = await handle_request_return_machines(args, container)
 
         assert isinstance(result, dict)
         assert "Cannot use --request-id with --all" in result.get("error", "")
@@ -609,13 +591,12 @@ class TestHandleRequestReturnMachines:
     async def test_all_and_machine_ids_returns_error(self):
         container = MagicMock()
         args = Namespace(
-            _container=container,
             all=True,
             request_id=None,
             machine_ids=["m1"],
             machine_ids_flag=None,
         )
-        result = await handle_request_return_machines(args)
+        result = await handle_request_return_machines(args, container)
 
         assert isinstance(result, dict)
         assert "Cannot use --all with specific machine IDs" in result.get("error", "")
@@ -624,14 +605,13 @@ class TestHandleRequestReturnMachines:
     async def test_all_without_force_returns_error(self):
         container = MagicMock()
         args = Namespace(
-            _container=container,
             all=True,
             request_id=None,
             machine_ids=None,
             machine_ids_flag=None,
             force=False,
         )
-        result = await handle_request_return_machines(args)
+        result = await handle_request_return_machines(args, container)
 
         assert isinstance(result, dict)
         assert "--force" in result.get("error", "")
@@ -640,13 +620,12 @@ class TestHandleRequestReturnMachines:
     async def test_no_ids_no_all_no_request_id_returns_error(self):
         container = MagicMock()
         args = Namespace(
-            _container=container,
             all=False,
             request_id=None,
             machine_ids=None,
             machine_ids_flag=None,
         )
-        result = await handle_request_return_machines(args)
+        result = await handle_request_return_machines(args, container)
 
         assert isinstance(result, dict)
         assert "Machine IDs are required" in result.get("error", "")
@@ -670,7 +649,6 @@ class TestHandleRequestReturnMachines:
         }.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             all=False,
             request_id=None,
             machine_ids=["m1", "m2"],
@@ -681,7 +659,7 @@ class TestHandleRequestReturnMachines:
             provider_name=None,
             provider_type=None,
         )
-        result = await handle_request_return_machines(args)
+        result = await handle_request_return_machines(args, container)
 
         orch.execute.assert_awaited_once()
         call_input = orch.execute.call_args[0][0]
@@ -697,12 +675,11 @@ class TestHandleGetMultipleRequests:
     async def test_no_ids_returns_error_dict(self):
         container = MagicMock()
         args = Namespace(
-            _container=container,
             request_ids=None,
             flag_request_ids=None,
             flag_ids=None,
         )
-        result = await handle_get_multiple_requests(args)
+        result = await handle_get_multiple_requests(args, container)
 
         assert isinstance(result, dict)
         assert "No request IDs provided" in result.get("error", "")
@@ -723,13 +700,12 @@ class TestHandleGetMultipleRequests:
         container.get.side_effect = lambda t: {QueryBusPort: mock_bus}.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             request_ids=["r1", "r2"],
             flag_request_ids=None,
             flag_ids=None,
             include_machines=True,
         )
-        result = await handle_get_multiple_requests(args)
+        result = await handle_get_multiple_requests(args, container)
 
         mock_bus.execute.assert_awaited_once()
         assert result["total_requested"] == 2
@@ -751,13 +727,12 @@ class TestHandleGetMultipleRequests:
         container.get.side_effect = lambda t: {QueryBusPort: mock_bus}.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             request_ids=None,
             flag_request_ids=None,
             flag_ids=["r-via-flag"],
             include_machines=False,
         )
-        await handle_get_multiple_requests(args)
+        await handle_get_multiple_requests(args, container)
 
         query_arg = mock_bus.execute.call_args[0][0]
         assert "r-via-flag" in query_arg.request_ids
@@ -796,7 +771,7 @@ class TestHandleGetReturnRequestsReclaimPoll:
         container, scheduler, reclaimed, listing = self._container(True)
         data = {"machines": [{"name": "h1", "machineId": "i-1"}, {"machineId": "i-2"}, {}]}
 
-        await handle_get_return_requests(Namespace(_container=container, input_data=data))
+        await handle_get_return_requests(Namespace(input_data=data), container)
 
         scheduler.is_provider_reclaim_poll.assert_called_once_with(data)
         assert reclaimed.execute.call_args[0][0].identifiers == ["h1", "i-1", "i-2"]
@@ -807,7 +782,7 @@ class TestHandleGetReturnRequestsReclaimPoll:
         container, _, reclaimed, listing = self._container(False)
 
         await handle_get_return_requests(
-            Namespace(_container=container, input_data={"x": 1}, status="complete")
+            Namespace(input_data={"x": 1}, status="complete"), container
         )
 
         listing.execute.assert_awaited_once()

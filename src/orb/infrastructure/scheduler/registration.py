@@ -9,6 +9,13 @@ This module provides registration functions for different scheduler strategies:
 
 from typing import TYPE_CHECKING, Any
 
+from orb.domain.base.ports import (
+    ConfigPathsPort,
+    ConfigSectionsPort,
+    ConfigValuePort,
+    ProviderConfigPort,
+)
+
 if TYPE_CHECKING:
     from orb.application.ports.scheduler_port import SchedulerPort
     from orb.infrastructure.scheduler.registry import SchedulerRegistry
@@ -25,7 +32,6 @@ def create_symphony_hostfactory_strategy(config: Any) -> "SchedulerPort":
         SchedulerPort: Symphony HostFactory scheduler strategy instance
     """
     from orb.application.services.provider_registry_service import ProviderRegistryService
-    from orb.domain.base.ports.configuration_port import ConfigurationPort
     from orb.domain.base.ports.logging_port import LoggingPort
     from orb.domain.base.ports.path_resolution_port import PathResolutionPort
     from orb.domain.template.ports.template_defaults_port import TemplateDefaultsPort
@@ -36,13 +42,19 @@ def create_symphony_hostfactory_strategy(config: Any) -> "SchedulerPort":
 
     template_defaults_service = None
     config_port = None
+    config_value_port = None
+    provider_config_port = None
+    config_paths_port = None
     logger = None
     provider_registry_service = None
     path_resolver = None
 
     if hasattr(config, "get_optional"):
         template_defaults_service = config.get_optional(TemplateDefaultsPort)
-        config_port = config.get_optional(ConfigurationPort)
+        config_port = config.get_optional(ConfigSectionsPort)
+        config_value_port = config.get_optional(ConfigValuePort)
+        provider_config_port = config.get_optional(ProviderConfigPort)
+        config_paths_port = config.get_optional(ConfigPathsPort)
         logger = config.get_optional(LoggingPort)
         provider_registry_service = config.get_optional(ProviderRegistryService)
         path_resolver = config.get_optional(PathResolutionPort)
@@ -52,6 +64,9 @@ def create_symphony_hostfactory_strategy(config: Any) -> "SchedulerPort":
     return HostFactorySchedulerStrategy(
         template_defaults_service=template_defaults_service,
         config_port=config_port,
+        config_value_port=config_value_port,
+        provider_config_port=provider_config_port,
+        config_paths_port=config_paths_port,
         logger=logger,
         provider_registry_service=provider_registry_service,
         path_resolver=path_resolver,
@@ -96,7 +111,6 @@ def create_default_strategy(config: Any) -> "SchedulerPort":
         SchedulerPort: Default scheduler strategy instance
     """
     from orb.application.services.provider_registry_service import ProviderRegistryService
-    from orb.domain.base.ports.configuration_port import ConfigurationPort
     from orb.domain.base.ports.logging_port import LoggingPort
     from orb.domain.base.ports.path_resolution_port import PathResolutionPort
     from orb.domain.template.ports.template_defaults_port import TemplateDefaultsPort
@@ -105,13 +119,19 @@ def create_default_strategy(config: Any) -> "SchedulerPort":
 
     template_defaults_service = None
     config_port = None
+    config_value_port = None
+    provider_config_port = None
+    config_paths_port = None
     logger = None
     provider_registry_service = None
     path_resolver = None
 
     if hasattr(config, "get_optional"):
         template_defaults_service = config.get_optional(TemplateDefaultsPort)
-        config_port = config.get_optional(ConfigurationPort)
+        config_port = config.get_optional(ConfigSectionsPort)
+        config_value_port = config.get_optional(ConfigValuePort)
+        provider_config_port = config.get_optional(ProviderConfigPort)
+        config_paths_port = config.get_optional(ConfigPathsPort)
         logger = config.get_optional(LoggingPort)
         provider_registry_service = config.get_optional(ProviderRegistryService)
         path_resolver = config.get_optional(PathResolutionPort)
@@ -121,6 +141,9 @@ def create_default_strategy(config: Any) -> "SchedulerPort":
     return DefaultSchedulerStrategy(
         template_defaults_service=template_defaults_service,
         config_port=config_port,
+        config_value_port=config_value_port,
+        provider_config_port=provider_config_port,
+        config_paths_port=config_paths_port,
         logger=logger,
         provider_registry_service=provider_registry_service,
         path_resolver=path_resolver,
@@ -161,7 +184,6 @@ def create_slurm_strategy(config: Any) -> "SchedulerPort":
         SchedulerPort: SLURM scheduler strategy instance
     """
     from orb.application.services.provider_registry_service import ProviderRegistryService
-    from orb.domain.base.ports.configuration_port import ConfigurationPort
     from orb.domain.base.ports.logging_port import LoggingPort
     from orb.domain.base.ports.path_resolution_port import PathResolutionPort
     from orb.domain.template.ports.template_defaults_port import TemplateDefaultsPort
@@ -170,13 +192,19 @@ def create_slurm_strategy(config: Any) -> "SchedulerPort":
 
     template_defaults_service = None
     config_port = None
+    config_value_port = None
+    provider_config_port = None
+    config_paths_port = None
     logger = None
     provider_registry_service = None
     path_resolver = None
 
     if hasattr(config, "get_optional"):
         template_defaults_service = config.get_optional(TemplateDefaultsPort)
-        config_port = config.get_optional(ConfigurationPort)
+        config_port = config.get_optional(ConfigSectionsPort)
+        config_value_port = config.get_optional(ConfigValuePort)
+        provider_config_port = config.get_optional(ProviderConfigPort)
+        config_paths_port = config.get_optional(ConfigPathsPort)
         logger = config.get_optional(LoggingPort)
         provider_registry_service = config.get_optional(ProviderRegistryService)
         path_resolver = config.get_optional(PathResolutionPort)
@@ -186,6 +214,9 @@ def create_slurm_strategy(config: Any) -> "SchedulerPort":
     return SlurmSchedulerStrategy(
         template_defaults_service=template_defaults_service,
         config_port=config_port,
+        config_value_port=config_value_port,
+        provider_config_port=provider_config_port,
+        config_paths_port=config_paths_port,
         logger=logger,
         provider_registry_service=provider_registry_service,
         path_resolver=path_resolver,

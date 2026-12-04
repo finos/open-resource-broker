@@ -167,6 +167,7 @@ def test_full_end_to_end_flow():
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
 
     result = handler.acquire_hosts(request, aws_template)

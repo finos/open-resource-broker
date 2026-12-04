@@ -24,6 +24,7 @@ from orb.infrastructure.storage.components import (
 )
 from orb.infrastructure.storage.components.sql_query_builder import SUPPORTED_OPERATORS
 from orb.infrastructure.storage.exceptions import StorageError
+from orb.infrastructure.storage.sql.compaction import compact_database
 
 # The last revision before machines.launch_time became TEXT
 _LAUNCH_TIME_BIGINT_REVISION = "55e3b5553d98"
@@ -399,6 +400,7 @@ class SQLStorageStrategy(BaseStorageStrategy):
         from orb.infrastructure.storage.sql.migration_lock import migration_lock
 
         def upgrade_steps(revision: Any, _context: Any) -> Any:
+            """Return the upgrade steps from ``revision`` to head."""
             return script_dir._upgrade_revs("head", revision)
 
         try:
@@ -914,6 +916,15 @@ class SQLStorageStrategy(BaseStorageStrategy):
         except Exception as e:
             self.logger.error("Failed to count entities: %s", e)
             raise StorageError(f"Failed to count entities: {e}") from e
+
+    compact_unsupported_reason = "compact is supported for SQLite and PostgreSQL only"
+
+    def compact(self) -> Optional[dict[str, Any]]:
+        """VACUUM the database (every table, event log included); ``None`` on other dialects.
+
+        Run it outside any unit of work: VACUUM cannot run inside a transaction.
+        """
+        return compact_database(self.connection_manager.get_engine())
 
     def cleanup(self) -> None:
         """Clean up resources."""

@@ -9,8 +9,7 @@ from typing import Any, Callable, Optional
 from unittest.mock import MagicMock, patch
 
 import orb.interface.init_command_handler as init_handler
-from orb.domain.base.ports.console_port import ConsolePort
-from orb.domain.base.ports.provider_registry_port import ProviderRegistryPort
+from orb.interface.provider_resource_release import ProviderInitResourceReleaser
 from orb.providers.registry import ProviderRegistry
 
 _PROVIDER_ORDER = ["aws", "azure", "gcp", "k8s"]
@@ -45,7 +44,7 @@ def run_interactive_init(
     force: bool = True,
     console: Optional[MagicMock] = None,
 ) -> int:
-    """Run ``handle_init`` interactively for ``provider_type`` and return its exit code."""
+    """Run ``InitHandlers.handle`` interactively for ``provider_type`` and return its exit code."""
     registry = ProviderRegistry()
     for registered in _PROVIDER_ORDER:
         registry.ensure_provider_type_registered(registered)
@@ -56,13 +55,12 @@ def run_interactive_init(
 
         azure_registration.strategy_class = AzureProviderStrategy
     console = console or MagicMock()
-    container = MagicMock()
-    container.get.side_effect = lambda port: {
-        ProviderRegistryPort: registry,
-        ConsolePort: console,
-    }.get(port, MagicMock())
+    handler = init_handler.InitHandlers(
+        console=console,
+        registry_provider=lambda: registry,
+        releaser=ProviderInitResourceReleaser(lambda: registry),
+    )
     args = argparse.Namespace(
-        _container=container,
         config_dir=str(tmp_path / "config"),
         scripts_dir=None,
         force=force,
@@ -78,7 +76,7 @@ def run_interactive_init(
         patch.object(init_handler, "_copy_scripts"),
         patch("builtins.input", scripted_input(provider_type, answers)),
     ):
-        return asyncio.run(init_handler.handle_init(args))
+        return asyncio.run(handler.handle(args))
 
 
 def run_cli_init(

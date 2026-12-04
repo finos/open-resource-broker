@@ -74,14 +74,13 @@ class TestHandleCreateTemplateValidateOnly:
             file=self._make_template_file(tmp_path),
             validate_only=True,
         )
-        args._container = container
 
         with patch.object(
             _DRY_RUN_MODULE,
             "is_dry_run_active",
             return_value=False,
         ):
-            result = asyncio.run(handle_create_template(args))
+            result = asyncio.run(handle_create_template(args, container))
 
         command_bus.execute.assert_not_called()
         assert result["validate_only"] is True
@@ -112,14 +111,13 @@ class TestHandleCreateTemplateValidateOnly:
             file=self._make_template_file(tmp_path),
             validate_only=False,
         )
-        args._container = container
 
         with patch.object(
             _DRY_RUN_MODULE,
             "is_dry_run_active",
             return_value=False,
         ):
-            result = asyncio.run(handle_create_template(args))
+            result = asyncio.run(handle_create_template(args, container))
 
         mock_orchestrator.execute.assert_called_once()
         assert result.data["success"] is True

@@ -423,12 +423,13 @@ class K8sJobHandler(K8sHandlerBase):
                 )
             return 0
 
-        spec = getattr(job, "spec", None)
+        spec = getattr(job, "spec", None)  # getattr: V1Job.spec is None until the server sets it
         if spec is None:
             return 0
         # Prefer spec.parallelism; fall back to spec.completions as a
         # secondary source (they are always equal for ORB-created Jobs).
         for attr in ("parallelism", "completions"):
+            # getattr: attr is data: parallelism or completions may be unset
             value = getattr(spec, attr, None)
             if isinstance(value, int) and value > 0:
                 self._logger.debug(
@@ -459,6 +460,7 @@ class K8sJobHandler(K8sHandlerBase):
 
     def _resolve_job_name(self, request: Request) -> str:
         """Thin wrapper for status resolvers that hold the full Request aggregate."""
+        # getattr: a partially built request or stand-in may lack provider_data; it is read as empty
         provider_data = getattr(request, "provider_data", None) or {}
         pd = provider_data if isinstance(provider_data, dict) else {}
         name = pd.get("job_name")

@@ -136,6 +136,27 @@ class Request(AggregateRoot):
             rebuilt.add_domain_event(event)
         return rebuilt
 
+    def _status_event(
+        self, new_status: RequestStatus, reason: Optional[str] = None
+    ) -> RequestStatusChangedEvent:
+        """The event for this request moving from its current status to ``new_status``."""
+        return RequestStatusChangedEvent(
+            aggregate_id=str(self.request_id),
+            aggregate_type="Request",
+            request_id=str(self.request_id),
+            request_type=self.request_type.value,
+            old_status=self.status.value,
+            new_status=new_status.value,
+            reason=reason,
+        )
+
+    def _rebuild_with_status_event(self, fields: dict[str, Any]) -> "Request":
+        """Rebuild from ``fields``, queueing a status change event when the status moved."""
+        rebuilt = self._rebuild_preserving_events(fields)
+        if rebuilt.status != self.status:
+            rebuilt.add_domain_event(self._status_event(rebuilt.status, rebuilt.status_message))
+        return rebuilt
+
     @property
     def resource_id(self) -> Optional[str]:
         """Get the primary resource ID (first in list), or None if no resources."""
@@ -146,7 +167,6 @@ class Request(AggregateRoot):
         if self.status != RequestStatus.PENDING:
             raise InvalidRequestStateError(self.status.value, RequestStatus.IN_PROGRESS.value)
 
-        old_status = self.status
         fields = self.model_dump()
         fields["status"] = RequestStatus.IN_PROGRESS
         fields["started_at"] = datetime.now(timezone.utc)
@@ -155,15 +175,7 @@ class Request(AggregateRoot):
         updated_request = Request.model_validate(fields)
 
         # Add domain event for status change
-        status_event = RequestStatusChangedEvent(
-            aggregate_id=str(self.request_id),
-            aggregate_type="Request",
-            request_id=str(self.request_id),
-            request_type=self.request_type.value,
-            old_status=old_status.value,
-            new_status=RequestStatus.IN_PROGRESS.value,
-        )
-        updated_request.add_domain_event(status_event)
+        updated_request.add_domain_event(self._status_event(RequestStatus.IN_PROGRESS))
 
         return updated_request
 
@@ -210,11 +222,10 @@ class Request(AggregateRoot):
         fields["completed_at"] = datetime.now(timezone.utc)
         fields["version"] = self.version + 1
 
-        return Request.model_validate(fields)
+        return self._rebuild_with_status_event(fields)
 
     def complete(self, message: Optional[str] = None) -> "Request":
         """Mark request as completed."""
-        old_status = self.status
         fields = self.model_dump()
         fields["status"] = RequestStatus.COMPLETED
         fields["status_message"] = message or "Request completed successfully"
@@ -224,15 +235,7 @@ class Request(AggregateRoot):
         updated_request = Request.model_validate(fields)
 
         # Add domain events
-        status_event = RequestStatusChangedEvent(
-            aggregate_id=str(self.request_id),
-            aggregate_type="Request",
-            request_id=str(self.request_id),
-            request_type=self.request_type.value,
-            old_status=old_status.value,
-            new_status=RequestStatus.COMPLETED.value,
-        )
-        updated_request.add_domain_event(status_event)
+        updated_request.add_domain_event(self._status_event(RequestStatus.COMPLETED, message))
 
         completion_event = RequestCompletedEvent(
             aggregate_id=str(self.request_id),
@@ -257,7 +260,7 @@ class Request(AggregateRoot):
         if error_details:
             fields["error_details"] = error_details
 
-        return Request.model_validate(fields)
+        return self._rebuild_with_status_event(fields)
 
     def set_provider_data(self, provider_data: dict[str, Any]) -> "Request":
         """Set provider-specific data."""
@@ -267,6 +270,7 @@ class Request(AggregateRoot):
         return self._rebuild_preserving_events(fields)
 
     def update_metadata(self, updates: dict) -> "Request":
+        """Return a copy of the request with ``updates`` merged into its metadata."""
         new_metadata = {**self.metadata, **updates}
         fields = self.model_dump()
         fields["metadata"] = new_metadata
@@ -295,6 +299,7 @@ class Request(AggregateRoot):
         return self._rebuild_preserving_events(fields)
 
     def with_launch_template_info(self, template_id: str, version: str) -> "Request":
+        """Return a copy of the request with launch template details recorded in provider data."""
         new_provider_data = {
             **self.provider_data,
             "launch_template_id": template_id,
@@ -684,7 +689,7 @@ class Request(AggregateRoot):
         ]:
             fields["completed_at"] = now
 
-        return Request.model_validate(fields)
+        return self._rebuild_with_status_event(fields)
 
     def set_fulfilment_diagnostic(self, diagnostic: FulfilmentDiagnostic) -> "Request":
         """Attach (merge-on-write) a fulfilment diagnostic.
@@ -741,7 +746,6 @@ class Request(AggregateRoot):
         ``metadata_updates`` are merged into ``metadata`` in the same step, so a
         marker that belongs to the outcome is saved atomically with it.
         """
-        old_status = self.status
         fields = self.model_dump()
         fields["status"] = new_status
         if message is not None:
@@ -779,15 +783,7 @@ class Request(AggregateRoot):
 
         updated_request = Request.model_validate(fields)
 
-        status_event = RequestStatusChangedEvent(
-            aggregate_id=str(self.request_id),
-            aggregate_type="Request",
-            request_id=str(self.request_id),
-            request_type=self.request_type.value,
-            old_status=old_status.value,
-            new_status=new_status.value,
-        )
-        updated_request.add_domain_event(status_event)
+        updated_request.add_domain_event(self._status_event(new_status, message))
 
         if new_status == RequestStatus.COMPLETED:
             completion_event = RequestCompletedEvent(

@@ -118,10 +118,8 @@ class StopMachinesOrchestrator(OrchestratorBase[StopMachinesInput, StopMachinesO
 
         operation = ProviderOperation(
             operation_type=ProviderOperationType.STOP_INSTANCES,
-            parameters={
-                "instance_ids": machine_ids,
-                "machine_coordinates": machine_provider_data,
-            },
+            instance_ids=machine_ids,
+            machine_coordinates=machine_provider_data,
         )
         command = ExecuteProviderOperationCommand(
             operation=operation, strategy_override=strategy_override

@@ -208,7 +208,7 @@ def _parse_api_exception_body(exc: Any) -> dict[str, Any]:
     """
     result: dict[str, Any] = {"reason": None, "message": None, "request_id": None}
 
-    body = getattr(exc, "body", None)
+    body = getattr(exc, "body", None)  # getattr: exc.body: only ApiException has it
     if not body:
         return result
 
@@ -225,7 +225,7 @@ def _parse_api_exception_body(exc: Any) -> dict[str, Any]:
 
     # Kubernetes-specific request ID is surfaced in the ``X-Request-ID``
     # response header.  Some SDK versions expose it; fall back to ``None``.
-    headers = getattr(exc, "headers", None) or {}
+    headers = getattr(exc, "headers", None) or {}  # getattr: exc.headers: only ApiException has it
     request_id = None
     if isinstance(headers, dict):
         request_id = (
@@ -282,7 +282,7 @@ def classify_api_exception(
         A :class:`K8sError` sub-class instance whose structured fields are
         populated from the exception body.
     """
-    status: int = int(getattr(exc, "status", 0) or 0)
+    status: int = int(getattr(exc, "status", 0) or 0)  # getattr: exc.status: not on every exception
     parsed = _parse_api_exception_body(exc)
 
     k8s_reason: Optional[str] = parsed["reason"]
@@ -326,7 +326,7 @@ def classify_api_exception(
         return K8sAuthenticationError(base_message, **common_kwargs)
 
     if status == 403:
-        body_str = str(getattr(exc, "body", "") or "")
+        body_str = str(getattr(exc, "body", "") or "")  # getattr: exc.body: not on every exception
         if "exceeded quota" in body_str.lower():
             return K8sQuotaExceededError(base_message, **common_kwargs)
         return K8sAuthorizationError(base_message, **common_kwargs)

@@ -32,9 +32,9 @@ class BaseContextMixin:
 
     def _get_package_name(self) -> str:
         """Integrated package name retrieval."""
-        if hasattr(self, "config_port") and self.config_port:  # type: ignore[attr-defined]  # config_port is not declared on BaseContextMixin; it exists on the runtime object
+        if hasattr(self, "config_sections_port") and self.config_sections_port:  # type: ignore[attr-defined]  # config_sections_port is not declared on BaseContextMixin; it exists on the runtime object
             try:
-                package_info = self.config_port.get_package_info()  # type: ignore[attr-defined]  # config_port is not declared on BaseContextMixin; it exists on the runtime object
+                package_info = self.config_sections_port.get_package_info()  # type: ignore[attr-defined]  # config_sections_port is not declared on BaseContextMixin; it exists on the runtime object
                 return package_info.get("name", "open-resource-broker")
             except Exception as e:
                 _logger.debug("Could not get package name from config port: %s", e)

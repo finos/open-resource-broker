@@ -30,10 +30,10 @@ from orb.application.dto.interface_response import InterfaceResponse
 from orb.application.machine.dto import MachineDTO
 from orb.application.services.orchestration.dtos import ListMachinesOutput
 from orb.application.services.orchestration.list_machines import ListMachinesOrchestrator
-from orb.infrastructure.di.container import DIContainer
 from orb.interface.catalog import OPERATION_CATALOG, Interface
 from orb.interface.mcp.catalog_server import build_server, list_catalog_tools
 from orb.interface.response_formatting_service import ResponseFormattingService
+from tests.utilities.mcp_server_parts import FakeServices, server_parts
 
 
 def _mcp_exposed_keys() -> set[str]:
@@ -74,7 +74,9 @@ async def test_served_tool_set_matches_mcp_exposed_catalog_entries() -> None:
     Guards against silent drift: a tool served without an MCP-exposed catalog
     entry (or an MCP-exposed entry with no tool) is a bug this pins down.
     """
-    served = {tool.name for tool in await _list_tools(build_server(MagicMock(spec=DIContainer)))}
+    served = {
+        tool.name for tool in await _list_tools(build_server(*server_parts(FakeServices({}))))
+    }
     assert served == _mcp_exposed_keys()
 
     # The offline catalog derivation must agree with the served set.
@@ -89,7 +91,7 @@ async def test_every_tool_input_schema_is_a_serialisable_object_schema() -> None
     ``properties`` map to render tool arguments, so a drifted or non-object
     schema would break any conformant client.
     """
-    server = build_server(MagicMock(spec=DIContainer))
+    server = build_server(*server_parts(FakeServices({})))
     tools = await _list_tools(server)
 
     assert tools, "server advertised no tools"
@@ -141,7 +143,7 @@ async def test_unknown_tool_resolves_to_error_result_not_a_raised_exception() ->
     A conformant server reports an unknown tool through the result envelope so
     the client sees a tool error, not a transport/protocol fault.
     """
-    server = build_server(MagicMock(spec=DIContainer))
+    server = build_server(*server_parts(FakeServices({})))
 
     # The call must return normally (no exception escapes the handler).
     result = await _call_tool(server, "no_such_tool", {})
@@ -156,13 +158,14 @@ async def test_handler_that_raises_is_surfaced_as_error_result() -> None:
     orchestrator = AsyncMock(spec=ListMachinesOrchestrator)
     orchestrator.execute.side_effect = RuntimeError("provider unavailable")
 
-    container = MagicMock(spec=DIContainer)
-    container.get.side_effect = lambda cls: {
-        ListMachinesOrchestrator: orchestrator,
-        ResponseFormattingService: MagicMock(spec=ResponseFormattingService),
-    }.get(cls)
+    services = FakeServices(
+        {
+            ListMachinesOrchestrator: orchestrator,
+            ResponseFormattingService: MagicMock(spec=ResponseFormattingService),
+        }
+    )
 
-    server = build_server(container)
+    server = build_server(*server_parts(services))
     result = await _call_tool(server, "list_machines", {})
 
     assert isinstance(result, mcp_types.CallToolResult)
@@ -191,13 +194,14 @@ async def test_successful_call_returns_text_content_carrying_the_rendered_body()
 
     formatter = ResponseFormattingService(DefaultSchedulerStrategy(logger=MagicMock()))
 
-    container = MagicMock(spec=DIContainer)
-    container.get.side_effect = lambda cls: {
-        ListMachinesOrchestrator: orchestrator,
-        ResponseFormattingService: formatter,
-    }.get(cls)
+    services = FakeServices(
+        {
+            ListMachinesOrchestrator: orchestrator,
+            ResponseFormattingService: formatter,
+        }
+    )
 
-    server = build_server(container)
+    server = build_server(*server_parts(services))
     result = await _call_tool(server, "list_machines", {"limit": 50})
 
     assert isinstance(result, mcp_types.CallToolResult)

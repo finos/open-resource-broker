@@ -408,7 +408,12 @@ class TestSpotFleetHandlerNameTag:
         config_port.get_resource_prefix.return_value = "myorg-"
 
         handler = SpotFleetHandler(
-            aws_client, logger, aws_ops, launch_template_manager, config_port=config_port
+            aws_client,
+            logger,
+            aws_ops,
+            launch_template_manager,
+            config_port=config_port,
+            config_sections_port=config_port,
         )
 
         template = MagicMock()
@@ -467,6 +472,7 @@ def _make_handler_with_config_port(config_port, provider_name=None):
         aws_ops,
         launch_template_manager,
         config_port=config_port,
+        config_sections_port=config_port,
         provider_name=provider_name,
     )
 

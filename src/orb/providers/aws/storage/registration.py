@@ -92,7 +92,13 @@ def create_dynamodb_unit_of_work(config: Any) -> Any:
         # ORB AWS wrapper exposes dynamodb_client/dynamodb_resource (lazy boto3),
         # which DynamoDBClientManager consumes directly. ConfigurationManager
         # provides the configuration access AWSClient needs at runtime.
-        aws_client = AWSClient(config=config, logger=_logger)  # type: ignore[arg-type]  # __init__ declares config as ConfigurationPort; the value passed is ConfigurationManager
+        # ConfigurationManager serves every config slice AWSClient reads.
+        aws_client = AWSClient(
+            config=config,  # type: ignore[arg-type]  # manager is not a ProviderConfigPort subclass
+            logger=_logger,
+            config_sections_port=config,  # type: ignore[arg-type]  # manager is not a ConfigSectionsPort subclass
+            config_value_port=config,  # type: ignore[arg-type]  # manager is not a ConfigValuePort subclass
+        )
 
         collections = config.app_config.naming.collections
         machine_name = collections.get("machines", "machines")
@@ -109,7 +115,7 @@ def create_dynamodb_unit_of_work(config: Any) -> Any:
             template_table=f"{dynamodb_config.table_prefix}-{template_name}",
         )
     else:
-        # dict path (tests/direct) - no ConfigurationPort to build AWSClient,
+        # dict path (tests/direct) - no ConfigSectionsPort to build AWSClient,
         # so let DynamoDBClientManager self-init its boto3 client/resource.
         region = config.get("region") or None
         profile = config.get("profile")
@@ -290,6 +296,7 @@ def resolve_aurora_connection(config: Any) -> tuple[Any, Any]:
     from orb.infrastructure.storage.exceptions import StorageError
     from orb.providers.aws.storage.config import AuroraSqlStrategyConfig
 
+    # getattr: config is Any, and only some config objects define connection_string
     connection_string = (
         config.get("connection_string")
         if isinstance(config, dict)
@@ -309,7 +316,9 @@ def resolve_aurora_connection(config: Any) -> tuple[Any, Any]:
         settings = _validated_aurora_settings(raw)
         return _aurora_url(settings), settings
 
-    if callable(getattr(config, "get_typed", None)):
+    if callable(
+        getattr(config, "get_typed", None)
+    ):  # getattr: config is Any, and only provider config wrappers define get_typed
         from orb.providers.aws.configuration.config import AWSProviderConfig
 
         aws_cfg = config.get_typed(AWSProviderConfig)
@@ -343,10 +352,14 @@ def _aurora_engine(url: Any, settings: Any) -> Any:
             u,
             pool_size=settings.pool_size,
             max_overflow=settings.max_overflow,
+            # getattr: AuroraSqlStrategyConfig declares no pool_timeout or pool_recycle, so the
+            # engine defaults apply
             pool_timeout=getattr(settings, "pool_timeout", 30),
             pool_recycle=getattr(settings, "pool_recycle", 3600),
             pool_pre_ping=True,
-            echo=getattr(settings, "echo", False),
+            echo=getattr(
+                settings, "echo", False
+            ),  # getattr: AuroraSqlStrategyConfig declares no echo, so SQL logging stays off
             hide_parameters=True,
         ),
     )

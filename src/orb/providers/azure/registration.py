@@ -303,8 +303,7 @@ def register_azure_provider_instance(
 
 def register_azure_provider_with_di(provider_instance: Any, container: Any) -> bool:
     """Register Azure provider instance using DI container context."""
-    from orb.domain.base.ports import LoggingPort
-    from orb.domain.base.ports.configuration_port import ConfigurationPort
+    from orb.domain.base.ports import ConfigValuePort, LoggingPort
 
     logger = container.get(LoggingPort)
 
@@ -327,7 +326,7 @@ def register_azure_provider_with_di(provider_instance: Any, container: Any) -> b
             register_azure_provider(
                 registry=registry,
                 logger=logger,
-                config_port=container.get(ConfigurationPort),
+                config_port=container.get(ConfigValuePort),
             )
 
         registry.register_provider_instance(
@@ -354,18 +353,16 @@ def _register_azure_components_with_di(
     container: Any, azure_config: "AzureProviderConfig", instance_name: str
 ) -> None:
     """Register Azure components with DI container for a specific instance."""
-    from orb.domain.base.ports import LoggingPort
+    from orb.domain.base.ports import ConfigValuePort, LoggingPort
     from orb.providers.azure.infrastructure.azure_handler_factory import AzureHandlerFactory
 
     def azure_client_factory(container_instance: Any) -> Any:
         """Factory to create an Azure client with the correct config and logger."""
-        from orb.domain.base.ports.configuration_port import ConfigurationPort
-
         logger_port = container_instance.get(LoggingPort)
         runtime_config = _build_azure_client_runtime_config(
             azure_config,
             logger_port,
-            config_port=container_instance.get(ConfigurationPort),
+            config_port=container_instance.get(ConfigValuePort),
         )
         client = _create_azure_client(runtime_config, logger_port)
         logger_port.info(
@@ -588,11 +585,14 @@ def register_azure_services_with_di(container) -> None:
             def create_azure_native_spec_service(c):
                 """Factory to create AzureNativeSpecService with dependencies from DI container."""
                 from orb.application.services.native_spec_service import NativeSpecService
-                from orb.domain.base.ports.configuration_port import ConfigurationPort
+                from orb.domain.base.ports import ConfigPathsPort, ConfigSectionsPort
+                from orb.domain.base.ports.provider_config_port import ProviderConfigPort
 
                 return AzureNativeSpecService(
                     native_spec_service=c.get(NativeSpecService),
-                    config_port=c.get(ConfigurationPort),
+                    config_port=c.get(ProviderConfigPort),
+                    config_sections_port=c.get(ConfigSectionsPort),
+                    config_paths_port=c.get(ConfigPathsPort),
                 )
 
             container.register_factory(AzureNativeSpecService, create_azure_native_spec_service)

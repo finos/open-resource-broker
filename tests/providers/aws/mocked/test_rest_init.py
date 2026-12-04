@@ -60,7 +60,7 @@ async def test_init_writes_a_provider_configuration_that_loads(fastapi_app, init
 @pytest.mark.asyncio
 async def test_init_with_rejected_credentials_writes_nothing(fastapi_app, init_dirs):  # noqa: F811
     with patch(
-        "orb.interface.init_command_handler._test_provider_credentials",
+        "orb.interface.init_provider_helpers._test_provider_credentials",
         return_value=(False, "InvalidClientTokenId: secret-detail"),
     ):
         response = await _post_init(
@@ -83,8 +83,11 @@ async def test_init_with_an_unregistered_provider_type_is_a_client_error(fastapi
 
 @pytest.mark.asyncio
 async def test_rest_and_cli_build_the_same_configuration(fastapi_app, init_dirs, tmp_path):  # noqa: F811
-    from orb.infrastructure.di.container import get_container
-    from orb.interface.init_command_handler import handle_init
+    from orb.cli.handler_wiring import register_init_handlers
+    from orb.cli.registry import bind
+    from orb.interface.init_command_handler import InitHandlers
+
+    handle_init = bind(InitHandlers, "handle", group=register_init_handlers)
 
     response = await _post_init(
         fastapi_app, {"provider_type": "aws", "options": {"aws_region": "eu-west-2"}}
@@ -93,7 +96,6 @@ async def test_rest_and_cli_build_the_same_configuration(fastapi_app, init_dirs,
 
     cli_dir = tmp_path / "cli-root" / "config"
     args = Namespace(
-        _container=get_container(),
         config_dir=str(cli_dir),
         force=False,
         non_interactive=True,

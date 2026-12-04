@@ -1,0 +1,75 @@
+"""$Class provider onboarding through the canonical plugin contract."""
+
+from __future__ import annotations
+
+from typing import Any, Optional
+
+from orb.providers.base.provider_plugin import ProviderPlugin
+
+
+class ${Class}Plugin(ProviderPlugin):
+    """Expose $Class's registration components to shared provider bootstrap."""
+
+    provider_name = "$name"
+
+    def strategy_factory(self) -> Any:
+        from orb.providers.$name.registration import create_${name}_strategy
+
+        return create_${name}_strategy
+
+    def config_factory(self) -> Any:
+        from orb.providers.$name.registration import create_${name}_config
+
+        return create_${name}_config
+
+    def validator_factory(self) -> Optional[Any]:
+        from orb.providers.$name.registration import create_${name}_validator
+
+        return create_${name}_validator
+
+    def strategy_class(self) -> Optional[type]:
+        from orb.providers.$name.strategy.${name}_provider_strategy import ${Class}ProviderStrategy
+
+        return ${Class}ProviderStrategy
+
+    def display_name(self) -> Optional[str]:
+        return "$Class"
+
+    def provider_settings_class(self) -> Optional[type]:
+        from orb.providers.$name.configuration.config import ${Class}ProviderConfig
+
+        return ${Class}ProviderConfig
+
+    def template_dto_config(self) -> Any:
+        from orb.providers.$name.domain.template.${name}_template_dto_config import (
+            ${Class}TemplateDTOConfig,
+        )
+
+        return ${Class}TemplateDTOConfig
+
+    def template_class(self) -> Optional[type]:
+        from orb.providers.$name.domain.template.${name}_template_aggregate import ${Class}Template
+
+        return ${Class}Template
+
+    def cli_spec(self) -> Any:
+        from orb.providers.$name.cli.${name}_cli_spec import ${Class}CLISpec
+
+        return ${Class}CLISpec()
+
+    def field_mapping(self) -> Any:
+        from orb.providers.$name.scheduler.hostfactory_field_mapping import ${Class}FieldMapping
+
+        return ${Class}FieldMapping()
+
+    def defaults_loader(self) -> Any:
+        from orb.providers.$name.defaults_loader import ${Class}DefaultsLoader
+
+        return ${Class}DefaultsLoader()
+
+    def template_example_generator(self, container: Any) -> Any:
+        # Return a TemplateExampleGeneratorPort implementation to offer example templates.
+        return None
+
+
+__all__ = ["${Class}Plugin"]

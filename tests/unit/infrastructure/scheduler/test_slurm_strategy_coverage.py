@@ -212,6 +212,9 @@ def test_should_log_to_console(strategy):
 
 def test_get_config_file_path(strategy):
     strategy._config_manager = _make_config_manager(config_dir="/tmp/slurm-cfg")
+    strategy._config_value_port = strategy._config_manager
+    strategy._provider_config_port = strategy._config_manager
+    strategy._config_paths_port = strategy._config_manager
 
     assert strategy.get_config_file_path() == "/tmp/slurm-cfg/slurm_config.json"
 
@@ -241,6 +244,9 @@ def test_get_directory_scripts(strategy):
 def test_get_directory_config_variants(strategy, monkeypatch):
     monkeypatch.setenv("SLURM_ORB_CONFIG_DIR", "/etc/orb/slurm")
     strategy._config_manager = _make_config_manager()
+    strategy._config_value_port = strategy._config_manager
+    strategy._provider_config_port = strategy._config_manager
+    strategy._config_paths_port = strategy._config_manager
 
     for file_type in ("config", "template", "legacy"):
         assert strategy.get_directory(file_type) == "/etc/orb/slurm"
@@ -249,6 +255,9 @@ def test_get_directory_config_variants(strategy, monkeypatch):
 def test_get_directory_logs(strategy, monkeypatch):
     monkeypatch.setenv("SLURM_ORB_LOG_DIR", "/var/log/orb")
     strategy._config_manager = _make_config_manager()
+    strategy._config_value_port = strategy._config_manager
+    strategy._provider_config_port = strategy._config_manager
+    strategy._config_paths_port = strategy._config_manager
 
     for file_type in ("log", "logs"):
         assert strategy.get_directory(file_type) == "/var/log/orb"
@@ -257,6 +266,9 @@ def test_get_directory_logs(strategy, monkeypatch):
 def test_get_directory_health_under_working_directory(strategy, monkeypatch):
     monkeypatch.setenv("SLURM_ORB_WORK_DIR", "/var/orb/slurm")
     strategy._config_manager = _make_config_manager()
+    strategy._config_value_port = strategy._config_manager
+    strategy._provider_config_port = strategy._config_manager
+    strategy._config_paths_port = strategy._config_manager
 
     assert strategy.get_directory("health") == "/var/orb/slurm/health"
 
@@ -264,6 +276,9 @@ def test_get_directory_health_under_working_directory(strategy, monkeypatch):
 def test_get_directory_unknown_type_falls_back_to_working_directory(strategy, monkeypatch):
     monkeypatch.setenv("SLURM_ORB_WORK_DIR", "/var/orb/slurm")
     strategy._config_manager = _make_config_manager()
+    strategy._config_value_port = strategy._config_manager
+    strategy._provider_config_port = strategy._config_manager
+    strategy._config_paths_port = strategy._config_manager
 
     assert strategy.get_directory("something-else") == "/var/orb/slurm"
 

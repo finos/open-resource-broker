@@ -25,6 +25,7 @@ from orb.application.dto.responses import RequestDTO
 from orb.application.factories.request_dto_factory import RequestDTOFactory
 from orb.application.machine.dto import MachineDTO
 from orb.application.ports.cache_service_port import CacheServicePort
+from orb.application.queries.sync_timeout import resolve_sync_timeout
 from orb.application.request.queries import ListRequestsQuery
 from orb.application.services.deadline_release_service import DeadlineReleaseService
 from orb.application.services.machine_sync_service import MachineSyncService
@@ -43,7 +44,8 @@ from orb.domain.base.pagination import (
     paginate_in_memory,
 )
 from orb.domain.base.ports import ErrorHandlingPort, EventPublisherPort, LoggingPort
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports.config_sections_port import ConfigSectionsPort
+from orb.domain.base.ports.config_value_port import ConfigValuePort
 from orb.domain.request.fulfilment_state_machine import FulfilmentStateMachine
 from orb.domain.services.generic_filter_service import GenericFilterService
 
@@ -500,7 +502,7 @@ class SyncAndListReturnRequestsHandler(
     response is assembled. See ADR-0001.
     """
 
-    _config: ConfigurationPort | None = None
+    _config: ConfigSectionsPort | None = None
 
     def __init__(
         self,
@@ -509,7 +511,7 @@ class SyncAndListReturnRequestsHandler(
         error_handler: ErrorHandlingPort,
         generic_filter_service: GenericFilterService,
         machine_sync_service: MachineSyncService,
-        config: ConfigurationPort | None = None,
+        config: ConfigSectionsPort | None = None,
         event_publisher: Optional[EventPublisherPort] = None,
     ) -> None:
         super().__init__(logger, error_handler)
@@ -729,7 +731,8 @@ class SyncAndListActiveRequestsHandler(
     """
 
     _DEFAULT_SYNC_TIMEOUT: float = 30.0
-    _config: ConfigurationPort | None = None
+    _config: ConfigValuePort | None = None
+    _config_sections_port: ConfigSectionsPort | None = None
     _deadline_release: Optional[DeadlineReleaseService] = None
 
     def __init__(
@@ -740,9 +743,10 @@ class SyncAndListActiveRequestsHandler(
         generic_filter_service: GenericFilterService,
         machine_sync_service: MachineSyncService,
         state_machine: FulfilmentStateMachine,
-        config: ConfigurationPort | None = None,
+        config: ConfigValuePort | None = None,
         event_publisher: Optional[EventPublisherPort] = None,
         deadline_release: Optional[DeadlineReleaseService] = None,
+        config_sections_port: ConfigSectionsPort | None = None,
     ) -> None:
         super().__init__(logger, error_handler)
         self.uow_factory = uow_factory
@@ -760,20 +764,11 @@ class SyncAndListActiveRequestsHandler(
         self._dto_factory = RequestDTOFactory()
         self._sync_timeout: float = self._resolve_sync_timeout(config)
         self._config = config
+        self._config_sections_port = config_sections_port
 
-    def _resolve_sync_timeout(self, config: ConfigurationPort | None) -> float:
+    def _resolve_sync_timeout(self, config: ConfigValuePort | None) -> float:
         """Read sync_timeout_seconds from performance config, falling back to default."""
-        if config is None:
-            return self._DEFAULT_SYNC_TIMEOUT
-        try:
-            app_cfg = config.app_config
-            if app_cfg is not None and hasattr(app_cfg, "performance"):
-                return float(app_cfg.performance.sync_timeout_seconds)
-        except Exception:
-            # Missing / malformed performance config falls back to the default
-            # timeout rather than crashing the query handler on cold start.
-            return self._DEFAULT_SYNC_TIMEOUT
-        return self._DEFAULT_SYNC_TIMEOUT
+        return resolve_sync_timeout(config, self._DEFAULT_SYNC_TIMEOUT)
 
     async def execute_query(self, query: SyncAndListActiveRequestsQuery) -> Paginated[RequestDTO]:
         """Execute sync-and-list active requests query.
@@ -816,7 +811,9 @@ class SyncAndListActiveRequestsHandler(
             # List views read stored state first: a request the background
             # reconcile loop (or an earlier read) refreshed recently is served
             # as stored instead of calling the provider again.
-            _staleness_window = RequestSyncSettings.from_config(self._config).list_staleness_window
+            _staleness_window = RequestSyncSettings.from_config(
+                self._config_sections_port
+            ).list_staleness_window
 
             async def _sync_one(request):
                 if request.awaiting_resources:

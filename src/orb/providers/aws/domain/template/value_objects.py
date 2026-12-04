@@ -444,6 +444,7 @@ def migrate_legacy_on_demand_strategy(
     if strategy == _canonical_or_none(default_value):
         return merged, None
     price_type = merged.get("price_type")
+    # getattr: the merged row holds an enum or its plain string, and only the enum has .value
     price_type = getattr(price_type, "value", price_type)
     if not (strategy == "prioritized" or (strategy == "lowestPrice" and price_type == "ondemand")):
         return merged, None

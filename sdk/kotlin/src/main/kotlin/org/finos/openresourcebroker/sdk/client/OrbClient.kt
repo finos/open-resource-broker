@@ -532,6 +532,10 @@ class OrbClient private constructor(
         return executeRaw(get("/api/v1/machines/${encode(machineId)}/metrics", params))
     }
 
+    /** getMachineHistory — GET /api/v1/machines/{machine_id}/history */
+    suspend fun getMachineHistory(machineId: String): Map<String, Any?> =
+        executeRaw(get("/api/v1/machines/${encode(machineId)}/history"))
+
     /** purgeMachine — DELETE /api/v1/machines/{machine_id} */
     suspend fun purgeMachine(machineId: String): Map<String, Any?> =
         executeRaw(delete("/api/v1/machines/${encode(machineId)}"))

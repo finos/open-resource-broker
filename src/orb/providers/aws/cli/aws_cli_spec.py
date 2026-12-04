@@ -27,6 +27,7 @@ class AWSCLISpec:
     def extract_partial_config(self, args: argparse.Namespace) -> dict[str, Any]:
         """Return only the fields that were explicitly provided (non-None)."""
         result: dict[str, Any] = {}
+        # getattr: args is an argparse.Namespace, which lacks a flag the subcommand did not register
         if getattr(args, "aws_profile", None) is not None:
             result["profile"] = args.aws_profile
         if getattr(args, "aws_region", None) is not None:
@@ -36,6 +37,7 @@ class AWSCLISpec:
     def validate_add(self, args: argparse.Namespace) -> list[str]:
         """Return error messages for missing required add fields."""
         errors: list[str] = []
+        # getattr: args is an argparse.Namespace, which lacks a flag the subcommand did not register
         if not getattr(args, "aws_profile", None):
             errors.append("--aws-profile is required")
         if not getattr(args, "aws_region", None):
@@ -45,6 +47,8 @@ class AWSCLISpec:
     def generate_name(self, args: argparse.Namespace) -> str:
         """Generate a provider instance name from AWS profile and region."""
         try:
+            # getattr: args is an argparse.Namespace, which lacks a flag the subcommand did not
+            # register
             profile = getattr(args, "aws_profile", None) or ""
             region = getattr(args, "aws_region", None) or ""
             sanitized_profile = re.sub(r"[^a-zA-Z0-9\-_]", "-", profile)

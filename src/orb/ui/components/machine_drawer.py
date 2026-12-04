@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 import reflex as rx
 
 from .drawer_utils import drawer_section as _drawer_section
+from .event_timeline import event_timeline
 from .request_modal import RequestModalState as _RequestModalState
 from .status_badge import machine_status_badge as _machine_status_badge
 
@@ -172,6 +173,7 @@ def machine_drawer(state: type) -> rx.Component:
                     _field_row("Status Reason", m["status_reason"]),
                     _field_row("Version", m["version"]),
                 ),
+                _section("Machine history", event_timeline(state.selected_machine_history)),
                 # Networking group
                 _section(
                     "Networking",

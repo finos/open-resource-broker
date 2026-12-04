@@ -13,6 +13,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from orb.application.dto.interface_response import InterfaceResponse
+from tests.utilities.cli_handlers import handler_method
 
 
 @pytest.fixture(autouse=True)
@@ -73,7 +74,9 @@ class TestHandleProviderAdd:
     @pytest.mark.asyncio
     async def test_missing_config_file_returns_1(self, tmp_path):
         # TODO: CQRS violation — handler reads config.json directly
-        from orb.interface.provider_config_handler import handle_provider_add
+        from orb.interface.provider_config_handler import ProviderConfigHandler
+
+        handle_provider_add = handler_method(ProviderConfigHandler, "add")
 
         with patch(
             "orb.interface.provider_config_handler.get_config_location",
@@ -86,13 +89,15 @@ class TestHandleProviderAdd:
                 name=None,
                 discover=False,
             )
-            result = await handle_provider_add(args)
+            result = await handle_provider_add(args, MagicMock())
 
         assert result.get("error") is True and result.get("exit_code") == 1
 
     @pytest.mark.asyncio
     async def test_releases_provider_resources_after_the_command(self, tmp_path):
-        from orb.interface.provider_config_handler import handle_provider_add
+        from orb.interface.provider_config_handler import ProviderConfigHandler
+
+        handle_provider_add = handler_method(ProviderConfigHandler, "add")
 
         _write_config(tmp_path, _base_config())
         with (
@@ -101,30 +106,35 @@ class TestHandleProviderAdd:
                 return_value=tmp_path,
             ),
             patch(
-                "orb.interface.provider_config_handler._test_provider_credentials",
+                "orb.interface.provider_config_handler.ProviderConfigHandler._test_provider_credentials",
                 return_value=(False, "denied"),
             ),
-            patch(
-                "orb.interface.provider_config_handler.release_provider_init_resources"
-            ) as release,
         ):
+            from orb.interface.provider_resource_release import ProviderInitResourceReleaser
+
+            releaser = MagicMock()
+            container = MagicMock()
+            container.get.side_effect = lambda port: (
+                releaser if port is ProviderInitResourceReleaser else MagicMock()
+            )
             args = _ns(
                 provider_type="aws",
                 aws_profile="default",
                 aws_region="us-east-1",
                 name=None,
                 discover=False,
-                _container=MagicMock(),
             )
-            result = await handle_provider_add(args)
+            result = await handle_provider_add(args, container)
 
         assert result.get("error") is True
-        release.assert_called_once_with(args._container, {"aws"})
+        releaser.release.assert_called_once_with({"aws"})
 
     @pytest.mark.asyncio
     async def test_missing_aws_profile_returns_1(self, tmp_path):
         # TODO: CQRS violation — handler reads config.json directly
-        from orb.interface.provider_config_handler import handle_provider_add
+        from orb.interface.provider_config_handler import ProviderConfigHandler
+
+        handle_provider_add = handler_method(ProviderConfigHandler, "add")
 
         _write_config(tmp_path, _base_config())
         with patch(
@@ -138,14 +148,16 @@ class TestHandleProviderAdd:
                 name=None,
                 discover=False,
             )
-            result = await handle_provider_add(args)
+            result = await handle_provider_add(args, MagicMock())
 
         assert result.get("error") is True and result.get("exit_code") == 1
 
     @pytest.mark.asyncio
     async def test_missing_aws_region_returns_1(self, tmp_path):
         # TODO: CQRS violation — handler reads config.json directly
-        from orb.interface.provider_config_handler import handle_provider_add
+        from orb.interface.provider_config_handler import ProviderConfigHandler
+
+        handle_provider_add = handler_method(ProviderConfigHandler, "add")
 
         _write_config(tmp_path, _base_config())
         with patch(
@@ -159,14 +171,16 @@ class TestHandleProviderAdd:
                 name=None,
                 discover=False,
             )
-            result = await handle_provider_add(args)
+            result = await handle_provider_add(args, MagicMock())
 
         assert result.get("error") is True and result.get("exit_code") == 1
 
     @pytest.mark.asyncio
     async def test_duplicate_provider_returns_1(self, tmp_path):
         # TODO: CQRS violation — handler reads config.json directly
-        from orb.interface.provider_config_handler import handle_provider_add
+        from orb.interface.provider_config_handler import ProviderConfigHandler
+
+        handle_provider_add = handler_method(ProviderConfigHandler, "add")
 
         _write_config(tmp_path, _base_config())
         with (
@@ -175,7 +189,7 @@ class TestHandleProviderAdd:
                 return_value=tmp_path,
             ),
             patch(
-                "orb.interface.provider_config_handler._test_provider_credentials",
+                "orb.interface.provider_config_handler.ProviderConfigHandler._test_provider_credentials",
                 return_value=(True, ""),
             ),
         ):
@@ -186,14 +200,16 @@ class TestHandleProviderAdd:
                 name="aws-default",
                 discover=False,
             )
-            result = await handle_provider_add(args)
+            result = await handle_provider_add(args, MagicMock())
 
         assert result.get("error") is True and result.get("exit_code") == 1
 
     @pytest.mark.asyncio
     async def test_success_returns_0_and_writes_config(self, tmp_path):
         # TODO: CQRS violation — handler writes config.json directly
-        from orb.interface.provider_config_handler import handle_provider_add
+        from orb.interface.provider_config_handler import ProviderConfigHandler
+
+        handle_provider_add = handler_method(ProviderConfigHandler, "add")
 
         _write_config(tmp_path, _base_config())
         with (
@@ -202,7 +218,7 @@ class TestHandleProviderAdd:
                 return_value=tmp_path,
             ),
             patch(
-                "orb.interface.provider_config_handler._test_provider_credentials",
+                "orb.interface.provider_config_handler.ProviderConfigHandler._test_provider_credentials",
                 return_value=(True, ""),
             ),
         ):
@@ -215,8 +231,8 @@ class TestHandleProviderAdd:
             )
             from unittest.mock import MagicMock as _MC_add
 
-            args._container = _MC_add()
-            result = await handle_provider_add(args)
+            args_container = _MC_add()
+            result = await handle_provider_add(args, args_container)
 
         assert result.get("error") is not True
         saved = json.loads((tmp_path / "config.json").read_text())
@@ -226,7 +242,9 @@ class TestHandleProviderAdd:
     @pytest.mark.asyncio
     async def test_credential_failure_returns_1(self, tmp_path):
         # TODO: CQRS violation — handler calls AWSSessionFactory directly
-        from orb.interface.provider_config_handler import handle_provider_add
+        from orb.interface.provider_config_handler import ProviderConfigHandler
+
+        handle_provider_add = handler_method(ProviderConfigHandler, "add")
 
         _write_config(tmp_path, _base_config())
         with (
@@ -235,7 +253,7 @@ class TestHandleProviderAdd:
                 return_value=tmp_path,
             ),
             patch(
-                "orb.interface.provider_config_handler._test_provider_credentials",
+                "orb.interface.provider_config_handler.ProviderConfigHandler._test_provider_credentials",
                 return_value=(False, "No credentials"),
             ),
         ):
@@ -246,14 +264,16 @@ class TestHandleProviderAdd:
                 name="aws-bad",
                 discover=False,
             )
-            result = await handle_provider_add(args)
+            result = await handle_provider_add(args, MagicMock())
 
         assert result.get("error") is True and result.get("exit_code") == 1
 
     @pytest.mark.asyncio
     async def test_missing_provider_type_returns_1(self, tmp_path):
         """No provider_type attribute on args must return an error, not default to 'aws'."""
-        from orb.interface.provider_config_handler import handle_provider_add
+        from orb.interface.provider_config_handler import ProviderConfigHandler
+
+        handle_provider_add = handler_method(ProviderConfigHandler, "add")
 
         _write_config(tmp_path, _base_config())
         with patch(
@@ -264,8 +284,8 @@ class TestHandleProviderAdd:
             args = _ns(aws_profile="default", aws_region="us-east-1", name=None, discover=False)
             from unittest.mock import MagicMock as _MC
 
-            args._container = _MC()
-            result = await handle_provider_add(args)
+            args_container = _MC()
+            result = await handle_provider_add(args, args_container)
 
         assert result.get("error") is True and result.get("exit_code") == 1
 
@@ -280,48 +300,56 @@ class TestHandleProviderRemove:
     @pytest.mark.asyncio
     async def test_missing_config_returns_1(self, tmp_path):
         # TODO: CQRS violation — handler reads config.json directly
-        from orb.interface.provider_config_handler import handle_provider_remove
+        from orb.interface.provider_config_handler import ProviderConfigHandler
+
+        handle_provider_remove = handler_method(ProviderConfigHandler, "remove")
 
         with patch(
             "orb.interface.provider_config_handler.get_config_location",
             return_value=tmp_path,
         ):
-            result = await handle_provider_remove(_ns(provider_name="aws-default"))
+            result = await handle_provider_remove(_ns(provider_name="aws-default"), MagicMock())
 
         assert result.get("error") is True and result.get("exit_code") == 1
 
     @pytest.mark.asyncio
     async def test_provider_not_found_returns_1(self, tmp_path):
         # TODO: CQRS violation — handler reads config.json directly
-        from orb.interface.provider_config_handler import handle_provider_remove
+        from orb.interface.provider_config_handler import ProviderConfigHandler
+
+        handle_provider_remove = handler_method(ProviderConfigHandler, "remove")
 
         _write_config(tmp_path, _base_config())
         with patch(
             "orb.interface.provider_config_handler.get_config_location",
             return_value=tmp_path,
         ):
-            result = await handle_provider_remove(_ns(provider_name="nonexistent"))
+            result = await handle_provider_remove(_ns(provider_name="nonexistent"), MagicMock())
 
         assert result.get("error") is True and result.get("exit_code") == 1
 
     @pytest.mark.asyncio
     async def test_last_provider_guard_returns_1(self, tmp_path):
         # TODO: CQRS violation — handler reads config.json directly
-        from orb.interface.provider_config_handler import handle_provider_remove
+        from orb.interface.provider_config_handler import ProviderConfigHandler
+
+        handle_provider_remove = handler_method(ProviderConfigHandler, "remove")
 
         _write_config(tmp_path, _base_config())
         with patch(
             "orb.interface.provider_config_handler.get_config_location",
             return_value=tmp_path,
         ):
-            result = await handle_provider_remove(_ns(provider_name="aws-default"))
+            result = await handle_provider_remove(_ns(provider_name="aws-default"), MagicMock())
 
         assert result.get("error") is True and result.get("exit_code") == 1
 
     @pytest.mark.asyncio
     async def test_success_returns_0_and_removes_provider(self, tmp_path):
         # TODO: CQRS violation — handler writes config.json directly
-        from orb.interface.provider_config_handler import handle_provider_remove
+        from orb.interface.provider_config_handler import ProviderConfigHandler
+
+        handle_provider_remove = handler_method(ProviderConfigHandler, "remove")
 
         config = _base_config(
             providers=[
@@ -344,7 +372,7 @@ class TestHandleProviderRemove:
             "orb.interface.provider_config_handler.get_config_location",
             return_value=tmp_path,
         ):
-            result = await handle_provider_remove(_ns(provider_name="aws-a"))
+            result = await handle_provider_remove(_ns(provider_name="aws-a"), MagicMock())
 
         assert result.get("error") is not True
         saved = json.loads((tmp_path / "config.json").read_text())
@@ -363,7 +391,9 @@ class TestHandleProviderUpdate:
     @pytest.mark.asyncio
     async def test_no_updates_specified_returns_1(self, tmp_path):
         # TODO: CQRS violation — handler reads config.json directly
-        from orb.interface.provider_config_handler import handle_provider_update
+        from orb.interface.provider_config_handler import ProviderConfigHandler
+
+        handle_provider_update = handler_method(ProviderConfigHandler, "update")
 
         _write_config(tmp_path, _base_config())
         with patch(
@@ -373,15 +403,17 @@ class TestHandleProviderUpdate:
             args = _ns(provider_name="aws-default", aws_region=None, aws_profile=None)
             from unittest.mock import MagicMock as _MC
 
-            args._container = _MC()
-            result = await handle_provider_update(args)
+            args_container = _MC()
+            result = await handle_provider_update(args, args_container)
 
         assert result.get("error") is True and result.get("exit_code") == 1
 
     @pytest.mark.asyncio
     async def test_provider_not_found_returns_1(self, tmp_path):
         # TODO: CQRS violation — handler reads config.json directly
-        from orb.interface.provider_config_handler import handle_provider_update
+        from orb.interface.provider_config_handler import ProviderConfigHandler
+
+        handle_provider_update = handler_method(ProviderConfigHandler, "update")
 
         _write_config(tmp_path, _base_config())
         with patch(
@@ -391,15 +423,17 @@ class TestHandleProviderUpdate:
             args = _ns(provider_name="nonexistent", aws_region="eu-west-1", aws_profile=None)
             from unittest.mock import MagicMock as _MC
 
-            args._container = _MC()
-            result = await handle_provider_update(args)
+            args_container = _MC()
+            result = await handle_provider_update(args, args_container)
 
         assert result.get("error") is True and result.get("exit_code") == 1
 
     @pytest.mark.asyncio
     async def test_success_returns_0_and_writes_config(self, tmp_path):
         # TODO: CQRS violation — handler writes config.json directly
-        from orb.interface.provider_config_handler import handle_provider_update
+        from orb.interface.provider_config_handler import ProviderConfigHandler
+
+        handle_provider_update = handler_method(ProviderConfigHandler, "update")
 
         _write_config(tmp_path, _base_config())
         with (
@@ -408,15 +442,15 @@ class TestHandleProviderUpdate:
                 return_value=tmp_path,
             ),
             patch(
-                "orb.interface.provider_config_handler._test_provider_credentials",
+                "orb.interface.provider_config_handler.ProviderConfigHandler._test_provider_credentials",
                 return_value=(True, ""),
             ),
         ):
             args = _ns(provider_name="aws-default", aws_region="ap-southeast-1", aws_profile=None)
             from unittest.mock import MagicMock as _MC
 
-            args._container = _MC()
-            result = await handle_provider_update(args)
+            args_container = _MC()
+            result = await handle_provider_update(args, args_container)
 
         assert result.get("error") is not True
         saved = json.loads((tmp_path / "config.json").read_text())
@@ -434,28 +468,36 @@ class TestHandleProviderSetDefault:
     @pytest.mark.asyncio
     async def test_provider_not_found_returns_1(self, tmp_path):
         # TODO: CQRS violation — handler reads config.json directly
-        from orb.interface.provider_config_handler import handle_provider_set_default
+        from orb.interface.provider_config_handler import ProviderConfigHandler
+
+        handle_provider_set_default = handler_method(ProviderConfigHandler, "set_default")
 
         _write_config(tmp_path, _base_config())
         with patch(
             "orb.interface.provider_config_handler.get_config_location",
             return_value=tmp_path,
         ):
-            result = await handle_provider_set_default(_ns(provider_name="nonexistent"))
+            result = await handle_provider_set_default(
+                _ns(provider_name="nonexistent"), MagicMock()
+            )
 
         assert result.get("error") is True and result.get("exit_code") == 1
 
     @pytest.mark.asyncio
     async def test_success_returns_0_and_writes_default(self, tmp_path):
         # TODO: CQRS violation — handler writes config.json directly
-        from orb.interface.provider_config_handler import handle_provider_set_default
+        from orb.interface.provider_config_handler import ProviderConfigHandler
+
+        handle_provider_set_default = handler_method(ProviderConfigHandler, "set_default")
 
         _write_config(tmp_path, _base_config())
         with patch(
             "orb.interface.provider_config_handler.get_config_location",
             return_value=tmp_path,
         ):
-            result = await handle_provider_set_default(_ns(provider_name="aws-default"))
+            result = await handle_provider_set_default(
+                _ns(provider_name="aws-default"), MagicMock()
+            )
 
         assert result.get("error") is not True
         saved = json.loads((tmp_path / "config.json").read_text())
@@ -472,7 +514,9 @@ class TestHandleProviderGetDefault:
     @pytest.mark.asyncio
     async def test_explicit_default_returns_0(self, tmp_path):
         # TODO: CQRS violation — handler reads config.json directly
-        from orb.interface.provider_config_handler import handle_provider_get_default
+        from orb.interface.provider_config_handler import ProviderConfigHandler
+
+        handle_provider_get_default = handler_method(ProviderConfigHandler, "get_default")
 
         config = _base_config()
         config["provider"]["default_provider"] = "aws-default"
@@ -481,35 +525,39 @@ class TestHandleProviderGetDefault:
             "orb.interface.provider_config_handler.get_config_location",
             return_value=tmp_path,
         ):
-            result = await handle_provider_get_default(_ns())
+            result = await handle_provider_get_default(_ns(), MagicMock())
 
         assert result.get("error") is not True
 
     @pytest.mark.asyncio
     async def test_fallback_to_first_provider_returns_0(self, tmp_path):
         # TODO: CQRS violation — handler reads config.json directly
-        from orb.interface.provider_config_handler import handle_provider_get_default
+        from orb.interface.provider_config_handler import ProviderConfigHandler
+
+        handle_provider_get_default = handler_method(ProviderConfigHandler, "get_default")
 
         _write_config(tmp_path, _base_config())
         with patch(
             "orb.interface.provider_config_handler.get_config_location",
             return_value=tmp_path,
         ):
-            result = await handle_provider_get_default(_ns())
+            result = await handle_provider_get_default(_ns(), MagicMock())
 
         assert result.get("error") is not True
 
     @pytest.mark.asyncio
     async def test_no_providers_returns_1(self, tmp_path):
         # TODO: CQRS violation — handler reads config.json directly
-        from orb.interface.provider_config_handler import handle_provider_get_default
+        from orb.interface.provider_config_handler import ProviderConfigHandler
+
+        handle_provider_get_default = handler_method(ProviderConfigHandler, "get_default")
 
         _write_config(tmp_path, _base_config(providers=[]))
         with patch(
             "orb.interface.provider_config_handler.get_config_location",
             return_value=tmp_path,
         ):
-            result = await handle_provider_get_default(_ns())
+            result = await handle_provider_get_default(_ns(), MagicMock())
 
         assert result.get("error") is True and result.get("exit_code") == 1
 
@@ -541,7 +589,9 @@ class TestHandleProviderShow:
     @pytest.mark.asyncio
     async def test_specific_provider_returns_0(self, tmp_path):
         # TODO: CQRS violation — handler reads config.json directly
-        from orb.interface.provider_config_handler import handle_provider_show
+        from orb.interface.provider_config_handler import ProviderConfigHandler
+
+        handle_provider_show = handler_method(ProviderConfigHandler, "show")
 
         _write_config(tmp_path, _base_config())
         with patch(
@@ -549,14 +599,16 @@ class TestHandleProviderShow:
             return_value=tmp_path,
         ):
             _show_args = _ns(provider_name="aws-default")
-            _show_args._container = _make_show_container()
-            result = await handle_provider_show(_show_args)
+            _show_args_container = _make_show_container()
+            result = await handle_provider_show(_show_args, _show_args_container)
 
         assert exit_code(result) == 0
 
     @pytest.mark.asyncio
     async def test_specific_provider_shows_full_configuration(self, tmp_path):
-        from orb.interface.provider_config_handler import handle_provider_show
+        from orb.interface.provider_config_handler import ProviderConfigHandler
+
+        handle_provider_show = handler_method(ProviderConfigHandler, "show")
         from orb.interface.response_formatting_service import ResponseFormattingService
 
         _write_config(tmp_path, _base_config())
@@ -567,8 +619,7 @@ class TestHandleProviderShow:
             return_value=tmp_path,
         ):
             args = _ns(provider_name="aws-default")
-            args._container = container
-            await handle_provider_show(args)
+            await handle_provider_show(args, container)
 
         shown = formatter.format_provider_detail.call_args.args[0]
         assert shown["name"] == "aws-default"
@@ -578,7 +629,9 @@ class TestHandleProviderShow:
     @pytest.mark.asyncio
     async def test_specific_provider_not_found_returns_1(self, tmp_path):
         # TODO: CQRS violation — handler reads config.json directly
-        from orb.interface.provider_config_handler import handle_provider_show
+        from orb.interface.provider_config_handler import ProviderConfigHandler
+
+        handle_provider_show = handler_method(ProviderConfigHandler, "show")
 
         _write_config(tmp_path, _base_config())
         with patch(
@@ -586,15 +639,17 @@ class TestHandleProviderShow:
             return_value=tmp_path,
         ):
             _show_args2 = _ns(provider_name="nonexistent")
-            _show_args2._container = _make_show_container()
-            result = await handle_provider_show(_show_args2)
+            _show_args2_container = _make_show_container()
+            result = await handle_provider_show(_show_args2, _show_args2_container)
 
         assert exit_code(result) == 1
 
     @pytest.mark.asyncio
     async def test_default_provider_returns_0(self, tmp_path):
         # TODO: CQRS violation — handler reads config.json directly
-        from orb.interface.provider_config_handler import handle_provider_show
+        from orb.interface.provider_config_handler import ProviderConfigHandler
+
+        handle_provider_show = handler_method(ProviderConfigHandler, "show")
 
         config = _base_config()
         config["provider"]["default_provider"] = "aws-default"
@@ -604,15 +659,17 @@ class TestHandleProviderShow:
             return_value=tmp_path,
         ):
             _show_args = _ns(provider_name=None)
-            _show_args._container = _make_show_container()
-            result = await handle_provider_show(_show_args)
+            _show_args_container = _make_show_container()
+            result = await handle_provider_show(_show_args, _show_args_container)
 
         assert exit_code(result) == 0
 
     @pytest.mark.asyncio
     async def test_no_providers_returns_1(self, tmp_path):
         # TODO: CQRS violation — handler reads config.json directly
-        from orb.interface.provider_config_handler import handle_provider_show
+        from orb.interface.provider_config_handler import ProviderConfigHandler
+
+        handle_provider_show = handler_method(ProviderConfigHandler, "show")
 
         _write_config(tmp_path, _base_config(providers=[]))
         with patch(
@@ -620,8 +677,8 @@ class TestHandleProviderShow:
             return_value=tmp_path,
         ):
             _show_args3 = _ns(provider_name=None)
-            _show_args3._container = _make_show_container()
-            result = await handle_provider_show(_show_args3)
+            _show_args3_container = _make_show_container()
+            result = await handle_provider_show(_show_args3, _show_args3_container)
 
         assert exit_code(result) == 1
 
@@ -635,7 +692,9 @@ class TestHandleProviderShowSupportedOperations:
         from orb.application.dto.interface_response import InterfaceResponse
         from orb.domain.base.operations import OperationType
         from orb.domain.base.ports import ProviderSelectionPort
-        from orb.interface.provider_config_handler import handle_provider_show
+        from orb.interface.provider_config_handler import ProviderConfigHandler
+
+        handle_provider_show = handler_method(ProviderConfigHandler, "show")
         from orb.interface.response_formatting_service import ResponseFormattingService
 
         formatter = _MG(spec=ResponseFormattingService)
@@ -657,8 +716,7 @@ class TestHandleProviderShowSupportedOperations:
             "orb.interface.provider_config_handler.get_config_location", return_value=tmp_path
         ):
             args = _ns(provider_name="aws-default")
-            args._container = container
-            result = await handle_provider_show(args)
+            result = await handle_provider_show(args, container)
 
         assert isinstance(result, InterfaceResponse)
         assert result.data["supported_operations"] == ["cleanup_orphaned_resources"]

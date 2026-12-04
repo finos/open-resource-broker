@@ -156,7 +156,11 @@ class TestGetSchedulerConfigurationHandler:
             "config_root": "config",
         }
         return GetSchedulerConfigurationHandler(
-            mock_logger, mock_error_handler, mock_scheduler_service, mock_config_port
+            mock_logger,
+            mock_error_handler,
+            mock_scheduler_service,
+            mock_config_port,
+            config_value_port=mock_config_port,
         )
 
     @pytest.fixture
@@ -275,7 +279,11 @@ class TestValidateSchedulerConfigurationHandler:
         mock_config_port.get_scheduler_strategy.return_value = "hostfactory"
         mock_config_port.get_configuration_value.return_value = {"type": "hostfactory"}
         return ValidateSchedulerConfigurationHandler(
-            mock_logger, mock_error_handler, mock_scheduler_service, mock_config_port
+            mock_logger,
+            mock_error_handler,
+            mock_scheduler_service,
+            mock_config_port,
+            config_value_port=mock_config_port,
         )
 
     @pytest.fixture

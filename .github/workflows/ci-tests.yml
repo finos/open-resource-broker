@@ -212,6 +212,7 @@ jobs:
     secrets: inherit
     with:
       test-type: ui-unit
+      extra: ui
       python-version: ${{ needs.config.outputs.default-python-version }}
       default-python-version: ${{ needs.config.outputs.default-python-version }}
       continue-on-error: false

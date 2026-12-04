@@ -251,6 +251,8 @@ class BotocoreMetricsHandler:
 
             # Extract request metadata
             endpoint = kwargs.get("endpoint", {})
+            # getattr: endpoint defaults to {} when botocore passes none, and a dict has no
+            # region_name
             region = getattr(endpoint, "region_name", "unknown")
             request_size = (
                 self._estimate_request_size(kwargs.get("params", {}))
@@ -314,6 +316,7 @@ class BotocoreMetricsHandler:
 
             # Determine status code if available
             http_response = kwargs.get("http_response")
+            # getattr: http_response is None when the call failed before a response arrived
             status_code = getattr(http_response, "status_code", 200)
 
             attrs_base = {"service": context.service, "operation": context.operation}

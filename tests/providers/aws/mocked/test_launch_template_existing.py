@@ -114,6 +114,7 @@ class TestExistingLTNoOverrides:
             aws_ops=aws_ops,
             launch_template_manager=lt_manager,
             config_port=config_port,
+            config_sections_port=config_port,
         )
 
         # Should not raise
@@ -141,6 +142,7 @@ class TestExistingLTNoOverrides:
             aws_client=aws_client,
             logger=logger,
             config_port=config_port,
+            config_sections_port=config_port,
         )
 
         request = _make_request()
@@ -160,6 +162,7 @@ class TestExistingLTNoOverrides:
             aws_client=aws_client,
             logger=logger,
             config_port=config_port,
+            config_sections_port=config_port,
         )
 
         # Use a mock so all _OVERRIDE_FIELDS can be set to None
@@ -188,6 +191,7 @@ class TestExistingLTWithImageIdOverride:
             aws_client=aws_client,
             logger=logger,
             config_port=config_port,
+            config_sections_port=config_port,
         )
 
         subnet_id = moto_vpc_resources["subnet_ids"][0]
@@ -236,6 +240,7 @@ class TestExistingLTWithImageIdOverride:
             aws_client=aws_client,
             logger=logger,
             config_port=config_port,
+            config_sections_port=config_port,
         )
 
         request = _make_request()
@@ -284,6 +289,7 @@ class TestExistingLTWithOverridePermissionFailure:
             aws_client=aws_client,
             logger=logger,
             config_port=config_port,
+            config_sections_port=config_port,
         )
 
         error_response = {"Error": {"Code": "UnauthorizedOperation", "Message": "denied"}}
@@ -334,6 +340,7 @@ class TestExistingLTWithOverridePermissionFailure:
             aws_client=aws_client,
             logger=logger,
             config_port=config_port,
+            config_sections_port=config_port,
         )
 
         error_response = {"Error": {"Code": "Throttling", "Message": "rate exceeded"}}
@@ -393,6 +400,7 @@ class TestExistingLTWithOverridePermissionFailure:
             aws_client=aws_client,
             logger=logger,
             config_port=config_port,
+            config_sections_port=config_port,
         )
 
         error_response = {"Error": {"Code": "UnauthorizedOperation", "Message": "denied"}}
@@ -442,6 +450,7 @@ class TestExistingLTWithOverridePermissionFailure:
             aws_client=aws_client,
             logger=logger,
             config_port=config_port,
+            config_sections_port=config_port,
         )
 
         def _boom(aws_template, request):
@@ -490,6 +499,7 @@ class TestExistingLTWithOverridePermissionFailure:
             aws_client=aws_client,
             logger=logger,
             config_port=config_port,
+            config_sections_port=config_port,
         )
 
         error_response = {"Error": {"Code": "AccessDenied", "Message": "tag denied"}}
@@ -532,6 +542,7 @@ class TestExistingLTWithOverridePermissionFailure:
             aws_client=aws_client,
             logger=logger,
             config_port=config_port,
+            config_sections_port=config_port,
         )
 
         error_response = {"Error": {"Code": "Throttling", "Message": "rate exceeded"}}
@@ -583,6 +594,7 @@ class TestTagFailureResilience:
             aws_client=aws_client,
             logger=logger,
             config_port=config_port,
+            config_sections_port=config_port,
         )
 
         # Make create_tags raise
@@ -651,6 +663,7 @@ class TestLTInDeletingState:
             aws_client=aws_client,
             logger=logger,
             config_port=config_port,
+            config_sections_port=config_port,
         )
 
         request = _make_request("req-reuse-001")
@@ -699,7 +712,9 @@ class TestProviderDefaultsNotBleeding:
         provider_config.provider_defaults = {}
         config_manager.get_provider_config.return_value = provider_config
 
-        return TemplateDefaultsService(config_manager=config_manager, logger=logger)
+        return TemplateDefaultsService(
+            config_manager=config_manager, config_sections_port=config_manager, logger=logger
+        )
 
     def test_template_defaults_service_strips_network_fields_when_lt_set(self, moto_vpc_resources):
         """resolve_template_defaults must not inject subnet_ids/security_group_ids when launch_template_id is set."""
@@ -789,6 +804,7 @@ class TestExistingLTEdgeCases:
             aws_client=aws_client,
             logger=logger,
             config_port=config_port,
+            config_sections_port=config_port,
         )
 
         result = manager.create_or_update_launch_template(template, _make_request())
@@ -830,6 +846,7 @@ class TestExistingLTEdgeCases:
             aws_client=aws_client,
             logger=logger,
             config_port=config_port,
+            config_sections_port=config_port,
         )
 
         result = manager.create_or_update_launch_template(template, _make_request())
@@ -885,6 +902,7 @@ class TestExistingLTEdgeCases:
             aws_client=aws_client,
             logger=logger,
             config_port=config_port,
+            config_sections_port=config_port,
         )
 
         result = manager.create_or_update_launch_template(template, _make_request())
@@ -934,6 +952,7 @@ class TestExistingLTEdgeCases:
             aws_client=aws_client,
             logger=logger,
             config_port=config_port,
+            config_sections_port=config_port,
         )
 
         result = manager.create_or_update_launch_template(template, _make_request())
@@ -974,7 +993,10 @@ class TestFailureModeConfig:
             security_group_ids=[moto_vpc_resources["sg_id"]],
         )
         manager = AWSLaunchTemplateManager(
-            aws_client=aws_client, logger=_make_logger(), config_port=config_port
+            aws_client=aws_client,
+            logger=_make_logger(),
+            config_port=config_port,
+            config_sections_port=config_port,
         )
 
         result = manager.create_or_update_launch_template(template, _make_request())
@@ -1007,6 +1029,7 @@ class TestFailureModeConfig:
             aws_client=aws_client,
             logger=_make_logger(),
             config_port=_make_config_port(cleanup_enabled=False),
+            config_sections_port=_make_config_port(cleanup_enabled=False),
         )
 
         result = manager.create_or_update_launch_template(template, _make_request("req-orb-lt-1"))
@@ -1050,6 +1073,7 @@ class TestFailureModeConfig:
             aws_client=aws_client,
             logger=_make_logger(),
             config_port=_make_config_port(cleanup_enabled=False),
+            config_sections_port=_make_config_port(cleanup_enabled=False),
         )
 
         result = manager.create_or_update_launch_template(
@@ -1070,6 +1094,7 @@ class TestFailureModeConfig:
             aws_client=aws_client,
             logger=_make_logger(),
             config_port=_make_config_port(cleanup_enabled=False),
+            config_sections_port=_make_config_port(cleanup_enabled=False),
         )
 
         result = manager.create_or_update_launch_template(
@@ -1094,6 +1119,7 @@ class TestFailureModeConfig:
             aws_client=aws_client,
             logger=_make_logger(),
             config_port=_make_config_port(cleanup_enabled=False),
+            config_sections_port=_make_config_port(cleanup_enabled=False),
         )
 
         with patch("orb.infrastructure.resilience.retry_decorator.time.sleep"):

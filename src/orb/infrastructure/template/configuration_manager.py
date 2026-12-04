@@ -475,7 +475,7 @@ class TemplateConfigurationManager:
 
             operation = ProviderOperation(
                 operation_type=ProviderOperationType.RESOLVE_IMAGE,
-                parameters={"image_specifications": image_specifications},
+                image_specifications=image_specifications,
             )
 
             result = await self.provider_registry_service.execute_operation(

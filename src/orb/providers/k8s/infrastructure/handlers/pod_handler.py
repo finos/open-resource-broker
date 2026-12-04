@@ -51,14 +51,14 @@ def _classify_pod_create_error(exc: BaseException) -> str:
     recognise; the metrics module further coerces unknown values to
     ``"unknown"`` so cardinality stays bounded.
     """
-    status = getattr(exc, "status", None)
+    status = getattr(exc, "status", None)  # getattr: exc.status: only ApiException has it
     if status == 409:
         return "conflict"
     if status == 403:
         # 403 with reason=Forbidden covers both RBAC denials and quota
         # exceeded — quota rejections come back as ``reason=Forbidden``
         # with the quota message in the body.
-        body = getattr(exc, "body", "") or ""
+        body = getattr(exc, "body", "") or ""  # getattr: exc.body: only ApiException has it
         if "exceeded quota" in str(body):
             return "quota_exceeded"
         return "forbidden"
@@ -295,7 +295,7 @@ class K8sPodHandler(K8sHandlerBase):
                         operation_name="create_namespaced_pod",
                     )
             except Exception as exc:
-                if getattr(exc, "status", None) == 409:
+                if getattr(exc, "status", None) == 409:  # getattr: only ApiException has it
                     # 409 AlreadyExists — check whether the existing pod is ours.
                     if await self._is_our_pod(namespace, pod_name, body):
                         self._logger.debug(
@@ -327,10 +327,12 @@ class K8sPodHandler(K8sHandlerBase):
             if isinstance(body, dict):
                 body_metadata: Any = body.get("metadata", {}) or {}
             else:
+                # getattr: a non-dict body is a V1Pod, whose metadata is None when unset
                 body_metadata = getattr(body, "metadata", None) or {}
             if isinstance(body_metadata, dict):
                 body_labels: dict[str, str] = dict(body_metadata.get("labels", {}) or {})
             else:
+                # getattr: V1ObjectMeta.labels is None when the pod body has no labels
                 body_labels = dict(getattr(body_metadata, "labels", None) or {})
             our_request_id = body_labels.get(f"{label_prefix}/request-id")
         except Exception:
@@ -345,7 +347,8 @@ class K8sPodHandler(K8sHandlerBase):
                 name=pod_name,
                 namespace=namespace,
             )
-            existing_metadata = getattr(existing, "metadata", None)
+            existing_metadata = getattr(existing, "metadata", None)  # getattr: Optional in V1Pod
+            # getattr: V1ObjectMeta.labels is Optional and None when the API server omits it
             existing_labels: dict[str, str] = dict(getattr(existing_metadata, "labels", None) or {})
             return existing_labels.get(f"{label_prefix}/request-id") == our_request_id
         except Exception:

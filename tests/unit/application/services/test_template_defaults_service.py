@@ -34,6 +34,7 @@ def _make_service(
 
     return TemplateDefaultsService(
         config_manager=config_manager,
+        config_sections_port=config_manager,
         logger=logger,
         provider_registry=provider_registry,  # type: ignore[arg-type]
     )
@@ -218,6 +219,7 @@ def _make_service_with_layers(
 
     return TemplateDefaultsService(
         config_manager=config_manager,
+        config_sections_port=config_manager,
         logger=logger,
         template_factory=factory,  # type: ignore[arg-type]
     )
@@ -369,6 +371,7 @@ class TestExtensionLayerAliasAwareMerge:
 
         return TemplateDefaultsService(
             config_manager=config_manager,
+            config_sections_port=config_manager,
             logger=logger,
             extension_registry=self._k8s_extension_registry(),  # type: ignore[arg-type]
         )
@@ -450,7 +453,9 @@ class TestTemplateDefaultsServiceInit:
             provider_defaults={}, providers=[]
         )
 
-        svc = TemplateDefaultsService(config_manager=config_manager, logger=logger)
+        svc = TemplateDefaultsService(
+            config_manager=config_manager, config_sections_port=config_manager, logger=logger
+        )
 
         assert svc.provider_registry is None
 

@@ -9,8 +9,7 @@ import asyncio
 from typing import Any, Optional
 
 from orb.domain.base.exceptions import InfrastructureError
-from orb.domain.base.ports import LoggingPort
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigPathsPort, LoggingPort
 from orb.domain.request.aggregate import Request
 from orb.domain.template.template_aggregate import Template
 from orb.infrastructure.adapters.ports.resource_provisioning_port import (
@@ -44,7 +43,7 @@ class AWSProvisioningAdapter(ResourceProvisioningPort):
         logger: LoggingPort,
         provider_strategy: Any,  # AWSProviderStrategy
         template_config_manager: Optional[TemplateConfigurationManager] = None,
-        config_port: Optional[ConfigurationPort] = None,
+        config_port: Optional[ConfigPathsPort] = None,
     ) -> None:
         """
         Initialize the adapter.
@@ -162,6 +161,8 @@ class AWSProvisioningAdapter(ResourceProvisioningPort):
 
     def _resolve_template_image(self, template: Template) -> Template:
         """Resolve SSM parameter paths in template.machine_image to real AMI IDs."""
+        # getattr: template is the generic Template port type; launch_template_id is declared only
+        # on AWSTemplate
         if getattr(template, "launch_template_id", None):
             return template
         image_id = template.machine_image

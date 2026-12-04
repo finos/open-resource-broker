@@ -474,7 +474,12 @@ class TestEC2FleetHandlerNameTag:
         )
 
         handler = EC2FleetHandler(
-            aws_client, logger, aws_ops, launch_template_manager, config_port=config_port
+            aws_client,
+            logger,
+            aws_ops,
+            launch_template_manager,
+            config_port=config_port,
+            config_sections_port=config_port,
         )
 
         template = MagicMock()

@@ -193,6 +193,7 @@ class TestApplicationInitialize:
         app._container = MagicMock()
         app._container.is_lazy_loading_enabled.return_value = True
         app._config_manager = MagicMock()
+        app._provider_config_port = app._config_manager
         app._config_manager.get_typed.side_effect = RuntimeError("boom")
 
         loop = asyncio.new_event_loop()
@@ -244,6 +245,7 @@ class TestStartDaemonServices:
         app = Application(skip_validation=True)
         app._initialized = True
         app._config_manager = MagicMock()
+        app._provider_config_port = app._config_manager
         app._config_manager.get_provider_config.return_value = None
 
         loop = asyncio.new_event_loop()
@@ -264,6 +266,7 @@ class TestStartDaemonServices:
         mock_provider_config = MagicMock()
         mock_provider_config.get_active_providers.return_value = [mock_provider]
         app._config_manager = MagicMock()
+        app._provider_config_port = app._config_manager
         app._config_manager.get_provider_config.return_value = mock_provider_config
 
         app._provider_registry = MagicMock()
@@ -287,6 +290,7 @@ class TestStartDaemonServices:
         mock_provider_config = MagicMock()
         mock_provider_config.get_active_providers.return_value = [mock_provider]
         app._config_manager = MagicMock()
+        app._provider_config_port = app._config_manager
         app._config_manager.get_provider_config.return_value = mock_provider_config
 
         mock_strategy = MagicMock()
@@ -312,6 +316,7 @@ class TestStartDaemonServices:
         mock_provider_config = MagicMock()
         mock_provider_config.get_active_providers.return_value = [mock_provider]
         app._config_manager = MagicMock()
+        app._provider_config_port = app._config_manager
         app._config_manager.get_provider_config.return_value = mock_provider_config
 
         mock_strategy = MagicMock()

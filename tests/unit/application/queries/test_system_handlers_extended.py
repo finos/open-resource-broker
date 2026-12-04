@@ -22,10 +22,10 @@ from orb.application.queries.system import (
     GetSystemStatusQuery,
     ValidateProviderConfigQuery,
 )
+from orb.application.queries.system_config_handler import GetSystemConfigHandler
 from orb.application.queries.system_handlers import (
     GetConfigurationSectionHandler,
     GetProviderConfigHandler,
-    GetSystemConfigHandler,
     GetSystemStatusHandler,
     ValidateMCPHandler,
     ValidateProviderConfigHandler,
@@ -175,6 +175,7 @@ class TestGetProviderConfigHandler:
         return GetProviderConfigHandler(
             logger=_make_logger(),
             config_manager=container.get(ConfigurationPort),
+            config_value_port=container.get(ConfigurationPort),
             error_handler=_make_error_handler(),
             timestamp_service=_make_timestamp_service(),
             system_info=system_info,
@@ -226,6 +227,7 @@ class TestGetProviderConfigHandler:
         h = GetProviderConfigHandler(
             logger=_make_logger(),
             config_manager=container.get(ConfigurationPort),
+            config_value_port=container.get(ConfigurationPort),
             error_handler=_make_error_handler(),
             timestamp_service=_make_timestamp_service(),
             system_info=system_info,
@@ -241,6 +243,7 @@ class TestGetProviderConfigHandler:
         h = GetProviderConfigHandler(
             logger=_make_logger(),
             config_manager=config_manager,
+            config_value_port=config_manager,
             error_handler=_make_error_handler(),
             timestamp_service=_make_timestamp_service(),
             system_info=_make_system_info(),
@@ -268,6 +271,7 @@ class TestValidateProviderConfigHandler:
         h = ValidateProviderConfigHandler(
             logger=_make_logger(),
             config_manager=container.get(ConfigurationPort),
+            provider_config_port=container.get(ConfigurationPort),
             error_handler=_make_error_handler(),
         )
         q = ValidateProviderConfigQuery()
@@ -286,6 +290,7 @@ class TestValidateProviderConfigHandler:
         h = ValidateProviderConfigHandler(
             logger=_make_logger(),
             config_manager=container.get(ConfigurationPort),
+            provider_config_port=container.get(ConfigurationPort),
             error_handler=_make_error_handler(),
         )
         q = ValidateProviderConfigQuery()
@@ -301,6 +306,7 @@ class TestValidateProviderConfigHandler:
         h = ValidateProviderConfigHandler(
             logger=_make_logger(),
             config_manager=container.get(ConfigurationPort),
+            provider_config_port=container.get(ConfigurationPort),
             error_handler=_make_error_handler(),
         )
         q = ValidateProviderConfigQuery()
@@ -317,6 +323,7 @@ class TestValidateProviderConfigHandler:
         h = ValidateProviderConfigHandler(
             logger=_make_logger(),
             config_manager=container.get(ConfigurationPort),
+            provider_config_port=container.get(ConfigurationPort),
             error_handler=_make_error_handler(),
         )
         q = ValidateProviderConfigQuery()
@@ -519,6 +526,9 @@ class TestGetSystemConfigHandler:
         h = GetSystemConfigHandler(
             logger=_make_logger(),
             config_manager=container.get(ConfigurationPort),
+            config_paths_port=container.get(ConfigurationPort),
+            provider_config_port=container.get(ConfigurationPort),
+            config_sections_port=container.get(ConfigurationPort),
             scheduler=container.get(SchedulerPort),
             error_handler=_make_error_handler(),
             system_info=system_info,
@@ -547,6 +557,9 @@ class TestGetSystemConfigHandler:
         h = GetSystemConfigHandler(
             logger=_make_logger(),
             config_manager=container.get(ConfigurationPort),
+            config_paths_port=container.get(ConfigurationPort),
+            provider_config_port=container.get(ConfigurationPort),
+            config_sections_port=container.get(ConfigurationPort),
             scheduler=container.get(SchedulerPort),
             error_handler=_make_error_handler(),
             system_info=_make_system_info(),
@@ -572,6 +585,9 @@ class TestGetSystemConfigHandler:
         h = GetSystemConfigHandler(
             logger=_make_logger(),
             config_manager=container.get(ConfigurationPort),
+            config_paths_port=container.get(ConfigurationPort),
+            provider_config_port=container.get(ConfigurationPort),
+            config_sections_port=container.get(ConfigurationPort),
             scheduler=container.get(SchedulerPort),
             error_handler=_make_error_handler(),
             system_info=_make_system_info(),

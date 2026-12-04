@@ -146,10 +146,9 @@ class TestHandleListTemplates:
         mocks["list_orch"].execute = AsyncMock(return_value=ListTemplatesOutput(templates=[]))
 
         args = _make_args()
-        args._container = container
 
         with patch("orb.cli.help_utils.print_getting_started_help", return_value=None) as mock_help:
-            await handle_list_templates(args)
+            await handle_list_templates(args, container)
 
         mock_help.assert_called_once()
 
@@ -168,10 +167,9 @@ class TestHandleListTemplates:
         )
 
         args = _make_args()
-        args._container = container
 
         with patch("orb.cli.help_utils.print_getting_started_help", return_value=None) as mock_help:
-            await handle_list_templates(args)
+            await handle_list_templates(args, container)
 
         mock_help.assert_not_called()
 
@@ -195,9 +193,8 @@ class TestHandleListTemplates:
         args = _make_args(
             input_data={"provider_api": "EC2Fleet", "active_only": False, "limit": 10, "offset": 0}
         )
-        args._container = container
 
-        await handle_list_templates(args)
+        await handle_list_templates(args, container)
 
         call_input: ListTemplatesInput = mocks["list_orch"].execute.call_args[0][0]
         assert call_input.provider_api == "EC2Fleet"
@@ -222,10 +219,9 @@ class TestHandleListTemplates:
         args = _make_args(
             limit=25, offset=10, provider_name=None, provider_type=None, provider_api=None
         )
-        args._container = container
 
         with patch("orb.cli.help_utils.print_getting_started_help"):
-            await handle_list_templates(args)
+            await handle_list_templates(args, container)
 
         call_input: ListTemplatesInput = mocks["list_orch"].execute.call_args[0][0]
         assert call_input.limit == 25
@@ -249,9 +245,8 @@ class TestHandleGetTemplate:
 
         container, mocks = _make_container()
         args = _make_args()
-        args._container = container
 
-        result = await handle_get_template(args)
+        result = await handle_get_template(args, container)
 
         assert isinstance(result, InterfaceResponse)
         assert result.exit_code == 1
@@ -273,9 +268,8 @@ class TestHandleGetTemplate:
         )
 
         args = _make_args(flag_template_id="t99")
-        args._container = container
 
-        await handle_get_template(args)
+        await handle_get_template(args, container)
 
         mocks["get_orch"].execute.assert_awaited_once()
 
@@ -291,9 +285,8 @@ class TestHandleGetTemplate:
         mocks["get_orch"].execute = AsyncMock(side_effect=EntityNotFoundError("template", "t1"))
 
         args = _make_args(template_id="t1")
-        args._container = container
 
-        await handle_get_template(args)
+        await handle_get_template(args, container)
 
         mocks["formatter"].format_error.assert_called_once()
 
@@ -310,9 +303,8 @@ class TestHandleGetTemplate:
         mocks["get_orch"].execute = AsyncMock(return_value=GetTemplateOutput(template=None))
 
         args = _make_args(template_id="t1")
-        args._container = container
 
-        result = await handle_get_template(args)
+        result = await handle_get_template(args, container)
 
         assert isinstance(result, InterfaceResponse)
         assert result.exit_code == 1
@@ -336,10 +328,9 @@ class TestHandleCreateTemplateErrors:
 
         container, _ = _make_container()
         args = _make_args(file=str(tmp_path / "ghost.json"))
-        args._container = container
 
         with patch.object(_DRY_RUN_MODULE, "is_dry_run_active", return_value=False):
-            result = await handle_create_template(args)
+            result = await handle_create_template(args, container)
 
         assert isinstance(result, InterfaceResponse)
         assert result.exit_code == 1
@@ -358,10 +349,9 @@ class TestHandleCreateTemplateErrors:
 
         container, _ = _make_container()
         args = _make_args(file=str(bad_file))
-        args._container = container
 
         with patch.object(_DRY_RUN_MODULE, "is_dry_run_active", return_value=False):
-            result = await handle_create_template(args)
+            result = await handle_create_template(args, container)
 
         assert isinstance(result, InterfaceResponse)
         assert result.exit_code == 1
@@ -381,10 +371,9 @@ class TestHandleCreateTemplateErrors:
 
         container, _ = _make_container()
         args = _make_args(file=str(f))
-        args._container = container
 
         with patch.object(_DRY_RUN_MODULE, "is_dry_run_active", return_value=False):
-            result = await handle_create_template(args)
+            result = await handle_create_template(args, container)
 
         assert isinstance(result, InterfaceResponse)
         assert result.exit_code == 1
@@ -404,10 +393,9 @@ class TestHandleCreateTemplateErrors:
 
         container, _ = _make_container()
         args = _make_args(file=str(f))
-        args._container = container
 
         with patch.object(_DRY_RUN_MODULE, "is_dry_run_active", return_value=False):
-            result = await handle_create_template(args)
+            result = await handle_create_template(args, container)
 
         assert isinstance(result, InterfaceResponse)
         assert result.exit_code == 1
@@ -423,10 +411,9 @@ class TestHandleCreateTemplateErrors:
 
         container, _ = _make_container()
         args = _make_args()
-        args._container = container
 
         with patch.object(_DRY_RUN_MODULE, "is_dry_run_active", return_value=False):
-            result = await handle_create_template(args)
+            result = await handle_create_template(args, container)
 
         assert isinstance(result, InterfaceResponse)
         assert result.exit_code == 1
@@ -447,10 +434,9 @@ class TestHandleCreateTemplateErrors:
         mocks["create_orch"].execute = AsyncMock(side_effect=DuplicateError("t1"))
 
         args = _make_args(file=str(f))
-        args._container = container
 
         with patch.object(_DRY_RUN_MODULE, "is_dry_run_active", return_value=False):
-            result = await handle_create_template(args)
+            result = await handle_create_template(args, container)
 
         assert isinstance(result, InterfaceResponse)
         assert result.exit_code == 1
@@ -477,10 +463,9 @@ class TestHandleCreateTemplateErrors:
         )
 
         args = _make_args(file=str(f))
-        args._container = container
 
         with patch.object(_DRY_RUN_MODULE, "is_dry_run_active", return_value=False):
-            result = await handle_create_template(args)
+            result = await handle_create_template(args, container)
 
         assert isinstance(result, InterfaceResponse)
         assert result.exit_code == 1
@@ -496,10 +481,9 @@ class TestHandleCreateTemplateErrors:
 
         container, mocks = _make_container()
         args = _make_args(file=str(tmp_path / "t.json"))
-        args._container = container
 
         with patch.object(_DRY_RUN_MODULE, "is_dry_run_active", return_value=True):
-            result = await handle_create_template(args)
+            result = await handle_create_template(args, container)
 
         assert isinstance(result, dict)
         assert result["dry_run"] is True
@@ -523,10 +507,9 @@ class TestHandleDeleteTemplate:
 
         container, _ = _make_container()
         args = _make_args()
-        args._container = container
 
         with patch.object(_DRY_RUN_MODULE, "is_dry_run_active", return_value=False):
-            result = await handle_delete_template(args)
+            result = await handle_delete_template(args, container)
 
         assert isinstance(result, InterfaceResponse)
         assert result.exit_code == 1
@@ -541,10 +524,9 @@ class TestHandleDeleteTemplate:
 
         container, mocks = _make_container()
         args = _make_args(template_id="t1")
-        args._container = container
 
         with patch.object(_DRY_RUN_MODULE, "is_dry_run_active", return_value=True):
-            result = await handle_delete_template(args)
+            result = await handle_delete_template(args, container)
 
         assert isinstance(result, dict)
         assert result["dry_run"] is True
@@ -560,10 +542,9 @@ class TestHandleDeleteTemplate:
 
         container, mocks = _make_container()
         args = _make_args(template_id="t1", force=False)
-        args._container = container
 
         with patch.object(_DRY_RUN_MODULE, "is_dry_run_active", return_value=False):
-            await handle_delete_template(args)
+            await handle_delete_template(args, container)
 
         mocks["formatter"].format_error.assert_called_once()
         mocks["delete_orch"].execute.assert_not_awaited()
@@ -580,10 +561,9 @@ class TestHandleDeleteTemplate:
         mocks["delete_orch"].execute = AsyncMock(side_effect=EntityNotFoundError("template", "t1"))
 
         args = _make_args(template_id="t1", force=True)
-        args._container = container
 
         with patch.object(_DRY_RUN_MODULE, "is_dry_run_active", return_value=False):
-            result = await handle_delete_template(args)
+            result = await handle_delete_template(args, container)
 
         assert isinstance(result, InterfaceResponse)
         assert result.exit_code == 1
@@ -603,10 +583,9 @@ class TestHandleDeleteTemplate:
         )
 
         args = _make_args(template_id="t1", force=True)
-        args._container = container
 
         with patch.object(_DRY_RUN_MODULE, "is_dry_run_active", return_value=False):
-            result = await handle_delete_template(args)
+            result = await handle_delete_template(args, container)
 
         assert isinstance(result, InterfaceResponse)
         assert result.exit_code == 1
@@ -629,9 +608,8 @@ class TestHandleValidateTemplate:
 
         container, _ = _make_container()
         args = _make_args()
-        args._container = container
 
-        result = await handle_validate_template(args)
+        result = await handle_validate_template(args, container)
 
         assert isinstance(result, InterfaceResponse)
         assert result.exit_code == 1
@@ -646,9 +624,8 @@ class TestHandleValidateTemplate:
 
         container, mocks = _make_container()
         args = _make_args(template_id="t1")
-        args._container = container
 
-        await handle_validate_template(args)
+        await handle_validate_template(args, container)
 
         mocks["validate_orch"].execute.assert_awaited_once()
 
@@ -666,9 +643,8 @@ class TestHandleValidateTemplate:
         )
 
         args = _make_args(template_id="t1")
-        args._container = container
 
-        await handle_validate_template(args)
+        await handle_validate_template(args, container)
 
         mocks["formatter"].format_error.assert_called_once()
 
@@ -682,9 +658,8 @@ class TestHandleValidateTemplate:
 
         container, _ = _make_container()
         args = _make_args(file=str(tmp_path / "ghost.json"))
-        args._container = container
 
-        result = await handle_validate_template(args)
+        result = await handle_validate_template(args, container)
 
         assert isinstance(result, InterfaceResponse)
         assert result.exit_code == 1
@@ -703,9 +678,8 @@ class TestHandleValidateTemplate:
 
         container, mocks = _make_container()
         args = _make_args(file=str(f))
-        args._container = container
 
-        await handle_validate_template(args)
+        await handle_validate_template(args, container)
 
         mocks["validate_orch"].execute.assert_awaited_once()
         call_input = mocks["validate_orch"].execute.call_args[0][0]
@@ -736,9 +710,8 @@ class TestHandleValidateTemplate:
         )
 
         args = _make_args(all=True)
-        args._container = container
 
-        result = await handle_validate_template(args)
+        result = await handle_validate_template(args, container)
 
         assert isinstance(result, dict)
         assert result["success"] is True
@@ -762,9 +735,8 @@ class TestHandleRefreshTemplates:
 
         container, mocks = _make_container()
         args = _make_args(provider_name="aws-prod")
-        args._container = container
 
-        await handle_refresh_templates(args)
+        await handle_refresh_templates(args, container)
 
         mocks["refresh_orch"].execute.assert_awaited_once()
         call_input = mocks["refresh_orch"].execute.call_args[0][0]
@@ -790,9 +762,8 @@ class TestHandleGetMultipleTemplates:
 
         container, _ = _make_container()
         args = _make_args()
-        args._container = container
 
-        result = await handle_get_multiple_templates(args)
+        result = await handle_get_multiple_templates(args, container)
 
         assert "error" in result
 
@@ -828,9 +799,8 @@ class TestHandleGetMultipleTemplates:
 
         container.get.side_effect = _get
         args = _make_args(template_ids=["t1", "t2"])
-        args._container = container
 
-        result = await handle_get_multiple_templates(args)
+        result = await handle_get_multiple_templates(args, container)
 
         mock_qbus.execute.assert_awaited_once()
         assert "templates" in result
@@ -865,9 +835,8 @@ class TestHandleGetMultipleTemplates:
 
         container.get.side_effect = _get
         args = _make_args(flag_ids=["flag-t1"])
-        args._container = container
 
-        await handle_get_multiple_templates(args)
+        await handle_get_multiple_templates(args, container)
 
         mock_qbus.execute.assert_awaited_once()
         query_arg = mock_qbus.execute.call_args[0][0]

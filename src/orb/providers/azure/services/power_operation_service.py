@@ -43,16 +43,14 @@ def _build_power_operation_groups(
     ``StopMachinesOrchestrator``, which supply ``machine_coordinates`` keyed
     by machine ID).
     """
-    instance_ids: list[str] = list(operation.parameters.get("instance_ids", []) or [])
+    instance_ids: list[str] = list(operation.instance_ids or [])
     if not instance_ids:
         raise AzureValidationError(
             "Instance IDs are required for this operation",
             error_code="MISSING_INSTANCE_IDS",
         )
 
-    machine_coordinates: dict[str, dict[str, Any]] = (
-        operation.parameters.get("machine_coordinates") or {}
-    )
+    machine_coordinates: dict[str, dict[str, Any]] = operation.machine_coordinates or {}
 
     grouped_ids: dict[tuple[str, str, str], list[str]] = {}
     group_order: list[tuple[str, str, str]] = []
@@ -119,11 +117,11 @@ class AzurePowerOperationService:
         """Power off running machines; deallocates (stops billing) by default.
 
         ``deallocate`` can be explicitly disabled via
-        ``operation.parameters["deallocate"] = False`` to request a plain
+        ``Operation.deallocate = False`` to request a plain
         power-off that keeps the compute allocation (and its billing) in
         place instead.
         """
-        deallocate = bool(operation.parameters.get("deallocate", True))
+        deallocate = True if operation.deallocate is None else bool(operation.deallocate)
         return await self._dispatch_async(
             operation,
             operation_name="stop_instances",

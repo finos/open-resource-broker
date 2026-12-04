@@ -1531,7 +1531,7 @@ class TestK8sTemplateValidationService:
         return K8sTemplateValidationService(logger=MagicMock())
 
     def _make_operation(self, template_config: dict) -> Any:
-        return SimpleNamespace(parameters={"template_config": template_config})
+        return SimpleNamespace(template_config=template_config)
 
     def test_valid_pod_template_succeeds(self) -> None:
         svc = self._make_service()
@@ -1541,7 +1541,7 @@ class TestK8sTemplateValidationService:
 
     def test_missing_template_config_errors(self) -> None:
         svc = self._make_service()
-        op = SimpleNamespace(parameters={})
+        op = SimpleNamespace(template_config=None)
         result = svc.validate_template(op)
         assert result.success is False
         assert "MISSING_TEMPLATE_CONFIG" in str(result.error_code)

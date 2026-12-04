@@ -17,7 +17,7 @@ from orb.infrastructure.storage.sql.registration import create_sql_entity_strate
 from orb.infrastructure.storage.sql.strategy import SQLStorageStrategy
 
 OLD_REVISION = "55e3b5553d98"
-HEAD = "b7d41c9e2a60"
+HEAD = "c3a91f5e7d24"
 INI = os.path.join(
     os.path.dirname(os.path.abspath(orb.__file__)),
     "infrastructure",

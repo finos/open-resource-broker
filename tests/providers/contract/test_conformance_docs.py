@@ -22,6 +22,7 @@ CONFORMANCE_SUITES = (
 NOT_A_SUITE = {
     "test_conformance_docs.py": "checks this guide, not a provider",
     "test_fresh_registry.py": "checks the registry fixture, not a provider",
+    "test_scaffold_conformance.py": "checks the scaffold templates, not a registered provider",
     "test_oci_template_validation.py": "OCI template adapter behaviour, not a cross-provider rule",
 }
 
@@ -54,3 +55,15 @@ def test_guide_names_no_missing_test_file() -> None:
 
     for path in re.findall(r"tests/providers/[\w/]+\.py", _guide_section()):
         assert (ROOT / path).is_file(), path
+
+
+def test_guide_names_every_scaffolded_file() -> None:
+    from orb.interface.provider_scaffold_handler import SCAFFOLD_FILES
+
+    text = GUIDE.read_text()
+    start = text.index("## Quick start: scaffold")
+    section = text[start : text.index("\n## ", start + 1)]
+    for _, path in SCAFFOLD_FILES:
+        if path.endswith("/__init__.py"):
+            continue
+        assert f"`{path.replace('${name}', '<name>')}`" in section, path

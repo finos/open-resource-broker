@@ -4,12 +4,19 @@ This module provides the base abstract class for all scheduler strategies,
 ensuring consistent interface implementation across different scheduler types.
 """
 
+import warnings
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Optional
 
 from orb.application.ports.scheduler_port import SchedulerPort
 from orb.application.request.dto import RequestDTO
+from orb.domain.base.ports import (
+    ConfigPathsPort,
+    ConfigSectionsPort,
+    ConfigValuePort,
+    ProviderConfigPort,
+)
 
 # Import from Application layer (correct Clean Architecture)
 from orb.domain.base.ports.path_resolution_port import PathResolutionPort
@@ -19,7 +26,6 @@ from orb.infrastructure.template.dtos import TemplateDTO
 
 if TYPE_CHECKING:
     from orb.application.services.provider_registry_service import ProviderRegistryService
-    from orb.domain.base.ports.configuration_port import ConfigurationPort
     from orb.domain.base.ports.logging_port import LoggingPort
 
 
@@ -36,24 +42,58 @@ class BaseSchedulerStrategy(SchedulerPort, ABC):
 
     def _init_base(
         self,
-        config_port: "ConfigurationPort | None" = None,
+        config_port: "ConfigSectionsPort | None" = None,
         logger: "LoggingPort | None" = None,
         provider_registry_service: "ProviderRegistryService | None" = None,
         path_resolver: "PathResolutionPort | None" = None,
+        config_value_port: "ConfigValuePort | None" = None,
+        provider_config_port: "ProviderConfigPort | None" = None,
+        config_paths_port: "ConfigPathsPort | None" = None,
     ) -> None:
         """Initialise base dependencies. Call from subclass __init__.
 
-        The logger is resolved once here, so a strategy built without one still logs.
+        The logger is resolved once here, so a strategy built without one still logs,
+        but omitting it is deprecated: a future release will require an injected logger.
         """
         resolved: Any = logger
         if resolved is None:
+            warnings.warn(
+                f"{type(self).__name__} was built without a logger; pass logger=... "
+                "(LoggingPort). A future release will require it.",
+                DeprecationWarning,
+                stacklevel=3,
+            )
             from orb.infrastructure.logging.logger import get_logger
 
             resolved = get_logger(type(self).__module__)
         self._config_manager = config_port
+        self._config_value_port = config_value_port
+        self._provider_config_port = provider_config_port
+        self._config_paths_port = config_paths_port
         self._logger = resolved
         self._provider_registry_service = provider_registry_service
         self._path_resolver = path_resolver
+
+    @property
+    def _value_port(self) -> "ConfigValuePort":
+        """The value port; raises when the strategy was built without one."""
+        if self._config_value_port is None:
+            raise AttributeError("scheduler strategy has no ConfigValuePort")
+        return self._config_value_port
+
+    @property
+    def _provider_port(self) -> "ProviderConfigPort":
+        """The provider port; raises when the strategy was built without one."""
+        if self._provider_config_port is None:
+            raise AttributeError("scheduler strategy has no ProviderConfigPort")
+        return self._provider_config_port
+
+    @property
+    def _paths_port(self) -> "ConfigPathsPort":
+        """The paths port; raises when the strategy was built without one."""
+        if self._config_paths_port is None:
+            raise AttributeError("scheduler strategy has no ConfigPathsPort")
+        return self._config_paths_port
 
     @property
     def config_manager(self) -> Any:
@@ -263,7 +303,7 @@ class BaseSchedulerStrategy(SchedulerPort, ABC):
     def get_config_directory(self) -> str:
         """Get config directory with coalesce pattern."""
         return self._coalesce_directory(
-            config_override=getattr(self.config_manager.app_config.scheduler, "config_dir", None),
+            config_override=getattr(self._value_port.app_config.scheduler, "config_dir", None),
             env_var_name="CONFIG_DIR",
             default_factory=lambda: self._get_platform_config_dir(),
         )
@@ -271,7 +311,7 @@ class BaseSchedulerStrategy(SchedulerPort, ABC):
     def get_working_directory(self) -> str:
         """Get working directory with coalesce pattern."""
         return self._coalesce_directory(
-            config_override=getattr(self.config_manager.app_config.scheduler, "work_dir", None),
+            config_override=getattr(self._value_port.app_config.scheduler, "work_dir", None),
             env_var_name="WORK_DIR",
             default_factory=lambda: self._get_platform_work_dir(),
         )
@@ -279,7 +319,7 @@ class BaseSchedulerStrategy(SchedulerPort, ABC):
     def get_logs_directory(self) -> str:
         """Get logs directory with coalesce pattern."""
         return self._coalesce_directory(
-            config_override=getattr(self.config_manager.app_config.scheduler, "log_dir", None),
+            config_override=getattr(self._value_port.app_config.scheduler, "log_dir", None),
             env_var_name="LOG_DIR",
             default_factory=lambda: self._get_platform_logs_dir(),
         )
@@ -287,7 +327,7 @@ class BaseSchedulerStrategy(SchedulerPort, ABC):
     def get_log_level(self) -> str:
         """Get log level with coalesce pattern."""
         # 1. Config override
-        if level := getattr(self.config_manager.app_config.scheduler, "log_level", None):
+        if level := getattr(self._value_port.app_config.scheduler, "log_level", None):
             return level
         # 2. Scheduler-specific env
         if level := self._get_scheduler_env_var("LOG_LEVEL"):
@@ -355,7 +395,7 @@ class BaseSchedulerStrategy(SchedulerPort, ABC):
         paths: list[str] = []
 
         try:
-            provider_config = self.config_manager.get_provider_config()
+            provider_config = self._provider_port.get_provider_config()
             active_providers = provider_config.get_active_providers() if provider_config else []
 
             # Collect unique active provider types in declaration order.
@@ -371,10 +411,10 @@ class BaseSchedulerStrategy(SchedulerPort, ABC):
                 provider_name = self._get_provider_name()
                 provider_type = self._get_active_provider_type()
                 per_scheduler = self.get_templates_filename(provider_name, provider_type)
-                path = self.config_manager.resolve_file("template", per_scheduler)
+                path = self._paths_port.resolve_file("template", per_scheduler)
                 if path not in paths:
                     paths.append(path)
-                type_path = self.config_manager.resolve_file(
+                type_path = self._paths_port.resolve_file(
                     "template", f"{provider_type}_templates.json"
                 )
                 if type_path not in paths:
@@ -383,10 +423,10 @@ class BaseSchedulerStrategy(SchedulerPort, ABC):
                 provider_name = self._get_provider_name()
                 for provider_type in seen_types:
                     per_scheduler = self.get_templates_filename(provider_name, provider_type)
-                    path = self.config_manager.resolve_file("template", per_scheduler)
+                    path = self._paths_port.resolve_file("template", per_scheduler)
                     if path not in paths:
                         paths.append(path)
-                    type_path = self.config_manager.resolve_file(
+                    type_path = self._paths_port.resolve_file(
                         "template", f"{provider_type}_templates.json"
                     )
                     if type_path not in paths:
@@ -400,7 +440,7 @@ class BaseSchedulerStrategy(SchedulerPort, ABC):
 
         # Always include the generic templates file last; it is a first-class option
         # independent of any provider type.
-        generic_path = self.config_manager.resolve_file("template", "templates.json")
+        generic_path = self._paths_port.resolve_file("template", "templates.json")
         if generic_path not in paths:
             paths.append(generic_path)
 
@@ -495,10 +535,10 @@ class BaseSchedulerStrategy(SchedulerPort, ABC):
         registry = get_scheduler_registry()
         if not registry.is_registered(scheduler_type):
             mismatch_action = "warn"
-            if self._config_manager is not None:
+            if self._config_value_port is not None:
                 try:
                     mismatch_action = getattr(
-                        self._config_manager.app_config.scheduler,
+                        self._value_port.app_config.scheduler,
                         "on_scheduler_mismatch",
                         "warn",
                     )
@@ -523,6 +563,9 @@ class BaseSchedulerStrategy(SchedulerPort, ABC):
             delegate = strategy_class(
                 template_defaults_service=self._template_defaults_service,
                 config_port=self._config_manager,
+                config_value_port=self._config_value_port,
+                provider_config_port=self._provider_config_port,
+                config_paths_port=self._config_paths_port,
                 logger=self._logger,
                 provider_registry_service=self._provider_registry_service,
                 path_resolver=self._path_resolver,

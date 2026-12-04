@@ -16,6 +16,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from tests.utilities.server_handlers import api_providers
+
 
 def _make_server_config(host="127.0.0.1", port=8000, workers=1, log_level="info"):
     cfg = MagicMock()
@@ -61,7 +63,9 @@ class TestRunApiForegroundSocketPath:
                     with patch("signal.signal"):
                         from orb.interface.server_runtime import run_api_foreground
 
-                        result = await run_api_foreground(server_cfg, socket_path="/tmp/orb.sock")
+                        result = await run_api_foreground(
+                            server_cfg, socket_path="/tmp/orb.sock", **api_providers()
+                        )
 
         assert result == {"message": "Server stopped"}
         assert len(uds_configs) == 1
@@ -88,7 +92,9 @@ class TestRunApiForegroundSocketPath:
                     with patch("signal.signal"):
                         from orb.interface.server_runtime import run_api_foreground
 
-                        await run_api_foreground(server_cfg, socket_path="/tmp/test.sock")
+                        await run_api_foreground(
+                            server_cfg, socket_path="/tmp/test.sock", **api_providers()
+                        )
 
         cfg = configs_made[0]
         assert "host" not in cfg
@@ -118,14 +124,15 @@ class TestRunApiForegroundSigHupCmNone:
             with patch("uvicorn.Config", return_value=MagicMock()):
                 with patch("uvicorn.Server", return_value=mock_server):
                     with patch("signal.signal", side_effect=fake_signal):
-                        # Make get_container() raise so _cm stays None
-                        with patch(
-                            "orb.infrastructure.di.container.get_container",
-                            side_effect=RuntimeError("no container"),
-                        ):
-                            from orb.interface.server_runtime import run_api_foreground
+                        # A config manager provider that raises leaves _cm None
+                        from orb.interface.server_runtime import run_api_foreground
 
-                            await run_api_foreground(server_cfg)
+                        def _no_cm():
+                            raise RuntimeError("no container")
+
+                        await run_api_foreground(
+                            server_cfg, **{**api_providers(), "config_manager_provider": _no_cm}
+                        )
 
         sighup_handler = handlers.get(signal.SIGHUP)
         assert sighup_handler is not None
@@ -155,7 +162,7 @@ class TestRunApiForegroundImportError:
         try:
             with patch.dict(_sys.modules, {"uvicorn": None}):
                 with pytest.raises(ImportError, match="pip install orb-py"):
-                    await run_api_foreground(server_cfg)
+                    await run_api_foreground(server_cfg, **api_providers())
         finally:
             if original is not None:
                 _sys.modules["uvicorn"] = original

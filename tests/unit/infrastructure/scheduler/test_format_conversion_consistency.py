@@ -276,6 +276,5 @@ class TestFormatConversionInHandlers:
 
         args = argparse.Namespace(provider_api=None, active_only=True, include_config=False)
 
-        args._container = container
-        result = await handle_list_templates(args)
+        result = await handle_list_templates(args, container)
         assert result is not None

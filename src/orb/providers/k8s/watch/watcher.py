@@ -259,7 +259,7 @@ class K8sWatcher:
             try:
                 # ``Watch.stop`` does its own socket shutdown -- protect
                 # against the unlikely case where the SDK raises.
-                stop_fn = getattr(watch, "stop", None)
+                stop_fn = getattr(watch, "stop", None)  # getattr: watch may lack stop()
                 if callable(stop_fn):
                     stop_fn()
             except Exception as exc:  # pragma: no cover -- defensive
@@ -523,7 +523,7 @@ class K8sWatcher:
             # Stream ended cleanly (timeout / stop).  Return the
             # resource_version the SDK recorded so the next session
             # resumes correctly.
-            return getattr(watch, "resource_version", resource_version)
+            return watch.resource_version
         except Exception as exc:
             if self._is_resource_version_too_old(exc):
                 raise _ResourceTooOld() from exc
@@ -625,18 +625,18 @@ class K8sWatcher:
         # Collect the (request_id, pod_name) pairs returned by the LIST.
         # These are the pods that should remain in the cache after reconcile.
         seen_keys: set[tuple[str, str]] = set()
-        for pod in getattr(pod_list, "items", []) or []:
-            metadata = getattr(pod, "metadata", None)
+        for pod in pod_list.items or []:
+            metadata = pod.metadata
             if metadata is None:
                 continue
-            pod_name = getattr(metadata, "name", None)
+            pod_name = metadata.name
             if not pod_name:
                 continue
-            labels = dict(getattr(metadata, "labels", None) or {})
+            labels = dict(metadata.labels or {})
             request_id = labels.get(self._request_id_label)
             if not request_id:
                 continue
-            namespace = getattr(metadata, "namespace", None) or self._namespace or ""
+            namespace = metadata.namespace or self._namespace or ""
             state = self._pod_to_state(pod, request_id, namespace, deleted=False)
             self._cache.upsert_if_not_newer(state, captured_before)
             seen_keys.add((request_id, pod_name))
@@ -683,7 +683,9 @@ class K8sWatcher:
                 )
                 self._cache.delete(cached_state.request_id, cached_state.pod_name)
 
-        list_metadata = getattr(pod_list, "metadata", None)
+        list_metadata = pod_list.metadata
+        # getattr: list_metadata is None when the list response carries no metadata, so
+        # resource_version cannot be read as an attribute
         resource_version = getattr(list_metadata, "resource_version", None)
         if not resource_version:
             # Fallback: an empty rv would drop us straight back into a 410
@@ -706,7 +708,7 @@ class K8sWatcher:
             return False
         if not isinstance(exc, ApiException):
             return False
-        return getattr(exc, "status", None) == 410
+        return getattr(exc, "status", None) == 410  # getattr: exc.status: only ApiException has it
 
     # ------------------------------------------------------------------
     # Event translation
@@ -721,13 +723,13 @@ class K8sWatcher:
         pod = event.get("object")
         if pod is None:
             return
-        metadata = getattr(pod, "metadata", None)
+        metadata = pod.metadata
         if metadata is None:
             return
-        pod_name = getattr(metadata, "name", None)
+        pod_name = metadata.name
         if not pod_name:
             return
-        labels = dict(getattr(metadata, "labels", None) or {})
+        labels = dict(metadata.labels or {})
         request_id = labels.get(self._request_id_label)
         if not request_id:
             # Pod is managed by ORB (label_selector filter passed) but
@@ -739,7 +741,7 @@ class K8sWatcher:
             )
             return
 
-        namespace = getattr(metadata, "namespace", None) or self._namespace or ""
+        namespace = metadata.namespace or self._namespace or ""
 
         if event_type == "DELETED":
             # Surface the terminal state before evicting so any read
@@ -768,31 +770,44 @@ class K8sWatcher:
         the cache-fed and list-fed code paths produce identical
         per-instance dicts downstream.
         """
+        # getattr: metadata: None on a partial event
         metadata = getattr(pod, "metadata", None)
+        # getattr: status: None on a partial event
         status = getattr(pod, "status", None)
+        # getattr: spec: None on a partial event
         spec = getattr(pod, "spec", None)
 
-        name = getattr(metadata, "name", "") if metadata is not None else ""
-        labels = dict(getattr(metadata, "labels", None) or {}) if metadata is not None else {}
-        phase = getattr(status, "phase", None) if status is not None else None
-        pod_ip = getattr(status, "pod_ip", None) if status is not None else None
-        host_ip = getattr(status, "host_ip", None) if status is not None else None
-        node_name = getattr(spec, "node_name", None) if spec is not None else None
-        start_time = getattr(status, "start_time", None) if status is not None else None
-        conditions = list(getattr(status, "conditions", None) or []) if status is not None else []
-        container_statuses = (
-            list(getattr(status, "container_statuses", None) or []) if status is not None else []
-        )
+        # getattr: name: absent on a partial event
+        name = getattr(metadata, "name", "")
+        # getattr: labels: None when unset
+        labels = dict(getattr(metadata, "labels", None) or {})
+        # getattr: phase: None before scheduling
+        phase = getattr(status, "phase", None)
+        # getattr: pod_ip: None until assigned
+        pod_ip = getattr(status, "pod_ip", None)
+        # getattr: host_ip: None until scheduled
+        host_ip = getattr(status, "host_ip", None)
+        # getattr: node_name: None until scheduled
+        node_name = getattr(spec, "node_name", None)
+        # getattr: start_time: None until started
+        start_time = getattr(status, "start_time", None)
+        # getattr: conditions: None when unset
+        conditions = list(getattr(status, "conditions", None) or [])
+        # getattr: container_statuses: None when unset
+        container_statuses = list(getattr(status, "container_statuses", None) or [])
 
         # Capture the primary container's image so the cache-fed code path
         # can populate image_id on the instance dict (mirrors instance_dict_for_pod).
-        containers = list(getattr(spec, "containers", None) or []) if spec is not None else []
+        # getattr: containers: None on a partial event
+        containers = list(getattr(spec, "containers", None) or [])
+        # getattr: image: None when unset
         raw_image = getattr(containers[0], "image", None) if containers else None
         image_id: Optional[str] = str(raw_image) if raw_image else None
 
         # The pod's restartPolicy governs whether repeated restarts are a crash
         # loop (Always/Never) or intended retry semantics (OnFailure).
-        restart_policy = getattr(spec, "restart_policy", None) if spec is not None else None
+        # getattr: restart_policy: None when unset
+        restart_policy = getattr(spec, "restart_policy", None)
 
         # Read the provider-API type from the pod label so the Succeeded
         # phase mapping can apply the correct semantics per workload kind.
@@ -836,17 +851,22 @@ class K8sWatcher:
         disrupted_reason: Optional[str] = None
         disrupted_message: Optional[str] = None
         for cond in conditions:
-            if (
-                getattr(cond, "type", None) == "DisruptionTarget"
-                and getattr(cond, "status", None) == "True"
-            ):
+            # getattr: type: absent on malformed conditions
+            cond_type = getattr(cond, "type", None)
+            # getattr: status: absent on malformed conditions
+            cond_status = getattr(cond, "status", None)
+            if cond_type == "DisruptionTarget" and cond_status == "True":
+                # getattr: reason: None when unset
                 disrupted_reason = str(getattr(cond, "reason", None) or "")
+                # getattr: message: None when unset
                 disrupted_message = str(getattr(cond, "message", None) or "")
                 break
 
         # Sum restart_count across all containers.
         restart_count: int = sum(
-            int(getattr(cs, "restart_count", 0) or 0) for cs in container_statuses
+            # getattr: restart_count: None when unset
+            int(getattr(cs, "restart_count", 0) or 0)
+            for cs in container_statuses
         )
 
         return PodState(

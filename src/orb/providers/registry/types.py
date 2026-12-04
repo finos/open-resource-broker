@@ -1,9 +1,14 @@
 """Provider registry types - interfaces and registration data classes."""
 
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
-from typing import Any, Callable, Optional
+from typing import TYPE_CHECKING, Any, Callable, Optional
 
 from orb.infrastructure.registry.base_registry import BaseRegistration
+
+if TYPE_CHECKING:
+    from orb.providers.base.strategy.provider_strategy import ProviderStrategy
 
 
 class UnsupportedProviderError(Exception):
@@ -32,10 +37,10 @@ class ProviderRegistration(BaseRegistration):
         config_factory: Callable,
         resolver_factory: Optional[Callable] = None,
         validator_factory: Optional[Callable] = None,
-        strategy_class: Optional[type] = None,
+        strategy_class: Optional[type[ProviderStrategy]] = None,
         default_api: Optional[str] = None,
         display_name: Optional[str] = None,
-        strategy_class_loader: Optional[Callable[[], type]] = None,
+        strategy_class_loader: Optional[Callable[[], type[ProviderStrategy]]] = None,
         template_row_migration: Optional[Callable[..., Any]] = None,
     ) -> None:
         """Initialize the instance.
@@ -61,7 +66,7 @@ class ProviderRegistration(BaseRegistration):
         self.template_row_migration = template_row_migration
 
     @property
-    def strategy_class(self) -> Optional[type]:
+    def strategy_class(self) -> Optional[type[ProviderStrategy]]:
         """Return the strategy class, importing it on first access if deferred."""
         if self._strategy_class is None and self._strategy_class_loader is not None:
             self._strategy_class = self._strategy_class_loader()
@@ -69,5 +74,6 @@ class ProviderRegistration(BaseRegistration):
         return self._strategy_class
 
     @strategy_class.setter
-    def strategy_class(self, value: Optional[type]) -> None:
+    def strategy_class(self, value: Optional[type[ProviderStrategy]]) -> None:
+        """Set the provider strategy class."""
         self._strategy_class = value

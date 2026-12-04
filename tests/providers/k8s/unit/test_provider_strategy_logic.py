@@ -13,6 +13,7 @@ Covers uncovered ranges from k8s_provider_strategy.py:
 from __future__ import annotations
 
 import asyncio
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -577,6 +578,59 @@ class TestHandleCancelResource:
         assert result.success is False
         assert result.error_code is not None
 
+    def test_request_with_none_request_id_does_not_reach_cancel_resource(self) -> None:
+        strategy = _make_strategy()
+        mock_svc = MagicMock()
+        mock_svc.cancel_resource = AsyncMock()
+        strategy._instance_operation_service = mock_svc
+
+        op = _make_operation(
+            ProviderOperationType.TERMINATE_INSTANCES,
+            context={"cancel_mode": True},
+            request=MagicMock(request_id=None),
+        )
+        result = asyncio.run(strategy.execute_operation(op))
+
+        mock_svc.cancel_resource.assert_not_called()
+        assert result.success is False
+        assert result.error_code == "MISSING_REQUEST_ID"
+
+    def test_legacy_parameters_request_id_reaches_cancel_resource(self) -> None:
+        strategy = _make_strategy()
+        cancel_result = MagicMock()
+        cancel_result.status = "success"
+        cancel_result.to_dict.return_value = {"status": "success"}
+        mock_svc = MagicMock()
+        mock_svc.cancel_resource = AsyncMock(return_value=cancel_result)
+        strategy._instance_operation_service = mock_svc
+
+        op = _make_operation(
+            ProviderOperationType.TERMINATE_INSTANCES,
+            parameters={"request_id": "req-1"},
+            context={"cancel_mode": True},
+        )
+        asyncio.run(strategy.execute_operation(op))
+
+        mock_svc.cancel_resource.assert_called_once()
+        assert mock_svc.cancel_resource.call_args.kwargs["request_id"] == "req-1"
+
+    def test_request_without_request_id_attribute_returns_missing_id(self) -> None:
+        strategy = _make_strategy()
+        mock_svc = MagicMock()
+        mock_svc.cancel_resource = AsyncMock()
+        strategy._instance_operation_service = mock_svc
+
+        op = _make_operation(
+            ProviderOperationType.TERMINATE_INSTANCES,
+            context={"cancel_mode": True},
+            request=MagicMock(spec=[]),
+        )
+        result = asyncio.run(strategy.execute_operation(op))
+
+        mock_svc.cancel_resource.assert_not_called()
+        assert result.success is False
+        assert result.error_code == "MISSING_REQUEST_ID"
+
     def test_cancel_resource_partial_failure_returns_partial(self) -> None:
         strategy = _make_strategy()
         mock_svc = MagicMock()
@@ -595,6 +649,59 @@ class TestHandleCancelResource:
         result = asyncio.run(strategy.execute_operation(op))
         # Partial: the result is not a clean success — error_code must be set
         assert result.error_code is not None
+
+    @staticmethod
+    def _strategy_with_cancel_mock() -> tuple[K8sProviderStrategy, MagicMock]:
+        strategy = _make_strategy()
+        cancel_result = MagicMock()
+        cancel_result.status = "success"
+        cancel_result.to_dict.return_value = {"status": "success"}
+        mock_svc = MagicMock()
+        mock_svc.cancel_resource = AsyncMock(return_value=cancel_result)
+        strategy._instance_operation_service = mock_svc
+        return strategy, mock_svc
+
+    def test_plain_request_with_none_request_id_returns_missing_id(self) -> None:
+        strategy, mock_svc = self._strategy_with_cancel_mock()
+
+        op = _make_operation(
+            ProviderOperationType.TERMINATE_INSTANCES,
+            context={"cancel_mode": True},
+            request=SimpleNamespace(request_id=None),
+        )
+        result = asyncio.run(strategy.execute_operation(op))
+
+        mock_svc.cancel_resource.assert_not_called()
+        assert result.success is False
+        assert result.error_code == "MISSING_REQUEST_ID"
+
+    def test_non_str_request_id_is_coerced_to_str(self) -> None:
+        strategy, mock_svc = self._strategy_with_cancel_mock()
+
+        op = _make_operation(
+            ProviderOperationType.TERMINATE_INSTANCES,
+            context={"cancel_mode": True},
+            request=SimpleNamespace(request_id=123),
+        )
+        asyncio.run(strategy.execute_operation(op))
+
+        mock_svc.cancel_resource.assert_called_once()
+        assert mock_svc.cancel_resource.call_args.kwargs["request_id"] == "123"
+
+    def test_typed_request_id_wins_over_legacy_parameters(self) -> None:
+        """The typed request_id field takes precedence when both are given."""
+        strategy, mock_svc = self._strategy_with_cancel_mock()
+
+        op = ProviderOperation(
+            operation_type=ProviderOperationType.TERMINATE_INSTANCES,
+            parameters={"request_id": "b"},
+            context={"cancel_mode": True},
+            request_id="a",
+        )
+        asyncio.run(strategy.execute_operation(op))
+
+        mock_svc.cancel_resource.assert_called_once()
+        assert mock_svc.cancel_resource.call_args.kwargs["request_id"] == "a"
 
 
 # ---------------------------------------------------------------------------

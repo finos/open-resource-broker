@@ -216,7 +216,9 @@ def _inject_moto_factory_into_strategy(aws_client: Any, logger: Any, config_port
     aws_ops = AWSOperations(aws_client, logger, config_port)
 
     # Build moto-backed factory with pre-populated handler cache
-    factory = AWSHandlerFactory(aws_client=aws_client, logger=logger, config=config_port)
+    factory = AWSHandlerFactory(
+        aws_client=aws_client, logger=logger, config=config_port, config_sections_port=config_port
+    )
 
     factory._handlers[ProviderApi.ASG.value] = ASGHandler(
         aws_client=aws_client,
@@ -224,6 +226,7 @@ def _inject_moto_factory_into_strategy(aws_client: Any, logger: Any, config_port
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
     factory._handlers[ProviderApi.EC2_FLEET.value] = EC2FleetHandler(
         aws_client=aws_client,
@@ -231,6 +234,7 @@ def _inject_moto_factory_into_strategy(aws_client: Any, logger: Any, config_port
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
     factory._handlers[ProviderApi.RUN_INSTANCES.value] = RunInstancesHandler(
         aws_client=aws_client,
@@ -238,6 +242,7 @@ def _inject_moto_factory_into_strategy(aws_client: Any, logger: Any, config_port
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
 
     spot_handler = SpotFleetHandler(
@@ -246,6 +251,7 @@ def _inject_moto_factory_into_strategy(aws_client: Any, logger: Any, config_port
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
     # Strip ResourceType=instance from TagSpecifications (moto rejects it)
     original_build = spot_handler._config_builder.build

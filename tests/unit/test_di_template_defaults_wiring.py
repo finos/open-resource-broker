@@ -2,6 +2,13 @@
 
 from unittest.mock import MagicMock
 
+from orb.domain.base.ports import (
+    ConfigLifecyclePort,
+    ConfigPathsPort,
+    ConfigSectionsPort,
+    ConfigValuePort,
+    ProviderConfigPort,
+)
 from orb.infrastructure.scheduler.default.default_strategy import DefaultSchedulerStrategy
 from orb.infrastructure.scheduler.hostfactory.hostfactory_strategy import (
     HostFactorySchedulerStrategy,
@@ -26,7 +33,14 @@ class TestTemplateDefaultsWiring:
         def get_optional(port_type):
             if port_type is TemplateDefaultsPort:
                 return mock_defaults
-            if port_type is ConfigurationPort:
+            if port_type in (
+                ConfigurationPort,
+                ConfigValuePort,
+                ProviderConfigPort,
+                ConfigSectionsPort,
+                ConfigPathsPort,
+                ConfigLifecyclePort,
+            ):
                 return None
             if port_type is LoggingPort:
                 return None

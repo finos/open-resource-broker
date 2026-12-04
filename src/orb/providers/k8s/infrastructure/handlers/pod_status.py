@@ -108,6 +108,7 @@ class PodStatusResolver:
                 ),
             )
 
+        # getattr: V1PodList.items is None when the API server returns no list
         pods: list[Any] = list(getattr(response, "items", []) or [])
         instances: list[dict[str, Any]] = [
             handler._instance_dict_for_pod(pod, namespace=namespace) for pod in pods

@@ -78,6 +78,7 @@ def _make_spot_fleet_handler(
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
         config_builder=config_builder,
     )
 

@@ -146,7 +146,9 @@ def test_aws_client_resolver_failure_logs_warning_and_stays_none():
 
 def test_aws_client_falls_back_to_config_port():
     config_port = MagicMock()
-    strategy = _make_strategy(config_port=config_port)
+    strategy = _make_strategy(
+        config_port=config_port, config_sections_port=config_port, config_value_port=config_port
+    )
     client = strategy.aws_client
     assert client is not None
     assert strategy._aws_client is client
@@ -155,7 +157,12 @@ def test_aws_client_falls_back_to_config_port():
 def test_aws_client_config_port_failure_logs_warning_and_stays_none(monkeypatch):
     config_port = MagicMock()
     logger = MagicMock()
-    strategy = _make_strategy(logger=logger, config_port=config_port)
+    strategy = _make_strategy(
+        logger=logger,
+        config_port=config_port,
+        config_sections_port=config_port,
+        config_value_port=config_port,
+    )
 
     def _raise(*_a, **_kw):
         raise RuntimeError("boom")

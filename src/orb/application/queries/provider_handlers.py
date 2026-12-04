@@ -19,7 +19,7 @@ from orb.application.provider.queries import (
 from orb.application.services.provider_registry_service import ProviderRegistryService
 from orb.domain.base import UnitOfWorkFactory
 from orb.domain.base.exceptions import ConfigurationError
-from orb.domain.base.ports import ConfigurationPort, ErrorHandlingPort, LoggingPort
+from orb.domain.base.ports import ErrorHandlingPort, LoggingPort, ProviderConfigPort
 from orb.domain.services.generic_filter_service import GenericFilterService
 from orb.domain.services.timestamp_service import TimestampService
 
@@ -110,7 +110,7 @@ class ListAvailableProvidersHandler(BaseQueryHandler[ListAvailableProvidersQuery
 
     def __init__(
         self,
-        config_manager: ConfigurationPort,
+        config_manager: ProviderConfigPort,
         logger: LoggingPort,
         error_handler: ErrorHandlingPort,
         generic_filter_service: GenericFilterService,
@@ -134,7 +134,7 @@ class ListAvailableProvidersHandler(BaseQueryHandler[ListAvailableProvidersQuery
 
         try:
             # Get configured providers from configuration (not registry)
-            # Cast to Any since ConfigurationPort.get_provider_config() returns dict[str, Any]
+            # Cast to Any since ProviderConfigPort.get_provider_config() returns dict[str, Any]
             # but the actual runtime object has richer methods
             provider_config: Any = cast(Any, self._config_manager.get_provider_config())
 
@@ -260,7 +260,7 @@ class GetProviderMetricsHandler(BaseQueryHandler[GetProviderMetricsQuery, Provid
         logger: LoggingPort,
         error_handler: ErrorHandlingPort,
         uow_factory: UnitOfWorkFactory,
-        config_port: ConfigurationPort,
+        config_port: ProviderConfigPort,
         provider_registry_service: ProviderRegistryService,
     ) -> None:
         """

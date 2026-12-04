@@ -19,6 +19,8 @@ import pytest
 from orb.application.dto.interface_response import InterfaceResponse
 from orb.interface.catalog import OPERATION_CATALOG, Interface
 from orb.interface.mcp import catalog_server
+from orb.interface.mcp.serve_handlers import McpServeHandlers
+from tests.utilities.mcp_server_parts import FakeServices, server_parts
 
 
 def _mcp_tool_names() -> list[str]:
@@ -86,31 +88,45 @@ async def test_validate_flags_object_schema_without_properties(
 
 
 # --------------------------------------------------------------------------- #
-# handle_mcp_serve                                                            #
+# McpServeHandlers.serve                                                     #
 # --------------------------------------------------------------------------- #
 
 
-def _fake_application(*, initialize_result: bool = True) -> type:
-    """A stand-in Application whose initialize is awaitable and container is a sentinel."""
+class _Recorder:
+    """Builds a McpServeHandlers over fake providers and records what was called."""
 
-    class FakeApplication:
-        def __init__(self) -> None:
-            self._container = sentinel.container
+    def __init__(self, *, initialize_result: bool = True, config: Any = None) -> None:
+        self.calls: list[str] = []
+        self.orchestrators = {"list_machines": lambda: self.calls.append("orchestrator")}
+        self.selector_provider = lambda: self.calls.append("selector")
+        recorder = self
 
-        async def initialize(self) -> bool:
-            return initialize_result
+        class FakeApplication:
+            async def initialize(self) -> bool:
+                recorder.calls.append("initialize")
+                return initialize_result
 
-        def _ensure_container(self) -> None:  # noqa: D401 — mirrors the real seam
-            return None
+        def application_factory() -> Any:
+            self.calls.append("application_factory")
+            return FakeApplication()
 
-    return FakeApplication
+        def config_provider() -> Any:
+            self.calls.append("config_provider")
+            if isinstance(config, Exception):
+                raise config
+            return config
+
+        self.handlers = McpServeHandlers(
+            application_factory=application_factory,
+            config_provider=config_provider,
+            format_selector_provider=self.selector_provider,  # type: ignore[arg-type]  # recording stub
+            orchestrators=self.orchestrators,
+        )
 
 
 @pytest.fixture
 def patched_serve(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
-    """Patch the transport runners, telemetry flush, and Application for serve tests."""
-    import orb.bootstrap as bootstrap
-
+    """Patch the transport runners and telemetry flush for serve tests."""
     run_stdio = AsyncMock()
     run_streamable_http = Mock()
     flush = Mock()
@@ -118,36 +134,34 @@ def patched_serve(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     monkeypatch.setattr(catalog_server, "run_stdio", run_stdio)
     monkeypatch.setattr(catalog_server, "run_streamable_http", run_streamable_http)
     monkeypatch.setattr(catalog_server, "_flush_telemetry", flush)
-    monkeypatch.setattr(bootstrap, "Application", _fake_application())
 
-    return {
-        "run_stdio": run_stdio,
-        "run_streamable_http": run_streamable_http,
-        "flush": flush,
-        "bootstrap": bootstrap,
-    }
+    return {"run_stdio": run_stdio, "run_streamable_http": run_streamable_http, "flush": flush}
 
 
 @pytest.mark.asyncio
 async def test_serve_default_transport_runs_stdio(patched_serve: dict[str, Any]) -> None:
-    """The default transport serves over stdio with the wired container."""
-    result = await catalog_server.handle_mcp_serve(SimpleNamespace())
+    """The default transport serves over stdio with the orchestrator map and selector provider."""
+    rec = _Recorder()
 
-    patched_serve["run_stdio"].assert_awaited_once_with(sentinel.container)
+    result = await rec.handlers.serve(SimpleNamespace())
+
+    patched_serve["run_stdio"].assert_awaited_once_with(rec.orchestrators, rec.selector_provider)
     patched_serve["run_streamable_http"].assert_not_called()
     assert result == {"message": "MCP server stopped (stdio)"}
     patched_serve["flush"].assert_called_once_with()
+    assert rec.calls == ["application_factory", "initialize"]
 
 
 @pytest.mark.asyncio
 async def test_serve_http_transport_runs_streamable_http(patched_serve: dict[str, Any]) -> None:
     """transport=http dispatches to the Streamable HTTP runner with host/port/path."""
     args = SimpleNamespace(transport="http", host="0.0.0.0", port=9001, path="/rpc")
+    rec = _Recorder(config=SimpleNamespace(get_typed=lambda _t: sentinel.server_config))
 
-    result = await catalog_server.handle_mcp_serve(args)
+    result = await rec.handlers.serve(args)
 
     patched_serve["run_streamable_http"].assert_called_once_with(
-        sentinel.container, "0.0.0.0", 9001, "/rpc", None
+        rec.orchestrators, rec.selector_provider, "0.0.0.0", 9001, "/rpc", sentinel.server_config
     )
     patched_serve["run_stdio"].assert_not_awaited()
     assert result == {"message": "MCP server stopped (0.0.0.0:9001/rpc)"}
@@ -155,37 +169,72 @@ async def test_serve_http_transport_runs_streamable_http(patched_serve: dict[str
 
 
 @pytest.mark.asyncio
+async def test_serve_http_without_readable_config_serves_auth_disabled(
+    patched_serve: dict[str, Any],
+) -> None:
+    """A configuration that cannot be read is passed on as no server config."""
+    rec = _Recorder(config=RuntimeError("no config"))
+
+    await rec.handlers.serve(SimpleNamespace(transport="http"))
+
+    patched_serve["run_streamable_http"].assert_called_once_with(
+        rec.orchestrators, rec.selector_provider, "127.0.0.1", 8000, "/mcp", None
+    )
+    assert rec.calls == ["application_factory", "initialize", "config_provider"]
+
+
+@pytest.mark.asyncio
 async def test_serve_streamable_http_alias_normalizes_to_http(
     patched_serve: dict[str, Any],
 ) -> None:
     """The 'streamable-http' transport alias is normalized to the http path."""
-    args = SimpleNamespace(transport="streamable-http")
+    rec = _Recorder(config=RuntimeError("no config"))
 
-    result = await catalog_server.handle_mcp_serve(args)
+    result = await rec.handlers.serve(SimpleNamespace(transport="streamable-http"))
 
     patched_serve["run_streamable_http"].assert_called_once_with(
-        sentinel.container, "127.0.0.1", 8000, "/mcp", None
+        rec.orchestrators, rec.selector_provider, "127.0.0.1", 8000, "/mcp", None
     )
     assert result == {"message": "MCP server stopped (127.0.0.1:8000/mcp)"}
 
 
 @pytest.mark.asyncio
-async def test_serve_raises_when_initialization_fails(
-    monkeypatch: pytest.MonkeyPatch, patched_serve: dict[str, Any]
-) -> None:
+async def test_serve_raises_when_initialization_fails(patched_serve: dict[str, Any]) -> None:
     """A failed application initialize raises RuntimeError and never serves."""
-    monkeypatch.setattr(
-        patched_serve["bootstrap"], "Application", _fake_application(initialize_result=False)
-    )
+    rec = _Recorder(initialize_result=False)
 
     with pytest.raises(RuntimeError, match="Failed to initialize"):
-        await catalog_server.handle_mcp_serve(SimpleNamespace())
+        await rec.handlers.serve(SimpleNamespace())
 
     patched_serve["run_stdio"].assert_not_awaited()
     patched_serve["run_streamable_http"].assert_not_called()
     # The initialize guard raises before the serve try/finally is entered, so no
-    # telemetry flush runs — there is nothing yet to clean up.
+    # telemetry flush runs: there is nothing yet to clean up.
     patched_serve["flush"].assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_serve_flushes_telemetry_when_the_transport_fails(
+    patched_serve: dict[str, Any],
+) -> None:
+    patched_serve["run_stdio"].side_effect = OSError("pipe closed")
+    rec = _Recorder()
+
+    with pytest.raises(OSError):
+        await rec.handlers.serve(SimpleNamespace())
+
+    patched_serve["flush"].assert_called_once_with()
+
+
+@pytest.mark.asyncio
+async def test_serve_resolves_no_tool_collaborator_at_start(patched_serve: dict[str, Any]) -> None:
+    """The selector provider and the orchestrator thunks are called per tool call, not at serve."""
+    rec = _Recorder()
+
+    await rec.handlers.serve(SimpleNamespace())
+
+    assert "selector" not in rec.calls
+    assert "orchestrator" not in rec.calls
 
 
 # --------------------------------------------------------------------------- #
@@ -214,7 +263,7 @@ async def test_run_stdio_wires_streams_into_server_run(
 
     monkeypatch.setattr(stdio_module, "stdio_server", Mock(return_value=FakeStdioServer()))
 
-    await catalog_server.run_stdio(sentinel.container)
+    await catalog_server.run_stdio(sentinel.orchestrators, sentinel.selector_provider)
 
     server.run.assert_awaited_once_with(
         sentinel.read_stream, sentinel.write_stream, sentinel.init_options
@@ -262,7 +311,9 @@ async def test_run_streamable_http_serves_starlette_app_under_uvicorn(
         Mock(side_effect=lambda app, **kwargs: captured.update(app=app, kwargs=kwargs)),
     )
 
-    catalog_server.run_streamable_http(sentinel.container, host="0.0.0.0", port=9002, path="/mcp")
+    catalog_server.run_streamable_http(
+        sentinel.orchestrators, sentinel.selector_provider, host="0.0.0.0", port=9002, path="/mcp"
+    )
 
     app = captured["app"]
     assert isinstance(app, Starlette)
@@ -343,7 +394,8 @@ async def test_run_streamable_http_adds_auth_middleware_when_enabled(
     )
 
     catalog_server.run_streamable_http(
-        sentinel.container,
+        sentinel.orchestrators,
+        sentinel.selector_provider,
         host="127.0.0.1",
         port=9003,
         path="/mcp",
@@ -369,7 +421,9 @@ async def test_run_streamable_http_omits_auth_middleware_when_disabled(
         uvicorn, "run", Mock(side_effect=lambda app, **kwargs: captured.update(app=app))
     )
 
-    catalog_server.run_streamable_http(sentinel.container, host="127.0.0.1", port=9004, path="/mcp")
+    catalog_server.run_streamable_http(
+        sentinel.orchestrators, sentinel.selector_provider, host="127.0.0.1", port=9004, path="/mcp"
+    )
 
     assert captured["app"].user_middleware == []
 
@@ -387,7 +441,9 @@ def test_run_streamable_http_warns_on_non_loopback_bind_with_auth_disabled(
     monkeypatch.setattr(uvicorn, "run", Mock())
 
     with caplog.at_level(logging.WARNING, logger="orb.interface.mcp.catalog_server"):
-        catalog_server.run_streamable_http(sentinel.container, host="0.0.0.0", port=9005)
+        catalog_server.run_streamable_http(
+            sentinel.orchestrators, sentinel.selector_provider, host="0.0.0.0", port=9005
+        )
 
     assert any("SECURITY WARNING" in record.message for record in caplog.records)
 
@@ -406,7 +462,8 @@ def test_run_streamable_http_rejects_unauthenticated_request(
     )
 
     catalog_server.run_streamable_http(
-        sentinel.container,
+        sentinel.orchestrators,
+        sentinel.selector_provider,
         host="127.0.0.1",
         port=9006,
         path="/mcp",
@@ -434,7 +491,8 @@ def test_run_streamable_http_allows_authenticated_request(monkeypatch: pytest.Mo
     )
 
     catalog_server.run_streamable_http(
-        sentinel.container,
+        sentinel.orchestrators,
+        sentinel.selector_provider,
         host="127.0.0.1",
         port=9007,
         path="/mcp",
@@ -459,17 +517,16 @@ def test_run_streamable_http_allows_authenticated_request(monkeypatch: pytest.Mo
 # --------------------------------------------------------------------------- #
 
 
-def _request_machines_container() -> tuple[MagicMock, AsyncMock]:
-    """A container that resolves request_machines' orchestrator through a real formatter.
+def _request_machines_services() -> tuple[FakeServices, AsyncMock]:
+    """A service map that resolves request_machines' orchestrator through a real formatter.
 
-    Returns the container and the orchestrator mock so a test can assert
+    Returns the services and the orchestrator mock so a test can assert
     whether the orchestrator was actually invoked.
     """
     from orb.application.services.orchestration.acquire_machines import (
         AcquireMachinesOrchestrator,
     )
     from orb.application.services.orchestration.dtos import AcquireMachinesOutput
-    from orb.infrastructure.di.container import DIContainer
     from orb.infrastructure.scheduler.default.default_strategy import DefaultSchedulerStrategy
     from orb.interface.response_formatting_service import ResponseFormattingService
 
@@ -479,12 +536,13 @@ def _request_machines_container() -> tuple[MagicMock, AsyncMock]:
     )
     formatter = ResponseFormattingService(DefaultSchedulerStrategy(logger=MagicMock()))
 
-    container = MagicMock(spec=DIContainer)
-    container.get.side_effect = lambda cls: {
-        AcquireMachinesOrchestrator: orchestrator,
-        ResponseFormattingService: formatter,
-    }.get(cls)
-    return container, orchestrator
+    services = FakeServices(
+        {
+            AcquireMachinesOrchestrator: orchestrator,
+            ResponseFormattingService: formatter,
+        }
+    )
+    return services, orchestrator
 
 
 async def _call_tool_over_real_transport(
@@ -536,7 +594,8 @@ async def test_real_streamable_http_session_enforces_bearer_auth_and_tool_roles(
     import jwt
     import uvicorn
 
-    container, orchestrator = _request_machines_container()
+    services, orchestrator = _request_machines_services()
+    orchestrators, selector_provider = server_parts(services)
     secret = "r" * 32
     captured: dict[str, Any] = {}
     monkeypatch.setattr(
@@ -544,7 +603,8 @@ async def test_real_streamable_http_session_enforces_bearer_auth_and_tool_roles(
     )
 
     catalog_server.run_streamable_http(
-        container,
+        orchestrators,
+        selector_provider,
         host="127.0.0.1",
         port=9100,
         path="/mcp",
@@ -607,7 +667,6 @@ async def test_real_stdio_session_lists_and_calls_tools() -> None:
 
     from orb.application.services.orchestration.dtos import ListMachinesOutput
     from orb.application.services.orchestration.list_machines import ListMachinesOrchestrator
-    from orb.infrastructure.di.container import DIContainer
     from orb.infrastructure.scheduler.default.default_strategy import DefaultSchedulerStrategy
     from orb.interface.response_formatting_service import ResponseFormattingService
 
@@ -616,13 +675,14 @@ async def test_real_stdio_session_lists_and_calls_tools() -> None:
         machines=[], count=0, next_cursor=None, total_count=0
     )
     formatter = ResponseFormattingService(DefaultSchedulerStrategy(logger=MagicMock()))
-    container = MagicMock(spec=DIContainer)
-    container.get.side_effect = lambda cls: {
-        ListMachinesOrchestrator: orchestrator,
-        ResponseFormattingService: formatter,
-    }.get(cls)
+    services = FakeServices(
+        {
+            ListMachinesOrchestrator: orchestrator,
+            ResponseFormattingService: formatter,
+        }
+    )
 
-    server = catalog_server.build_server(container)
+    server = catalog_server.build_server(*server_parts(services))
 
     async with mcp_memory.create_client_server_memory_streams() as (
         client_streams,

@@ -1,6 +1,7 @@
 """Provider Registry - Registry pattern for provider strategy factories."""
 
 import importlib
+import inspect
 import re
 import threading
 from typing import TYPE_CHECKING, Any, Callable, List, Optional
@@ -12,7 +13,7 @@ from typing import TYPE_CHECKING, Any, Callable, List, Optional
 _VALID_PROVIDER_TYPE_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 
 from orb.domain.base.exceptions import ConfigurationError
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports.provider_config_port import ProviderConfigPort
 from orb.domain.base.ports.provider_registry_port import ProviderRegistryPort
 from orb.domain.base.results import ProviderSelectionResult
 from orb.infrastructure.registry.base_registry import BaseRegistration, BaseRegistry, RegistryMode
@@ -31,8 +32,8 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
     Constructing ``ProviderRegistry()`` directly gives an independent registry.
     """
 
-    def __init__(self, config_port: Optional[ConfigurationPort] = None) -> None:
-        # Provider is MULTI_CHOICE - multiple provider strategies simultaneously
+    def __init__(self, config_port: Optional[ProviderConfigPort] = None) -> None:
+        """Create a MULTI_CHOICE registry: several provider strategies at once."""
         super().__init__(mode=RegistryMode.MULTI_CHOICE)
         self._strategy_cache: dict[str, Any] = {}
         self._health_states: dict[str, dict] = {}
@@ -177,20 +178,19 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
         Returns:
             True if provider is registered (was already or just registered), False if failed
         """
-        # Check if already registered
-        if self.is_provider_registered(provider_type):
-            if self._logger:
-                self._logger.debug("Provider type '%s' already registered", provider_type)
-            return True
-
-        # Try to dynamically import and register
         if not _VALID_PROVIDER_TYPE_RE.fullmatch(provider_type):
             raise ValueError(f"Invalid provider type: {provider_type!r}")
+        # Logged value is stripped of line breaks so log entries cannot be forged.
+        log_type = provider_type.replace("\r", "").replace("\n", "")
+        if self.is_provider_registered(provider_type):
+            if self._logger:
+                self._logger.debug("Provider type '%s' already registered", log_type)
+            return True
 
         module_name = f"orb.providers.{provider_type}.registration"
         try:
             if self._logger:
-                self._logger.debug("Attempting to register provider type: %s", provider_type)
+                self._logger.debug("Attempting to register provider type: %s", log_type)
 
             # Import the provider's registration module
             registration_module = importlib.import_module(module_name)
@@ -202,14 +202,13 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
                 register_function(self, self._logger)
 
                 if self._logger:
-                    self._logger.info("Successfully registered provider type: %s", provider_type)
+                    self._logger.info("Successfully registered provider type: %s", log_type)
                 return True
             else:
                 if self._logger:
                     self._logger.warning(
-                        "Provider registration function '%s' not found in module '%s'",
-                        register_function_name,
-                        module_name,
+                        "Provider registration function not found for provider type '%s'",
+                        log_type,
                         exc_info=True,
                     )
                 return False
@@ -217,8 +216,8 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
         except ImportError as e:
             if self._logger:
                 self._logger.warning(
-                    "Failed to import provider registration module '%s': %s",
-                    module_name,
+                    "Failed to import registration module for provider type '%s': %s",
+                    log_type,
                     e,
                     exc_info=True,
                 )
@@ -226,7 +225,7 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
         except Exception as e:
             if self._logger:
                 self._logger.error(
-                    "Error registering provider type '%s': %s", provider_type, e, exc_info=True
+                    "Error registering provider type '%s': %s", log_type, e, exc_info=True
                 )
             return False
 
@@ -622,12 +621,12 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
                 registration = self._get_type_registration(provider_type)
                 strategy_class = getattr(registration, "strategy_class", None)
                 if strategy_class is not None and hasattr(strategy_class, "get_supported_apis"):
-                    # get_supported_apis may be an instance or classmethod depending
-                    # on the provider — call it on a minimal stub when it is not a classmethod.
-                    try:
-                        supported = strategy_class.get_supported_apis(strategy_class)
-                    except TypeError:
-                        supported = strategy_class.get_supported_apis()
+                    # Instance-method providers are still called with the class as self.
+                    attr = inspect.getattr_static(strategy_class, "get_supported_apis", None)
+                    cls_args = (
+                        () if isinstance(attr, (classmethod, staticmethod)) else (strategy_class,)
+                    )
+                    supported = strategy_class.get_supported_apis(*cls_args)
                     apis.extend(supported)
                 elif hasattr(registration, "default_api") and getattr(
                     registration, "default_api", None
@@ -637,9 +636,7 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
                     # Fall back to the provider type name itself as a minimal key.
                     apis.append(provider_type)
             except Exception:  # one provider failing to list its APIs must not block the others
-                # A single provider failing to expose its APIs must not
-                # block the caller: skip and continue collecting from the
-                # remaining providers.
+                # Skip it and keep collecting from the remaining providers.
                 self._logger.debug("Provider API listing failed", exc_info=True)
                 continue
         seen: set[str] = set()
@@ -678,7 +675,7 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
     # PROVIDER SELECTION — delegated to ProviderSelectionService
     # Selection policy (load-balancing, API-capability matching, etc.) now lives
     # in ProviderSelectionService (orb.infrastructure.services).  That service
-    # depends only on ProviderRegistryPort and ConfigurationPort — both are domain
+    # depends only on ProviderRegistryPort and ProviderConfigPort — both are domain
     # abstractions, so there is NO circular dependency.  The old "DO NOT MOVE"
     # comment was over-cautious: the concern was about moving to the *domain layer*,
     # not to a sibling infrastructure service.
@@ -766,7 +763,8 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
             if not isinstance(reg, ProviderRegistration):
                 continue
             try:
-                strategy_class = reg.strategy_class
+                # get_defaults_config is an optional hook some strategies define; it is not part of ProviderStrategy.
+                strategy_class: Any = reg.strategy_class
                 if strategy_class is None:
                     continue
                 defaults = strategy_class.get_defaults_config()

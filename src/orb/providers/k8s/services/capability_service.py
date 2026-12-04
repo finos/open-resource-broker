@@ -214,12 +214,15 @@ class K8sCapabilityService:
     def get_cli_provider_config(args: Any) -> dict[str, Any]:
         """Extract Kubernetes provider config keys from parsed CLI args."""
         result: dict[str, Any] = {}
+        # getattr: the flag is set only when the k8s CLI options are registered
         context = getattr(args, "kubernetes_context", None)
         if context is not None:
             result["context"] = context
+        # getattr: the flag is set only when the k8s CLI options are registered
         kubeconfig = getattr(args, "kubernetes_kubeconfig", None)
         if kubeconfig is not None:
             result["kubeconfig_path"] = kubeconfig
+        # getattr: the flag is set only when the k8s CLI options are registered
         namespace = getattr(args, "kubernetes_namespace", None)
         if namespace is not None:
             result["namespace"] = namespace

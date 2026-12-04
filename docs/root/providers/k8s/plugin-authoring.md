@@ -5,15 +5,15 @@ ORB supports third-party provider plugins via Python's standard
 that:
 
 1. Declares an entry point under the `orb.providers` group.
-2. Provides a registration function that ORB calls during boot.
-3. Either ships its own `ProviderStrategy` from scratch, or extends one
-   of the built-in providers (most usefully
+2. Points it at a `ProviderPlugin` subclass, which ORB instantiates during
+   boot.
+3. Either ships its own `ProviderStrategy` from scratch, or builds a provider
+   type on one of the built-in providers (most usefully
    `K8sProviderStrategy`).
 
-This page walks through "Pattern A" - extending the Kubernetes provider
-to support a new workload type the upstream code does not handle.  The
-worked example is an [MPIJob][mpi] from Kubeflow's `kubeflow.org/v2beta1`
-API.
+This page walks through building a provider type on the Kubernetes
+provider for a workload the upstream code does not handle.  The worked
+example is an [MPIJob][mpi] from Kubeflow's `kubeflow.org/v2beta1` API.
 
 [ep]: https://packaging.python.org/en/latest/specifications/entry-points/
 [mpi]: https://www.kubeflow.org/docs/components/training/user-guides/mpi/
@@ -22,16 +22,23 @@ API.
 
 | Goal                                                         | Right approach                                              |
 |--------------------------------------------------------------|-------------------------------------------------------------|
-| Add a workload shape that maps to a CRD (MPIJob, RayCluster, etc.) | Pattern A - subclass `K8sProviderStrategy`, add a new handler. |
-| Wrap a SaaS API or a non-Kubernetes cloud                    | Pattern B - write a fresh `ProviderStrategy` subclass.       |
+| Add a workload shape that maps to a CRD (MPIJob, RayCluster, etc.) | Build a provider type on `K8sProviderStrategy` (this page). |
+| Wrap a SaaS API or a non-Kubernetes cloud                    | Write a fresh `ProviderStrategy` subclass.                   |
 | Tweak the behaviour of an existing handler                   | Submit a PR to ORB - provider config and template extension are usually the right surface, not a plugin. |
 | Add a new provider config field                              | PR to ORB.                                                   |
 
-Pattern B (a fresh provider) is out of scope for this page; see
+A fresh provider is out of scope for this page; see
 [Adding a Provider](../../developer_guide/adding_a_provider.md) for the
 `ProviderPlugin`-based walkthrough, using the AWS provider
 (`src/orb/providers/aws/provider_plugin.py`) as the canonical reference.
-This page covers Pattern A.
+This page covers a type built on the Kubernetes provider.
+
+There is no supported way to add a handler to the built-in `k8s` type from
+outside ORB.  The handler table is a class attribute of the strategy, so a
+workload kind of your own gets its own provider type, as below.
+`K8sProviderStrategy.register_handler` exists, but it is scoped to one
+strategy instance: use it in tests or in an application that embeds ORB and
+holds the strategy, not from an entry point.
 
 ## The entry-point contract
 
@@ -47,36 +54,39 @@ dependencies = [
 ]
 
 [project.entry-points."orb.providers"]
-mpi_job = "orb_mpi_job.registration:register"
+mpijob = "orb_mpi_job.registration:MpiJobPlugin.register_plugin"
 ```
 
-The entry-point **name** (`mpi_job` above) is a free-form identifier the
-plugin author picks; ORB does not interpret it.  The entry-point
-**value** is a Python import path to a zero-argument callable that ORB
-will invoke during provider discovery.
+The entry-point **name** (`mpijob` above) is the provider type, lowercase
+letters and digits only: use the same string as `provider_name` on the plugin and as `type` in the provider block of
+the configuration.  The entry-point **value** is a Python import path to
+`YourPlugin.register_plugin`, a zero-argument classmethod that ORB invokes
+during provider discovery.
 
-For a **Pattern A plugin** (extending an existing provider with a new
-handler), a plain `register()` function is sufficient because you only need
-to touch one registry — the handler table of the existing strategy.  For a
-**Pattern B plugin** (a wholly new provider), point the entry-point at
-`YourPlugin.register_plugin` instead; see
-[Adding a Provider](../../developer_guide/adding_a_provider.md) for the full
-`ProviderPlugin` walkthrough.
+`register_plugin` creates an instance of your `ProviderPlugin` subclass,
+registers the strategy with the provider registry, and records the instance.
+A provider type without an `orb.providers.<type>.registration` module, which is
+every out-of-tree type, is then bootstrapped from that instance at the startup
+steps that already exist:
+
+* the CLI spec and defaults loader are registered when the command line and the
+  configuration are loaded;
+* the settings class, template extension, auth strategies, field mapping and
+  other satellites are registered through `initialize_provider()`;
+* DI services, including the example-template generator, are registered through
+  `register_services_with_di()`;
+* the template class is registered with the template factory.
+
+A legacy entry point that is a plain zero-argument function is still invoked,
+but it has no plugin instance, so it gets none of the above and must register
+everything itself with `get_provider_registry()` and the satellite registries.
 
 ### What ORB calls
 
 At boot, ORB walks `importlib.metadata.entry_points(group="orb.providers")`
 after the built-in providers have registered.  For each entry-point it
 imports the target module, fetches the callable, and calls it.  The
-contract of the callable is:
-
-```python
-def register() -> None:
-    """Register the plugin's provider strategy / handler with ORB.
-
-    Should not raise.  Plugins should log and swallow internal errors.
-    """
-```
+callable must not need arguments and should not raise.
 
 #### When a plugin fails to load
 
@@ -88,33 +98,25 @@ plugins still load.  What happens next depends on the configuration:
   configuration**, ORB fails startup with
   `Configured provider '<name>' could not be loaded`.  A provider you
   configured but that cannot run should not be silently replaced by the
-  remaining providers.  Name the entry point after the provider type (for a
-  wholly new provider, the same string used as `type` in the provider
-  block) for this to apply.
+  remaining providers.  Name the entry point after the provider type for this
+  to apply.
 * Otherwise (an extension plugin whose name is not a provider type, or a
   provider that is installed but not configured) the failure is logged and
   ORB continues.
+
+A plugin whose `initialize_provider()` raises is handled the same way.
 
 The check happens during provider registration at startup.  Building the CLI
 parser and loading provider defaults discover plugins as well, but only log
 a failure.
 
-The callable is responsible for hitting whichever ORB registries the
-plugin needs:
-
-* `orb.providers.registry.get_provider_registry()` - to register a
-  fully fresh `ProviderStrategy`.
-* `K8sProviderStrategy._HANDLERS` (via the
-  `register_k8s_handler` helper introduced below) - to attach a
-  new handler to the existing Kubernetes provider.
-* Anything else needed (CLI specs, defaults loaders, etc.) - same
-  registries the built-in providers use.
-
 ## Worked example - MPIJob
 
 The MPIJob CRD (`kubeflow.org/v2beta1`) represents a multi-pod MPI
-training run.  We will extend the Kubernetes provider with a new
-`KubernetesMPIJob` `provider_api` handler.
+training run.  We build an `mpijob` provider type whose only handler serves
+the `KubernetesMPIJob` `provider_api`.  The example creates and deletes
+MPIJob objects through the Kubernetes client; it has not been run against a
+cluster with the Kubeflow training operator installed.
 
 ### Project layout
 
@@ -125,6 +127,7 @@ orb-mpi-job/
     └── orb_mpi_job/
         ├── __init__.py
         ├── handler.py
+        ├── strategy.py
         └── registration.py
 ```
 
@@ -144,7 +147,7 @@ dependencies = [
 ]
 
 [project.entry-points."orb.providers"]
-mpi_job = "orb_mpi_job.registration:register"
+mpijob = "orb_mpi_job.registration:MpiJobPlugin.register_plugin"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -156,17 +159,31 @@ where = ["src"]
 """KubernetesMPIJobHandler - provisions Kubeflow MPIJob workloads.
 
 Subclasses the standard K8sHandlerBase so it inherits client
-wiring, namespace resolution, label injection, and retry helpers.
+wiring, namespace resolution, and retry helpers.
 """
 
 from __future__ import annotations
 
-from typing import Any
+import asyncio
+from typing import Any, ClassVar
 
 from orb.domain.base.provider_fulfilment import CheckHostsStatusResult, ProviderFulfilment
 from orb.domain.request.aggregate import Request
 from orb.domain.template.template_aggregate import Template
-from orb.providers.k8s.handlers.base_handler import K8sHandlerBase
+from orb.providers.k8s.domain.template.k8s_template_aggregate import K8sTemplate
+from orb.providers.k8s.infrastructure.handlers.base_handler import K8sHandlerBase
+from orb.providers.k8s.utilities.labels import instance_label_key
+
+PROVIDER_TYPE = "mpijob"
+GROUP = "kubeflow.org"
+VERSION = "v2beta1"
+PLURAL = "mpijobs"
+
+
+class MpiJobTemplate(K8sTemplate):
+    """Template rows of this provider type are built as this class."""
+
+    DEFAULT_PROVIDER_TYPE: ClassVar[str] = PROVIDER_TYPE
 
 
 class KubernetesMPIJobHandler(K8sHandlerBase):
@@ -174,177 +191,297 @@ class KubernetesMPIJobHandler(K8sHandlerBase):
 
     PROVIDER_API = "KubernetesMPIJob"
 
-    GROUP = "kubeflow.org"
-    VERSION = "v2beta1"
-    PLURAL = "mpijobs"
-
-    # The strategy's handler factory passes ``pod_state_cache`` and
-    # ``cache_alive`` kwargs to every handler it builds (so the Pod-based
-    # handlers can read from the shared watch cache).  Plugin handlers
-    # that do not consume the cache should still accept these kwargs and
-    # ignore them.
-    def __init__(self, *args, pod_state_cache=None, cache_alive=None, **kwargs):
-        super().__init__(*args, **kwargs)
-        self._pod_state_cache = pod_state_cache
-        self._cache_alive = cache_alive
+    # The machines are the MPIJob's pods, which the training operator owns:
+    # a timed-out machine is not deleted by pod name.
+    timeout_delete_enabled = False
 
     async def acquire_hosts(self, request: Request, template: Template) -> dict[str, Any]:
         namespace = self.resolve_namespace(template)
-        body = self._build_mpijob_body(request, template)
-        api = self.client.custom_objects_api  # provided by K8sClient
-        self.with_retry(
-            api.create_namespaced_custom_object,
-            group=self.GROUP,
-            version=self.VERSION,
-            namespace=namespace,
-            plural=self.PLURAL,
-            body=body,
-            operation_name="create_mpijob",
-        )
-        # Machine IDs follow the launcher / worker pod naming convention.
-        machine_ids = [f"{body['metadata']['name']}-launcher"] + [
-            f"{body['metadata']['name']}-worker-{i}" for i in range(request.requested_count - 1)
-        ]
+        body = self._build_mpijob_body(request, template, namespace)
+        name = body["metadata"]["name"]
+        with self._timed_api_call("create_namespaced_custom_object"):
+            await asyncio.to_thread(
+                self.with_retry,
+                self.client.custom_objects_api.create_namespaced_custom_object,
+                group=GROUP,
+                version=VERSION,
+                namespace=namespace,
+                plural=PLURAL,
+                body=body,
+                operation_name="create_namespaced_custom_object",
+            )
+        # Pods follow the operator's launcher / worker naming convention.
+        workers = max(int(request.requested_count) - 1, 0)
+        machine_ids = [f"{name}-launcher"] + [f"{name}-worker-{i}" for i in range(workers)]
         return {
-            "resource_ids": [body["metadata"]["name"]],
+            "resource_ids": [name],
             "machine_ids": machine_ids,
-            "provider_data": {
-                "k8s": {
-                    "mpijob_name": body["metadata"]["name"],
-                    "namespace": namespace,
-                }
-            },
+            "provider_data": {"namespace": namespace, "mpijob_name": name},
         }
 
     def check_hosts_status(self, request: Request) -> CheckHostsStatusResult:
-        # The standard Pod-based check works because MPIJob owns pods
-        # that carry the request-id label we stamped at acquire time.
-        ...  # delegate to a shared helper or inline the list_namespaced_pod call
-
-    async def release_hosts(self, machine_ids: list[str], request: Request) -> None:
-        # MPIJob, like Job, is run-to-completion.  Selective release is
-        # not meaningful - delete the MPIJob and let the CRD controller
-        # cascade-delete pods.
-        namespace = (request.provider_data or {}).get("k8s", {}).get(
-            "namespace"
-        ) or self._config.namespace
-        mpijob_name = (request.provider_data or {}).get("k8s", {}).get("mpijob_name")
-        if not mpijob_name:
-            return
-        api = self.client.custom_objects_api
-        self.with_retry(
-            api.delete_namespaced_custom_object,
-            group=self.GROUP,
-            version=self.VERSION,
+        # The MPIJob's pods carry the request-id label stamped at acquire time.
+        namespace = self._resolve_request_namespace(request)
+        selector = f"{self._config.label_prefix}/request-id={request.request_id}"
+        pods = self.with_retry(
+            self.client.core_v1.list_namespaced_pod,
             namespace=namespace,
-            plural=self.PLURAL,
-            name=mpijob_name,
-            operation_name="delete_mpijob",
+            label_selector=selector,
+            operation_name="list_namespaced_pod",
+        )
+        instances = [self._instance_dict_for_pod(pod, namespace) for pod in pods.items]
+        wanted = int(request.requested_count)
+        running = sum(1 for instance in instances if instance["status"] == "running")
+        return CheckHostsStatusResult(
+            instances=instances,
+            fulfilment=ProviderFulfilment(
+                state="fulfilled" if running >= wanted else "in_progress",
+                message=f"{running} of {wanted} MPI pods running",
+                target_units=wanted,
+                running_count=running,
+                pending_count=max(wanted - running, 0),
+            ),
         )
 
-    @classmethod
-    def get_example_templates(cls) -> list[Template]:
-        # Return a single example so `orb templates generate` can emit a stub.
-        return []
+    async def release_hosts(
+        self, machine_ids: list[str], provider_data: dict[str, Any]
+    ) -> dict[str, Any]:
+        # An MPIJob runs to completion as a whole: selective release is not
+        # meaningful.  Delete the MPIJob and let the operator remove its pods.
+        name = provider_data.get("mpijob_name")
+        if not name:
+            return {"deleted": [], "failed_deletes": []}
+        namespace = self._resolve_namespace_from_provider_data(provider_data)
+        with self._timed_api_call("delete_namespaced_custom_object"):
+            await asyncio.to_thread(
+                self.with_retry,
+                self.client.custom_objects_api.delete_namespaced_custom_object,
+                group=GROUP,
+                version=VERSION,
+                namespace=namespace,
+                plural=PLURAL,
+                name=name,
+                operation_name="delete_namespaced_custom_object",
+            )
+        return {"deleted": list(machine_ids), "failed_deletes": []}
 
-    def _build_mpijob_body(self, request: Request, template: Template) -> dict[str, Any]:
-        # Stamp the canonical ORB labels so the orphan reconciler picks the
-        # MPIJob up.  Use the base class's label_prefix.
+    @classmethod
+    def get_example_templates(cls) -> list[Any]:
+        # `orb templates generate` writes these as stubs.
+        return [
+            MpiJobTemplate(
+                template_id="mpijob-example",
+                provider_api=cls.PROVIDER_API,
+                machine_image="mpioperator/base:latest",
+                max_machines=4,
+            )
+        ]
+
+    def _build_mpijob_body(
+        self, request: Request, template: Template, namespace: str
+    ) -> dict[str, Any]:
+        # The canonical ORB labels let the reconciler and the orphan cleanup
+        # recognise the MPIJob's pods as this installation's.
+        prefix = self._config.label_prefix
         labels = {
-            f"{self._config.label_prefix}/managed": "true",
-            f"{self._config.label_prefix}/request-id": str(request.request_id),
-            f"{self._config.label_prefix}/provider-api": self.PROVIDER_API,
+            f"{prefix}/managed": "true",
+            f"{prefix}/request-id": str(request.request_id),
+            instance_label_key(prefix): self._config.orb_instance_id or "",
         }
+
+        def replica(replicas: int, container: str) -> dict[str, Any]:
+            return {
+                "replicas": replicas,
+                "template": {
+                    "metadata": {"labels": labels},
+                    "spec": {"containers": [{"name": container, "image": template.image_id}]},
+                },
+            }
+
         return {
-            "apiVersion": f"{self.GROUP}/{self.VERSION}",
+            "apiVersion": f"{GROUP}/{VERSION}",
             "kind": "MPIJob",
             "metadata": {
                 "name": f"orb-{request.request_id}",
-                "namespace": self.resolve_namespace(template),
+                "namespace": namespace,
                 "labels": labels,
             },
             "spec": {
                 "slotsPerWorker": 1,
                 "runPolicy": {"cleanPodPolicy": "Running"},
                 "mpiReplicaSpecs": {
-                    "Launcher": {
-                        "replicas": 1,
-                        "template": {
-                            "metadata": {"labels": labels},
-                            "spec": {
-                                "containers": [
-                                    {
-                                        "name": "mpi-launcher",
-                                        "image": template.image_id,
-                                    }
-                                ],
-                            },
-                        },
-                    },
-                    "Worker": {
-                        "replicas": max(request.requested_count - 1, 0),
-                        "template": {
-                            "metadata": {"labels": labels},
-                            "spec": {
-                                "containers": [
-                                    {
-                                        "name": "mpi-worker",
-                                        "image": template.image_id,
-                                    }
-                                ],
-                            },
-                        },
-                    },
+                    "Launcher": replica(1, "mpi-launcher"),
+                    "Worker": replica(max(int(request.requested_count) - 1, 0), "mpi-worker"),
                 },
             },
         }
 ```
 
-### `registration.py`
+### `strategy.py`
 
 ```python
-"""Entry-point glue.
-
-The ``register()`` callable is what ORB invokes during plugin discovery.
-"""
+"""MpiJobStrategy - the Kubernetes provider's strategy, serving MPIJob."""
 
 from __future__ import annotations
 
-import logging
+from typing import Any, ClassVar
 
-from orb.providers.k8s.strategy.k8s_provider_strategy import (
-    K8sProviderStrategy,
+from pydantic_settings import SettingsConfigDict
+
+from orb.providers.k8s.configuration.config import K8sProviderConfig
+from orb.providers.k8s.services.instance_operation_service import CancelKind
+from orb.providers.k8s.strategy.k8s_provider_strategy import K8sProviderStrategy
+
+from orb_mpi_job.handler import (
+    GROUP,
+    PLURAL,
+    PROVIDER_TYPE,
+    VERSION,
+    KubernetesMPIJobHandler,
+    MpiJobTemplate,
 )
-from orb.providers.k8s.value_objects import KubernetesProviderApi
-
-from orb_mpi_job.handler import KubernetesMPIJobHandler
-
-log = logging.getLogger(__name__)
 
 
-def register() -> None:
-    """Register the MPIJob handler with the Kubernetes provider strategy.
+class MpiJobConfig(K8sProviderConfig):
+    """Own environment prefix and label prefix, so the objects this type
+    creates never match the labels of the built-in ``k8s`` type."""
 
-    Plugin authors should log and swallow internal errors.  An error that
-    escapes is logged and the plugin is skipped; it fails startup only when
-    the entry-point name is a configured provider type.
-    """
-    try:
-        # The Kubernetes provider strategy exposes a class-level registry
-        # of handlers keyed by `provider_api`.  Adding to it is the entire
-        # integration surface.
-        K8sProviderStrategy.register_handler(
-            provider_api="KubernetesMPIJob",
-            handler_class=KubernetesMPIJobHandler,
-        )
-    except Exception:  # pragma: no cover - defensive
-        log.exception("Failed to register orb-mpi-job plugin")
+    model_config = SettingsConfigDict(  # type: ignore[assignment]
+        env_prefix="ORB_MPIJOB_",
+        case_sensitive=False,
+        populate_by_name=True,
+        env_nested_delimiter="__",
+        extra="forbid",
+    )
+
+    provider_type: str = PROVIDER_TYPE
+    label_prefix: str = "mpi-job.example.dev"
+
+
+def _list_mpijob_names(client: Any, namespace: str, selector: str) -> list[str]:
+    response = client.custom_objects_api.list_namespaced_custom_object(
+        group=GROUP, version=VERSION, namespace=namespace, plural=PLURAL, label_selector=selector
+    )
+    return [item["metadata"]["name"] for item in response.get("items", [])]
+
+
+def _delete_mpijob(client: Any, namespace: str, name: str) -> None:
+    client.custom_objects_api.delete_namespaced_custom_object(
+        group=GROUP, version=VERSION, namespace=namespace, plural=PLURAL, name=name
+    )
+
+
+class MpiJobStrategy(K8sProviderStrategy):
+    """MPIJobs instead of bare pods."""
+
+    _PROVIDER_TYPE = PROVIDER_TYPE
+    _CONFIG_CLASS = MpiJobConfig
+    _DEFAULT_API = "KubernetesMPIJob"
+    _HANDLER_CLASSES: ClassVar[dict[str, type]] = {  # type: ignore[assignment]
+        "KubernetesMPIJob": KubernetesMPIJobHandler
+    }
+    _TEMPLATE_CLASS = MpiJobTemplate
+    _CANCEL_KINDS = (CancelKind("MPIJob", _list_mpijob_names, _delete_mpijob),)
 ```
 
-> Plugin authors who need a different API key than the
-> `KubernetesProviderApi` enum publishes can register any string.  ORB
-> never asks `KubernetesProviderApi` to round-trip the key - the
-> handler registry is the source of truth at runtime.
+### `registration.py`
+
+```python
+"""Entry-point glue: the plugin ORB instantiates during provider discovery."""
+
+from __future__ import annotations
+
+import functools
+from typing import Any, Optional
+
+from orb.providers.base.config_input import provider_config_mapping
+from orb.providers.base.provider_plugin import ProviderPlugin
+from orb.providers.k8s.adapters.template_example_generator_adapter import (
+    KubernetesTemplateExampleGeneratorAdapter,
+)
+from orb.providers.k8s.cli.k8s_cli_spec import K8sCLISpec
+from orb.providers.k8s.domain.template.k8s_template_dto_config import K8sTemplateDTOConfig
+from orb.providers.k8s.registration import create_k8s_strategy
+from orb.providers.k8s.scheduler.hostfactory_field_mapping import K8sFieldMapping
+
+from orb_mpi_job.handler import PROVIDER_TYPE, MpiJobTemplate
+from orb_mpi_job.strategy import MpiJobConfig, MpiJobStrategy
+
+
+class MpiJobTemplateDTOConfig(K8sTemplateDTOConfig):
+    """Template extension container registered for the type."""
+
+
+class MpiJobDefaultsLoader:
+    def load_defaults(self) -> dict[str, Any]:
+        return {
+            "provider": {
+                "provider_defaults": {
+                    PROVIDER_TYPE: {
+                        "handlers": {
+                            "KubernetesMPIJob": {
+                                "handler_class": "KubernetesMPIJobHandler",
+                                "supports_spot": False,
+                                "supports_ondemand": True,
+                            }
+                        },
+                        "template_defaults": {
+                            "provider_api": "KubernetesMPIJob",
+                            "machine_image": "mpioperator/base:latest",
+                        },
+                    }
+                }
+            }
+        }
+
+
+class MpiJobPlugin(ProviderPlugin):
+    provider_name = PROVIDER_TYPE
+
+    def strategy_factory(self) -> Any:
+        return functools.partial(
+            create_k8s_strategy, strategy_class=MpiJobStrategy, config_class=MpiJobConfig
+        )
+
+    def config_factory(self) -> Any:
+        return lambda data: MpiJobConfig(**provider_config_mapping(data))
+
+    def strategy_class(self) -> Optional[type]:
+        return MpiJobStrategy
+
+    def default_api(self) -> Optional[str]:
+        return "KubernetesMPIJob"
+
+    def display_name(self) -> Optional[str]:
+        return "Kubeflow MPIJob"
+
+    def provider_settings_class(self) -> Optional[type]:
+        return MpiJobConfig
+
+    def template_dto_config(self) -> Any:
+        return MpiJobTemplateDTOConfig
+
+    def template_class(self) -> Optional[type]:
+        return MpiJobTemplate
+
+    def cli_spec(self) -> Any:
+        return K8sCLISpec()
+
+    def field_mapping(self) -> Any:
+        return K8sFieldMapping()
+
+    def defaults_loader(self) -> Any:
+        return MpiJobDefaultsLoader()
+
+    def template_example_generator(self, container: Any) -> Any:
+        return KubernetesTemplateExampleGeneratorAdapter(strategy_class=MpiJobStrategy)
+```
+
+The CLI spec and field mapping above are the Kubernetes provider's; replace
+them to give the type its own options and field names.  Rows without a
+`provider_type` are built as the type's template class only when the type's
+`template_defaults` carry `"provider_type": "mpijob"`, so add it to the
+defaults loader's `template_defaults` when rows should omit it.
 
 ### RBAC additions
 
@@ -402,7 +539,7 @@ import importlib.metadata as md
 
 def test_entry_point_is_discoverable() -> None:
     eps = md.entry_points(group="orb.providers")
-    assert any(ep.name == "mpi_job" for ep in eps)
+    assert any(ep.name == "mpijob" for ep in eps)
 ```
 
 ### Installing the plugin
@@ -413,16 +550,14 @@ pip install orb-mpi-job
 ```
 
 ORB's startup discovery walks every distribution that ships an
-`orb.providers` entry-point; no further configuration is needed.
-Verify with:
+`orb.providers` entry-point; no further configuration is needed beyond a
+provider instance of type `mpijob` in the configuration.  Verify with:
 
 ```bash
 orb providers list
 ```
 
-The list will include the standard kubernetes provider; the MPIJob
-handler shows up as an extra `provider_api` value on the kubernetes
-provider when running `orb templates generate --help`.
+The list includes the `mpijob` provider type next to the built-in ones.
 
 ## Building a provider type on the Kubernetes provider
 
@@ -460,14 +595,15 @@ its own `K8sTemplateValidator` or `K8sTemplateAdapter` passes it as
 override cannot leave it out. A type whose `get_capabilities` omits
 `START_INSTANCES` and `STOP_INSTANCES` is refused those operations.
 
-Register the type like an in-tree provider: a `ProviderPlugin` subclass whose
-`strategy_factory` is `functools.partial(create_k8s_strategy,
-strategy_class=..., config_class=...)`, plus a
-`orb.providers.<type>.registration` module exposing
-`register_<type>_provider`, `initialize_<type>_provider`,
-`register_<type>_services_with_di` and `register_<type>_template_factory`.
-A row is built as the type's template class when it carries `provider_type`,
-so include `"provider_type": "<type>"` in the type's `template_defaults`.
+Register the type with a `ProviderPlugin` subclass whose `strategy_factory` is
+`functools.partial(create_k8s_strategy, strategy_class=..., config_class=...)`
+and an entry point at `YourPlugin.register_plugin`; no
+`orb.providers.<type>.registration` module is needed.  An in-tree type ships
+that module (`register_<type>_provider`, `initialize_<type>_provider`,
+`register_<type>_services_with_di`, `register_<type>_template_factory`) and
+needs no entry point.  A row is built as the type's template class when it
+carries `provider_type`, so include `"provider_type": "<type>"` in the type's
+`template_defaults`.
 
 The defaults assume pods. `_CANCEL_KINDS` (Pod, Deployment, StatefulSet, Job),
 `_DAEMON_SERVICES` (all five services) and `timeout_delete_enabled = True` need
@@ -511,10 +647,10 @@ warning. The role needs `list` and `delete` on each kind.
 
 ## Failure semantics
 
-* If a plugin's `register()` callable raises, ORB logs the exception at
+* If a plugin's entry-point callable raises, ORB logs the exception at
   `ERROR` and continues - the plugin is excluded but the rest of ORB
-  boots normally.  This is intentional: a misconfigured plugin must
-  never take ORB offline.
+  boots normally, unless the entry-point name is a configured provider type
+  (see above).
 * If the entry-point's target module cannot be imported (missing
   dependency, syntax error), ORB logs at `ERROR` and skips it.
 * If the registered handler raises at request time, the failure is
@@ -531,8 +667,8 @@ dependencies = [
 ]
 ```
 
-The plugin contract - `register()`, `K8sHandlerBase`,
-`K8sProviderStrategy.register_handler`, the
+The plugin contract - `ProviderPlugin.register_plugin`, `K8sHandlerBase`,
+`K8sProviderStrategy` and its class attributes, the
 `orb.providers` entry-point group - is part of ORB's public surface
 and follows semantic versioning.  Breaking changes will be called out
 in `CHANGELOG.md` and held to major-version bumps.
@@ -546,10 +682,10 @@ in `CHANGELOG.md` and held to major-version bumps.
 * [Authentication](auth.md) - your plugin inherits the parent
   provider's auth path; no plugin-level auth wiring is required.
 * [Adding a Provider](../../developer_guide/adding_a_provider.md) - full
-  `ProviderPlugin`-based walkthrough for a fresh provider (Pattern B),
+  `ProviderPlugin`-based walkthrough for a fresh provider,
   including the `pyproject.toml` entry-point declaration and startup
   completeness check.
 * `src/orb/providers/base/provider_plugin.py` - the `ProviderPlugin`
   abstract base class and the `register_plugin` entry-point hook.
 * `src/orb/providers/aws/provider_plugin.py` - the AWS provider as a
-  fully-populated `ProviderPlugin` reference (Pattern B).
+  fully-populated `ProviderPlugin` reference.

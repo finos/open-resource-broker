@@ -318,6 +318,7 @@ class K8sTemplateValidator:
 
     def _check_template_id(self, template: Any) -> list[str]:
         """Rule 1: template_id must be set and non-empty."""
+        # getattr: the template under validation may be a generic row without template_id
         tid = getattr(template, "template_id", None)
         if not tid or not str(tid).strip():
             return ["template_id is required and must be non-empty"]
@@ -325,6 +326,7 @@ class K8sTemplateValidator:
 
     def _check_max_instances(self, template: Any) -> list[str]:
         """Rule 2: max_machines must be >= 1 when set."""
+        # getattr: the template under validation may be a generic row without max_machines
         max_inst = getattr(template, "max_machines", None)
         if max_inst is None:
             return []
@@ -337,6 +339,7 @@ class K8sTemplateValidator:
 
     def _check_provider_api(self, template: Any) -> list[str]:
         """Rule 3: provider_api must be one of the supported APIs when set."""
+        # getattr: the template under validation may be a generic row without provider_api
         provider_api = getattr(template, "provider_api", None)
         if provider_api is None:
             return []
@@ -347,6 +350,7 @@ class K8sTemplateValidator:
 
     def _check_image_id(self, template: Any) -> list[str]:
         """Rule 4: machine_image must be set and non-empty."""
+        # getattr: the template under validation may be a generic row without machine_image
         image_id = getattr(template, "machine_image", None)
         if not image_id or not str(image_id).strip():
             return ["machine_image (container image) is required and must be non-empty"]
@@ -354,6 +358,7 @@ class K8sTemplateValidator:
 
     def _check_namespace(self, template: Any) -> list[str]:
         """Rule 5: namespace must match DNS-1123 label pattern when set."""
+        # getattr: the template under validation may be a generic row without namespace
         namespace = getattr(template, "namespace", None)
         if namespace is None:
             return []
@@ -373,6 +378,7 @@ class K8sTemplateValidator:
         253 characters, dots allowed), not just a DNS-1123 label.  Dotted
         names like ``"my.sa"`` are therefore valid.
         """
+        # getattr: the template under validation may be a generic row without service_account
         sa = getattr(template, "service_account", None)
         if sa is None:
             return []
@@ -390,6 +396,7 @@ class K8sTemplateValidator:
         errors: list[str] = []
 
         for attr in ("resource_requests", "resource_limits"):
+            # getattr: attr is data: the validated payload field, which a generic row may not define
             payload = getattr(template, attr, None)
             if payload is None:
                 continue
@@ -420,6 +427,7 @@ class K8sTemplateValidator:
 
     def _check_tolerations(self, template: Any) -> list[str]:
         """Rule 8: tolerations entries must be parseable as K8sToleration."""
+        # getattr: the template under validation may be a generic row without tolerations
         raw_tolerations = getattr(template, "tolerations", None)
         if raw_tolerations is None:
             return []
@@ -462,7 +470,9 @@ class K8sTemplateValidator:
           "Never" or "OnFailure" are rejected because the controller would
           create a pod that never recovers from container failure.
         """
+        # getattr: the template under validation may be a generic row without provider_api
         provider_api = getattr(template, "provider_api", None)
+        # getattr: the template under validation may be a generic row without restart_policy
         restart_policy = getattr(template, "restart_policy", None)
 
         # Only enforced when both fields are present; absent values handled elsewhere.

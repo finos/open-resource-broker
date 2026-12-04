@@ -479,6 +479,62 @@ def _count_stdlib_logger_files() -> int:
     return count
 
 
+# Modules that define or wire the composite stay on it by design.
+_CONFIGURATION_PORT_EXEMPT = {
+    "domain/base/ports/configuration_port.py",
+    "domain/base/ports/__init__.py",
+    "infrastructure/adapters/configuration_adapter.py",
+    "bootstrap/port_registrations.py",
+    "infrastructure/di/container.py",
+}
+
+
+def _references_configuration_port(tree: ast.AST) -> bool:
+    """Whether a module names ``ConfigurationPort`` outside its docstrings.
+
+    A name, attribute, import alias or string annotation equal to ``ConfigurationPort``
+    counts; a docstring that merely mentions it does not.
+    """
+    docstrings = {
+        id(node.body[0].value)
+        for node in ast.walk(tree)
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+        and node.body
+        and isinstance(node.body[0], ast.Expr)
+        and isinstance(node.body[0].value, ast.Constant)
+    }
+    return any(
+        (isinstance(n, ast.Name) and n.id == "ConfigurationPort")
+        or (isinstance(n, ast.Attribute) and n.attr == "ConfigurationPort")
+        or (isinstance(n, ast.alias) and n.name.split(".")[-1] == "ConfigurationPort")
+        or (
+            isinstance(n, ast.Constant)
+            and n.value == "ConfigurationPort"
+            and id(n) not in docstrings
+        )
+        for n in ast.walk(tree)
+    )
+
+
+def _count_configuration_port_consumers() -> int:
+    """Count modules that still depend on the deprecated ``ConfigurationPort`` composite.
+
+    Consumers depend on the narrow ports (ProviderConfigPort, ConfigSectionsPort,
+    ConfigPathsPort, ConfigValuePort, ConfigLifecyclePort) for what they call.
+    """
+    count = 0
+    for f in collect_python_files(SRC_ORB):
+        if f.relative_to(SRC_ORB).as_posix() in _CONFIGURATION_PORT_EXEMPT:
+            continue
+        try:
+            tree = ast.parse(f.read_text(encoding="utf-8"))
+        except (SyntaxError, UnicodeDecodeError):
+            continue
+        if _references_configuration_port(tree):
+            count += 1
+    return count
+
+
 # ---------------------------------------------------------------------------
 # Ratchet tests
 # ---------------------------------------------------------------------------
@@ -500,6 +556,7 @@ _COUNTERS = {
     "interface_args_container_reads": _count_interface_args_container_reads,
     "reasonless_suppressions": _count_reasonless_suppressions,
     "tests_patching_module_under_test": _count_tests_patching_module_under_test,
+    "configuration_port_consumers": _count_configuration_port_consumers,
 }
 
 
@@ -698,6 +755,196 @@ def test_patch_own_module_counter_flags_functions_and_classes_of_the_module(line
     assert _patched_own_symbols_in_source(line + "\n", "m", _fake_names) == 1
 
 
+_INTERFACE_CONTAINER_KEYS = (
+    "interface_service_locator_sites",
+    "interface_container_parameters",
+    "interface_args_container_reads",
+)
+
+
+@pytest.mark.unit
+@pytest.mark.architecture
+def test_interface_container_use_is_zero() -> None:
+    """The interface layer takes no container: counted and recorded values are both zero."""
+    ceilings = _load_ceilings()
+    counted = {
+        "interface_service_locator_sites": _count_interface_service_locators(),
+        "interface_container_parameters": _count_interface_container_parameters(),
+        "interface_args_container_reads": _count_interface_args_container_reads(),
+    }
+    assert counted == dict.fromkeys(_INTERFACE_CONTAINER_KEYS, 0)
+    assert {key: ceilings[key] for key in _INTERFACE_CONTAINER_KEYS} == counted
+    assert ceilings["cli_infrastructure_direct_imports"] == _count_cli_infrastructure() == 9
+
+
+def _foreign_container_accesses(source: str) -> int:
+    """Count ``<x>._container`` loads and stores and ``getattr/setattr(x, "_container")``.
+
+    ``self._container`` is skipped. Unlike the ratchet reader above this also sees stores,
+    so ``args._container = ...`` cannot come back unnoticed.
+    """
+    count = 0
+    for node in ast.walk(ast.parse(source)):
+        if (
+            isinstance(node, ast.Attribute)
+            and node.attr == "_container"
+            and not (isinstance(node.value, ast.Name) and node.value.id == "self")
+        ):
+            count += 1
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id in {"getattr", "setattr", "hasattr"}
+            and len(node.args) >= 2
+            and isinstance(node.args[1], ast.Constant)
+            and node.args[1].value == "_container"
+        ):
+            count += 1
+    return count
+
+
+@pytest.mark.unit
+@pytest.mark.architecture
+def test_no_source_passes_a_container_through_args() -> None:
+    files = [*collect_python_files(SRC_ORB / "interface"), SRC_ORB / "cli" / "router.py"]
+    offenders = {
+        str(f.relative_to(SRC_ORB)): n
+        for f in files
+        if (n := _foreign_container_accesses(f.read_text(encoding="utf-8")))
+    }
+    assert offenders == {}
+
+
+@pytest.mark.unit
+@pytest.mark.architecture
+@pytest.mark.parametrize(
+    "line",
+    [
+        "args._container = c",
+        "x = args._container",
+        "getattr(args, '_container', None)",
+        "setattr(args, '_container', c)",
+        "hasattr(args, '_container')",
+    ],
+)
+def test_foreign_container_access_detector_sees_each_form(line: str) -> None:
+    assert _foreign_container_accesses(line + "\n") == 1
+    assert _foreign_container_accesses("self._container = c\n") == 0
+
+
+# Receivers that own a real ``_container`` attribute: the SDK, Application and test classes.
+_ALLOWED_CONTAINER_RECEIVER = re.compile(r"(self|sdk|handler|client\w*|app\d*)")
+
+
+def _test_container_accesses(source: str) -> int:
+    """Count test-side ways of passing a container through ``args``.
+
+    Covers attribute loads and stores, ``getattr/setattr/hasattr``, the ``_container=``
+    keyword of any call, and ``vars(x)["_container"]`` / ``x.__dict__["_container"]``.
+    """
+
+    def is_container_literal(node: ast.AST) -> bool:
+        return isinstance(node, ast.Constant) and node.value == "_container"
+
+    def allowed(receiver: ast.AST) -> bool:
+        return isinstance(receiver, ast.Name) and bool(
+            _ALLOWED_CONTAINER_RECEIVER.fullmatch(receiver.id)
+        )
+
+    count = 0
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Attribute) and node.attr == "_container":
+            count += not allowed(node.value)
+        elif isinstance(node, ast.keyword) and node.arg == "_container":
+            count += 1
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id in {"getattr", "setattr", "hasattr"}
+            and len(node.args) >= 2
+            and is_container_literal(node.args[1])
+        ):
+            count += not allowed(node.args[0])
+        elif isinstance(node, ast.Subscript) and is_container_literal(node.slice):
+            target = node.value
+            is_vars = (
+                isinstance(target, ast.Call)
+                and isinstance(target.func, ast.Name)
+                and target.func.id == "vars"
+            )
+            is_dict = isinstance(target, ast.Attribute) and target.attr == "__dict__"
+            count += is_vars or is_dict
+    return count
+
+
+@pytest.mark.unit
+@pytest.mark.architecture
+def test_no_test_sets_or_reads_args_container() -> None:
+    """Tests hand the container to the handler; they never ride it on the parsed arguments."""
+    tests_root = Path(__file__).resolve().parents[2]
+    offenders = {
+        str(f.relative_to(tests_root)): n
+        for f in collect_python_files(tests_root)
+        if (n := _test_container_accesses(f.read_text(encoding="utf-8")))
+    }
+    assert offenders == {}
+
+
+@pytest.mark.unit
+@pytest.mark.architecture
+@pytest.mark.parametrize(
+    "line",
+    [
+        "args._container = c",
+        "x = args._container",
+        "app_args._container = c",
+        "apply_args._container = c",
+        "getattr(args, '_container', None)",
+        "setattr(args, '_container', c)",
+        "hasattr(args, '_container')",
+        "Namespace(a=1, _container=c)",
+        "SimpleNamespace(_container=c)",
+        "MagicMock(_container=c)",
+        "vars(args)['_container']",
+        "args.__dict__['_container']",
+    ],
+)
+def test_test_container_detector_sees_each_form(line: str) -> None:
+    assert _test_container_accesses(line + "\n") == 1
+
+
+@pytest.mark.unit
+@pytest.mark.architecture
+@pytest.mark.parametrize(
+    "line",
+    [
+        "self._container = c",
+        "sdk._container",
+        "app1._container",
+        "client_a._container",
+        "handler._container",
+        "getattr(app, '_container')",
+        "'_container' not in vars(args)",
+    ],
+)
+def test_test_container_detector_allows_owners_of_the_attribute(line: str) -> None:
+    assert _test_container_accesses(line + "\n") == 0
+
+
+@pytest.mark.unit
+@pytest.mark.architecture
+def test_the_format_selection_wrapper_is_gone() -> None:
+    name = "select_" + "formatter"
+    tests_root = Path(__file__).resolve().parents[2]
+    offenders = [
+        str(f)
+        for root in (SRC_ORB, tests_root)
+        for f in collect_python_files(root)
+        if name in f.read_text(encoding="utf-8")
+    ]
+    assert offenders == []
+
+
 @pytest.mark.unit
 @pytest.mark.architecture
 @pytest.mark.parametrize(
@@ -764,6 +1011,22 @@ def test_stub_reason_only_on_empty_protocol_or_abstract_methods() -> None:
         if _STUB_REASON in source:
             offenders += [f"{f}:{n}" for n in _stub_reasons_on_non_stubs(source)]
     assert offenders == []
+
+
+@pytest.mark.unit
+@pytest.mark.architecture
+def test_format_invalidation_goes_through_the_selector() -> None:
+    """Callers drop cached strategies through ``FormatSelector.invalidate``, not a container helper."""
+    offenders = [
+        str(f.relative_to(SRC_ORB))
+        for f in collect_python_files(SRC_ORB)
+        if "invalidate_formats" in f.read_text(encoding="utf-8")
+    ]
+    assert offenders == []
+    for rel in ("cli/main.py", "api/routers/admin.py"):
+        assert ".get(FormatSelector).invalidate()" in (SRC_ORB / rel).read_text(encoding="utf-8")
+    for rel in ("cli/main.py", "cli/handler_wiring.py"):
+        assert "orb.infrastructure.scheduler" not in (SRC_ORB / rel).read_text(encoding="utf-8")
 
 
 @pytest.mark.unit
@@ -848,3 +1111,31 @@ def test_every_suppression_reason_explains_something() -> None:
 )
 def test_weak_suppression_reason_is_detected(line: str) -> None:
     assert _weak_suppression_reasons(line + "\n") == [1]
+
+
+@pytest.mark.unit
+@pytest.mark.architecture
+def test_run_embedded_foreground_has_no_unknown_mode_fallback() -> None:
+    source = (SRC_ORB / "interface" / "server_runtime.py").read_text(encoding="utf-8")
+    assert "Unknown UI mode" not in source
+    assert source.count("run_api_foreground(") == 1  # the definition only
+
+
+@pytest.mark.unit
+@pytest.mark.architecture
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ('"""ConfigurationPort"""\nx = 1\n', False),
+        ('"""Uses the ConfigurationPort for reads."""\nx = 1\n', False),
+        ('class A:\n    """ConfigurationPort"""\n', False),
+        ('def f():\n    """ConfigurationPort"""\n', False),
+        ('def f(x: "ConfigurationPort"): ...\n', True),
+        ("from orb.domain.base.ports import ConfigurationPort\n", True),
+        ("x = ports.ConfigurationPort\n", True),
+        ("def f(c):\n    return c.get(ConfigurationPort)\n", True),
+        ("x = 1\n", False),
+    ],
+)
+def test_configuration_port_reference_detector(source: str, expected: bool) -> None:
+    assert _references_configuration_port(ast.parse(source)) is expected

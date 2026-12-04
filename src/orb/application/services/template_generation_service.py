@@ -2,6 +2,8 @@
 
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
+from orb.domain.base.ports import ConfigSectionsPort, ProviderConfigPort
+
 if TYPE_CHECKING:
     from orb.application.services.provider_registry_service import ProviderRegistryService
 from pathlib import Path
@@ -12,7 +14,7 @@ from orb.application.dto.template_generation_dto import (
     TemplateGenerationResult,
 )
 from orb.application.ports import SchedulerPort
-from orb.domain.base.ports import ConfigurationPort, LoggingPort
+from orb.domain.base.ports import LoggingPort
 from orb.domain.base.ports.path_resolution_port import PathResolutionPort
 from orb.domain.base.ports.template_example_generator_resolver_port import (
     TemplateExampleGeneratorResolverPort,
@@ -30,14 +32,17 @@ class TemplateGenerationService:
 
     def __init__(
         self,
-        config_manager: ConfigurationPort,
+        config_manager: ProviderConfigPort,
         scheduler_strategy: SchedulerPort,
         logger: LoggingPort,
         provider_registry_service: "ProviderRegistryService",
         generator_resolver: TemplateExampleGeneratorResolverPort,
         path_resolver: PathResolutionPort | None = None,
+        *,
+        config_sections_port: ConfigSectionsPort,
     ):
         self._config_manager = config_manager
+        self._config_sections_port = config_sections_port
         self._scheduler_strategy = scheduler_strategy
         self._logger = logger
         self._provider_registry_service = provider_registry_service
@@ -279,7 +284,7 @@ class TemplateGenerationService:
 
     def _get_config_dict(self) -> Dict[str, Any]:
         """Get template configuration for filename generation."""
-        return self._config_manager.get_template_config()
+        return self._config_sections_port.get_template_config()
 
     def _get_provider_config(self, provider_name: str) -> Dict[str, str]:
         """Get configuration for specific provider."""

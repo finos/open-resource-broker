@@ -6,7 +6,7 @@ The column-dict helpers in unit_of_work.py have been removed in favour of
 these models.  Run ``alembic upgrade head`` to apply schema changes.
 """
 
-from sqlalchemy import Boolean, Integer, String, Text, text as sa_text
+from sqlalchemy import Boolean, Index, Integer, String, Text, text as sa_text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -222,3 +222,23 @@ class TemplateModel(Base):
     # Misc
     version: Mapped[int | None] = mapped_column(Integer, nullable=True)
     schema_version: Mapped[str | None] = mapped_column(String(50), nullable=True)
+
+
+class EventLogModel(Base):
+    """ORM model for the `event_logs` table (diagnostic lifecycle event log)."""
+
+    __tablename__ = "event_logs"
+    __table_args__ = (
+        Index("ix_event_logs_subject", "subject_type", "subject_id", "occurred_at"),
+        Index("ix_event_logs_occurred_at", "occurred_at"),
+    )
+
+    event_id: Mapped[str] = mapped_column(String(255), primary_key=True)
+    subject_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    subject_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    occurred_at: Mapped[str] = mapped_column(String(40), nullable=False)  # ISO-8601 UTC
+    event_type: Mapped[str] = mapped_column(String(100), nullable=False)
+    old_status: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    new_status: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    details: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON-encoded
