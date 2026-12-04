@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 from orb.infrastructure.scheduler.base.strategy import BaseSchedulerStrategy
 from orb.infrastructure.scheduler.slurm.field_mapper import SlurmFieldMapper
 from orb.infrastructure.scheduler.slurm.hostlist import expand_node_range
+from orb.infrastructure.scheduler.slurm.instance_type_map import INSTANCE_TYPE_MAP
 from orb.infrastructure.scheduler.slurm.response_formatter import SlurmResponseFormatter
 
 if TYPE_CHECKING:
@@ -23,6 +24,9 @@ class SlurmSchedulerStrategy(BaseSchedulerStrategy):
         logger: Any = None,
         provider_registry_service: Any = None,
         path_resolver: Any = None,
+        config_value_port: Any = None,
+        provider_config_port: Any = None,
+        config_paths_port: Any = None,
     ) -> None:
         """Initialize the instance."""
         self._template_defaults_service = template_defaults_service
@@ -31,6 +35,9 @@ class SlurmSchedulerStrategy(BaseSchedulerStrategy):
             logger=logger,
             provider_registry_service=provider_registry_service,
             path_resolver=path_resolver,
+            config_value_port=config_value_port,
+            provider_config_port=provider_config_port,
+            config_paths_port=config_paths_port,
         )
         self._field_mapper = SlurmFieldMapper()
         self._response_formatter = SlurmResponseFormatter()
@@ -328,25 +335,7 @@ class SlurmSchedulerStrategy(BaseSchedulerStrategy):
     # Template generation from slurm.conf
     # ------------------------------------------------------------------
 
-    # CPU+Memory → instance type lookup (common t3/m5/c5 families)
-    _INSTANCE_TYPE_MAP: list[tuple[int, int, str]] = [
-        # (cpus, memory_mb, instance_type)
-        (1, 512, "t3.nano"),
-        (2, 1024, "t3.micro"),
-        (2, 2048, "t3.small"),
-        (2, 4096, "t3.medium"),
-        (2, 8192, "t3.large"),
-        (4, 16384, "t3.xlarge"),
-        (8, 32768, "t3.2xlarge"),
-        (2, 8192, "m5.large"),
-        (4, 16384, "m5.xlarge"),
-        (8, 32768, "m5.2xlarge"),
-        (16, 65536, "m5.4xlarge"),
-        (2, 4096, "c5.large"),
-        (4, 8192, "c5.xlarge"),
-        (8, 16384, "c5.2xlarge"),
-        (16, 32768, "c5.4xlarge"),
-    ]
+    _INSTANCE_TYPE_MAP = INSTANCE_TYPE_MAP
 
     def generate_scheduler_templates(self, **kwargs: Any) -> list[dict[str, Any]] | None:
         """Generate templates from slurm.conf partition/node definitions.
@@ -429,10 +418,10 @@ class SlurmSchedulerStrategy(BaseSchedulerStrategy):
 
     def _get_partition_preferences(self) -> dict[str, dict[str, Any]]:
         """Read partition preferences from scheduler.slurm.partitions in config."""
-        if not self._config_manager:
+        if not self._config_value_port:
             return {}
         try:
-            scheduler_config = self._config_manager.get_configuration_value("scheduler", {})
+            scheduler_config = self._config_value_port.get_configuration_value("scheduler", {})
             if isinstance(scheduler_config, dict):
                 return scheduler_config.get("slurm", {}).get("partitions", {})
         except Exception as e:
@@ -485,9 +474,9 @@ class SlurmSchedulerStrategy(BaseSchedulerStrategy):
             return cli_path
 
         # 2. Config file
-        if self._config_manager:
+        if self._config_value_port:
             try:
-                scheduler_config = self._config_manager.get_configuration_value("scheduler", {})
+                scheduler_config = self._config_value_port.get_configuration_value("scheduler", {})
                 config_path = None
                 if isinstance(scheduler_config, dict):
                     config_path = scheduler_config.get("slurm", {}).get("config_path")

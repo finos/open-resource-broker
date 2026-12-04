@@ -939,7 +939,7 @@ class AzureProviderStrategy(ProviderStrategy):
 
     async def _handle_validate_template(self, operation: ProviderOperation) -> ProviderResult:
         try:
-            template_config = operation.parameters.get("template_config", {})
+            template_config = operation.template_config or {}
             if not template_config:
                 return ProviderResult.error_result(
                     "Template configuration is required for validation",

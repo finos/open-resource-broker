@@ -15,8 +15,8 @@ from orb.providers.base.strategy import ProviderOperation
 
 
 def operation_request_id(operation: ProviderOperation) -> str | None:
-    """Extract the request id from operation parameters or context."""
-    return operation.parameters.get("request_id") or (
+    """Extract the request id from the operation or its context."""
+    return operation.request_id or (
         operation.context.get("request_id") if operation.context else None
     )
 
@@ -26,7 +26,7 @@ def resolve_operation_resource_group(
     default_resource_group: Optional[str],
 ) -> Optional[str]:
     """Return the resource group from request metadata, falling back to the default."""
-    metadata = operation.parameters.get("request_metadata") or {}
+    metadata = operation.request_metadata or {}
     request_resource_group = metadata.get("resource_group")
     if request_resource_group not in (None, ""):
         return str(request_resource_group)
@@ -38,11 +38,11 @@ def resolve_operation_provider_api(
 ) -> Optional[AzureProviderApi]:
     """Resolve the Azure provider API carried by an operation.
 
-    The ``provider_api`` parameter is a string (the enum's ``.value``); enum
+    ``Operation.provider_api`` is a string (the enum's ``.value``); enum
     constructors are idempotent so an enum instance would also coerce, but
     every construction site in the repo passes a string.
     """
-    raw = operation.parameters.get("provider_api")
+    raw = operation.provider_api
     if not raw:
         return None
     try:

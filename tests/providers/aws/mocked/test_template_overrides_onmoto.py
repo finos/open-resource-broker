@@ -43,7 +43,11 @@ async def _sdk_request(config_data: dict, overrides: dict | None):
 
 
 def _request_records(config_dir: Path) -> list[dict]:
-    db = next((config_dir.parent / "data").glob("*.json"), None)
+    # The event log keeps its own file next to the request database
+    db = next(
+        (f for f in (config_dir.parent / "data").glob("*.json") if f.name != "event_logs.json"),
+        None,
+    )
     if db is None:
         return []
     data = json.loads(db.read_text())

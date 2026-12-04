@@ -343,6 +343,15 @@ public class OrbClient implements Closeable {
                 new TypeReference<>() {});
     }
 
+    /**
+     * getMachineHistory
+     * — GET /api/v1/machines/{machine_id}/history
+     */
+    public Map<String, Object> getMachineHistory(String machineId) throws Exception {
+        return get("/api/v1/machines/" + encode(machineId) + "/history", null,
+                new TypeReference<>() {});
+    }
+
     // ======================================================================
     // Requests — 7 operations
     // ======================================================================

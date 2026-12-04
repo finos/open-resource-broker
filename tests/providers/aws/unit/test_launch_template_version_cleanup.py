@@ -65,7 +65,9 @@ def _service(**cleanup_overrides) -> LaunchTemplateCleanupService:
     ec2.delete_launch_template_versions.return_value = {
         "UnsuccessfullyDeletedLaunchTemplateVersions": []
     }
-    return LaunchTemplateCleanupService(aws_client, config_port, MagicMock())
+    return LaunchTemplateCleanupService(
+        aws_client, config_port, MagicMock(), config_sections_port=config_port
+    )
 
 
 def _ec2(service: LaunchTemplateCleanupService) -> MagicMock:

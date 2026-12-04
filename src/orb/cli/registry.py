@@ -121,9 +121,10 @@ def build_registry() -> None:
         return
 
     # --- init ---
-    from orb.interface.init_command_handler import handle_init
+    from orb.cli.handler_wiring import register_init_handlers
+    from orb.interface.init_command_handler import InitHandlers
 
-    register("init", "*", handle_init)
+    register("init", "*", bind(InitHandlers, "handle", group=register_init_handlers))
 
     # --- mcp ---
     # The MCP server needs the optional ``mcp`` extra. Skip registering its
@@ -136,93 +137,77 @@ def build_registry() -> None:
 
     if importlib.util.find_spec("mcp") is not None:
 
-        async def _mcp_serve(args: Any) -> Any:
-            from orb.interface.mcp.catalog_server import handle_mcp_serve
-
-            return await handle_mcp_serve(args)
-
         async def _mcp_validate(args: Any) -> Any:
             from orb.interface.mcp.catalog_server import handle_mcp_validate
 
             return await handle_mcp_validate(args)
 
-        register("mcp", "serve", _mcp_serve)
+        from orb.cli.handler_wiring import register_mcp_handlers
+        from orb.interface.mcp.serve_handlers import McpServeHandlers
+
+        register("mcp", "serve", bind(McpServeHandlers, "serve", group=register_mcp_handlers))
         register("mcp", "validate", _mcp_validate)
 
     # --- infrastructure ---
-    from orb.interface.infrastructure_command_handler import (
-        handle_infrastructure_discover,
-        handle_infrastructure_show,
-        handle_infrastructure_validate,
-    )
+    from orb.cli.handler_wiring import register_infrastructure_handlers
+    from orb.interface.infrastructure_command_handler import InfrastructureHandlers
 
-    register("infrastructure", "discover", handle_infrastructure_discover)
-    register("infrastructure", "show", handle_infrastructure_show)
-    register("infrastructure", "validate", handle_infrastructure_validate)
+    def _infrastructure(method: str) -> Handler:
+        return bind(InfrastructureHandlers, method, group=register_infrastructure_handlers)
+
+    register("infrastructure", "discover", _infrastructure("discover"))
+    register("infrastructure", "show", _infrastructure("show"))
+    register("infrastructure", "validate", _infrastructure("validate"))
 
     # --- providers ---
-    from orb.interface.provider_config_handler import (
-        handle_provider_add,
-        handle_provider_get,
-        handle_provider_get_default,
-        handle_provider_remove,
-        handle_provider_set_default,
-        handle_provider_show,
-        handle_provider_update,
+    from orb.cli.handler_wiring import (
+        register_provider_config_handlers,
+        register_system_handlers,
     )
+    from orb.interface.provider_config_handler import ProviderConfigHandler
+    from orb.interface.provider_scaffold_handler import handle_provider_scaffold
+    from orb.interface.system_command_handlers import SystemHandlers
 
-    register("providers", "add", handle_provider_add)
-    register("providers", "remove", handle_provider_remove)
-    register("providers", "update", handle_provider_update)
-    register("providers", "set-default", handle_provider_set_default)
-    register("providers", "get-default", handle_provider_get_default)
-    register("providers", "get", handle_provider_get)
-    register("providers", "show", handle_provider_show)
-    from orb.interface.system_command_handlers import (
-        handle_execute_provider_operation,
-        handle_list_providers,
-        handle_provider_health,
-        handle_provider_metrics,
-        handle_select_provider_strategy,
-    )
+    def _provider_config(method: str) -> Handler:
+        return bind(ProviderConfigHandler, method, group=register_provider_config_handlers)
 
-    register("providers", "list", handle_list_providers)
-    register("providers", "health", handle_provider_health)
-    register("providers", "metrics", handle_provider_metrics)
-    register("providers", "exec", handle_execute_provider_operation)
-    register("providers", "select", handle_select_provider_strategy)
+    def _system(method: str) -> Handler:
+        return bind(SystemHandlers, method, group=register_system_handlers)
+
+    register("providers", "add", _provider_config("add"))
+    register("providers", "scaffold", handle_provider_scaffold)
+    register("providers", "remove", _provider_config("remove"))
+    register("providers", "update", _provider_config("update"))
+    register("providers", "set-default", _provider_config("set_default"))
+    register("providers", "get-default", _provider_config("get_default"))
+    register("providers", "get", _provider_config("get"))
+    register("providers", "show", _provider_config("show"))
+    register("providers", "list", _system("list_providers"))
+    register("providers", "health", _system("provider_health"))
+    register("providers", "metrics", _system("provider_metrics"))
+    register("providers", "exec", _system("execute_provider_operation"))
+    register("providers", "select", _system("select_provider_strategy"))
 
     # --- system ---
-    from orb.interface.system_command_handlers import (
-        handle_reload_provider_config,
-        handle_system_health,
-        handle_system_metrics,
-        handle_system_status,
-    )
-
-    register("system", "status", handle_system_status)
-    register("system", "health", handle_system_health)
-    register("system", "metrics", handle_system_metrics)
-    register("system", "reload", handle_reload_provider_config)
+    register("system", "status", _system("system_status"))
+    register("system", "health", _system("system_health"))
+    register("system", "metrics", _system("system_metrics"))
+    register("system", "reload", _system("reload_provider_config"))
 
     # --- server (process lifecycle) ---
-    from orb.interface.server_command_handlers import (
-        handle_server_logs,
-        handle_server_reload,
-        handle_server_restart,
-        handle_server_start,
-        handle_server_status,
-        handle_server_stop,
-        handle_server_ui_export,
-    )
+    from orb.cli.handler_wiring import register_server_handlers
+    from orb.interface.server_command_handlers import ServerHandlers
 
-    register("server", "start", handle_server_start)
-    register("server", "stop", handle_server_stop)
-    register("server", "status", handle_server_status)
-    register("server", "restart", handle_server_restart)
-    register("server", "reload", handle_server_reload)
-    register("server", "logs", handle_server_logs)
-    register("server", "ui-export", handle_server_ui_export)
+    def _server(method: str) -> Handler:
+        return bind(ServerHandlers, method, group=register_server_handlers)
+
+    register("server", "start", _server("start"))
+    register("server", "stop", _server("stop"))
+    register("server", "status", _server("status"))
+    register("server", "restart", _server("restart"))
+    register("server", "reload", _server("reload"))
+    register("server", "logs", _server("logs"))
+    register("server", "ui-export", _server("ui_export"))
 
     # --- templates ---
     from orb.cli.handler_wiring import register_template_handlers
@@ -315,6 +300,19 @@ def build_registry() -> None:
     register("storage", "test", _storage("test_storage"))
     register("storage", "validate", _storage("validate_storage_config"))
 
+    from orb.cli.handler_wiring import register_storage_transfer_handlers
+    from orb.interface.storage_transfer_handlers import StorageTransferHandlers
+
+    def _transfer(method: str) -> Handler:
+        return bind(StorageTransferHandlers, method, group=register_storage_transfer_handlers)
+
+    register("storage", "export", _transfer("storage_export"))
+    register("storage", "import", _transfer("storage_import"))
+    register("storage", "backup", _transfer("storage_backup"))
+    register("storage", "restore", _transfer("storage_restore"))
+    register("storage", "wipe", _transfer("storage_wipe"))
+    register("storage", "compact", _transfer("storage_compact"))
+
     # --- config ---
     from orb.cli.handler_wiring import register_config_handlers
     from orb.interface.config_command_handlers import ConfigHandlers
@@ -326,4 +324,4 @@ def build_registry() -> None:
     register("config", "get", _config("get_configuration"))
     register("config", "set", _config("set_configuration"))
     register("config", "validate", _config("validate_provider_config"))
-    register("config", "reload", handle_reload_provider_config)
+    register("config", "reload", _system("reload_provider_config"))

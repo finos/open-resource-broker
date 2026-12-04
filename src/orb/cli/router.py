@@ -19,10 +19,7 @@ async def execute_command(args, app, resource_parsers) -> str | tuple[str, int]:
 
     build_registry()
 
-    # Resolve the container once at the dispatch boundary and attach it to
-    # args so handler functions can use args._container instead of calling
-    # get_container() inside their bodies (service-locator anti-pattern).
-    args._container = get_container()
+    container = get_container()
 
     # Parse -f/--file and -d/--data into args.input_data
     if not hasattr(args, "input_data") or args.input_data is None:
@@ -51,7 +48,7 @@ async def execute_command(args, app, resource_parsers) -> str | tuple[str, int]:
 
     result = await handler(args)
 
-    if isinstance(result, int):  # handle_init returns a bare int exit code
+    if isinstance(result, int):  # the init handler returns a bare int exit code
         return "", result
 
     from orb.application.dto.interface_response import InterfaceResponse
@@ -66,6 +63,6 @@ async def execute_command(args, app, resource_parsers) -> str | tuple[str, int]:
         output_format = getattr(args, "format", "json")
         return format_output(result, output_format), 1
 
-    scheduler_port = args._container.get(SchedulerPort)
+    scheduler_port = container.get(SchedulerPort)
     formatter = create_cli_formatter(scheduler_port)
     return formatter.format_response(result, args)

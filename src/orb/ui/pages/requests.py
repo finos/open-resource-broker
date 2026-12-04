@@ -34,6 +34,7 @@ from ..components.cell_formatters import bool_badge, json_truncate, list_count
 from ..components.column_picker import column_picker
 from ..components.empty_state import empty_state
 from ..components.error_callout import error_callout
+from ..components.event_timeline import load_events, timeline_rows
 from ..components.layout import page
 from ..components.list_grid_view import ColumnDef, list_grid_view
 from ..components.list_page_shell import list_page_shell
@@ -44,6 +45,7 @@ from ..components.refresh_control import refresh_control
 from ..components.request_drawer import request_drawer
 from ..components.request_modal import RequestModalState, request_modal, request_success_banner
 from ..components.status_badge import request_status_badge
+from ..components.view_prefs import decode_columns, encode_columns, normalize_columns
 from ..components.view_toggle import view_toggle
 from ..state import AppState
 
@@ -443,8 +445,8 @@ _ACTIONS_COL_REQUESTS = ColumnDef(
 
 ALL_REQUEST_COLUMNS = [_SELECT_COL_REQUESTS] + REQUEST_COLUMNS + [_ACTIONS_COL_REQUESTS]
 
-_REQUEST_VISIBLE_DEFAULT = (
-    ",request_id,status,request_type,template_id,progress_pct,created_at,duration_fmt,failed_count,"
+_REQUEST_VISIBLE_DEFAULT = encode_columns(
+    "request_id status request_type template_id progress_pct created_at duration_fmt failed_count".split()
 )
 
 
@@ -502,6 +504,7 @@ class RequestsState(AppState):
     # dict default, ``selected_request[key]`` would render as a raw
     # Var literal because Reflex can't see the keys ahead of time.
     selected_request: dict[str, Any] = _empty_request_skeleton()
+    selected_request_events: list[dict[str, Any]] = []
 
     # Drawer-scoped provider sync — kept separate from page ``loading``
     # so the toolbar spinner does not block while a single-row sync runs.
@@ -865,55 +868,14 @@ class RequestsState(AppState):
         """Whether the selected request status counts as a failure."""
         return _is_failure_like(str((self.selected_request or {}).get("status") or ""))
 
-    # -----------------------------------------------------------------------
-    # Timeline var — 5 fixed lifecycle events, grayed-out when timestamp
-    # is absent.  Consumed by the drawer timeline strip.
-    # -----------------------------------------------------------------------
-
+    # Recorded events when the API has any, otherwise the five lifecycle points
+    # derived from the request timestamps; consumed by the drawer history list.
     @rx.var
     def selected_request_timeline(self) -> list[dict[str, str]]:
-        """Return up to 5 lifecycle events derived from timestamp fields.
-
-        Each entry: {ts, label, color, present} where *present* is "1"/"0"
-        (str because Reflex Var schema must be homogeneous str).
-        Missing timestamps produce a grayed-out placeholder row.
-        """
+        """History rows for the selected request, from its events or timestamps."""
         r = self.selected_request or {}
-        status = str(r.get("status") or "").lower()
-
-        _events: list[tuple[str, str, str]] = [
-            ("created_at", "Created", "blue"),
-            ("started_at", "Provisioning started", "amber"),
-            ("first_status_check", "First status check", "violet"),
-            ("last_status_check", "Last status check", "violet"),
-            ("completed_at", "Completed", "green"),
-        ]
-
-        # If the request is failure-like, override completed_at color.
-        if _is_failure_like(status):
-            _events = [
-                ("created_at", "Created", "blue"),
-                ("started_at", "Provisioning started", "amber"),
-                ("first_status_check", "First status check", "violet"),
-                ("last_status_check", "Last status check", "violet"),
-                ("completed_at", "Failed / partial", "red"),
-            ]
-
-        rows: list[dict[str, str]] = []
-        for field, label, color in _events:
-            raw_ts = r.get(field) or ""
-            ts_str = str(raw_ts)
-            # Trim to 19 chars (YYYY-MM-DDTHH:MM:SS) for compact display.
-            display_ts = ts_str[:19] if len(ts_str) > 19 else ts_str
-            rows.append(
-                {
-                    "label": label,
-                    "ts": display_ts,
-                    "color": color if display_ts else "gray",
-                    "present": "1" if display_ts else "0",
-                }
-            )
-        return rows
+        failure_like = _is_failure_like(str(r.get("status") or "").lower())
+        return timeline_rows(r, self.selected_request_events, failure_like)
 
     @rx.var
     def selected_request_metadata_str(self) -> str:
@@ -1176,11 +1138,8 @@ class RequestsState(AppState):
     # ---------------------------------------------------------------------------
 
     def _normalize_visible_columns(self) -> None:
-        """Ensure visible_columns uses the fenced format ,k1,k2,...,kN,."""
-        vc = self.visible_columns
-        if vc and not vc.startswith(","):
-            keys = [k for k in vc.split(",") if k]
-            self.visible_columns = "," + ",".join(keys) + "," if keys else ","
+        """Rewrite a stored comma-delimited value as the JSON array."""
+        self.visible_columns = normalize_columns(self.visible_columns)
 
     @rx.event
     async def load(self) -> None:
@@ -1569,6 +1528,7 @@ class RequestsState(AppState):
         """Open the detail drawer for the given request row."""
         self.drawer_open = True
         self.sync_error = ""
+        self.selected_request_events = []
         if req:
             skel = _empty_request_skeleton()
             skel.update(req)
@@ -1618,10 +1578,12 @@ class RequestsState(AppState):
             except Exception:
                 await asyncio.sleep(2)
                 continue
+            events = await load_events(api.get_request_timeline, rid)
             async with self:
                 current_rid = str((self.selected_request or {}).get("request_id") or "")
                 if not self.drawer_open or current_rid != rid:
                     return
+                self.selected_request_events = events
                 # Unwrap envelope: GET /requests/{id}/status returns
                 # {"requests": [...], "message": ..., "count": 1}, NOT a flat request DTO.
                 requests_list = (res.get("requests") if isinstance(res, dict) else None) or []
@@ -1967,9 +1929,8 @@ class RequestsState(AppState):
 
     @rx.event
     def toggle_column(self, key: str, checked: bool) -> None:
-        # visible_columns is stored as ",k1,k2,...,kN," (fenced format).
         """Show or hide a column, keeping locked columns and the visible-column limit."""
-        keys = [k for k in self.visible_columns.split(",") if k]
+        keys = decode_columns(self.visible_columns)
         locked_keys = {c.key for c in ALL_REQUEST_COLUMNS if c.lockable}
         visible_non_locked = [k for k in keys if k not in locked_keys]
         if checked and key not in keys:
@@ -1979,7 +1940,7 @@ class RequestsState(AppState):
             keys.append(key)
         elif not checked and key in keys:
             keys.remove(key)
-        self.visible_columns = "," + ",".join(keys) + "," if keys else ","
+        self.visible_columns = encode_columns(keys)
 
     @rx.event
     def set_sort(self, key: str) -> None:
@@ -2653,8 +2614,8 @@ def requests_page() -> rx.Component:
                 sort_key=RequestsState.sort_key,
                 sort_dir=RequestsState.sort_dir,
                 card_renderer=_request_card,
-                on_row_click=None,  # row click handled per-cell
                 on_sort=RequestsState.set_sort,
+                column_layout="requests",
             ),
             next_cursor=RequestsState.next_cursor,
             loading_more=RequestsState.loading_more,

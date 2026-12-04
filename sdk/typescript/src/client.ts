@@ -492,6 +492,13 @@ export class OrbClient {
     );
   }
 
+  /** getMachineHistory — GET /api/v1/machines/{machine_id}/history */
+  async getMachineHistory(machineId: string): Promise<Record<string, unknown>> {
+    return this.get<Record<string, unknown>>(
+      `/api/v1/machines/${encodeURIComponent(machineId)}/history`
+    );
+  }
+
   /** purgeMachine — DELETE /api/v1/machines/{machine_id} */
   async purgeMachine(machineId: string): Promise<unknown> {
     return this.delete<unknown>(

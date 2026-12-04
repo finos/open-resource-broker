@@ -28,7 +28,7 @@ import os
 from pathlib import Path
 from typing import Any, Optional
 
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigSectionsPort
 from orb.domain.request.aggregate import Request
 from orb.infrastructure.di.injectable import injectable
 from orb.infrastructure.utilities.common.deep_merge import deep_merge
@@ -83,7 +83,7 @@ class K8sNativeSpecService:
     def __init__(
         self,
         native_spec_service: NativeSpecServiceProtocol,
-        config_port: ConfigurationPort,
+        config_port: ConfigSectionsPort,
         k8s_config: Optional[K8sProviderConfig] = None,
     ) -> None:
         self.native_spec_service = native_spec_service

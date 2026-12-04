@@ -115,10 +115,8 @@ class StartMachinesOrchestrator(OrchestratorBase[StartMachinesInput, StartMachin
 
         provider_op = ProviderOperation(
             operation_type=ProviderOperationType.START_INSTANCES,
-            parameters={
-                "instance_ids": machine_ids,
-                "machine_coordinates": machine_provider_data,
-            },
+            instance_ids=machine_ids,
+            machine_coordinates=machine_provider_data,
         )
         command = ExecuteProviderOperationCommand(
             operation=provider_op, strategy_override=strategy_override

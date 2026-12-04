@@ -10,11 +10,12 @@
   "getattr_justification_aws": 56,
   "getattr_justification_k8s": 294,
   "application_service_locator_sites": 0,
-  "stdlib_logger_files_outside_boundary": 17,
-  "interface_service_locator_sites": 60,
+  "stdlib_logger_files_outside_boundary": 16,
+  "interface_service_locator_sites": 0,
   "reasonless_suppressions": 0,
-  "interface_container_parameters": 33,
-  "interface_args_container_reads": 22,
+  "interface_container_parameters": 0,
+  "interface_args_container_reads": 0,
   "silent_broad_handlers": 2,
-  "tests_patching_module_under_test": 49
+  "tests_patching_module_under_test": 34,
+  "configuration_port_consumers": 0
 }

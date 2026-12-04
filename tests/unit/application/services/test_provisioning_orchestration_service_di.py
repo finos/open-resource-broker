@@ -103,6 +103,7 @@ class TestDIWiringCircuitBreakerFactory:
         from orb.application.ports.scheduler_port import SchedulerPort
         from orb.domain.base import UnitOfWorkFactory
         from orb.domain.base.ports import (
+            ConfigSectionsPort,
             ConfigurationPort,
             EventPublisherPort,
             LoggingPort,
@@ -123,6 +124,7 @@ class TestDIWiringCircuitBreakerFactory:
         container.register_instance(ProviderSelectionPort, MagicMock(spec=ProviderSelectionPort))
         container.register_instance(ProviderConfigPort, MagicMock(spec=ProviderConfigPort))
         container.register_instance(ConfigurationPort, MagicMock(spec=ConfigurationPort))
+        container.register_instance(ConfigSectionsPort, MagicMock(spec=ConfigSectionsPort))
         container.register_instance(
             FulfilmentStateMachine, FulfilmentStateMachine(grace_period_seconds=3600)
         )

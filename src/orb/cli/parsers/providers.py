@@ -29,6 +29,18 @@ def add_provider_actions(subparsers, pp: "ParentParsers | None" = None):
         parents=[pp.common, pp.list, pp.provider_scope],
     )
 
+    providers_scaffold = subparsers.add_parser(
+        "scaffold",
+        help="Generate a provider package skeleton",
+        description="Write a skeleton for a new provider package. See the 'Adding a provider' guide.",
+        parents=[pp.common],
+    )
+    providers_scaffold.add_argument("provider_name", help="New provider name, e.g. my_cloud")
+    providers_scaffold.add_argument(
+        "--output-dir",
+        help="Directory that holds provider packages (default: src/orb/providers)",
+    )
+
     providers_add = subparsers.add_parser(
         "add",
         help="Add new provider",

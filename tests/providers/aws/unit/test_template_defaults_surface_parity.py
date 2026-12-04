@@ -398,6 +398,7 @@ def _payload_values(template: AWSTemplate) -> dict[str, Any]:
             aws_ops=MagicMock(),
             launch_template_manager=MagicMock(),
             config_port=config_port,
+            config_sections_port=config_port,
             aws_native_spec_service=spec,
         )
         params = handler._create_run_instances_params(

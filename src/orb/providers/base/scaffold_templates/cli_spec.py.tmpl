@@ -1,0 +1,27 @@
+"""$Class CLI argument specification."""
+
+import argparse
+from typing import Any
+
+
+class ${Class}CLISpec:
+    """CLI spec for the $Class provider."""
+
+    def add_arguments(self, parser: argparse.ArgumentParser) -> None:
+        parser.add_argument("--${name}-region", dest="${name}_region", help="$Class region")
+
+    def extract_config(self, args: argparse.Namespace) -> dict[str, Any]:
+        return {"region": vars(args).get("${name}_region") or "default"}
+
+    def extract_partial_config(self, args: argparse.Namespace) -> dict[str, Any]:
+        region = vars(args).get("${name}_region")
+        return {} if region is None else {"region": region}
+
+    def validate_add(self, args: argparse.Namespace) -> list[str]:
+        return []
+
+    def generate_name(self, args: argparse.Namespace) -> str:
+        return f"${name}_{vars(args).get('${name}_region') or 'default'}"
+
+    def format_display(self, config: dict[str, Any]) -> list[tuple[str, str]]:
+        return [("Region", config.get("region", "-"))]

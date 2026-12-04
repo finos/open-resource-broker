@@ -71,9 +71,8 @@ class TestCLIHandlerExecution:
             provider_api=None,
             active_only=True,
         )
-        args._container = container
 
-        result = await handle_list_templates(args)
+        result = await handle_list_templates(args, container)
 
         assert result is not None
         assert isinstance(result, InterfaceResponse)
@@ -105,9 +104,8 @@ class TestCLIHandlerExecution:
         }.get(x)
 
         args = argparse.Namespace()
-        args._container = container
 
-        result = await handle_list_scheduler_strategies(args)
+        result = await handle_list_scheduler_strategies(args, container)
 
         assert isinstance(result, InterfaceResponse)
         assert "strategies" in result.data
@@ -139,9 +137,8 @@ class TestCLIHandlerExecution:
         }.get(x)
 
         args = argparse.Namespace()
-        args._container = container
 
-        result = await handle_list_storage_strategies(args)
+        result = await handle_list_storage_strategies(args, container)
 
         assert isinstance(result, InterfaceResponse)
         assert "strategies" in result.data
@@ -190,9 +187,8 @@ class TestCLIHandlerExecution:
             flag_request_ids=[],
             all=False,
         )
-        args._container = container
 
-        result = await handle_get_request_status(args)
+        result = await handle_get_request_status(args, container)
 
         assert isinstance(result, InterfaceResponse)
         orchestrator.execute.assert_called_once()
@@ -238,9 +234,8 @@ class TestFormatConversionConsistency:
             provider_api=None,
             active_only=True,
         )
-        args._container = container
 
-        result = await handle_list_templates(args)
+        result = await handle_list_templates(args, container)
 
         assert isinstance(result, InterfaceResponse)
         assert "templates" in result.data

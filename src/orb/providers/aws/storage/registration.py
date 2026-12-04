@@ -92,7 +92,13 @@ def create_dynamodb_unit_of_work(config: Any) -> Any:
         # ORB AWS wrapper exposes dynamodb_client/dynamodb_resource (lazy boto3),
         # which DynamoDBClientManager consumes directly. ConfigurationManager
         # provides the configuration access AWSClient needs at runtime.
-        aws_client = AWSClient(config=config, logger=_logger)  # type: ignore[arg-type]  # __init__ declares config as ConfigurationPort; the value passed is ConfigurationManager
+        # ConfigurationManager serves every config slice AWSClient reads.
+        aws_client = AWSClient(
+            config=config,  # type: ignore[arg-type]  # manager is not a ProviderConfigPort subclass
+            logger=_logger,
+            config_sections_port=config,  # type: ignore[arg-type]  # manager is not a ConfigSectionsPort subclass
+            config_value_port=config,  # type: ignore[arg-type]  # manager is not a ConfigValuePort subclass
+        )
 
         collections = config.app_config.naming.collections
         machine_name = collections.get("machines", "machines")
@@ -109,7 +115,7 @@ def create_dynamodb_unit_of_work(config: Any) -> Any:
             template_table=f"{dynamodb_config.table_prefix}-{template_name}",
         )
     else:
-        # dict path (tests/direct) - no ConfigurationPort to build AWSClient,
+        # dict path (tests/direct) - no ConfigSectionsPort to build AWSClient,
         # so let DynamoDBClientManager self-init its boto3 client/resource.
         region = config.get("region") or None
         profile = config.get("profile")

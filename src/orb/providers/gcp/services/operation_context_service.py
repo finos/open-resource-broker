@@ -46,8 +46,8 @@ class GCPOperationContextService:
         operation: ProviderOperation,
     ) -> GCPCreateOperationContext:
         """Resolve a create operation into a typed context."""
-        template_config = operation.parameters.get("template_config", {})
-        count = int(operation.parameters.get("count", 1))
+        template_config = operation.template_config or {}
+        count = int(operation.count if operation.count is not None else 1)
         if not template_config:
             raise GCPValidationError(
                 "template_config is required for create_instances",
@@ -64,8 +64,8 @@ class GCPOperationContextService:
             machine_count=count,
             provider_type="gcp",
             provider_name=self._provider_name,
-            metadata=operation.parameters.get("request_metadata", {}),
-            request_id=operation.parameters.get("request_id"),
+            metadata=operation.request_metadata or {},
+            request_id=operation.request_id,
         )
         request.provider_api = template.provider_api.value
         return GCPCreateOperationContext(

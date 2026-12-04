@@ -9,7 +9,7 @@ Follows the Adapter/Port pattern established in the codebase.
 import re
 from typing import Any, Optional
 
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ProviderConfigPort
 from orb.domain.base.ports.logging_port import LoggingPort
 from orb.domain.base.ports.template_adapter_port import TemplateAdapterPort
 from orb.domain.template.template_aggregate import Template
@@ -505,7 +505,7 @@ class AWSTemplateAdapter(TemplateAdapterPort):
 def create_aws_template_adapter(
     aws_client: AWSClient,
     logger: LoggingPort,
-    config: ConfigurationPort,
+    config: ProviderConfigPort,
     config_manager: Optional[Any] = None,
 ) -> AWSTemplateAdapter:
     """

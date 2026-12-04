@@ -27,7 +27,9 @@ class TestTemplateDefaultsService:
     @pytest.fixture
     def template_defaults_service(self, mock_config_manager, mock_logger):
         """Create TemplateDefaultsService instance."""
-        return TemplateDefaultsService(mock_config_manager, mock_logger)
+        return TemplateDefaultsService(
+            mock_config_manager, mock_logger, config_sections_port=mock_config_manager
+        )
 
     @pytest.fixture
     def sample_provider_config(self):

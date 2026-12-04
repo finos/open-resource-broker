@@ -21,7 +21,8 @@ from __future__ import annotations
 import dataclasses
 import json
 import typing
-from typing import Any, Union, get_args, get_origin
+from collections.abc import Callable, Mapping
+from typing import TYPE_CHECKING, Any, Union, get_args, get_origin
 
 import jsonschema
 import mcp.types as mcp_types
@@ -36,7 +37,9 @@ from orb.interface.catalog import (
     Interface,
     bind_from_mapping,
 )
-from orb.interface.format_selection import select_formatter
+
+if TYPE_CHECKING:
+    from orb.interface.format_selection import FormatSelector
 
 # JSON-schema type name for each Python scalar/collection the input DTOs use.
 # Anything not in this map falls back to a permissive (unconstrained) property.
@@ -263,11 +266,16 @@ def _authorization_denial(
     return None
 
 
-def build_server(container: Any) -> Server:
+def build_server(
+    orchestrators: Mapping[str, Callable[[], Any]],
+    format_selector_provider: Callable[[], FormatSelector],
+) -> Server:
     """Build a low-level MCP :class:`Server` wired to the operation catalog.
 
-    ``container`` is the DI container from which each tool call resolves its
-    orchestrator and the shared :class:`ResponseFormattingService`. Tools are
+    ``orchestrators`` maps each MCP-exposed catalog key to a thunk that resolves its
+    orchestrator, and ``format_selector_provider`` yields the :class:`FormatSelector`;
+    both are called per tool call inside the error handling, so a failure to resolve
+    either is reported as an ``isError`` result. Tools are
     registered data-driven from :data:`OPERATION_CATALOG`; adding an MCP-exposed
     operation to the catalog adds a tool here with no further change.
     """
@@ -297,8 +305,8 @@ def build_server(container: Any) -> Server:
 
         try:
             dto = bind_from_mapping(entry, arguments)
-            orchestrator = container.get(entry.orchestrator)
-            formatter = select_formatter(container, arguments.get("format"))
+            orchestrator = orchestrators[name]()
+            formatter = format_selector_provider().select(arguments.get("format"))
             result = await orchestrator.execute(dto)
             body = entry.renderer_for(Interface.MCP)(formatter, result).data
         except Exception as exc:  # noqa: BLE001 — surfaced to the client as isError
@@ -312,11 +320,14 @@ def build_server(container: Any) -> Server:
     )
 
 
-async def run_stdio(container: Any) -> None:
+async def run_stdio(
+    orchestrators: Mapping[str, Callable[[], Any]],
+    format_selector_provider: Callable[[], FormatSelector],
+) -> None:
     """Serve the catalog MCP server over stdio until the client disconnects."""
     from mcp.server.stdio import stdio_server
 
-    server = build_server(container)
+    server = build_server(orchestrators, format_selector_provider)
     async with stdio_server() as (read_stream, write_stream):
         await server.run(
             read_stream,
@@ -326,7 +337,8 @@ async def run_stdio(container: Any) -> None:
 
 
 def run_streamable_http(
-    container: Any,
+    orchestrators: Mapping[str, Callable[[], Any]],
+    format_selector_provider: Callable[[], FormatSelector],
     host: str = "127.0.0.1",
     port: int = 8080,
     path: str = "/mcp",
@@ -367,7 +379,7 @@ def run_streamable_http(
 
     logger = get_logger(__name__)
 
-    server = build_server(container)
+    server = build_server(orchestrators, format_selector_provider)
     session_manager = StreamableHTTPSessionManager(app=server)
 
     async def handle_mcp(scope: Scope, receive: Receive, send: Send) -> None:
@@ -430,65 +442,6 @@ def _flush_telemetry() -> None:
             exc,
             exc_info=True,
         )
-
-
-async def handle_mcp_serve(args: Any) -> dict[str, Any]:
-    """Start the catalog-driven MCP server over the requested transport.
-
-    Bootstraps the application so the DI container has every provider, handler,
-    and configuration registered, then serves the catalog tools over stdio or
-    Streamable HTTP. The ``http`` transport blocks in a worker thread (uvicorn
-    manages its own event loop) so it does not collide with the CLI's loop.
-    """
-    import asyncio
-
-    from orb.bootstrap import Application
-    from orb.infrastructure.logging.logger import get_logger
-
-    logger = get_logger(__name__)
-
-    transport = getattr(args, "transport", "stdio")
-    if transport == "streamable-http":
-        transport = "http"
-    host = getattr(args, "host", "127.0.0.1")
-    port = getattr(args, "port", 8000)
-    path = getattr(args, "path", "/mcp")
-
-    app = Application()
-    if not await app.initialize():
-        raise RuntimeError("Failed to initialize ORB application for MCP server")
-    # Reuse the wired container from the Application instance rather than calling
-    # get_container() again (service-locator avoided).
-    app._ensure_container()
-    container = app._container
-
-    try:
-        if transport == "http":
-            # Reuse the REST server's auth configuration (server.auth) so the
-            # Streamable HTTP transport is authenticated with the same strategy
-            # an operator already configured for the REST API. Falls back to
-            # None (treated as auth-disabled) if the config cannot be read —
-            # e.g. the container passed in has no ConfigurationPort, as in
-            # tests that exercise transport dispatch without a real app.
-            server_config = None
-            try:
-                from orb.config.schemas.server_schema import ServerConfig
-                from orb.domain.base.ports.configuration_port import ConfigurationPort
-
-                server_config = container.get(ConfigurationPort).get_typed(ServerConfig)
-            except Exception as exc:  # noqa: BLE001 — fall back to auth-disabled semantics
-                logger.debug("MCP server config lookup skipped: %s", exc)
-
-            logger.info("Starting MCP server over Streamable HTTP on %s:%s%s", host, port, path)
-            await asyncio.get_running_loop().run_in_executor(
-                None, run_streamable_http, container, host, port, path, server_config
-            )
-            return {"message": f"MCP server stopped ({host}:{port}{path})"}
-        logger.info("Starting MCP server over stdio")
-        await run_stdio(container)
-        return {"message": "MCP server stopped (stdio)"}
-    finally:
-        _flush_telemetry()
 
 
 async def handle_mcp_validate(args: Any) -> Any:

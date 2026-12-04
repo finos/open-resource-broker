@@ -78,6 +78,7 @@ class TestCreatingCallsReuseOneToken:
             aws_ops=AWSOperations(aws_client, logger, config_port),
             launch_template_manager=_make_launch_template_manager(aws_client),
             config_port=config_port,
+            config_sections_port=config_port,
         )
         template = _run_instances_template(
             moto_vpc_resources["subnet_ids"][0], moto_vpc_resources["sg_id"]

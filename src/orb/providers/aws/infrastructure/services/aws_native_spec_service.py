@@ -3,7 +3,7 @@
 import os
 from typing import Any, Optional
 
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigSectionsPort, ProviderConfigPort
 from orb.domain.request.aggregate import Request
 from orb.infrastructure.di.injectable import injectable
 from orb.infrastructure.utilities.common.deep_merge import deep_merge
@@ -21,10 +21,15 @@ class AWSNativeSpecService:
     """AWS-specific native spec processing."""
 
     def __init__(
-        self, native_spec_service: NativeSpecServiceProtocol, config_port: ConfigurationPort
+        self,
+        native_spec_service: NativeSpecServiceProtocol,
+        config_port: ProviderConfigPort,
+        *,
+        config_sections_port: ConfigSectionsPort,
     ):
         self.native_spec_service = native_spec_service
         self.config_port = config_port
+        self.config_sections_port = config_sections_port
         self.spec_renderer = native_spec_service.spec_renderer
 
     def render_default_spec(self, spec_type: str, context: dict[str, Any]) -> dict[str, Any]:
@@ -90,7 +95,7 @@ class AWSNativeSpecService:
         rendered_native_spec = self.native_spec_service.render_spec(native_spec, context)
 
         # Get merge mode from configuration
-        native_config = self.config_port.get_native_spec_config()
+        native_config = self.config_sections_port.get_native_spec_config()
         merge_mode = native_config.get("merge_mode", "merge")
 
         if merge_mode == "replace":
@@ -149,7 +154,7 @@ class AWSNativeSpecService:
     def _build_aws_context(self, template: AWSTemplate, request: Request) -> dict[str, Any]:
         """Build AWS-specific context."""
         # Get package info for template context
-        package_info = self.config_port.get_package_info()
+        package_info = self.config_sections_port.get_package_info()
 
         return {
             "request_id": str(request.request_id),

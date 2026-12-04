@@ -14,8 +14,12 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 import orb.interface.init_command_handler as _mod
+import orb.interface.init_provider_helpers as _helpers
 from orb.domain.base.ports.console_port import ConsolePort
 from orb.domain.base.ports.provider_registry_port import ProviderRegistryPort
+from tests.utilities.cli_handlers import handler_method
+
+_handle_init = handler_method(_mod.InitHandlers, "handle")
 
 
 def _make_container(extra: dict | None = None) -> MagicMock:
@@ -47,7 +51,6 @@ class TestHandleInit:
 
         container = _make_container()
         args = Namespace(
-            _container=container,
             config_dir=str(config_dir),
             force=False,
             non_interactive=True,
@@ -55,7 +58,7 @@ class TestHandleInit:
             provider_type="aws",
             scheduler="default",
         )
-        result = await _mod.handle_init(args)
+        result = await _handle_init(args, container)
 
         assert result == 1
         container.get(ConsolePort).error.assert_called()
@@ -77,7 +80,6 @@ class TestHandleInit:
         mock_scheduler_registry.get_extra_config_for_type.return_value = {}
 
         args = Namespace(
-            _container=container,
             config_dir=str(config_dir),
             force=True,
             non_interactive=True,
@@ -106,7 +108,7 @@ class TestHandleInit:
             patch.object(_mod, "_write_config_file"),
             patch.object(_mod, "_copy_scripts"),
         ):
-            result = await _mod.handle_init(args)
+            result = await _handle_init(args, container)
 
         assert result == 0
 
@@ -116,7 +118,6 @@ class TestHandleInit:
 
         container = _make_container()
         args = Namespace(
-            _container=container,
             config_dir=str(config_dir),
             force=False,
             non_interactive=True,
@@ -126,7 +127,7 @@ class TestHandleInit:
         )
 
         with patch.object(_mod, "_get_default_config", side_effect=KeyboardInterrupt):
-            result = await _mod.handle_init(args)
+            result = await _handle_init(args, container)
 
         assert result == 1
         container.get(ConsolePort).error.assert_called()
@@ -137,7 +138,6 @@ class TestHandleInit:
 
         container = _make_container()
         args = Namespace(
-            _container=container,
             config_dir=str(config_dir),
             force=False,
             non_interactive=True,
@@ -147,7 +147,7 @@ class TestHandleInit:
         )
 
         with patch.object(_mod, "_get_default_config", side_effect=RuntimeError("boom")):
-            result = await _mod.handle_init(args)
+            result = await _handle_init(args, container)
 
         assert result == 1
 
@@ -157,7 +157,6 @@ class TestHandleInit:
 
         container = _make_container()
         args = Namespace(
-            _container=container,
             config_dir=str(config_dir),
             force=False,
             non_interactive=True,
@@ -186,7 +185,7 @@ class TestHandleInit:
             patch.object(_mod, "_write_config_file"),
             patch.object(_mod, "_copy_scripts"),
         ):
-            result = await _mod.handle_init(args)
+            result = await _handle_init(args, container)
 
         assert result == 0
 
@@ -197,7 +196,6 @@ class TestHandleInit:
 
         container = _make_container()
         args = Namespace(
-            _container=container,
             config_dir=str(config_dir),
             force=False,
             non_interactive=True,
@@ -207,7 +205,7 @@ class TestHandleInit:
         )
 
         with patch.object(_mod, "_get_default_config", return_value=None):
-            result = await _mod.handle_init(args)
+            result = await _handle_init(args, container)
 
         assert result == 1
 
@@ -216,7 +214,6 @@ class TestHandleInit:
         """When args.config_dir is None, platform dirs are used."""
         container = _make_container()
         args = Namespace(
-            _container=container,
             config_dir=None,
             force=False,
             non_interactive=True,
@@ -261,7 +258,7 @@ class TestHandleInit:
             patch.object(_mod, "_write_config_file"),
             patch.object(_mod, "_copy_scripts"),
         ):
-            result = await _mod.handle_init(args)
+            result = await _handle_init(args, container)
 
         assert result == 0
 
@@ -293,26 +290,14 @@ class TestGetAvailableProviders:
 
         assert result == []
 
-    def test_uses_container_to_get_registry_when_no_registry_given(self):
-        registry = MagicMock(spec=ProviderRegistryPort)
-        registry.get_registered_providers.return_value = ["gcp"]
-
-        container = MagicMock()
-        container.get.return_value = registry
-
-        result = _mod._get_available_providers(container=container)
-
-        assert len(result) == 1
-        assert result[0]["type"] == "gcp"
-
 
 @pytest.mark.unit
 class TestGetAvailableCredentialSources:
     """Tests for _get_available_credential_sources."""
 
     def test_returns_default_when_no_strategy(self):
-        with patch.object(_mod, "_get_provider_strategy", return_value=None):
-            result = _mod._get_available_credential_sources("aws")
+        with patch.object(_helpers, "_get_provider_strategy", return_value=None):
+            result = _helpers._get_available_credential_sources("aws")
 
         assert len(result) == 1
         assert result[0]["description"] == "Default credentials"
@@ -323,8 +308,8 @@ class TestGetAvailableCredentialSources:
             {"name": "env", "description": "Env vars", "config_delta": {}},
         ]
 
-        with patch.object(_mod, "_get_provider_strategy", return_value=strategy):
-            result = _mod._get_available_credential_sources("aws")
+        with patch.object(_helpers, "_get_provider_strategy", return_value=strategy):
+            result = _helpers._get_available_credential_sources("aws")
 
         assert len(result) == 1
         assert result[0]["name"] == "env"
@@ -333,8 +318,8 @@ class TestGetAvailableCredentialSources:
         strategy = MagicMock()
         strategy.get_available_credential_sources.side_effect = Exception("no sources")
 
-        with patch.object(_mod, "_get_provider_strategy", return_value=strategy):
-            result = _mod._get_available_credential_sources("aws")
+        with patch.object(_helpers, "_get_provider_strategy", return_value=strategy):
+            result = _helpers._get_available_credential_sources("aws")
 
         assert result[0]["name"] is None
 
@@ -344,8 +329,8 @@ class TestTestProviderCredentials:
     """Tests for _test_provider_credentials."""
 
     def test_returns_false_when_no_strategy(self):
-        with patch.object(_mod, "_get_provider_strategy", return_value=None):
-            ok, msg = _mod._test_provider_credentials("aws", None)
+        with patch.object(_helpers, "_get_provider_strategy", return_value=None):
+            ok, msg = _helpers._test_provider_credentials("aws", None)
 
         assert ok is False
         assert "not supported" in msg
@@ -354,8 +339,8 @@ class TestTestProviderCredentials:
         strategy = MagicMock()
         strategy.test_credentials.return_value = {"success": True}
 
-        with patch.object(_mod, "_get_provider_strategy", return_value=strategy):
-            ok, msg = _mod._test_provider_credentials("aws", "default")
+        with patch.object(_helpers, "_get_provider_strategy", return_value=strategy):
+            ok, msg = _helpers._test_provider_credentials("aws", "default")
 
         assert ok is True
         assert msg == ""
@@ -364,8 +349,8 @@ class TestTestProviderCredentials:
         strategy = MagicMock()
         strategy.test_credentials.return_value = {"success": False, "error": "Bad creds"}
 
-        with patch.object(_mod, "_get_provider_strategy", return_value=strategy):
-            ok, msg = _mod._test_provider_credentials("aws", "default")
+        with patch.object(_helpers, "_get_provider_strategy", return_value=strategy):
+            ok, msg = _helpers._test_provider_credentials("aws", "default")
 
         assert ok is False
         assert msg == "Bad creds"
@@ -374,8 +359,8 @@ class TestTestProviderCredentials:
         strategy = MagicMock()
         strategy.test_credentials.side_effect = RuntimeError("network error")
 
-        with patch.object(_mod, "_get_provider_strategy", return_value=strategy):
-            ok, msg = _mod._test_provider_credentials("aws", "default")
+        with patch.object(_helpers, "_get_provider_strategy", return_value=strategy):
+            ok, msg = _helpers._test_provider_credentials("aws", "default")
 
         assert ok is False
         assert "network error" in msg
@@ -454,18 +439,16 @@ class TestPromptOperationalParams:
     """Tests for _prompt_operational_params."""
 
     def test_returns_empty_when_strategy_none(self):
-        result = _mod._prompt_operational_params(None, container=MagicMock())
+        result = _helpers._prompt_operational_params(None, console=MagicMock())
         assert result == {}
 
-    def test_returns_empty_when_container_none(self):
-        result = _mod._prompt_operational_params(MagicMock(), container=None)
+    def test_returns_empty_when_console_none(self):
+        result = _helpers._prompt_operational_params(MagicMock(), console=None)
         assert result == {}
 
     def test_optional_params_are_skipped(self):
         """Parameters with required=False are not prompted."""
         console = MagicMock()
-        container = MagicMock()
-        container.get.return_value = console
 
         strategy_class = MagicMock()
         strategy_class.get_operational_requirements.return_value = {
@@ -473,14 +456,12 @@ class TestPromptOperationalParams:
         }
 
         with patch("builtins.input", side_effect=AssertionError("should not prompt")):
-            result = _mod._prompt_operational_params(strategy_class, container=container)
+            result = _helpers._prompt_operational_params(strategy_class, console=console)
 
         assert result == {}
 
     def test_required_free_text_param_is_prompted(self):
         console = MagicMock()
-        container = MagicMock()
-        container.get.return_value = console
 
         strategy_class = MagicMock()
         strategy_class.get_operational_requirements.return_value = {
@@ -491,7 +472,7 @@ class TestPromptOperationalParams:
         del strategy_class.validate_operational_param
 
         with patch("builtins.input", return_value="us-east-1"):
-            result = _mod._prompt_operational_params(strategy_class, container=container)
+            result = _helpers._prompt_operational_params(strategy_class, console=console)
 
         assert result["region"] == "us-east-1"
 
@@ -508,7 +489,53 @@ class TestPromptOperationalParams:
         del strategy_class.validate_operational_param
 
         with patch("builtins.input", return_value="99") as prompt:
-            result = _mod._prompt_operational_params(strategy_class, container=MagicMock())
+            result = _helpers._prompt_operational_params(strategy_class, console=MagicMock())
 
         assert result == {"region": "us-east-1"}
         prompt.assert_called_once_with("  Select (1): ")
+
+
+@pytest.mark.unit
+class TestUnresolvableRegistry:
+    """Init runs before any provider is configured, so a registry that cannot be built degrades."""
+
+    @staticmethod
+    def _handler(console: MagicMock) -> _mod.InitHandlers:
+        from orb.interface.provider_resource_release import ProviderInitResourceReleaser
+
+        def broken():
+            raise RuntimeError("registry unavailable")
+
+        return _mod.InitHandlers(
+            console=console,
+            registry_provider=broken,
+            releaser=ProviderInitResourceReleaser(broken),
+        )
+
+    @pytest.mark.asyncio
+    async def test_non_interactive_init_reports_no_providers_and_fails(self, tmp_path):
+        console = MagicMock(spec=ConsolePort)
+        args = Namespace(
+            config_dir=str(tmp_path / "config"),
+            scripts_dir=None,
+            force=True,
+            non_interactive=True,
+            provider_type=None,
+            scheduler=None,
+        )
+
+        result = await self._handler(console).handle(args)
+
+        assert result == 1
+        assert any("No providers registered" in str(c) for c in console.error.call_args_list)
+        assert not (tmp_path / "config" / "config.json").exists()
+
+    def test_available_providers_degrade_to_none(self):
+        assert _mod._get_available_providers(_mod.registry_or_none(self._broken())) == []
+
+    @staticmethod
+    def _broken():
+        def broken():
+            raise RuntimeError("registry unavailable")
+
+        return broken

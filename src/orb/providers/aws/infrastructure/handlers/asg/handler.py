@@ -31,8 +31,7 @@ from typing import Any, Iterable, Optional
 
 from botocore.exceptions import ClientError
 
-from orb.domain.base.ports import LoggingPort
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigSectionsPort, LoggingPort, ProviderConfigPort
 from orb.domain.base.provider_fulfilment import CheckHostsStatusResult, ProviderFulfilment
 from orb.domain.request.aggregate import Request
 from orb.domain.template.template_aggregate import Template
@@ -42,10 +41,7 @@ from orb.infrastructure.error.decorators import handle_infrastructure_exceptions
 from orb.infrastructure.logging.logger import get_logger
 from orb.providers.aws.aws_fleet_capacity import FleetCapacityFulfilment
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
-from orb.providers.aws.exceptions.aws_exceptions import (
-    AWSConfigurationError,
-    AWSInfrastructureError,
-)
+from orb.providers.aws.exceptions.aws_exceptions import AWSInfrastructureError
 from orb.providers.aws.infrastructure.adapters.machine_adapter import AWSMachineAdapter
 from orb.providers.aws.infrastructure.aws_client import AWSClient
 from orb.providers.aws.infrastructure.handlers.asg.capacity_manager import ASGCapacityManager
@@ -60,6 +56,7 @@ from orb.providers.aws.infrastructure.handlers.shared.delete_outcome import (
 from orb.providers.aws.infrastructure.handlers.shared.fleet_grouping_mixin import FleetGroupingMixin
 from orb.providers.aws.infrastructure.launch_template.manager import AWSLaunchTemplateManager
 from orb.providers.aws.utilities.aws_operations import AWSOperations
+from orb.providers.aws.utilities.config_guard import require_config_sections
 from orb.providers.aws.utilities.partial_terminate import GroupOutcomes, PartialTerminateError
 
 
@@ -76,11 +73,11 @@ class ASGHandler(AWSHandler, FleetGroupingMixin):
         request_adapter: Optional[RequestAdapterPort] = None,
         machine_adapter: Optional[AWSMachineAdapter] = None,
         aws_native_spec_service=None,
-        config_port: Optional[ConfigurationPort] = None,
+        config_port: Optional[ProviderConfigPort] = None,
         provider_name: Optional[str] = None,
+        config_sections_port: Optional[ConfigSectionsPort] = None,
     ) -> None:
-        """
-        Initialize the ASG handler with integrated dependencies.
+        """Initialize the ASG handler with integrated dependencies.
 
         Args:
             aws_client: AWS client instance
@@ -89,7 +86,6 @@ class ASGHandler(AWSHandler, FleetGroupingMixin):
             launch_template_manager: Launch template manager for AWS-specific operations
             request_adapter: Optional request adapter for terminating instances
         """
-        # Use integrated base class initialization
         super().__init__(
             aws_client,
             logger,
@@ -100,8 +96,11 @@ class ASGHandler(AWSHandler, FleetGroupingMixin):
             aws_native_spec_service=aws_native_spec_service,
             config_port=config_port,
             provider_name=provider_name,
+            config_sections_port=config_sections_port,
         )
-        self._config_builder = ASGConfigBuilder(aws_native_spec_service, config_port, logger)
+        self._config_builder = ASGConfigBuilder(
+            aws_native_spec_service, config_sections_port, logger
+        )
         self._capacity_manager = ASGCapacityManager(
             aws_client=aws_client,
             aws_ops=aws_ops,
@@ -135,8 +134,8 @@ class ASGHandler(AWSHandler, FleetGroupingMixin):
         found = self._REQUEST_ID_IN_NAME.search(asg_name)
         if found:
             return found.group(0)
-        if self.config_port is not None:
-            prefix = self.config_port.get_resource_prefix("asg")
+        if self.config_sections_port is not None:
+            prefix = self.config_sections_port.get_resource_prefix("asg")
             if prefix and asg_name.startswith(prefix):
                 return asg_name[len(prefix) :]
         return asg_name
@@ -189,9 +188,8 @@ class ASGHandler(AWSHandler, FleetGroupingMixin):
         )
 
         # Generate ASG name
-        if self.config_port is None:
-            raise AWSConfigurationError("config_port must be injected before calling _create_asg")
-        asg_name = f"{self.config_port.get_resource_prefix('asg')}{request.request_id}"
+        sections = require_config_sections(self.config_sections_port, "_create_asg")
+        asg_name = f"{sections.get_resource_prefix('asg')}{request.request_id}"
 
         # Create ASG configuration
         asg_config = self._config_builder.build(

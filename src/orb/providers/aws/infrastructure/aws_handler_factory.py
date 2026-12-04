@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     )
     from orb.providers.base.native_spec_protocol import NativeSpecServiceProtocol
 
-from orb.domain.base.ports import ConfigurationPort, LoggingPort
+from orb.domain.base.ports import ConfigSectionsPort, LoggingPort, ProviderConfigPort
 from orb.domain.template.template_aggregate import Template
 from orb.providers.aws.domain.template.value_objects import ProviderApi
 from orb.providers.aws.exceptions.aws_exceptions import AWSValidationError
@@ -33,9 +33,10 @@ class AWSHandlerFactory:
         self,
         aws_client: AWSClient,
         logger: LoggingPort,
-        config: Optional[ConfigurationPort] = None,
+        config: Optional[ProviderConfigPort] = None,
         native_spec_service: Optional["NativeSpecServiceProtocol"] = None,
         provider_name: Optional[str] = None,
+        config_sections_port: Optional[ConfigSectionsPort] = None,
     ) -> None:
         """
         Initialize the factory.
@@ -43,16 +44,18 @@ class AWSHandlerFactory:
         Args:
             aws_client: AWS client instance
             logger: Logger for logging messages
-            config: Configuration port for accessing configuration (optional)
+            config: Provider configuration port (optional)
             native_spec_service: Pre-resolved NativeSpecService instance (optional).
                 When provided, used directly instead of resolving from the DI container.
             provider_name: Exact instance name of the provider this factory serves.
                 Handlers use it to scope configuration lookups (e.g. fleet_role)
                 to the selected provider rather than the first match.
+            config_sections_port: Sections port for resource prefixes and package info (optional)
         """
         self._aws_client = aws_client
         self._logger = logger
         self._config = config
+        self._config_sections_port = config_sections_port
         self._provider_name = provider_name
         self._handlers: dict[str, AWSHandler] = {}
         self._handler_classes: dict[str, type[AWSHandler]] = {}
@@ -60,7 +63,7 @@ class AWSHandlerFactory:
         # Resolve AWSNativeSpecService once at init time so the availability
         # check (and any warning) fires exactly once, not once per handler type.
         self._aws_native_spec_service = self._resolve_native_spec_service(
-            native_spec_service, config
+            native_spec_service, config, config_sections_port
         )
 
         # Register handler classes
@@ -69,13 +72,14 @@ class AWSHandlerFactory:
     def _resolve_native_spec_service(
         self,
         native_spec_service: Optional["NativeSpecServiceProtocol"],
-        config_port: Optional[ConfigurationPort],
+        config_port: Optional[ProviderConfigPort],
+        config_sections_port: Optional[ConfigSectionsPort],
     ) -> Optional["AWSNativeSpecService"]:
         """Resolve AWSNativeSpecService once at factory init time.
 
         Emits at most one warning if jinja2 / the DI container is unavailable.
         """
-        if config_port is None:
+        if config_port is None or config_sections_port is None:
             return None
 
         from orb.providers.aws.infrastructure.services.aws_native_spec_service import (
@@ -86,6 +90,7 @@ class AWSHandlerFactory:
             return AWSNativeSpecService(
                 native_spec_service=native_spec_service,
                 config_port=config_port,
+                config_sections_port=config_sections_port,
             )
 
         # Lazy container resolution as last resort. Resolve via the domain
@@ -100,6 +105,7 @@ class AWSHandlerFactory:
             return AWSNativeSpecService(
                 native_spec_service=container.get(NativeSpecPort),
                 config_port=config_port,
+                config_sections_port=config_sections_port,
             )
         except Exception as e:
             self._logger.warning(
@@ -165,11 +171,12 @@ class AWSHandlerFactory:
             logger=self._logger,
             config_port=config_port,
             aws_native_spec_service=self._aws_native_spec_service,
+            config_sections_port=self._config_sections_port,
         )
         aws_ops = AWSOperations(
             aws_client=self._aws_client,
             logger=self._logger,
-            config_port=config_port,
+            config_port=self._config_sections_port,
         )
 
         handler = handler_class(
@@ -180,6 +187,7 @@ class AWSHandlerFactory:
             machine_adapter=machine_adapter,
             config_port=config_port,
             provider_name=self._provider_name,
+            config_sections_port=self._config_sections_port,
         )
 
         # Cache the handler for future use

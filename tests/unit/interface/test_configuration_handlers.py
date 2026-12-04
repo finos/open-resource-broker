@@ -5,10 +5,12 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from orb.interface.command_handlers import handle_provider_config, handle_reload_provider_config
 from orb.interface.config_command_handlers import ConfigHandlers
+from orb.interface.system_command_handlers import SystemHandlers
 from tests.utilities.cli_handlers import handler_method
 
+handle_provider_config = handler_method(SystemHandlers, "provider_config")
+handle_reload_provider_config = handler_method(SystemHandlers, "reload_provider_config")
 handle_validate_provider_config = handler_method(ConfigHandlers, "validate_provider_config")
 
 
@@ -37,8 +39,7 @@ class TestProviderConfigHandlers:
         )
 
         # handle_provider_config takes only args (no app parameter)
-        args._container = mock_container
-        result = await handle_provider_config(args)
+        result = await handle_provider_config(args, mock_container)
 
         assert isinstance(result, InterfaceResponse)
         assert result.data["config"] == {"provider": "aws"}
@@ -59,9 +60,9 @@ class TestProviderConfigHandlers:
             QueryBusPort: query_bus,
             ResponseFormattingService: formatter,
         }.get(t, Mock())
-        args = Namespace(resource="config", action="validate", verbose=True, _container=container)
+        args = Namespace(resource="config", action="validate", verbose=True)
 
-        result = await handle_validate_provider_config(args)
+        result = await handle_validate_provider_config(args, container)
 
         query_bus.execute.assert_awaited_once()
         assert query_bus.execute.await_args.args[0].verbose is True
@@ -94,8 +95,7 @@ class TestProviderConfigHandlers:
             mock_formatter if t is ResponseFormattingService else mock_registry
         )
 
-        args._container = mock_container
-        result = await handle_reload_provider_config(args)
+        result = await handle_reload_provider_config(args, mock_container)
 
         assert isinstance(result, InterfaceResponse)
 
@@ -105,15 +105,6 @@ class TestConfigurationHandlerImports:
 
     def test_import_configuration_handlers(self):
         """Test that all configuration handlers can be imported."""
-        from orb.interface.command_handlers import (
-            handle_provider_config,
-            handle_reload_provider_config,
-        )
-        from orb.interface.config_command_handlers import ConfigHandlers
-        from tests.utilities.cli_handlers import handler_method
-
-        handle_validate_provider_config = handler_method(ConfigHandlers, "validate_provider_config")
-
         # Verify all handlers are callable functions
         assert callable(handle_provider_config)
         assert callable(handle_validate_provider_config)

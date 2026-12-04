@@ -8,10 +8,12 @@ from orb.application.commands.system import (
 )
 from orb.application.decorators import command_handler
 from orb.domain.base.ports import (
-    ConfigurationPort,
+    ConfigLifecyclePort,
+    ConfigValuePort,
     ErrorHandlingPort,
     EventPublisherPort,
     LoggingPort,
+    ProviderConfigPort,
     TemplateConfigurationPort,
 )
 
@@ -28,13 +30,15 @@ class ReloadProviderConfigHandler(BaseCommandHandler[ReloadProviderConfigCommand
     def __init__(
         self,
         logger: LoggingPort,
-        config_manager: ConfigurationPort,
+        config_manager: ConfigLifecyclePort,
         event_publisher: EventPublisherPort,
         error_handler: ErrorHandlingPort,
+        provider_config_port: ProviderConfigPort,
     ) -> None:
         """Initialize reload provider config handler."""
         super().__init__(logger, event_publisher, error_handler)
         self._config_manager = config_manager
+        self._provider_config_port = provider_config_port
 
     async def validate_command(self, command: ReloadProviderConfigCommand) -> None:
         """Validate reload provider config command."""
@@ -49,6 +53,7 @@ class ReloadProviderConfigHandler(BaseCommandHandler[ReloadProviderConfigCommand
 
         try:
             config_manager = self._config_manager
+            provider_config_port = self._provider_config_port
 
             # Reload configuration (implementation depends on ConfigurationManager
             # capabilities)
@@ -61,14 +66,10 @@ class ReloadProviderConfigHandler(BaseCommandHandler[ReloadProviderConfigCommand
                 pass
 
             # Get updated provider information
-            if hasattr(config_manager, "get_provider_config"):
-                provider_config = config_manager.get_provider_config()
-                if provider_config:
-                    provider_mode = provider_config.get_mode().value
-                    active_providers = [p.name for p in provider_config.get_active_providers()]
-                else:
-                    provider_mode = "strategy"
-                    active_providers = []
+            provider_config = provider_config_port.get_provider_config()
+            if provider_config:
+                provider_mode = provider_config.get_mode().value
+                active_providers = [p.name for p in provider_config.get_active_providers()]
             else:
                 provider_mode = "strategy"
                 active_providers = []
@@ -163,13 +164,15 @@ class SetConfigurationHandler(BaseCommandHandler[SetConfigurationCommand, None])
     def __init__(
         self,
         logger: LoggingPort,
-        config_manager: ConfigurationPort,
+        config_manager: ConfigValuePort,
         event_publisher: EventPublisherPort,
         error_handler: ErrorHandlingPort,
+        config_lifecycle_port: ConfigLifecyclePort,
     ) -> None:
         """Initialize set configuration handler."""
         super().__init__(logger, event_publisher, error_handler)
         self._config_manager = config_manager
+        self._config_lifecycle_port = config_lifecycle_port
 
     async def validate_command(self, command: SetConfigurationCommand) -> None:
         """Validate set configuration command."""
@@ -190,7 +193,7 @@ class SetConfigurationHandler(BaseCommandHandler[SetConfigurationCommand, None])
             # disk write the value would only ever live in memory.
             persisted_path: str | None = None
             if command.persist:
-                persisted_path = config_manager.save_config(None)
+                persisted_path = self._config_lifecycle_port.save_config(None)
 
             # Store result in command (CQRS compliance)
             command.result = {

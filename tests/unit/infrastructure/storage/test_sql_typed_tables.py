@@ -586,7 +586,11 @@ class TestSchemaCreation:
 
         migrated_layout, created_layout = layout(migrated), layout(created)
 
-        assert set(migrated_layout) == set(created_layout) == {"requests", "machines", "templates"}
+        assert (
+            set(migrated_layout)
+            == set(created_layout)
+            == {"requests", "machines", "templates", "event_logs"}
+        )
         assert migrated_layout == created_layout
 
 

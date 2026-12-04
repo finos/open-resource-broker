@@ -155,6 +155,7 @@ def _build_asg_handler(aws_client: AWSClient, logger: Any, config_port: Any) -> 
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
 
 
@@ -169,6 +170,7 @@ def _build_run_instances_handler(
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
 
 
@@ -290,7 +292,12 @@ def template_provider(_aws_client, _logger, _config_port):
                 and len(str(template.provider_api)) > 0
             )
 
-    factory = AWSHandlerFactory(aws_client=_aws_client, logger=_logger, config=_config_port)
+    factory = AWSHandlerFactory(
+        aws_client=_aws_client,
+        logger=_logger,
+        config=_config_port,
+        config_sections_port=_config_port,
+    )
     return _TemplateProviderAdapter(factory)
 
 

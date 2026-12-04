@@ -281,6 +281,7 @@ class TestASGHandlerNameTag:
         config_port = MagicMock()
         config_port.get_resource_prefix.return_value = "myteam-"
         handler.config_port = config_port
+        handler.config_sections_port = config_port
 
         aws_template = MagicMock()
         aws_template.template_id = "tmpl-1"
@@ -303,6 +304,7 @@ class TestASGHandlerNameTag:
         config_port = MagicMock()
         config_port.get_resource_prefix.return_value = ""
         handler.config_port = config_port
+        handler.config_sections_port = config_port
 
         aws_template = MagicMock()
         aws_template.template_id = "tmpl-2"
@@ -353,7 +355,8 @@ class TestASGAcquireAsyncPolling:
         """provider_data must carry requires_async_polling=True for ASG acquires."""
         handler = _make_handler()
         handler.config_port = MagicMock()
-        handler.config_port.get_resource_prefix.return_value = "orb-asg-"
+        handler.config_sections_port = MagicMock()
+        handler.config_sections_port.get_resource_prefix.return_value = "orb-asg-"
 
         request = _make_request(["asg-async-test"])
         aws_template = MagicMock()
@@ -377,6 +380,7 @@ class TestASGCreateTagging:
         config_port = MagicMock()
         config_port.get_resource_prefix.return_value = "orb-"
         handler.config_port = config_port
+        handler.config_sections_port = config_port
         handler.launch_template_manager.create_or_update_launch_template.return_value = MagicMock(
             template_id="lt-1", version="1"
         )

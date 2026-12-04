@@ -51,8 +51,7 @@ class TestSchedulerCommandHandlers:
             ResponseFormattingService: mock_formatter,
         }.get(t, MagicMock())
 
-        args._container = mock_container
-        result = await handle_list_scheduler_strategies(args)
+        result = await handle_list_scheduler_strategies(args, mock_container)
 
         assert isinstance(result, InterfaceResponse)
         assert "strategies" in result.data
@@ -83,8 +82,7 @@ class TestSchedulerCommandHandlers:
             ResponseFormattingService: mock_formatter,
         }.get(t, MagicMock())
 
-        args._container = mock_container
-        result = await handle_show_scheduler_config(args)
+        result = await handle_show_scheduler_config(args, mock_container)
 
         assert isinstance(result, InterfaceResponse)
 
@@ -99,8 +97,7 @@ class TestSchedulerCommandHandlers:
         mock_query_bus.execute = AsyncMock(return_value=MagicMock())
         mock_container.get.return_value = mock_query_bus
 
-        args._container = mock_container
-        result = await handle_validate_scheduler_config(args)
+        result = await handle_validate_scheduler_config(args, mock_container)
 
         assert isinstance(result, InterfaceResponse)
         assert "validation" in result.data

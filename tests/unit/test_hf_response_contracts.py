@@ -22,6 +22,9 @@ def _make_strategy() -> HostFactorySchedulerStrategy:
     strategy._template_defaults_service = None
     strategy._field_mapper = None
     strategy._config_manager = None
+    strategy._config_value_port = strategy._config_manager
+    strategy._provider_config_port = strategy._config_manager
+    strategy._config_paths_port = strategy._config_manager
     strategy._provider_registry_service = None
     strategy._logger = MagicMock()
     return strategy

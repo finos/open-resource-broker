@@ -14,8 +14,16 @@ T = TypeVar("T")  # Entity type
 class StorageStrategy(StoragePort[T], ABC, Generic[T]):
     """Interface for storage strategies implementing StoragePort."""
 
+    # Shown when ``compact`` reports nothing to do or no support
+    compact_unsupported_reason: str = "This storage backend does not support compact."
+
+    def compact(self) -> Optional[dict[str, Any]]:
+        """Reclaim unused storage space; ``None`` when the backend cannot."""
+        return None
+
     @classmethod
     def get_defaults_config(cls) -> dict:
+        """Return the default configuration for this strategy."""
         return {}
 
     @abstractmethod

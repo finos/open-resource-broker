@@ -460,6 +460,80 @@ storage.update_entity(
 )
 ```
 
+## Event Log
+
+The event log records what happened to each request and each machine: creation, every
+status change with its time and reason, and completion. It feeds
+`GET /api/v1/requests/{request_id}/timeline`, `GET /api/v1/machines/{machine_id}/history`
+and the history lists in the request and machine drawers of the web UI. A request with
+nothing recorded keeps the timeline built from its timestamps.
+
+The log is diagnostic and best effort. It is not an audit trail:
+
+- An event the publisher drops because its backlog of undelivered events is full
+  (`max_pending`, 1000) is not logged.
+- A failed write is logged as a warning and skipped; it never fails the operation that
+  raised the event.
+
+Settings, under `events`:
+
+| Setting | Default | Meaning |
+|---------|---------|---------|
+| `enabled` | `true` | When `false` nothing is recorded. |
+| `event_retention_days` | `30` | Entries older than this are removed, including entries brought in by `orb storage import`: imported history older than this is removed by the next prune, within about a minute. |
+| `max_events_per_request` | `1000` | Newest entries kept per subject. It applies to each request id and, with the same value, to each machine id. |
+
+Retention runs inside the process that appends, at most once a minute, and reads never
+return more than the per-subject cap.
+
+| Backend | Where the log lives | Cost to know about |
+|---------|---------------------|--------------------|
+| JSON | `event_logs.json` next to the other JSON files, no backups | Every append reads, changes and rewrites the whole file under a file lock. With 20000 entries in the file an append takes about 0.1 s. Use JSON for small installs only and SQL when the log grows. The file lock does not work on network file systems. |
+| SQL | `event_logs` table, created by `orb storage migrate up` | Indexed by subject and time. |
+| DynamoDB | The generic table `<prefix>-generic` | Reading one subject is a filtered scan of that table, so its cost grows with the whole table and not with the subject. At the per-subject cap of 1000 entries the read still works. There is no index and no extra table. |
+
+## Export and Import
+
+`orb storage export --output FILE` writes the requests, machines, templates and event
+log to one JSON document and `orb storage import FILE` reads it back, which also moves
+data between backends. See the [CLI reference](../cli/cli-reference.md#storage-export)
+for the options. The export is not redacted and may contain template `user_data`, so
+the file is created readable by its owner only.
+
+## Backup, Restore, Wipe and Compact
+
+All four commands work on the configured backend. Only JSON and SQLite are tested.
+
+| Command | What it does |
+|---------|--------------|
+| `orb storage backup --output FILE` | Writes the same envelope as `export` (format `orb-storage-export`, version 1) to a file, mode 0600. `--output` is required and `-` is refused. Warns on stderr when a template carries `user_data`. |
+| `orb storage restore FILE [--yes]` | Replaces machines, requests, templates and the event log with the contents of the file. |
+| `orb storage wipe [--yes]` | Deletes every machine, request and template. The event log is not deleted. |
+| `orb storage compact` | Runs `VACUUM` on SQLite and PostgreSQL, over every table including `event_logs`, and reports `bytes_before` and `bytes_after`. JSON and other backends report `supported: false` with a reason and exit 0. |
+
+`wipe` and `restore` are destructive and follow the same rule as the admin API:
+they are refused unless `allow_destructive_admin` is `true` and `environment` is not
+`production`. A default install has `allow_destructive_admin: false`, so both are
+refused until the operator sets it. The check runs first, before the dry run, and a
+refusal exits 1. The CLI has no authenticated identity, so the authentication check
+of the HTTP endpoint does not apply. `--yes` (or `--force`) confirms; without it the
+command is a dry run.
+
+`restore --yes` first writes the current store to `FILE.pre-restore-<UTC time>.json`
+(mode 0600; it can hold `user_data`, so keep it private) and prints that path. If it
+cannot be written nothing is deleted. Restore is not atomic: if it fails after the
+store was cleared, the error says the store may be partial and gives the command to
+re-run with the safety backup (`orb storage restore <that file> --yes`). Wipe followed
+by restore equals a full replace because restore also clears the event log.
+
+Dry-run exit codes:
+
+| Command | Exit |
+|---------|------|
+| `import` (no `--yes`) | 2 when ids already exist, otherwise 0 |
+| `wipe`, `restore` (no `--yes`) | always 0; they report counts and never detect conflicts |
+| `wipe`, `restore` refused by the guard | 1 |
+
 ## Search Criteria Operators
 
 `find_by_criteria` takes a dict of field to value. A plain value, or a dict without

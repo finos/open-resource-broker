@@ -2,11 +2,11 @@
 
 This service holds the ~430-line provider-selection and load-balancing block that
 previously lived in ProviderRegistry.  It depends only on domain port abstractions
-(ProviderRegistryPort + ConfigurationPort), so there is no circular dependency:
+(ProviderRegistryPort + ProviderConfigPort), so there is no circular dependency:
 
     ProviderSelectionService (infrastructure)
         → ProviderRegistryPort  (domain port)
-        → ConfigurationPort     (domain port)
+        → ProviderConfigPort     (domain port)
 
 ProviderRegistry (infrastructure) injects this service and delegates the two
 public selection methods to it, keeping ProviderRegistry focused on registration
@@ -15,7 +15,7 @@ and strategy-lifecycle concerns only.
 
 from typing import Any, List, Optional
 
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports.provider_config_port import ProviderConfigPort
 from orb.domain.base.ports.provider_registry_port import ProviderRegistryPort
 from orb.domain.base.results import ProviderSelectionResult
 from orb.infrastructure.logging.logger import get_logger
@@ -25,7 +25,7 @@ class ProviderSelectionService:
     """Infrastructure service implementing provider-selection and load-balancing policy.
 
     Constructed with a ProviderRegistryPort (for cached-strategy lookups) and a
-    ConfigurationPort (for reading active-provider lists and selection policy).
+    ProviderConfigPort (for reading active-provider lists and selection policy).
     Neither port dependency creates a cycle because both are domain-layer abstractions
     that sit below infrastructure.
     """
@@ -33,7 +33,7 @@ class ProviderSelectionService:
     def __init__(
         self,
         registry: ProviderRegistryPort,
-        config_port: ConfigurationPort,
+        config_port: ProviderConfigPort,
     ) -> None:
         self._registry = registry
         self._config_port = config_port

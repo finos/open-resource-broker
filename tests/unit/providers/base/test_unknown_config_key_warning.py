@@ -165,3 +165,15 @@ def test_non_mapping_settings_are_not_scanned_for_unknown_keys(monkeypatch) -> N
         create_aws_config(SimpleNamespace(config=object()))
 
     scan.assert_not_called()
+
+
+def test_strategy_creation_path_warns_on_unknown_key(caplog) -> None:
+    from orb.providers.aws.registration import create_aws_strategy
+
+    caplog.set_level(logging.WARNING)
+
+    create_aws_strategy(_instance("aws-strategy", {"region": "us-east-1", "regoin": "x"}))
+
+    (message,) = _unknown_key_warnings(caplog)
+    assert "regoin" in message
+    assert "'region'" in message

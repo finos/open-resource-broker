@@ -24,6 +24,9 @@ class TestSchedulerNativeSpecParsing:
 
         strategy = HostFactorySchedulerStrategy()
         strategy._config_manager = Mock()
+        strategy._config_value_port = strategy._config_manager
+        strategy._provider_config_port = strategy._config_manager
+        strategy._config_paths_port = strategy._config_manager
         strategy._logger = Mock()
 
         raw_data = {
@@ -58,6 +61,9 @@ class TestSchedulerNativeSpecParsing:
 
         strategy = HostFactorySchedulerStrategy()
         strategy._config_manager = Mock()
+        strategy._config_value_port = strategy._config_manager
+        strategy._provider_config_port = strategy._config_manager
+        strategy._config_paths_port = strategy._config_manager
         strategy._logger = Mock()
 
         raw_data = {
@@ -88,6 +94,9 @@ class TestSchedulerNativeSpecParsing:
 
         strategy = HostFactorySchedulerStrategy()
         strategy._config_manager = Mock()
+        strategy._config_value_port = strategy._config_manager
+        strategy._provider_config_port = strategy._config_manager
+        strategy._config_paths_port = strategy._config_manager
         strategy._logger = Mock()
 
         raw_data = {

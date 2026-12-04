@@ -10,7 +10,7 @@ from typing import Any
 
 from orb.domain.base.exceptions import ConfigurationError
 
-SQL_ENTITY_TABLES: tuple[str, ...] = ("requests", "machines", "templates")
+SQL_ENTITY_TABLES: tuple[str, ...] = ("requests", "machines", "templates", "event_logs")
 
 # Entity used when a caller has none (health probes only read the schema)
 DEFAULT_ENTITY = "requests"
@@ -22,9 +22,19 @@ def entity_columns(table: str) -> dict[str, str]:
     The ORM stays the schema authority; the dict only gives the query builder the
     column names it may write.
     """
-    from orb.infrastructure.storage.sql.models import MachineModel, RequestModel, TemplateModel
+    from orb.infrastructure.storage.sql.models import (
+        EventLogModel,
+        MachineModel,
+        RequestModel,
+        TemplateModel,
+    )
 
-    models = {"requests": RequestModel, "machines": MachineModel, "templates": TemplateModel}
+    models = {
+        "requests": RequestModel,
+        "machines": MachineModel,
+        "templates": TemplateModel,
+        "event_logs": EventLogModel,
+    }
     model = models.get(table)
     if model is None:
         raise ConfigurationError(

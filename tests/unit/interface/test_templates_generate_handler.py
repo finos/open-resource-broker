@@ -100,9 +100,8 @@ class TestHandleTemplatesGenerate:
         mock_svc.generate_templates = AsyncMock(return_value=result)
 
         args = _make_args()
-        args._container = container
 
-        out = await handle_templates_generate(args)
+        out = await handle_templates_generate(args, container)
 
         assert out["status"] == "success"
         assert len(out["providers"]) == 1
@@ -125,9 +124,8 @@ class TestHandleTemplatesGenerate:
         mock_svc.generate_templates = AsyncMock(return_value=result)
 
         args = _make_args()
-        args._container = container
 
-        out = await handle_templates_generate(args)
+        out = await handle_templates_generate(args, container)
 
         assert "aws.json" in out["skipped_files"]
 
@@ -152,9 +150,8 @@ class TestHandleTemplatesGenerate:
             provider_type="aws",
             force=True,
         )
-        args._container = container
 
-        await handle_templates_generate(args)
+        await handle_templates_generate(args, container)
 
         mock_svc.generate_templates.assert_awaited_once()
         req: TemplateGenerationRequest = mock_svc.generate_templates.call_args[0][0]
@@ -179,9 +176,8 @@ class TestHandleTemplatesGenerate:
         mock_svc.generate_templates = AsyncMock(return_value=result)
 
         args = _make_args()
-        args._container = container
 
-        await handle_templates_generate(args)
+        await handle_templates_generate(args, container)
 
         req: TemplateGenerationRequest = mock_svc.generate_templates.call_args[0][0]
         assert req.specific_provider is None
@@ -208,9 +204,8 @@ class TestHandleTemplatesGenerateErrors:
         mock_svc.generate_templates = AsyncMock(side_effect=RuntimeError("service unavailable"))
 
         args = _make_args()
-        args._container = container
 
-        out = await handle_templates_generate(args)
+        out = await handle_templates_generate(args, container)
 
         assert out["status"] == "error"
         assert out["success"] is False
@@ -228,9 +223,8 @@ class TestHandleTemplatesGenerateErrors:
         container.get.side_effect = KeyError("not registered")
 
         args = _make_args()
-        args._container = container
 
-        out = await handle_templates_generate(args)
+        out = await handle_templates_generate(args, container)
 
         assert out["status"] == "error"
         assert out["success"] is False

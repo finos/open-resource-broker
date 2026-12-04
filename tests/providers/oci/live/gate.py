@@ -237,7 +237,10 @@ def _load_resolved_template(
     logger = LoggingAdapter()
     config = ConfigurationAdapter(ConfigurationManager(config_file=str(config_file)), logger)
     defaults = TemplateDefaultsService(
-        config, logger, extension_registry=TemplateExtensionRegistryAdapter()
+        config,
+        logger,
+        extension_registry=TemplateExtensionRegistryAdapter(),
+        config_sections_port=config,
     )
     return defaults.resolve_template_defaults(
         {**template, "provider_name": provider, "provider_type": "oci"}, provider

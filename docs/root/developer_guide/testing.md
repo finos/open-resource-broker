@@ -270,6 +270,19 @@ def mock_ec2():
         yield boto3.client("ec2", region_name="us-east-1")
 ```
 
+### Registry singletons
+
+Registries built on `BaseRegistry` are process-wide singletons, one per class
+name. Registrations, the factory and the mode stay on the cached instance until
+the cache is cleared, so state from one test is visible to the next. Constructing
+a registry a second time returns the same instance and ignores the new `mode` and
+`factory` arguments, so initialise it once at startup and pass the same arguments,
+or none, everywhere else.
+
+Tests under `tests/infrastructure/registry/` use the `reset_registries` fixture to
+clear the cache before and after each test. Call the value it yields to clear the
+cache again in the middle of a test.
+
 ### Test Data Builders
 
 Factory pattern for test data:

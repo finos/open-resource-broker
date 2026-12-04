@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from orb.api.dependencies import (
     get_current_user,
+    get_event_log_repository,
     get_machine_orchestrator,
     get_request_status_orchestrator,
 )
@@ -32,6 +33,9 @@ def _make_app(*, role: str = "viewer") -> FastAPI:
 
     app = FastAPI()
     app.include_router(observability_router)
+    app.dependency_overrides[get_event_log_repository] = lambda: MagicMock(
+        list_for=MagicMock(return_value=[])
+    )
     app.dependency_overrides[get_current_user] = lambda: CurrentUser(
         username="test-user", role=role
     )
