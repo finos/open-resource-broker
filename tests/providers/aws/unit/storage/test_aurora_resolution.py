@@ -171,8 +171,8 @@ class TestMissingConfiguration:
 @pytest.fixture
 def created_engines():
     """Record the engines built for Aurora (the MySQL driver is not needed)."""
-    # Import first: this module binds create_engine at import time, and importing it
-    # while patched would keep the mock for every later test in the process.
+    # Import first. The module binds create_engine at import time, so a first import
+    # under the patch would leave the mock bound for every later test in the process.
     import orb.infrastructure.storage.components.sql_connection_manager  # noqa: F401
     from orb.infrastructure.storage.components.engine_registry import dispose_engines
 
