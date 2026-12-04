@@ -33,7 +33,7 @@ def test_no_role_when_several_providers():
 
 
 def test_no_role_when_provider_config_lacks_providers():
-    port = SimpleNamespace(get_provider_config=lambda: SimpleNamespace())
+    port = SimpleNamespace(get_provider_config=SimpleNamespace)
     assert _lookup(port, None) is None
 
 
