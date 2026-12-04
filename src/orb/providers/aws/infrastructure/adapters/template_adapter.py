@@ -418,16 +418,6 @@ class AWSTemplateAdapter(TemplateAdapterPort):
                 f"Invalid fleet type: {fleet_type}. Must be 'instant', 'request', or 'maintain'"
             )
 
-        # Validate spot price if specified
-        # getattr: spot_price is declared on neither Template nor AWSTemplate, so it is None
-        # unless a caller attaches it
-        spot_price = getattr(template, "spot_price", None)
-        if spot_price:
-            try:
-                float(spot_price)
-            except (ValueError, TypeError):
-                errors.append(f"Invalid spot price format: {spot_price}")
-
         return errors
 
     def _validate_network_configuration(self, template: Template) -> list[str]:
@@ -444,11 +434,8 @@ class AWSTemplateAdapter(TemplateAdapterPort):
     def _determine_provider_api(self, template: Template) -> str:
         """Determine the appropriate provider API based on template configuration."""
         # Check for spot fleet indicators
-        # getattr: spot_price is declared on no template class, fleet_type only on AWSTemplate
-        if (
-            getattr(template, "spot_price", None)
-            or getattr(template, "fleet_type", None) == "request"
-        ):
+        # getattr: core Template does not declare fleet_type
+        if getattr(template, "fleet_type", None) == "request":
             return "SpotFleet"
 
         # Default to EC2Fleet

@@ -352,14 +352,10 @@ def _aurora_engine(url: Any, settings: Any) -> Any:
             u,
             pool_size=settings.pool_size,
             max_overflow=settings.max_overflow,
-            # getattr: AuroraSqlStrategyConfig declares no pool_timeout or pool_recycle, so the
-            # engine defaults apply
-            pool_timeout=getattr(settings, "pool_timeout", 30),
-            pool_recycle=getattr(settings, "pool_recycle", 3600),
+            pool_timeout=30,
+            pool_recycle=3600,
             pool_pre_ping=True,
-            echo=getattr(
-                settings, "echo", False
-            ),  # getattr: AuroraSqlStrategyConfig declares no echo, so SQL logging stays off
+            echo=False,
             hide_parameters=True,
         ),
     )

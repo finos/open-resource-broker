@@ -39,7 +39,6 @@ _OVERRIDE_FIELDS = frozenset(
         "machine_role",
         "machine_disk_size_gb",
         "iops",
-        "ebs_optimized",
         "monitoring_enabled",
     }
 )
@@ -398,12 +397,6 @@ class AWSLaunchTemplateManager:
                 "Name": self._extract_instance_profile_name(aws_template.machine_role)
             }
 
-        # getattr: ebs_optimized is no declared AWSTemplate field, so it exists only when a caller
-        # attaches it
-        ebs_optimized = getattr(aws_template, "ebs_optimized", None)
-        if ebs_optimized is not None:
-            lt_data["EbsOptimized"] = ebs_optimized
-
         if aws_template.monitoring_enabled is not None:
             lt_data["Monitoring"] = {"Enabled": aws_template.monitoring_enabled}
 
@@ -681,9 +674,7 @@ class AWSLaunchTemplateManager:
                 if hasattr(template, "machine_role") and template.machine_role
                 else None
             ),
-            # getattr: ebs_optimized is no declared AWSTemplate field, so it exists only when a
-            # caller attaches it
-            "ebs_optimized": (getattr(template, "ebs_optimized", None)),
+            "ebs_optimized": None,
             "monitoring_enabled": (
                 template.monitoring_enabled
                 if hasattr(template, "monitoring_enabled")
@@ -712,7 +703,7 @@ class AWSLaunchTemplateManager:
             "has_user_data": hasattr(template, "machine_bootstrap")
             and bool(template.machine_bootstrap),
             "has_instance_profile": bool(template.machine_role),
-            "has_ebs_optimized": getattr(template, "ebs_optimized", None) is not None,
+            "has_ebs_optimized": False,
             "has_monitoring": hasattr(template, "monitoring_enabled")
             and template.monitoring_enabled is not None,
             "has_root_device_volume_size": hasattr(template, "machine_disk_size_gb")
@@ -828,13 +819,6 @@ class AWSLaunchTemplateManager:
                 # ARN format: arn:aws:iam::account-id:role/role-name
                 instance_profile_name = instance_profile_name.split("/")[-1]
             launch_template_data["IamInstanceProfile"] = {"Name": instance_profile_name}
-
-        # Add EBS optimization if specified (check if attribute exists)
-        # getattr: ebs_optimized is no declared AWSTemplate field, so it exists only when a caller
-        # attaches it
-        ebs_optimized = getattr(aws_template, "ebs_optimized", None)
-        if ebs_optimized is not None:
-            launch_template_data["EbsOptimized"] = ebs_optimized
 
         # Add monitoring if specified
         if (

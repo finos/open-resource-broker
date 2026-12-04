@@ -360,8 +360,6 @@ class TestASGAcquireAsyncPolling:
 
         request = _make_request(["asg-async-test"])
         aws_template = MagicMock()
-        aws_template.instance_protection = False
-        aws_template.lifecycle_hooks = None
 
         with patch.object(handler, "_create_asg_internal", return_value="orb-asg-req-001"):
             with patch.object(handler, "aws_ops") as mock_ops:
@@ -394,8 +392,6 @@ class TestASGCreateTagging:
         aws_template = MagicMock()
         aws_template.template_id = "tmpl-1"
         aws_template.tags = None
-        aws_template.instance_protection = None
-        aws_template.lifecycle_hooks = None
         request = MagicMock()
         request.request_id = "req-1"
 
