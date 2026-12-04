@@ -953,13 +953,11 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
         """
         # On TERMINATE_INSTANCES a legacy parameters["request_id"] folds into origin_request_id.
         request_id = operation.request_id or operation.origin_request_id
-        if not request_id and operation.request is not None:
-            # getattr: request is an untyped caller-supplied object that may lack request_id
-            request_id = getattr(operation.request, "request_id", None)
+        # getattr: operation.request is None when the operation carries no typed request
+        request_id = request_id or getattr(operation.request, "request_id", None)
         if not request_id:
             return ProviderResult.error_result(
-                "cancel_resource requires request_id in operation.parameters",
-                "MISSING_REQUEST_ID",
+                "cancel_resource requires request_id in operation.parameters", "MISSING_REQUEST_ID"
             )
         result = await self._instance_operation_service.cancel_resource(
             request_id=str(request_id),
@@ -970,9 +968,7 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
                 f"cancel_resource partially failed for request {request_id}: "
                 f"{[f for f in result.failed]}",
                 "PARTIAL_CANCEL_FAILURE",
-            ).model_copy(
-                update={"data": result.to_dict(), "success": True}  # surface partial data
-            )
+            ).model_copy(update={"data": result.to_dict(), "success": True})  # surface partial data
         return ProviderResult.success_result(
             result.to_dict(),
             {"operation": "cancel_resource", "provider": self.provider_type},

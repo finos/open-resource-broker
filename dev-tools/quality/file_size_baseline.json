@@ -18,7 +18,7 @@
     "src/orb/providers/gcp/infrastructure/handlers/mig_handler.py": 664,
     "src/orb/providers/gcp/strategy/gcp_provider_strategy.py": 656,
     "src/orb/providers/k8s/configuration/config.py": 650,
-    "src/orb/providers/k8s/strategy/k8s_provider_strategy.py": 770,
+    "src/orb/providers/k8s/strategy/k8s_provider_strategy.py": 769,
     "src/orb/providers/oci/handlers/oci_compute_handler.py": 892,
     "src/orb/sdk/client.py": 893,
     "src/orb/ui/pages/config.py": 1086,
