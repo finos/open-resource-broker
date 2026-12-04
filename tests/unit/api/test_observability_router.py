@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from fastapi import FastAPI
@@ -12,7 +12,6 @@ from orb.api.dependencies import (
     get_current_user,
     get_event_log_repository,
     get_machine_metrics_orchestrator,
-    get_machine_orchestrator,
     get_request_status_orchestrator,
 )
 from orb.api.routers.observability import router as observability_router
