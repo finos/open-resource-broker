@@ -111,8 +111,7 @@ async def test_handler_delegates_to_scheduler(handler_fn, args_factory, query_re
     container, formatter = _mock_container_with_formatter()
 
     _args = args_factory()
-    _args._container = container
-    await handler(_args)
+    await handler(_args, container)
 
     formatter.format_request_status.assert_called_once()
 
@@ -133,8 +132,7 @@ async def test_get_return_requests_delegates_to_format_return_requests():
     container, formatter = _mock_container_with_formatter()
 
     _ret_args = _make_namespace()
-    _ret_args._container = container
-    await handle_get_return_requests(_ret_args)
+    await handle_get_return_requests(_ret_args, container)
 
     formatter.format_return_requests.assert_called_once()
 
@@ -168,8 +166,7 @@ async def test_get_request_status_single_id_delegates_to_scheduler():
 
     args = _make_namespace(request_id="req-123", all=False)
 
-    args._container = container
-    result = await handle_get_request_status(args)
+    result = await handle_get_request_status(args, container)
 
     formatter.format_request_status.assert_called_once()
     from orb.application.dto.interface_response import InterfaceResponse as IR
@@ -205,8 +202,7 @@ async def test_request_machines_delegates_format_request_response():
 
     args = _make_namespace(template_id="t1", machine_count=1, metadata={})
 
-    args._container = container
-    await handle_request_machines(args)
+    await handle_request_machines(args, container)
 
     formatter.format_request_operation.assert_called_once()
 
@@ -232,8 +228,7 @@ async def test_cancel_request_delegates_format_request_response():
 
     args = _make_namespace(request_id="req-123")
 
-    args._container = container
-    result = await handle_cancel_request(args)
+    result = await handle_cancel_request(args, container)
 
     formatter.format_request_operation.assert_called_once()
     from orb.application.dto.interface_response import InterfaceResponse as IR
@@ -258,8 +253,7 @@ async def test_scheduler_port_retrieved_from_container():
 
     args = _make_namespace()
 
-    args._container = container
-    await handle_get_return_requests(args)
+    await handle_get_return_requests(args, container)
 
     # Verify ResponseFormattingService was requested from the container
     retrieved_types = [call.args[0] for call in container.get.call_args_list]

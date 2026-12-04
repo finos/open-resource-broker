@@ -105,7 +105,7 @@ def _get_moto_version() -> str:
     try:
         import moto  # type: ignore[import-untyped]  # moto is a test-only dependency
 
-        return getattr(moto, "__version__", "unknown")
+        return moto.__version__
     except (ImportError, AttributeError):
         return "unknown"
 

@@ -43,6 +43,7 @@ class TestAWSLaunchTemplateManager:
             aws_client=self.mock_aws_client,
             logger=self.mock_logger,
             config_port=self.mock_config_port,
+            config_sections_port=self.mock_config_port,
         )
 
         # Sample AWS template

@@ -109,6 +109,7 @@ class DeploymentStatusResolver:
                 ),
             )
 
+        # getattr: V1PodList.items is None when the API server returns no list
         pods: list[Any] = list(getattr(response, "items", []) or [])
         instances: list[dict[str, Any]] = [
             handler._instance_dict_for_pod(pod, namespace=namespace) for pod in pods
@@ -223,26 +224,35 @@ class DeploymentStatusResolver:
             )
             return {}
 
-        status = getattr(deployment, "status", None)
-        spec = getattr(deployment, "spec", None)
+        status = getattr(deployment, "status", None)  # getattr: V1Deployment.status is Optional
+        spec = getattr(deployment, "spec", None)  # getattr: V1Deployment.spec is Optional
         if status is None:
             return {}
 
         conditions_list: list[dict[str, Any]] = []
+        # getattr: V1DeploymentStatus.conditions is Optional and None when the API server omits it
         for cond in getattr(status, "conditions", None) or []:
             conditions_list.append(
                 {
+                    # getattr: V1DeploymentCondition.type is None until the server sets it
                     "type": getattr(cond, "type", None),
+                    # getattr: V1DeploymentCondition.status is None until the server sets it
                     "status": getattr(cond, "status", None),
+                    # getattr: V1DeploymentCondition.reason is None until the server sets it
                     "reason": getattr(cond, "reason", None),
+                    # getattr: V1DeploymentCondition.message is None until the server sets it
                     "message": getattr(cond, "message", None),
                 }
             )
 
         return {
+            # getattr: V1DeploymentStatus.available_replicas is None until the server sets it
             "available_replicas": getattr(status, "available_replicas", None),
+            # getattr: V1DeploymentStatus.ready_replicas is None until the server sets it
             "ready_replicas": getattr(status, "ready_replicas", None),
+            # getattr: V1DeploymentStatus.updated_replicas is None until the server sets it
             "updated_replicas": getattr(status, "updated_replicas", None),
+            # getattr: V1DeploymentSpec.replicas is Optional and None when the API server omits it
             "replicas": getattr(spec, "replicas", None) if spec is not None else None,
             "conditions": conditions_list,
         }

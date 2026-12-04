@@ -12,6 +12,7 @@ from orb.domain.base.provider_fulfilment import (
 )
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.exceptions.aws_exceptions import AWSInfrastructureError
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from orb.providers.aws.infrastructure.handlers.spot_fleet.handler import SpotFleetHandler
 
 
@@ -108,7 +109,7 @@ class TestSpotFleetHandlerCheckHostsStatus:
             "_get_spot_fleet_status",
             return_value=_fleet_status_result(instance_ids, "sfr-111"),
         ):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert isinstance(result, CheckHostsStatusResult)
         assert len(result.instances) == 3
@@ -130,7 +131,7 @@ class TestSpotFleetHandlerCheckHostsStatus:
                 active_ids, "sfr-222", state="in_progress", target_units=4, fulfilled_units=2
             ),
         ):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert isinstance(result, CheckHostsStatusResult)
         assert len(result.instances) == 2
@@ -148,7 +149,7 @@ class TestSpotFleetHandlerCheckHostsStatus:
             "_get_spot_fleet_status",
             side_effect=AWSInfrastructureError("Fleet not found"),
         ):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert isinstance(result, CheckHostsStatusResult)
         assert result.instances == []
@@ -167,7 +168,7 @@ class TestSpotFleetHandlerCheckHostsStatus:
             return _fleet_status_result(["i-b1"], "sfr-B", state="partial", final=True)
 
         with patch.object(handler, "_get_spot_fleet_status", side_effect=side_effect):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert result.fulfilment.state == "partial"
         assert result.fulfilment.final is True
@@ -184,7 +185,7 @@ class TestSpotFleetHandlerCheckHostsStatus:
             return _fleet_status_result(["i-b1"], "sfr-B", state="partial", final=False)
 
         with patch.object(handler, "_get_spot_fleet_status", side_effect=side_effect):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert result.fulfilment.state == "partial"
         assert result.fulfilment.final is False
@@ -239,7 +240,7 @@ class TestSpotFleetHandlerCheckHostsStatus:
             )
 
         with patch.object(handler, "_get_spot_fleet_status", side_effect=side_effect):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         f = result.fulfilment
         assert f.state == "partial"
@@ -267,7 +268,7 @@ class TestSpotFleetHandlerCheckHostsStatus:
             "_get_spot_fleet_status",
             side_effect=AWSInfrastructureError("AWS error"),
         ):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert isinstance(result, CheckHostsStatusResult)
         assert result.instances == []
@@ -279,7 +280,7 @@ class TestSpotFleetHandlerCheckHostsStatus:
         request = _make_request([])
 
         with patch.object(handler, "_get_spot_fleet_status") as mock_get:
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert isinstance(result, CheckHostsStatusResult)
         assert result.instances == []
@@ -298,7 +299,7 @@ class TestSpotFleetHandlerCheckHostsStatus:
             "_get_spot_fleet_status",
             return_value=_fleet_status_result(instance_ids, "sfr-cnt"),
         ):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert isinstance(result, CheckHostsStatusResult)
         assert len(result.instances) == 4
@@ -318,7 +319,7 @@ class TestSpotFleetHandlerCheckHostsStatus:
             "_get_spot_fleet_status",
             return_value=_fleet_status_result(instance_ids, "sfr-ids"),
         ):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert isinstance(result, CheckHostsStatusResult)
         returned_ids = {r["instance_id"] for r in result.instances}
@@ -346,7 +347,7 @@ class TestSpotFleetHandlerCheckHostsStatus:
                 ),
             ),
         ):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert isinstance(result, CheckHostsStatusResult)
         assert result.instances == []
@@ -367,7 +368,7 @@ class TestSpotFleetHandlerCheckHostsStatus:
             return _fleet_status_result(ids_b, "sfr-B")
 
         with patch.object(handler, "_get_spot_fleet_status", side_effect=get_status_side_effect):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert isinstance(result, CheckHostsStatusResult)
         assert len(result.instances) == 3
@@ -387,7 +388,7 @@ class TestSpotFleetHandlerCheckHostsStatus:
             "_get_spot_fleet_status",
             return_value=_fleet_status_result(active_ids, "sfr-strict"),
         ):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert isinstance(result, CheckHostsStatusResult)
         assert len(result.instances) == 1
@@ -408,7 +409,12 @@ class TestSpotFleetHandlerNameTag:
         config_port.get_resource_prefix.return_value = "myorg-"
 
         handler = SpotFleetHandler(
-            aws_client, logger, aws_ops, launch_template_manager, config_port=config_port
+            aws_client,
+            logger,
+            aws_ops,
+            launch_template_manager,
+            config_port=config_port,
+            config_sections_port=config_port,
         )
 
         template = MagicMock()
@@ -467,6 +473,7 @@ def _make_handler_with_config_port(config_port, provider_name=None):
         aws_ops,
         launch_template_manager,
         config_port=config_port,
+        config_sections_port=config_port,
         provider_name=provider_name,
     )
 

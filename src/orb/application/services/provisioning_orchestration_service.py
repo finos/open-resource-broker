@@ -31,7 +31,12 @@ from orb.domain.base.operation_outcome import (
     OperationOutcome,
     RequiresFollowUp,
 )
-from orb.domain.base.ports import ConfigurationPort, LoggingPort, ProviderConfigPort
+from orb.domain.base.operation_outcome_rules import (
+    create_exception_failure,
+    create_failure,
+    create_outcome,
+)
+from orb.domain.base.ports import ConfigSectionsPort, LoggingPort, ProviderConfigPort
 from orb.domain.base.results import ProviderSelectionResult
 from orb.domain.request.aggregate import Request
 from orb.domain.request.fulfillment_config import (
@@ -110,6 +115,20 @@ class ProvisioningResult:
                     assert_never(unreachable)
 
 
+def _exception_result(failure: Failed, **fields: Any) -> ProvisioningResult:
+    """A dispatch attempt that ended in an exception: no resources, the mapped failure."""
+    return ProvisioningResult(
+        success=False,
+        resource_ids=[],
+        machine_ids=[],
+        instances=[],
+        provider_data={},
+        error_message=failure.error,
+        outcome=failure,
+        **fields,
+    )
+
+
 def _extract_provider_error_fields(exc: BaseException) -> dict[str, Any]:
     """Extract provider error fields from a provider exception (if applicable).
 
@@ -154,7 +173,7 @@ class ProvisioningOrchestrationService(StartupRecovery):
         scheduler: SchedulerPort,
         provider_selection_port: "ProviderSelectionPort",
         provider_config_port: ProviderConfigPort,
-        config_port: ConfigurationPort,
+        config_port: ConfigSectionsPort,
         circuit_breaker_factory: Callable[[str], CircuitBreakerPort],
         state_machine: "FulfilmentStateMachine | None" = None,
         event_publisher: "EventPublisherPort | None" = None,
@@ -621,12 +640,10 @@ class ProvisioningOrchestrationService(StartupRecovery):
 
             operation = ProviderOperation(
                 operation_type=ProviderOperationType.CREATE_INSTANCES,
-                parameters={
-                    "template_config": scheduler.format_template_for_provider(template),
-                    "count": count,
-                    "request_id": str(request.request_id),
-                    "request_metadata": dict(request.metadata),
-                },
+                template_config=scheduler.format_template_for_provider(template),
+                count=count,
+                request_id=str(request.request_id),
+                request_metadata=dict(request.metadata),
                 context={
                     "correlation_id": str(request.request_id),
                     "request_id": str(request.request_id),
@@ -652,49 +669,14 @@ class ProvisioningOrchestrationService(StartupRecovery):
                 resource_ids = result.data.get("resource_ids", [])
                 instances = result.data.get("instances", [])
 
-                # Handler provider_data is now flat-merged into result.metadata
-                # by the instance-operation service. Read fulfillment signals
-                # from the top-level metadata. Falls back to result.data's
-                # provider_data sub-key for handlers that have not yet been
-                # migrated to the flat shape (e.g. legacy code paths).
-                metadata_dict: dict[str, Any] = dict(result.metadata or {})
-                legacy_pd = result.data.get("provider_data") or {}
-                if isinstance(legacy_pd, dict):
-                    for k, v in legacy_pd.items():
-                        metadata_dict.setdefault(k, v)
-
-                # ``requires_async_polling`` — True means the caller must
-                # continue polling the provider before the request is settled.
-                # Defaults to False so handlers that do not set the key (e.g.
-                # non-AWS providers) behave as synchronous/complete by default.
-                requires_async_polling = bool(metadata_dict.get("requires_async_polling", False))
-                has_capacity_error = bool(metadata_dict.get("capacity_constrained", False))
-
-                merged_provider_data: dict[str, Any] = dict(metadata_dict)
-                if result.routing_info:
-                    merged_provider_data.update(result.routing_info)
-                # Surface the capacity-constrained signal on the outcome
-                # metadata so status handlers + telemetry can distinguish
-                # "still pending" (provider just hasn't reported yet) from
-                # "stuck pending" (provider returned a capacity error).
-                # Provider handlers set the flag; consumers read it.
-                merged_provider_data["capacity_constrained"] = has_capacity_error
-
-                # requires_async_polling=False means the provider has finished
-                # provisioning and the result is final — emit Completed.
-                # True means instances exist but the provider may deliver more;
-                # emit Accepted so the polling loop owns the final transition.
-                if not requires_async_polling:
-                    outcome: OperationOutcome = Completed(
-                        resource_ids=resource_ids,
-                        metadata=merged_provider_data,
-                    )
-                else:
-                    outcome = Accepted(
-                        request_id=str(request.request_id),
-                        pending_resource_ids=resource_ids,
-                        metadata=merged_provider_data,
-                    )
+                outcome = create_outcome(
+                    str(request.request_id),
+                    resource_ids,
+                    result.metadata,
+                    result.data.get("provider_data"),
+                    result.routing_info,
+                )
+                merged_provider_data = outcome.metadata
 
                 self._record_provider_success(selection_result.provider_name)
                 return ProvisioningResult(
@@ -715,75 +697,46 @@ class ProvisioningOrchestrationService(StartupRecovery):
                     instances=[],
                     provider_data=result.metadata or {},
                     error_message=result.error_message,
-                    outcome=Failed(
-                        error=result.error_message or "Provider returned failure",
-                        recoverable=False,
-                    ),
+                    outcome=create_failure(result.error_message),
                 )
 
         except CircuitBreakerOpenError:
             raise  # do not swallow — let it propagate to execute_provisioning
 
-        except (asyncio.TimeoutError, TimeoutError):
-            timeout_msg = f"Dispatch timed out after {dispatch_timeout_seconds:.0f}s"
+        except (asyncio.TimeoutError, TimeoutError) as e:
+            failure = create_exception_failure(e, dispatch_timeout_seconds)
             self._logger.warning(
                 "Dispatch timed out after %.1fs for provider %s (request %s)",
                 dispatch_timeout_seconds,
                 selection_result.provider_name,
                 str(request.request_id) if hasattr(request, "request_id") else "unknown",
             )
-            return ProvisioningResult(
-                success=False,
-                resource_ids=[],
-                machine_ids=[],
-                instances=[],
-                provider_data={},
-                error_message=timeout_msg,
-                outcome=Failed(error=timeout_msg, recoverable=True),
-            )
+            return _exception_result(failure)
 
         except ProviderNotReadyError as e:
             # Not a provider-health signal and not retried here: the provider
             # may become ready later, so the failure is recoverable by a new
             # request, but this attempt stops.
-            not_ready_msg = f"Provider not ready: {e.message}"
+            failure = create_exception_failure(e)
             self._logger.warning(
                 "Provider %s not ready for request %s",
                 selection_result.provider_name if selection_result else "unknown",
                 str(request.request_id) if hasattr(request, "request_id") else "unknown",
             )
-            return ProvisioningResult(
-                success=False,
-                resource_ids=[],
-                machine_ids=[],
-                instances=[],
-                provider_data={},
-                error_message=not_ready_msg,
-                outcome=Failed(error=not_ready_msg, recoverable=True),
-                counts_as_provider_failure=False,
-            )
+            return _exception_result(failure, counts_as_provider_failure=False)
 
         except OperationNotSupportedError as e:
             # Permanent template/provider mismatch: asking again cannot succeed.
-            unsupported_msg = f"Operation not supported: {e.message}"
+            failure = create_exception_failure(e)
             self._logger.warning(
                 "Provider %s does not support provisioning for request %s",
                 selection_result.provider_name if selection_result else "unknown",
                 str(request.request_id) if hasattr(request, "request_id") else "unknown",
             )
-            return ProvisioningResult(
-                success=False,
-                resource_ids=[],
-                machine_ids=[],
-                instances=[],
-                provider_data={},
-                error_message=unsupported_msg,
-                outcome=Failed(error=unsupported_msg, recoverable=False),
-                counts_as_provider_failure=False,
-            )
+            return _exception_result(failure, counts_as_provider_failure=False)
 
         except QuotaError as e:
-            quota_msg = f"Quota exceeded: {e}"
+            failure = create_exception_failure(e)
             self._logger.error(
                 "Quota error during provisioning for template %s: %s",
                 template.template_id if hasattr(template, "template_id") else "unknown",
@@ -797,19 +750,10 @@ class ProvisioningOrchestrationService(StartupRecovery):
                 },
             )
             aws_fields = _extract_provider_error_fields(e)
-            return ProvisioningResult(
-                success=False,
-                resource_ids=[],
-                machine_ids=[],
-                instances=[],
-                provider_data={},
-                error_message=quota_msg,
-                outcome=Failed(error=quota_msg, recoverable=False),
-                **aws_fields,
-            )
+            return _exception_result(failure, **aws_fields)
 
         except Exception as e:
-            generic_msg = f"Provisioning failed: {e}"
+            failure = create_exception_failure(e)
             self._logger.error(
                 "Provisioning dispatch failed for template %s: %s",
                 template.template_id if hasattr(template, "template_id") else "unknown",
@@ -824,13 +768,4 @@ class ProvisioningOrchestrationService(StartupRecovery):
                 },
             )
             aws_fields = _extract_provider_error_fields(e)
-            return ProvisioningResult(
-                success=False,
-                resource_ids=[],
-                machine_ids=[],
-                instances=[],
-                provider_data={},
-                error_message=generic_msg,
-                outcome=Failed(error=generic_msg, recoverable=False),
-                **aws_fields,
-            )
+            return _exception_result(failure, **aws_fields)

@@ -17,7 +17,7 @@ from orb.application.queries.storage import (
 )
 from orb.application.services.storage_registry_service import StorageRegistryService
 from orb.domain.base import UnitOfWorkFactory
-from orb.domain.base.ports import ConfigurationPort, ErrorHandlingPort, LoggingPort
+from orb.domain.base.ports import ConfigValuePort, ErrorHandlingPort, LoggingPort
 from orb.domain.services.generic_filter_service import GenericFilterService
 
 
@@ -33,7 +33,7 @@ class ListStorageStrategiesHandler(
         error_handler: ErrorHandlingPort,
         storage_service: StorageRegistryService,
         generic_filter_service: GenericFilterService,
-        config_manager: ConfigurationPort,
+        config_manager: ConfigValuePort,
     ):
         super().__init__(logger, error_handler)
         self._storage_service = storage_service

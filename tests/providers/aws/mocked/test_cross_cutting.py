@@ -15,6 +15,7 @@ import pytest
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.infrastructure.aws_client import AWSClient
 from orb.providers.aws.infrastructure.aws_handler_factory import AWSHandlerFactory
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from tests.providers.aws.conftest import _make_aws_client, _make_config_port, _make_logger
 
 REGION = "eu-west-2"
@@ -112,6 +113,7 @@ def _make_launch_template_manager_real(aws_client: AWSClient, logger: Any, confi
         aws_client=aws_client,
         logger=logger,
         config_port=config_port,
+        config_sections_port=config_port,
         aws_native_spec_service=None,
     )
 
@@ -124,7 +126,9 @@ def _make_factory(aws_client: AWSClient, logger: Any, config_port: Any) -> AWSHa
     from orb.providers.aws.infrastructure.handlers.spot_fleet.handler import SpotFleetHandler
     from orb.providers.aws.utilities.aws_operations import AWSOperations
 
-    factory = AWSHandlerFactory(aws_client=aws_client, logger=logger, config=config_port)
+    factory = AWSHandlerFactory(
+        aws_client=aws_client, logger=logger, config=config_port, config_sections_port=config_port
+    )
     lt_manager = _make_launch_template_manager_mock(aws_client, logger)
     aws_ops = AWSOperations(aws_client, logger, config_port)
 
@@ -134,6 +138,7 @@ def _make_factory(aws_client: AWSClient, logger: Any, config_port: Any) -> AWSHa
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
     factory._handlers[ProviderApi.EC2_FLEET.value] = EC2FleetHandler(
         aws_client=aws_client,
@@ -141,6 +146,7 @@ def _make_factory(aws_client: AWSClient, logger: Any, config_port: Any) -> AWSHa
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
     factory._handlers[ProviderApi.RUN_INSTANCES.value] = RunInstancesHandler(
         aws_client=aws_client,
@@ -148,6 +154,7 @@ def _make_factory(aws_client: AWSClient, logger: Any, config_port: Any) -> AWSHa
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
 
     spot_handler = SpotFleetHandler(
@@ -156,6 +163,7 @@ def _make_factory(aws_client: AWSClient, logger: Any, config_port: Any) -> AWSHa
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
     original_build = spot_handler._config_builder.build
 
@@ -182,7 +190,9 @@ def _make_factory_with_real_lt(
     from orb.providers.aws.infrastructure.handlers.run_instances.handler import RunInstancesHandler
     from orb.providers.aws.utilities.aws_operations import AWSOperations
 
-    factory = AWSHandlerFactory(aws_client=aws_client, logger=logger, config=config_port)
+    factory = AWSHandlerFactory(
+        aws_client=aws_client, logger=logger, config=config_port, config_sections_port=config_port
+    )
     real_lt = _make_launch_template_manager_real(aws_client, logger, config_port)
     aws_ops = AWSOperations(aws_client, logger, config_port)
 
@@ -193,6 +203,7 @@ def _make_factory_with_real_lt(
             aws_ops=aws_ops,
             launch_template_manager=real_lt,
             config_port=config_port,
+            config_sections_port=config_port,
         )
     elif handler_type == "RunInstances":
         factory._handlers[ProviderApi.RUN_INSTANCES.value] = RunInstancesHandler(
@@ -201,6 +212,7 @@ def _make_factory_with_real_lt(
             aws_ops=aws_ops,
             launch_template_manager=real_lt,
             config_port=config_port,
+            config_sections_port=config_port,
         )
 
     return factory
@@ -296,7 +308,7 @@ class TestProviderDataResourceType:
         template = _asg_template(subnet_id, sg_id)
         request = _make_request(request_id="cc-asg-rt-001", requested_count=1)
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"] is True
         assert result["provider_data"]["resource_type"] == "asg"
@@ -307,7 +319,7 @@ class TestProviderDataResourceType:
         template = _run_instances_template(subnet_id, sg_id)
         request = _make_request(request_id="cc-run-rt-001", requested_count=1)
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"] is True
         assert result["provider_data"]["resource_type"] == "run_instances"
@@ -396,8 +408,8 @@ class TestIdempotency:
         template = _run_instances_template(subnet_id, sg_id)
         request = _make_request(request_id="cc-idem-run-001", requested_count=1)
 
-        result1 = handler.acquire_hosts(request, template)
-        result2 = handler.acquire_hosts(request, template)
+        result1 = handler_result_of(handler.acquire_hosts(request, template))
+        result2 = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result1["success"] is True
         assert result2["success"] is True
@@ -412,8 +424,8 @@ class TestIdempotency:
         template = _ec2_fleet_template(subnet_id, sg_id)
         request = _make_request(request_id="cc-idem-fleet-001", requested_count=1)
 
-        result1 = handler.acquire_hosts(request, template)
-        result2 = handler.acquire_hosts(request, template)
+        result1 = handler_result_of(handler.acquire_hosts(request, template))
+        result2 = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result1["success"] is True
         assert result2["success"] is True

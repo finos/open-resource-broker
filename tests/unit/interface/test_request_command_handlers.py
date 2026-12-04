@@ -115,8 +115,7 @@ class TestHandleRequestMachines:
 
         args = _make_namespace(template_id="t1", machine_count=3, metadata={})
 
-        args._container = container
-        result = await handle_request_machines(args)
+        result = await handle_request_machines(args, container)
 
         assert isinstance(result, InterfaceResponse)
         assert result.exit_code == 0
@@ -146,8 +145,7 @@ class TestHandleRequestMachines:
             metadata={},
         )
 
-        args._container = container
-        result = await handle_request_machines(args)
+        result = await handle_request_machines(args, container)
 
         scheduler.parse_request_data.assert_called_once_with(
             {"template_id": "t1", "requested_count": 2}
@@ -162,8 +160,7 @@ class TestHandleRequestMachines:
 
         args = _make_namespace(machine_count=3, metadata={})
 
-        args._container = container
-        result = await handle_request_machines(args)
+        result = await handle_request_machines(args, container)
 
         assert isinstance(result, dict)
         assert "Template ID is required" in result["error"]
@@ -179,8 +176,7 @@ class TestHandleRequestMachines:
 
         args = _make_namespace(template_id="t1", metadata={})
 
-        args._container = container
-        result = await handle_request_machines(args)
+        result = await handle_request_machines(args, container)
 
         assert isinstance(result, dict)
         assert "Machine count is required" in result["error"]
@@ -208,8 +204,7 @@ class TestHandleRequestReturnMachines:
 
         args = _make_namespace(machine_ids=["i-1", "i-2"])
 
-        args._container = container
-        result = await handle_request_return_machines(args)
+        result = await handle_request_return_machines(args, container)
 
         return_orch.execute.assert_awaited_once()
         call_input = return_orch.execute.call_args[0][0]
@@ -228,8 +223,7 @@ class TestHandleRequestReturnMachines:
             input_data={"machines": [{"machineId": "i-1"}, {"machineId": "i-2"}]}
         )
 
-        args._container = container
-        await handle_request_return_machines(args)
+        await handle_request_return_machines(args, container)
 
         call_input = return_orch.execute.call_args[0][0]
         assert call_input.machine_ids == ["i-1", "i-2"]
@@ -241,8 +235,7 @@ class TestHandleRequestReturnMachines:
 
         args = _make_namespace(machine_ids=[], all=False)
 
-        args._container = container
-        result = await handle_request_return_machines(args)
+        result = await handle_request_return_machines(args, container)
 
         assert isinstance(result, dict)
         assert "Machine IDs are required" in result["error"]
@@ -254,8 +247,7 @@ class TestHandleRequestReturnMachines:
 
         args = _make_namespace(all=True, force=False)
 
-        args._container = container
-        result = await handle_request_return_machines(args)
+        result = await handle_request_return_machines(args, container)
 
         assert isinstance(result, dict)
         assert "--force" in result["error"]
@@ -270,8 +262,7 @@ class TestHandleRequestReturnMachines:
 
         args = _make_namespace(all=True, force=True)
 
-        args._container = container
-        await handle_request_return_machines(args)
+        await handle_request_return_machines(args, container)
 
         call_input = return_orch.execute.call_args[0][0]
         assert call_input.all_machines is True
@@ -287,8 +278,7 @@ class TestHandleRequestReturnMachines:
 
         args = _make_namespace(request_id="req-abc", machine_ids=[], all=False)
 
-        args._container = container
-        await handle_request_return_machines(args)
+        await handle_request_return_machines(args, container)
 
         call_input = return_orch.execute.call_args[0][0]
         assert call_input.request_id == "req-abc"
@@ -302,8 +292,7 @@ class TestHandleRequestReturnMachines:
 
         args = _make_namespace(request_id="req-abc", machine_ids=["i-1"])
 
-        args._container = container
-        result = await handle_request_return_machines(args)
+        result = await handle_request_return_machines(args, container)
 
         assert isinstance(result, dict)
         assert "--request-id" in result["error"]
@@ -315,8 +304,7 @@ class TestHandleRequestReturnMachines:
 
         args = _make_namespace(request_id="req-abc", machine_ids=[], all=True)
 
-        args._container = container
-        result = await handle_request_return_machines(args)
+        result = await handle_request_return_machines(args, container)
 
         assert isinstance(result, dict)
         assert "--request-id" in result["error"]
@@ -345,8 +333,7 @@ class TestHandleCancelRequest:
 
         args = _make_namespace(request_id="req-123")
 
-        args._container = container
-        result = await handle_cancel_request(args)
+        result = await handle_cancel_request(args, container)
 
         cancel_orch.execute.assert_awaited_once()
         call_input = cancel_orch.execute.call_args[0][0]
@@ -366,8 +353,7 @@ class TestHandleCancelRequest:
 
         args = _make_namespace(request_id="req-123", reason="done")
 
-        args._container = container
-        await handle_cancel_request(args)
+        await handle_cancel_request(args, container)
 
         call_input = cancel_orch.execute.call_args[0][0]
         assert call_input.reason == "done"
@@ -379,8 +365,7 @@ class TestHandleCancelRequest:
 
         args = _make_namespace()
 
-        args._container = container
-        result = await handle_cancel_request(args)
+        result = await handle_cancel_request(args, container)
 
         assert isinstance(result, dict)
         assert "Request ID is required" in result["error"]
@@ -405,8 +390,7 @@ class TestHandleGetReturnRequests:
 
         args = _make_namespace()
 
-        args._container = container
-        result = await handle_get_return_requests(args)
+        result = await handle_get_return_requests(args, container)
 
         list_ret_orch.execute.assert_awaited_once()
         assert isinstance(result, InterfaceResponse)
@@ -432,8 +416,7 @@ class TestHandleGetRequestStatus:
 
         args = _make_namespace(request_id="req-123", all=False)
 
-        args._container = container
-        result = await handle_get_request_status(args)
+        result = await handle_get_request_status(args, container)
 
         status_orch.execute.assert_awaited_once()
         call_input = status_orch.execute.call_args[0][0]
@@ -449,8 +432,7 @@ class TestHandleGetRequestStatus:
 
         args = _make_namespace(all=True)
 
-        args._container = container
-        await handle_get_request_status(args)
+        await handle_get_request_status(args, container)
 
         call_input = status_orch.execute.call_args[0][0]
         assert call_input.all_requests is True
@@ -462,8 +444,7 @@ class TestHandleGetRequestStatus:
 
         args = _make_namespace(all=True, request_ids=["req-1"])
 
-        args._container = container
-        result = await handle_get_request_status(args)
+        result = await handle_get_request_status(args, container)
 
         assert isinstance(result, dict)
         assert "Cannot use --all with specific request IDs" in result["error"]
@@ -490,8 +471,7 @@ class TestHandleGetRequestStatusDetailed:
 
         args = _make_namespace(request_id="req-001", all=False, verbose=False)
 
-        args._container = container
-        result = await handle_get_request_status(args)
+        result = await handle_get_request_status(args, container)
 
         call_input = status_orch.execute.call_args[0][0]
         assert call_input.verbose is False
@@ -506,8 +486,7 @@ class TestHandleGetRequestStatusDetailed:
 
         args = _make_namespace(request_id="req-001", all=False, verbose=True)
 
-        args._container = container
-        await handle_get_request_status(args)
+        await handle_get_request_status(args, container)
 
         call_input = status_orch.execute.call_args[0][0]
         assert call_input.verbose is True
@@ -521,8 +500,7 @@ class TestHandleGetRequestStatusDetailed:
 
         args = _make_namespace(all=True, verbose=False)
 
-        args._container = container
-        await handle_get_request_status(args)
+        await handle_get_request_status(args, container)
 
         call_input = status_orch.execute.call_args[0][0]
         assert call_input.verbose is False
@@ -536,8 +514,7 @@ class TestHandleGetRequestStatusDetailed:
 
         args = _make_namespace(all=True, verbose=True)
 
-        args._container = container
-        await handle_get_request_status(args)
+        await handle_get_request_status(args, container)
 
         call_input = status_orch.execute.call_args[0][0]
         assert call_input.verbose is True
@@ -558,8 +535,7 @@ class TestHandleGetRequestStatusWait:
 
         args = _make_namespace(request_id="req-777", all=False, wait=True, timeout=42)
 
-        args._container = container
-        await handle_get_request_status(args)
+        await handle_get_request_status(args, container)
 
         call_input = status_orch.execute.call_args[0][0]
         assert call_input.wait is True
@@ -576,8 +552,7 @@ class TestHandleGetRequestStatusWait:
 
         args = _make_namespace(request_id="req-778", all=False)
 
-        args._container = container
-        await handle_get_request_status(args)
+        await handle_get_request_status(args, container)
 
         call_input = status_orch.execute.call_args[0][0]
         assert call_input.wait is False
@@ -599,8 +574,7 @@ class TestHandleGetRequestStatusMultiId:
 
         args = _make_namespace(request_ids=["req-1", "req-2"], all=False)
 
-        args._container = container
-        result = await handle_get_request_status(args)
+        result = await handle_get_request_status(args, container)
 
         call_input = status_orch.execute.call_args[0][0]
         assert "req-1" in call_input.request_ids
@@ -616,8 +590,7 @@ class TestHandleGetRequestStatusMultiId:
 
         args = _make_namespace(flag_request_ids=["req-3"], all=False)
 
-        args._container = container
-        await handle_get_request_status(args)
+        await handle_get_request_status(args, container)
 
         call_input = status_orch.execute.call_args[0][0]
         assert "req-3" in call_input.request_ids
@@ -631,8 +604,7 @@ class TestHandleGetRequestStatusMultiId:
 
         args = _make_namespace(request_id=["req-a", "req-b"], all=False)
 
-        args._container = container
-        await handle_get_request_status(args)
+        await handle_get_request_status(args, container)
 
         call_input = status_orch.execute.call_args[0][0]
         assert "req-a" in call_input.request_ids
@@ -647,8 +619,7 @@ class TestHandleGetRequestStatusMultiId:
 
         args = _make_namespace(request_id="req-1", request_ids=["req-2", "req-3"], all=False)
 
-        args._container = container
-        await handle_get_request_status(args)
+        await handle_get_request_status(args, container)
 
         call_input = status_orch.execute.call_args[0][0]
         assert set(call_input.request_ids) == {"req-1", "req-2", "req-3"}
@@ -669,8 +640,7 @@ class TestHandleGetRequestStatusMultiId:
             all=False,
         )
 
-        args._container = container
-        await handle_get_request_status(args)
+        await handle_get_request_status(args, container)
 
         call_input = status_orch.execute.call_args[0][0]
         assert "req-x" in call_input.request_ids
@@ -683,8 +653,7 @@ class TestHandleGetRequestStatusMultiId:
 
         args = _make_namespace(all=False)
 
-        args._container = container
-        result = await handle_get_request_status(args)
+        result = await handle_get_request_status(args, container)
 
         assert isinstance(result, dict)
         assert "error" in result
@@ -700,8 +669,7 @@ class TestHandleGetRequestStatusMultiId:
 
         args = _make_namespace(input_data={"request_id": "req-single"}, all=False)
 
-        args._container = container
-        await handle_get_request_status(args)
+        await handle_get_request_status(args, container)
 
         call_input = status_orch.execute.call_args[0][0]
         assert "req-single" in call_input.request_ids
@@ -725,8 +693,7 @@ class TestHandleListRequests:
 
         args = _make_namespace()
 
-        args._container = container
-        result = await handle_list_requests(args)
+        result = await handle_list_requests(args, container)
 
         list_req_orch.execute.assert_awaited_once()
         assert isinstance(result, InterfaceResponse)

@@ -23,6 +23,7 @@ from orb.providers.base.strategy import (
     ProviderOperationType,
     ProviderResult,
 )
+from tests.providers.aws.outcome_helpers import outcome_for_test
 
 
 def _make_strategy(**overrides) -> AWSProviderStrategy:
@@ -146,7 +147,9 @@ def test_aws_client_resolver_failure_logs_warning_and_stays_none():
 
 def test_aws_client_falls_back_to_config_port():
     config_port = MagicMock()
-    strategy = _make_strategy(config_port=config_port)
+    strategy = _make_strategy(
+        config_port=config_port, config_sections_port=config_port, config_value_port=config_port
+    )
     client = strategy.aws_client
     assert client is not None
     assert strategy._aws_client is client
@@ -155,7 +158,12 @@ def test_aws_client_falls_back_to_config_port():
 def test_aws_client_config_port_failure_logs_warning_and_stays_none(monkeypatch):
     config_port = MagicMock()
     logger = MagicMock()
-    strategy = _make_strategy(logger=logger, config_port=config_port)
+    strategy = _make_strategy(
+        logger=logger,
+        config_port=config_port,
+        config_sections_port=config_port,
+        config_value_port=config_port,
+    )
 
     def _raise(*_a, **_kw):
         raise RuntimeError("boom")
@@ -354,13 +362,14 @@ async def test_routes_validate_template_to_template_service():
 
 
 @pytest.mark.asyncio
-async def test_routes_start_stop_cleanup_and_machine_health_to_instance_service():
+async def test_routes_start_stop_cleanup_health_and_metrics_to_instance_service():
     strategy = _make_strategy()
     instance_service = MagicMock()
     instance_service.start_instances.return_value = ProviderResult.success_result({})
     instance_service.stop_instances.return_value = ProviderResult.success_result({})
     instance_service.cleanup_machine_resources.return_value = ProviderResult.success_result({})
     instance_service.get_machine_health.return_value = ProviderResult.success_result({})
+    instance_service.get_machine_metrics.return_value = ProviderResult.success_result({})
     strategy._instance_service = instance_service
 
     for op_type, method_name in (
@@ -368,6 +377,7 @@ async def test_routes_start_stop_cleanup_and_machine_health_to_instance_service(
         (ProviderOperationType.STOP_INSTANCES, "stop_instances"),
         (ProviderOperationType.CLEANUP_MACHINE_RESOURCES, "cleanup_machine_resources"),
         (ProviderOperationType.GET_MACHINE_HEALTH, "get_machine_health"),
+        (ProviderOperationType.GET_MACHINE_METRICS, "get_machine_metrics"),
     ):
         operation = ProviderOperation(operation_type=op_type, parameters={})
         result = await strategy._execute_operation_internal(operation)
@@ -719,9 +729,11 @@ async def test_describe_resource_instances_falls_back_to_run_instances_handler()
     logger = MagicMock()
     strategy = _make_strategy(logger=logger)
     fallback_handler = MagicMock()
-    fallback_handler.check_hosts_status.return_value = CheckHostsStatusResult(
-        instances=[{"instance_id": "i-1", "status": "running"}],
-        fulfilment=ProviderFulfilment(state="fulfilled", message="all running"),
+    fallback_handler.check_hosts_status.return_value = outcome_for_test(
+        CheckHostsStatusResult(
+            instances=[{"instance_id": "i-1", "status": "running"}],
+            fulfilment=ProviderFulfilment(state="fulfilled", message="all running"),
+        )
     )
 
     def _get_handler(name):
@@ -788,8 +800,8 @@ async def test_describe_resource_instances_success_with_empty_instances():
     strategy = _make_strategy()
     handler = MagicMock()
     fulfilment = ProviderFulfilment(state="in_progress", message="still launching")
-    handler.check_hosts_status.return_value = CheckHostsStatusResult(
-        instances=[], fulfilment=fulfilment
+    handler.check_hosts_status.return_value = outcome_for_test(
+        CheckHostsStatusResult(instances=[], fulfilment=fulfilment)
     )
     strategy._handler_registry = MagicMock()
     strategy._handler_registry.get_handler.return_value = handler
@@ -1227,16 +1239,29 @@ async def test_resolve_image_does_not_block_concurrent_coroutines(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_acquire_returns_accepted_on_success():
+async def test_acquire_returns_accepted_when_handler_asks_for_polling():
     strategy = _make_strategy()
     strategy.execute_operation = AsyncMock(
-        return_value=ProviderResult.success_result({"resource_ids": ["i-1", "i-2"]}, {"foo": "bar"})
+        return_value=ProviderResult.success_result(
+            {"resource_ids": ["i-1", "i-2"]}, {"foo": "bar", "requires_async_polling": True}
+        )
     )
     request = _make_request(metadata={"dry_run": False})
     outcome = await strategy.acquire(request)
     assert isinstance(outcome, Accepted)
     assert outcome.pending_resource_ids == ["i-1", "i-2"]
-    assert outcome.metadata == {"foo": "bar"}
+    assert outcome.metadata["foo"] == "bar"
+
+
+@pytest.mark.asyncio
+async def test_acquire_returns_completed_when_handler_result_is_final():
+    strategy = _make_strategy()
+    strategy.execute_operation = AsyncMock(
+        return_value=ProviderResult.success_result({"resource_ids": ["sfr-1"]}, {"foo": "bar"})
+    )
+    outcome = await strategy.acquire(_make_request(metadata={"dry_run": False}))
+    assert isinstance(outcome, Completed)
+    assert outcome.resource_ids == ["sfr-1"]
 
 
 @pytest.mark.asyncio
@@ -1392,3 +1417,20 @@ def test_template_listing_is_not_an_advertised_provider_operation():
     strategy = _make_strategy()
     capabilities = strategy.get_capabilities()
     assert ProviderOperationType.GET_AVAILABLE_TEMPLATES not in capabilities.supported_operations
+
+
+def test_image_cache_provider_name_defaults_to_aws_when_unnamed(monkeypatch):
+    captured = {}
+
+    class _Cache:
+        def __init__(self, provider_name, cache_dir, ttl_seconds=3600):
+            captured["name"] = provider_name
+
+    monkeypatch.setattr(
+        "orb.providers.aws.infrastructure.caching.aws_image_cache.AWSImageCache", _Cache
+    )
+    strategy = _make_strategy()
+    strategy._provider_name = None
+    with pytest.raises(RuntimeError):  # no AWS client in the test; the cache is built first
+        strategy._create_image_resolution_service()
+    assert captured["name"] == "aws"

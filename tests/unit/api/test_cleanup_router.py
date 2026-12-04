@@ -19,6 +19,13 @@ from orb.api.dependencies import CurrentUser, get_current_user
 from orb.api.routers.admin import router as admin_router
 from orb.api.routers.machines import router as machines_router
 from orb.api.routers.requests import router as requests_router
+from orb.domain.base.ports import (
+    ConfigLifecyclePort,
+    ConfigPathsPort,
+    ConfigSectionsPort,
+    ConfigValuePort,
+    ProviderConfigPort,
+)
 
 # ---------------------------------------------------------------------------
 # Fixtures & helpers
@@ -182,6 +189,11 @@ def _make_container(config_port, uow_factory, cleanup_service=None):
 
     type_map = {
         ConfigurationPort: config_port,
+        ProviderConfigPort: config_port,
+        ConfigSectionsPort: config_port,
+        ConfigPathsPort: config_port,
+        ConfigValuePort: config_port,
+        ConfigLifecyclePort: config_port,
         UnitOfWorkFactory: uow_factory,
         CleanupDatabaseService: cleanup_service
         or CleanupDatabaseService(uow_factory=uow_factory, logger=MagicMock()),

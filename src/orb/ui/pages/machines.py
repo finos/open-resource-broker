@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Any
 
 import reflex as rx
@@ -14,6 +14,7 @@ from ..components.cell_formatters import json_truncate, list_count
 from ..components.column_picker import column_picker
 from ..components.empty_state import empty_state
 from ..components.error_callout import error_callout
+from ..components.event_timeline import load_events, machine_history_rows
 from ..components.layout import page
 from ..components.list_grid_view import ColumnDef, list_grid_view
 from ..components.list_page_shell import list_page_shell
@@ -22,6 +23,8 @@ from ..components.provider_columns import build_provider_columns, resolve_provid
 from ..components.refresh_control import refresh_control
 from ..components.request_modal import request_modal, request_success_banner
 from ..components.status_badge import machine_status_badge
+from ..components.time_format import fmt_unix_ts as _fmt_unix_ts, fmt_uptime as _fmt_uptime
+from ..components.view_prefs import decode_columns, encode_columns, normalize_columns
 from ..components.view_toggle import view_toggle
 from ..state import AppState
 
@@ -67,62 +70,6 @@ _EMPTY_MACHINE: dict[str, Any] = {
     # derived
     "uptime_human": "—",
 }
-
-
-def _fmt_unix_ts(ts: int | str | None) -> str:
-    """Format a unix-seconds int (or ISO string) into a human-readable local datetime."""
-    if ts is None:
-        return "—"
-    try:
-        if isinstance(ts, str):
-            dt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
-        else:
-            # Distinguish seconds vs milliseconds — same heuristic as the React PoC
-            ms = ts if ts >= 1e12 else ts * 1000
-            dt = datetime.fromtimestamp(ms / 1000, tz=timezone.utc)
-        return dt.strftime("%Y-%m-%d %H:%M UTC")
-    except Exception:
-        return str(ts)
-
-
-def _fmt_uptime(uptime_seconds: int | None, launch_time: Any) -> str:
-    """Format uptime as a human-readable string like '3h 42m' or '5d 12h'.
-
-    Prefers ``uptime_seconds`` from the API response when available.
-    Falls back to computing from ``launch_time`` and now().
-    """
-    seconds: int | None = None
-    if uptime_seconds is not None:
-        try:
-            seconds = int(uptime_seconds)
-        except (ValueError, TypeError):
-            seconds = None
-
-    if seconds is None and launch_time is not None:
-        try:
-            if isinstance(launch_time, str):
-                dt = datetime.fromisoformat(launch_time.replace("Z", "+00:00"))
-                if dt.tzinfo is None:
-                    dt = dt.replace(tzinfo=timezone.utc)
-            else:
-                ms = launch_time if launch_time >= 1e12 else launch_time * 1000
-                dt = datetime.fromtimestamp(ms / 1000, tz=timezone.utc)
-            seconds = max(0, int((datetime.now(tz=timezone.utc) - dt).total_seconds()))
-        except Exception:
-            seconds = None
-
-    if seconds is None:
-        return "—"
-
-    days = seconds // 86400
-    hours = (seconds % 86400) // 3600
-    minutes = (seconds % 3600) // 60
-
-    if days > 0:
-        return f"{days}d {hours}h"
-    if hours > 0:
-        return f"{hours}h {minutes}m"
-    return f"{minutes}m"
 
 
 def _truncate_id(row: Any) -> rx.Component:
@@ -303,8 +250,8 @@ _SELECT_COL = ColumnDef(
 
 ALL_MACHINE_COLUMNS = [_SELECT_COL] + MACHINE_COLUMNS
 
-_MACHINE_VISIBLE_DEFAULT = (
-    ",machine_id,status,instance_type,private_ip,uptime_human,request_id,availability_zone,"
+_MACHINE_VISIBLE_DEFAULT = encode_columns(
+    "machine_id status instance_type private_ip uptime_human request_id availability_zone".split()
 )
 
 
@@ -348,6 +295,7 @@ class MachinesState(AppState):
     # Detail drawer
     drawer_open: bool = False
     selected_machine: dict[str, Any] = _EMPTY_MACHINE
+    selected_machine_events: list[dict[str, Any]] = []
 
     # Drawer-scoped provider sync — kept separate from page ``loading``
     # so the toolbar spinner does not block while a single-row sync runs.
@@ -592,9 +540,13 @@ class MachinesState(AppState):
         return sorted(rows, key=_key, reverse=(sd == "desc"))
 
     # -----------------------------------------------------------------------
-    # Drawer computed vars — formatted strings pre-computed in Python so
-    # templates stay simple (no conversion logic inside rx.cond / rx.match).
+    # Drawer computed vars: strings pre-computed in Python so templates stay simple.
     # -----------------------------------------------------------------------
+
+    @rx.var
+    def selected_machine_history(self) -> list[dict[str, str]]:
+        """Rows of the status changes recorded for the open machine."""
+        return machine_history_rows(self.selected_machine_events)
 
     @rx.var
     def selected_machine_launch_fmt(self) -> str:
@@ -650,11 +602,8 @@ class MachinesState(AppState):
     # -----------------------------------------------------------------------
 
     def _normalize_visible_columns(self) -> None:
-        """Ensure visible_columns uses the fenced format ,k1,k2,...,kN,."""
-        vc = self.visible_columns
-        if vc and not vc.startswith(","):
-            keys = [k for k in vc.split(",") if k]
-            self.visible_columns = "," + ",".join(keys) + "," if keys else ","
+        """Rewrite a stored comma-delimited value as the JSON array."""
+        self.visible_columns = normalize_columns(self.visible_columns)
 
     @rx.event
     async def load(self) -> None:
@@ -913,9 +862,8 @@ class MachinesState(AppState):
 
     @rx.event
     def toggle_column(self, key: str, checked: bool) -> None:
-        # visible_columns is stored as ",k1,k2,...,kN," (fenced format).
         """Show or hide a column, keeping locked columns and the visible-column limit."""
-        keys = [k for k in self.visible_columns.split(",") if k]
+        keys = decode_columns(self.visible_columns)
         locked_keys = {c.key for c in ALL_MACHINE_COLUMNS_WITH_ACTIONS if c.lockable}
         visible_non_locked = [k for k in keys if k not in locked_keys]
         if checked and key not in keys:
@@ -925,7 +873,7 @@ class MachinesState(AppState):
             keys.append(key)
         elif not checked and key in keys:
             keys.remove(key)
-        self.visible_columns = "," + ",".join(keys) + "," if keys else ","
+        self.visible_columns = encode_columns(keys)
 
     @rx.event
     def set_sort(self, key: str) -> None:
@@ -1114,6 +1062,7 @@ class MachinesState(AppState):
         raw = machine.get("raw") or machine
         async with self:
             self.selected_machine = {**_EMPTY_MACHINE, **raw}
+            self.selected_machine_events = []
             self.drawer_open = True
             self.sync_error = ""
             machine_id = self.selected_machine.get("machine_id", "")
@@ -1126,8 +1075,10 @@ class MachinesState(AppState):
             if isinstance(full, dict):
                 if "machines" in full and isinstance(full["machines"], list) and full["machines"]:
                     full = full["machines"][0]
+            events = await load_events(api.get_machine_history, machine_id)
             async with self:
                 self.selected_machine = {**_EMPTY_MACHINE, **full}
+                self.selected_machine_events = events
         except Exception as exc:
             async with self:
                 self.sync_error = f"Failed to load full machine details: {exc}"
@@ -1169,6 +1120,7 @@ class MachinesState(AppState):
             refreshed.pop("synced", None)
             refreshed.pop("sync_error", None)
             self.selected_machine = refreshed
+            self.selected_machine_events = await load_events(api.get_machine_history, machine_id)
             # Mirror the update into the in-memory page list so the
             # row behind the drawer reflects the new status.
             updated_list = []
@@ -1765,8 +1717,8 @@ def machines_page() -> rx.Component:
                 sort_key=MachinesState.sort_key,
                 sort_dir=MachinesState.sort_dir,
                 card_renderer=_machine_card,
-                on_row_click=None,  # row click handled per-cell
                 on_sort=MachinesState.set_sort,
+                column_layout="machines",
             ),
             next_cursor=MachinesState.next_cursor,
             loading_more=MachinesState.loading_more,

@@ -25,7 +25,7 @@ from orb.application.services.machine_sync_service import FailedProviderFetch, M
 from orb.application.services.request_query_service import RequestQueryService
 from orb.application.services.request_status_service import RequestStatusService
 from orb.domain.base import UnitOfWorkFactory
-from orb.domain.base.ports import ConfigurationPort, LoggingPort
+from orb.domain.base.ports import ConfigSectionsPort, LoggingPort
 from orb.domain.request.aggregate import Request
 from orb.domain.request.request_types import RequestStatus
 
@@ -50,7 +50,7 @@ class RequestSyncSettings:
     list_cache_max_age_seconds: float = _DEFAULT_LIST_CACHE_MAX_AGE_SECONDS
 
     @classmethod
-    def from_config(cls, config_port: Optional[ConfigurationPort]) -> "RequestSyncSettings":
+    def from_config(cls, config_port: Optional[ConfigSectionsPort]) -> "RequestSyncSettings":
         """Read the settings; missing or malformed config yields the defaults."""
         if config_port is None:
             return cls()
@@ -118,7 +118,7 @@ class RequestReconciler:
         uow_factory: UnitOfWorkFactory,
         machine_sync_service: MachineSyncService,
         status_service: RequestStatusService,
-        config_port: ConfigurationPort,
+        config_port: ConfigSectionsPort,
         circuit_breaker_factory: Callable[[str], CircuitBreakerPort],
         logger: LoggingPort,
         deadline_release: Optional[DeadlineReleaseService] = None,
@@ -326,7 +326,9 @@ class RequestReconciler:
         (
             provider_machines,
             provider_metadata,
-        ) = await self._machine_sync_service.fetch_provider_machines(request, db_machines)
+        ) = await self._machine_sync_service.fetch_provider_machines(
+            request, db_machines, tag_resources=True
+        )
         fetched = not isinstance(provider_machines, FailedProviderFetch)
         provider = request.provider_name or ""
         if outcomes is None:

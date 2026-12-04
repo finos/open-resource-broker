@@ -29,8 +29,7 @@ Note:
 import uuid
 from typing import Any, Optional
 
-from orb.domain.base.ports import LoggingPort
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigSectionsPort, LoggingPort, ProviderConfigPort
 from orb.domain.base.provider_fulfilment import CheckHostsStatusResult, ProviderFulfilment
 from orb.domain.request.aggregate import Request
 from orb.domain.template.template_aggregate import Template
@@ -55,6 +54,7 @@ from orb.providers.aws.infrastructure.handlers.shared.fleet_fulfilment import (
     compute_capacity_based_fulfilment,
 )
 from orb.providers.aws.infrastructure.handlers.shared.fleet_grouping_mixin import FleetGroupingMixin
+from orb.providers.aws.infrastructure.handlers.shared.resource_id_tags import tag_after_launch
 from orb.providers.aws.infrastructure.handlers.spot_fleet.config_builder import (
     SpotFleetConfigBuilder,
 )
@@ -62,9 +62,7 @@ from orb.providers.aws.infrastructure.handlers.spot_fleet.release_manager import
     SpotFleetReleaseManager,
 )
 from orb.providers.aws.infrastructure.handlers.spot_fleet.validator import SpotFleetValidator
-from orb.providers.aws.infrastructure.launch_template.manager import (
-    AWSLaunchTemplateManager,
-)
+from orb.providers.aws.infrastructure.launch_template.manager import AWSLaunchTemplateManager
 from orb.providers.aws.utilities.aws_operations import AWSOperations
 from orb.providers.aws.utilities.partial_terminate import GroupOutcomes, PartialTerminateError
 
@@ -82,14 +80,14 @@ class SpotFleetHandler(AWSHandler, FleetGroupingMixin):
         request_adapter: RequestAdapterPort = None,  # type: ignore[assignment]  # default None does not match the annotation RequestAdapterPort
         machine_adapter: Optional[AWSMachineAdapter] = None,
         aws_native_spec_service=None,
-        config_port: Optional[ConfigurationPort] = None,
+        config_port: Optional[ProviderConfigPort] = None,
         provider_name: Optional[str] = None,
+        config_sections_port: Optional[ConfigSectionsPort] = None,
         spot_fleet_validator: Optional[SpotFleetValidator] = None,
         config_builder: Optional[SpotFleetConfigBuilder] = None,
         release_manager: Optional[SpotFleetReleaseManager] = None,
     ) -> None:
-        """
-        Initialize the Spot Fleet handler.
+        """Initialize the Spot Fleet handler.
 
         Args:
             aws_client: AWS client instance
@@ -114,12 +112,13 @@ class SpotFleetHandler(AWSHandler, FleetGroupingMixin):
             aws_native_spec_service=aws_native_spec_service,
             config_port=config_port,
             provider_name=provider_name,
+            config_sections_port=config_sections_port,
         )
         self._spot_fleet_validator = spot_fleet_validator or SpotFleetValidator(
             aws_client, logger, aws_ops
         )
         self._config_builder = config_builder or SpotFleetConfigBuilder(
-            aws_native_spec_service, config_port, logger
+            aws_native_spec_service, config_sections_port, logger
         )
         self._release_manager = release_manager or SpotFleetReleaseManager(
             aws_client,
@@ -134,8 +133,7 @@ class SpotFleetHandler(AWSHandler, FleetGroupingMixin):
     def _acquire_hosts_internal(
         self, request: Request, aws_template: AWSTemplate
     ) -> dict[str, Any]:
-        """
-        Create a Spot Fleet to acquire hosts.
+        """Create a Spot Fleet to acquire hosts.
         Returns structured result with resource IDs and instance data.
         """
         try:
@@ -146,15 +144,18 @@ class SpotFleetHandler(AWSHandler, FleetGroupingMixin):
             )
 
             fleet_id = response["SpotFleetRequestId"]
-
-            instances = []
+            tag_failure = tag_after_launch(self, [fleet_id], fleet_id)
 
             return {
                 "success": True,
                 "resource_ids": [fleet_id],
                 "instance_ids": [],  # SpotFleet doesn't return instance IDs immediately
-                "instances": instances,
-                "provider_data": {"resource_type": "spot_fleet", "requires_async_polling": False},
+                "instances": [],
+                "provider_data": {
+                    "resource_type": "spot_fleet",
+                    "requires_async_polling": False,
+                    "tag_failure": tag_failure,
+                },
             }
         except Exception as e:
             self._logger.error("SpotFleet creation failed: %s", e)
@@ -231,15 +232,9 @@ class SpotFleetHandler(AWSHandler, FleetGroupingMixin):
         if not fleet_role:
             return aws_template
 
-        resolved: Optional[str] = None
-        if "ec2fleet.amazonaws.com/AWSServiceRoleForEC2Fleet" in fleet_role:
-            account_id = self.aws_client.sts_client.get_caller_identity()["Account"]
-            resolved = (
-                f"arn:aws:iam::{account_id}:role/aws-service-role/"
-                f"spotfleet.amazonaws.com/AWSServiceRoleForEC2SpotFleet"
-            )
-            self._logger.info("Converted EC2Fleet role to SpotFleet role: %s", resolved)
-        elif fleet_role in (
+        resolved = fleet_role
+        converted = "ec2fleet.amazonaws.com/AWSServiceRoleForEC2Fleet" in fleet_role
+        if converted or fleet_role in (
             "AWSServiceRoleForEC2SpotFleet",
             "AmazonEC2SpotFleetTaggingRole",
         ):
@@ -248,8 +243,8 @@ class SpotFleetHandler(AWSHandler, FleetGroupingMixin):
                 f"arn:aws:iam::{account_id}:role/aws-service-role/"
                 f"spotfleet.amazonaws.com/AWSServiceRoleForEC2SpotFleet"
             )
-        else:
-            resolved = fleet_role
+            if converted:
+                self._logger.info("Converted EC2Fleet role to SpotFleet role: %s", resolved)
 
         if resolved != aws_template.fleet_role:
             aws_template = aws_template.model_copy(update={"fleet_role": resolved})
@@ -270,6 +265,7 @@ class SpotFleetHandler(AWSHandler, FleetGroupingMixin):
         if self._provider_name:
             instance = self.config_port.get_provider_instance_config(self._provider_name)
             if instance is not None:
+                # getattr: get_provider_instance_config returns Any, a stand-in may lack config
                 return (getattr(instance, "config", None) or {}).get("fleet_role")
             return None
 
@@ -278,12 +274,13 @@ class SpotFleetHandler(AWSHandler, FleetGroupingMixin):
         provider_config = self.config_port.get_provider_config()
         if provider_config is None:
             return None
+        # getattr: get_provider_config returns Any, and a config without providers has none
         providers = getattr(provider_config, "providers", [])
         if len(providers) == 1:
             return (providers[0].config or {}).get("fleet_role")
         return None
 
-    def check_hosts_status(self, request: Request) -> CheckHostsStatusResult:
+    def _check_hosts_status_internal(self, request: Request) -> CheckHostsStatusResult:
         """Check the status of instances across all spot fleets in the request.
 
         Fulfilment semantics (same as EC2Fleet Maintain/Request):
@@ -531,7 +528,7 @@ class SpotFleetHandler(AWSHandler, FleetGroupingMixin):
     def _default_provider_api(self) -> str:
         return "SpotFleet"
 
-    def release_hosts(
+    def _release_hosts_internal(
         self,
         machine_ids: list[str],
         resource_mapping: Optional[dict[str, tuple[Optional[str], int]]] = None,
@@ -696,7 +693,7 @@ class SpotFleetHandler(AWSHandler, FleetGroupingMixin):
         """Find the Spot Fleet request ID for a specific instance."""
         return self._release_manager.find_fleet_for_instance(instance_id)
 
-    def cancel_resource(self, resource_id: str, request_id: str) -> dict[str, Any]:
+    def _cancel_resource_internal(self, resource_id: str, request_id: str) -> dict[str, Any]:
         """Cancel a Spot Fleet request by cancelling it and terminating its instances.
 
         Args:

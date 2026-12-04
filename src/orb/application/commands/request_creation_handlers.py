@@ -19,11 +19,11 @@ from orb.application.services.provisioning_orchestration_service import (
     ProvisioningOrchestrationService,
 )
 from orb.application.services.provisioning_writes import (
-    retry_on_concurrency,
     save_provisioning_state,
 )
 from orb.application.services.return_machine_writes import (
     clear_return_request_ids,
+    force_request_failed,
     mark_machines_shutting_down,
     persist_return_request,
 )
@@ -210,7 +210,7 @@ class CreateMachineRequestHandler(BaseCommandHandler[CreateRequestCommand, None]
 
             operation = ProviderOperation(
                 operation_type=ProviderOperationType.TAG_INSTANCES,
-                parameters={"instance_tags": instance_tags},
+                instance_tags=instance_tags,
                 context={"correlation_id": str(request.request_id)},
             )
             await self._provider_selection_port.execute_operation(request.provider_name, operation)
@@ -316,6 +316,7 @@ class CreateReturnRequestHandler(BaseCommandHandler[CreateReturnRequestCommand, 
         domain_config: DomainConfigurationService,
         deprovisioning_orchestrator: DeprovisioningOrchestrator,
     ) -> None:
+        """Store the collaborators used to create return requests."""
         super().__init__(logger, event_publisher, error_handler)
         self.uow_factory = uow_factory
         self._command_bus = command_bus
@@ -406,8 +407,8 @@ class CreateReturnRequestHandler(BaseCommandHandler[CreateReturnRequestCommand, 
                     request_id=return_request_id,
                 )
 
-                # Cancel stale requests, validate machines, and persist the new
-                # return request all inside a single UoW to close the race window.
+                # Cancel stale requests, validate machines, and persist the
+                # new return request inside a single UoW to close the race window.
                 self._cancel_validate_and_persist(
                     machine_ids=machine_ids,
                     request=request,
@@ -664,7 +665,8 @@ class CreateReturnRequestHandler(BaseCommandHandler[CreateReturnRequestCommand, 
 
         Machines already in a terminal state keep it.
         """
-        mark_machines_shutting_down(self.uow_factory, machine_ids)
+        for event in mark_machines_shutting_down(self.uow_factory, machine_ids):
+            self.event_publisher.publish(event)  # type: ignore[union-attr]  # injected publisher
 
     def _clear_return_request_id(
         self, machine_ids: list[str], request_id: str | None = None
@@ -709,21 +711,8 @@ class CreateReturnRequestHandler(BaseCommandHandler[CreateReturnRequestCommand, 
             if status == RequestStatus.FAILED:
                 # Force-write terminal status directly to prevent permanent stuck state
                 try:
-                    with self.uow_factory.create_unit_of_work() as uow:
-
-                        def force_failed() -> None:
-                            """Re-read the request and save it as failed."""
-                            stuck_request = uow.requests.get_by_id(request.request_id)
-                            if stuck_request:
-                                uow.requests.save(
-                                    stuck_request.update_status(
-                                        RequestStatus.FAILED,
-                                        "System error: failed to update status after double failure",
-                                        force=True,
-                                    )
-                                )
-
-                        retry_on_concurrency(force_failed)
+                    for event in force_request_failed(self.uow_factory, request.request_id):
+                        self.event_publisher.publish(event)  # type: ignore[union-attr]  # injected publisher
                 except Exception as final_error:
                     self.logger.error(
                         "Failed to mark return request %s as failed after double failure; "

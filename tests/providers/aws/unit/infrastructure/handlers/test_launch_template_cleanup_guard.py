@@ -34,7 +34,9 @@ def _service(live_response=None, live_error=None):
     }
     config_port = MagicMock()
     config_port.get_resource_prefix.return_value = ""
-    svc = LaunchTemplateCleanupService(aws_client, config_port, MagicMock())
+    svc = LaunchTemplateCleanupService(
+        aws_client, config_port, MagicMock(), config_sections_port=config_port
+    )
     svc.get_cleanup_config = CleanupConfig  # type: ignore[method-assign,assignment]
     return svc, ec2
 
@@ -184,7 +186,7 @@ class TestInstancesCarryRequestTag:
 
         native = MagicMock()
         native.spec_renderer = JinjaSpecRenderer(MagicMock())
-        service = AWSNativeSpecService(native, MagicMock())
+        service = AWSNativeSpecService(native, MagicMock(), config_sections_port=MagicMock())
 
         spec = service.render_default_spec(
             "launch-template",
@@ -195,6 +197,7 @@ class TestInstancesCarryRequestTag:
                 "request_id": "req-42",
                 "template_id": "tpl",
                 "created_by": "orb",
+                "base_tags": [{"key": "orb:request-id", "value": "req-42"}],
                 "has_custom_tags": False,
                 "custom_tags": [],
             },

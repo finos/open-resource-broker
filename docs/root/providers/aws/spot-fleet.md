@@ -321,6 +321,20 @@ orb machines request batch-spot-ec2fleet 1
 
 Existing Spot Fleet requests are unaffected by adding an EC2 Fleet template — the two can run side by side while you migrate.
 
+## Spot placement scoring
+
+ORB can rank a template's subnets by EC2 spot placement score before launching. It is off by default. Enable it for the AWS provider with `spot_placement_score_enabled: true` in the provider config, or `ORB_AWS_SPOT_PLACEMENT_SCORE_ENABLED=true`. The IAM actions it needs are listed in [Spot placement scoring](../../deployment/iam-permissions.md#spot-placement-scoring-optional).
+
+How it works:
+
+- EC2 scores each availability zone for the whole set of instance types, not for each type. ORB keeps the template's subnets in the top-scoring zones, in their original order, and drops the rest.
+- It applies to one-shot launches only: RunInstances, and EC2 Fleet or Spot Fleet with fleet type `instant` or `request`. Auto Scaling groups and `maintain` fleets keep replacing capacity in their zones for their whole lifetime, so a point-in-time score is not applied to them.
+- The template needs at least two subnets and `price_type` of `spot` or `heterogeneous`. For `heterogeneous` the full machine count is scored, which overstates the spot share and favours zones with more capacity.
+- The template needs at least three distinct instance types, because EC2 returns a low score for fewer. P, G, Trn and Inf families are exempt from that minimum.
+- The exact requested count is sent as target capacity. AWS limits the target capacity to your recent Spot usage and can limit new request configurations within 24 hours; a rejected call falls back as below.
+- If the top tier is a single zone, the whole request launches in that zone. Scores are a recommendation for the moment of the request, not a guarantee.
+- Any failure (denied call, throttle, quota, timeout, no zone matching a subnet) logs a warning, at most once per failure type every 15 minutes, and launches with the template's own subnets. Scoring uses a single attempt per call and an 8 second overall budget.
+
 ## Related
 
 - [EC2 Fleet](ec2-fleet.md) — newer fleet API with instant provisioning and richer pricing mixes

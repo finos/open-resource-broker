@@ -1,6 +1,9 @@
 """Observability API routes — machine metrics, request timeline, and telemetry status."""
 
-from typing import Any, Optional
+import asyncio
+from typing import Any
+
+from orb.domain.base.ports import ConfigValuePort
 
 try:
     from fastapi import APIRouter, Depends, Query
@@ -9,33 +12,30 @@ except ImportError:
     raise ImportError("FastAPI routing requires: pip install orb-py[api]") from None
 
 from orb.api.dependencies import (
+    get_event_log_repository,
+    get_machine_metrics_orchestrator,
     get_machine_orchestrator,
     get_request_status_orchestrator,
     require_role,
 )
 from orb.application.services.orchestration.dtos import (
     GetMachineInput,
+    GetMachineMetricsInput,
     GetRequestStatusInput,
 )
+from orb.application.services.request_timeline import build_request_timeline, machine_history
 from orb.infrastructure.error.decorators import handle_rest_exceptions
+from orb.infrastructure.logging.logger import get_logger
 
 router = APIRouter(prefix="", tags=["Observability"])
 
 # Module-level dependency variables to avoid B008 warnings
 GET_MACHINE_ORCHESTRATOR = Depends(get_machine_orchestrator)
+GET_MACHINE_METRICS_ORCHESTRATOR = Depends(get_machine_metrics_orchestrator)
 GET_REQUEST_STATUS_ORCHESTRATOR = Depends(get_request_status_orchestrator)
+GET_EVENT_LOG = Depends(get_event_log_repository)
 
 _VALID_RANGES = {"1h", "6h", "24h", "7d"}
-
-_FAILURE_STATUSES = {
-    "failed",
-    "error",
-    "cancelled",
-    "canceled",
-    "partial",
-    "partial_failure",
-    "partial_success",
-}
 
 
 @router.get(
@@ -43,58 +43,45 @@ _FAILURE_STATUSES = {
     operation_id="getMachineMetrics",
     summary="Get Machine Metrics",
     description=(
-        "Return time-series metrics for a machine. "
-        "Currently returns a stub structure with empty point arrays. "
-        "Real data will be sourced from CloudWatch once wired up."
+        "Return time-series metrics for a machine: CPU, network in/out and memory. "
+        "On AWS the data comes from CloudWatch (``source`` is ``cloudwatch``); memory "
+        "needs the CloudWatch agent on the instance. A series with no datapoints is "
+        "``available: false`` with a ``reason`` and is never filled with zeros. When "
+        "the machine's provider cannot supply metrics ``source`` is ``unavailable``."
     ),
 )
 @handle_rest_exceptions(endpoint="/api/v1/machines/{machine_id}/metrics", method="GET")
 async def get_machine_metrics(
     machine_id: str,
     range: str = Query("1h", description="Time range — one of: 1h, 6h, 24h, 7d"),
-    orchestrator=GET_MACHINE_ORCHESTRATOR,
+    orchestrator=GET_MACHINE_METRICS_ORCHESTRATOR,
     _user=Depends(require_role("viewer")),
 ) -> JSONResponse:
     """
     Return time-series metrics for a specific machine.
 
     The ``range`` parameter controls the window of data requested.
-    Valid values: ``1h``, ``6h``, ``24h``, ``7d``.
-
-    **Current implementation:** stub only — all ``points`` arrays are empty and
-    ``source`` is ``"stub"``.  Consumers should check ``source`` before charting.
-
-    Note:
-        The stub shape is intentional and stable; the ``source`` field will change
-        from ``"stub"`` to ``"cloudwatch"`` once real metrics are wired up.
+    Valid values: ``1h``, ``6h``, ``24h``, ``7d``; any other value is treated as ``1h``.
     """
-    # Normalise range; default to 1h for unrecognised values.
     if range not in _VALID_RANGES:
         range = "1h"
 
-    result = await orchestrator.execute(GetMachineInput(machine_id=machine_id))
-    if result.machine is None:
+    result = await orchestrator.execute(GetMachineMetricsInput(machine_id=machine_id, range=range))
+    if result.metrics is None:
         return JSONResponse(
             content={"detail": f"Machine {machine_id} not found"},
             status_code=404,
         )
 
-    # Future: replace empty-points stub with CloudWatch GetMetricStatistics calls.
-    # Approach: derive the time window from `range`, query each metric series
-    # (AWS/EC2 for cpu; custom namespace for memory/network), and map
-    # CW datapoints → {"ts": <ISO>, "value": <float>} sorted ascending by ts.
-    response: dict[str, Any] = {
-        "machine_id": machine_id,
-        "range": range,
-        "series": [
-            {"name": "cpu_percent", "unit": "%", "points": []},
-            {"name": "memory_percent", "unit": "%", "points": []},
-            {"name": "network_in_bytes", "unit": "bytes", "points": []},
-            {"name": "network_out_bytes", "unit": "bytes", "points": []},
-        ],
-        "source": "stub",
-    }
-    return JSONResponse(content=response)
+    metrics = result.metrics
+    return JSONResponse(
+        content={
+            "machine_id": metrics.machine_id,
+            "range": metrics.range,
+            "series": metrics.series,
+            "source": metrics.source,
+        }
+    )
 
 
 @router.get(
@@ -102,24 +89,30 @@ async def get_machine_metrics(
     operation_id="getRequestTimeline",
     summary="Get Request Timeline",
     description=(
-        "Return the lifecycle event log for a request, synthesised from the "
-        "status-transition timestamps stored on the Request aggregate."
+        "Return the lifecycle events of a request, oldest first. Recorded events are "
+        "used when there are any; otherwise the timeline is synthesised from the "
+        "timestamps stored on the request. An event's type is the recorded status, "
+        "with in_progress reported as started and complete as completed, the "
+        "names the synthesised timeline uses."
     ),
 )
 @handle_rest_exceptions(endpoint="/api/v1/requests/{request_id}/timeline", method="GET")
 async def get_request_timeline(
     request_id: str,
     orchestrator=GET_REQUEST_STATUS_ORCHESTRATOR,
+    event_log=GET_EVENT_LOG,
     _user=Depends(require_role("viewer")),
 ) -> JSONResponse:
     """
     Return a chronological list of lifecycle events for a request.
 
-    Events are synthesised from the timestamp fields recorded on the Request
-    aggregate (``created_at``, ``started_at``, ``first_status_check``,
-    ``last_status_check``, ``completed_at``).  Entries whose timestamp is
-    ``None`` are omitted.  A terminal ``failed`` or ``partial`` event is
-    appended when the final status indicates failure.
+    Recorded events are returned when the request has any, with the points of
+    the synthesised timeline that precede them when the creation was not
+    recorded. With nothing recorded, events are synthesised from the timestamp
+    fields of the request (``created_at``, ``started_at``, ``first_status_check``,
+    ``last_status_check``, ``completed_at``); entries whose timestamp is ``None``
+    are omitted and a terminal ``failed`` or ``partial`` event is appended when
+    the final status indicates failure.
     """
     result = await orchestrator.execute(
         GetRequestStatusInput(request_ids=[request_id], verbose=True)
@@ -141,62 +134,49 @@ async def get_request_timeline(
             status_code=404,
         )
 
-    def _ts(value: Optional[Any]) -> Optional[str]:
-        """Normalise a timestamp value to an ISO-8601 string, or None."""
-        if value is None:
-            return None
-        if hasattr(value, "isoformat"):
-            return value.isoformat()
-        s = str(value)
-        return s if s else None
+    try:
+        entries = await asyncio.to_thread(event_log.list_for, "request", request_id)
+    except Exception as e:
+        # The log is diagnostic: an unreadable log leaves the synthesised timeline.
+        get_logger(__name__).warning("Event log unreadable: %s", e)
+        entries = []
+    return JSONResponse(
+        content={"request_id": request_id, "events": build_request_timeline(req, entries)}
+    )
 
-    events: list[dict[str, Any]] = []
 
-    # --- Core lifecycle events, in logical order ---
-    _candidates: list[tuple[Optional[str], str, str]] = [
-        (_ts(req.get("created_at")), "created", "Request created"),
-        (_ts(req.get("started_at")), "started", "Provisioning started"),
-        (
-            _ts(req.get("first_status_check")),
-            "first_status_check",
-            "First provider status check",
-        ),
-        (
-            _ts(req.get("last_status_check")),
-            "last_status_check",
-            "Last provider status check",
-        ),
-        (_ts(req.get("completed_at")), "completed", "Request completed"),
-    ]
-
-    for ts, event_type, message in _candidates:
-        if ts is not None:
-            events.append({"ts": ts, "type": event_type, "message": message})
-
-    # --- Terminal failure / partial event ---
-    status: str = str(req.get("status", "")).lower()
-    status_reason: Optional[str] = req.get("message") or None
-
-    if status in _FAILURE_STATUSES:
-        # Anchor the failure event to the last known timestamp.
-        failure_ts = (
-            _ts(req.get("last_status_check"))
-            or _ts(req.get("completed_at"))
-            or _ts(req.get("created_at"))
+@router.get(
+    "/machines/{machine_id}/history",
+    operation_id="getMachineHistory",
+    summary="Get Machine History",
+    description=(
+        "Return the recorded status changes of a machine, oldest first, each with its "
+        "time and reason. The list is empty when nothing was recorded. The history is "
+        "diagnostic and best-effort, not an audit trail."
+    ),
+)
+@handle_rest_exceptions(endpoint="/api/v1/machines/{machine_id}/history", method="GET")
+async def get_machine_history(
+    machine_id: str,
+    orchestrator=GET_MACHINE_ORCHESTRATOR,
+    event_log=GET_EVENT_LOG,
+    _user=Depends(require_role("viewer")),
+) -> JSONResponse:
+    """Return the recorded status changes of a machine."""
+    result = await orchestrator.execute(GetMachineInput(machine_id=machine_id))
+    if result.machine is None:
+        return JSONResponse(
+            content={"detail": f"Machine {machine_id} not found"},
+            status_code=404,
         )
-        if failure_ts is not None:
-            failure_type = "partial" if "partial" in status else "failed"
-            failure_message = (
-                status_reason
-                if status_reason
-                else ("Partial completion" if failure_type == "partial" else "Request failed")
-            )
-            events.append({"ts": failure_ts, "type": failure_type, "message": failure_message})
 
-    # Sort by timestamp ascending (ISO-8601 strings sort lexicographically).
-    events.sort(key=lambda e: e["ts"])
-
-    return JSONResponse(content={"request_id": request_id, "events": events})
+    entries = await asyncio.to_thread(event_log.list_for, "machine", machine_id)
+    return JSONResponse(
+        content={
+            "machine_id": machine_id,
+            "events": [e.to_dict() for e in machine_history(entries)],
+        }
+    )
 
 
 @router.get(
@@ -240,11 +220,10 @@ async def get_telemetry_status(
     """
     try:
         from orb.config.schemas.app_schema import AppConfig
-        from orb.domain.base.ports.configuration_port import ConfigurationPort
         from orb.infrastructure.di.container import get_container
 
-        config_port = get_container().get(ConfigurationPort)
-        app_config: AppConfig = config_port.get_typed(AppConfig)  # type: ignore[arg-type]  # ConfigurationPort.get_typed(key, expected_type) differs from the concrete get_typed(config_type) called here
+        config_port = get_container().get(ConfigValuePort)
+        app_config: AppConfig = config_port.get_typed(AppConfig)  # type: ignore[arg-type]  # ConfigValuePort.get_typed(key, expected_type) differs from the concrete get_typed(config_type) called here
         otel_cfg = app_config.observability
     except Exception:
         return JSONResponse(content={"enabled": False})

@@ -100,6 +100,17 @@ def _build_request_id_readers() -> tuple[
     return known_request_ids, existing_request_ids
 
 
+def _resolve_from_container(port: Any, label: str, logger: Any) -> Any:
+    """Resolve *port* from the DI container; return None and log at debug on failure."""
+    try:
+        from orb.infrastructure.di.container import get_container
+
+        return get_container().get(port)
+    except Exception as exc:
+        logger.debug("Could not get %s from DI container: %s", label, exc)
+        return None
+
+
 def create_k8s_strategy(
     provider_config: Any,
     *,
@@ -114,7 +125,7 @@ def create_k8s_strategy(
 
     Accepts a :class:`K8sProviderConfig`, a ``ProviderInstanceConfig``,
     or a raw config dict.  The DI container is consulted opportunistically
-    for ``ConfigurationPort`` and ``ConsolePort`` — failures are logged at
+    for ``ProviderConfigPort`` and ``ConsolePort`` — failures are logged at
     debug level and the strategy is constructed without them.
 
     Args:
@@ -183,36 +194,17 @@ def create_k8s_strategy(
 
         logger = LoggingAdapter()
 
-        config_port = None
-        try:
-            from orb.domain.base.ports.configuration_port import ConfigurationPort
-            from orb.infrastructure.di.container import get_container
-
-            config_port = get_container().get(ConfigurationPort)
-        except Exception as exc:
-            logger.debug("Could not get config port from DI container: %s", exc)
-
-        console_port = None
-        try:
-            from orb.domain.base.ports.console_port import ConsolePort
-            from orb.infrastructure.di.container import get_container
-
-            console_port = get_container().get(ConsolePort)
-        except Exception as exc:
-            logger.debug("Could not get console port from DI container: %s", exc)
-
-        # Resolve the native-spec service via the domain NativeSpecPort at
-        # strategy construction time.  Resolving through the port keeps the
-        # providers layer free of any orb.application import — the concrete
+        # The native-spec service is resolved through the domain NativeSpecPort so
+        # the providers layer carries no orb.application import — the concrete
         # application service is registered under the port during DI bootstrap.
-        native_spec_service = None
-        try:
-            from orb.domain.base.ports.native_spec_port import NativeSpecPort
-            from orb.infrastructure.di.container import get_container
+        from orb.domain.base.ports import ConfigSectionsPort, ProviderConfigPort
+        from orb.domain.base.ports.console_port import ConsolePort
+        from orb.domain.base.ports.native_spec_port import NativeSpecPort
 
-            native_spec_service = get_container().get(NativeSpecPort)
-        except Exception as exc:
-            logger.debug("Could not get native spec service from DI container: %s", exc)
+        config_port = _resolve_from_container(ProviderConfigPort, "config port", logger)
+        config_sections_port = _resolve_from_container(ConfigSectionsPort, "config port", logger)
+        console_port = _resolve_from_container(ConsolePort, "console port", logger)
+        native_spec_service = _resolve_from_container(NativeSpecPort, "native spec service", logger)
 
         known_request_ids, existing_request_ids = _build_request_id_readers()
 
@@ -226,6 +218,7 @@ def create_k8s_strategy(
             config_port=config_port,
             console=console_port,
             native_spec_service=native_spec_service,
+            config_sections_port=config_sections_port,
         )
 
         if not strategy.initialize():
@@ -561,7 +554,7 @@ def register_k8s_provider_instance(provider_instance, logger=None) -> bool:
     except Exception as exc:
         # Extract the config snippet that was attempted so operators can diagnose
         # the failure without grepping code.
-        config_data = getattr(provider_instance, "config", None) or {}
+        config_data = provider_instance.config or {}
         config_snippet = {
             k: config_data.get(k) for k in ("kubeconfig_path", "context", "namespace")
         }
@@ -749,7 +742,7 @@ def register_k8s_services_with_di(container) -> None:
     logger.debug("Kubernetes Template Adapter registered with DI container")
 
     with suppress(ImportError):
-        from orb.domain.base.ports.configuration_port import ConfigurationPort
+        from orb.domain.base.ports import ConfigSectionsPort
         from orb.providers.k8s.infrastructure.services.k8s_native_spec_service import (
             K8sNativeSpecService,
         )
@@ -762,7 +755,7 @@ def register_k8s_services_with_di(container) -> None:
 
             return K8sNativeSpecService(
                 native_spec_service=_container.get(NativeSpecPort),
-                config_port=_container.get(ConfigurationPort),
+                config_port=_container.get(ConfigSectionsPort),
             )
 
         container.register_singleton(K8sNativeSpecService, _create_k8s_native_spec_service)

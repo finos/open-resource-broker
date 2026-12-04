@@ -159,7 +159,8 @@ class ConfirmTerminatedOrchestrator(
                 provider_name,
                 ProviderOperation(
                     operation_type=ProviderOperationType.GET_INSTANCE_STATUS,
-                    parameters={"instance_ids": machine_ids, "visibility_probe": True},
+                    instance_ids=machine_ids,
+                    visibility_probe=True,
                     context={"request_id": request_id},
                 ),
             )

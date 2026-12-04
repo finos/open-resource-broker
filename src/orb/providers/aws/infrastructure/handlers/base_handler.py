@@ -9,27 +9,23 @@ and clean integration with our DI/CQRS system.
 import asyncio
 import re
 from abc import ABC, abstractmethod
-from datetime import datetime
-from typing import TYPE_CHECKING, Any, Callable, Iterable, Optional, TypeVar
+from typing import Any, Callable, Iterable, Optional, TypeVar
 
 from botocore.exceptions import ClientError
 
 from orb.domain.base.exceptions import InfrastructureError
-from orb.domain.base.provider_handler_base import BaseProviderHandler
-from orb.infrastructure.di.injectable import injectable
-
-if TYPE_CHECKING:
-    from orb.domain.base.provider_fulfilment import CheckHostsStatusResult
 from orb.domain.base.ports import ErrorHandlingPort, LoggingPort
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports.config_sections_port import ConfigSectionsPort
+from orb.domain.base.ports.provider_config_port import ProviderConfigPort
+from orb.domain.base.provider_handler_base import BaseProviderHandler
 from orb.domain.request.aggregate import Request
 from orb.domain.template.template_aggregate import Template
+from orb.infrastructure.di.injectable import injectable
 from orb.infrastructure.resilience import CircuitBreakerOpenError, MaxRetriesExceededError
 from orb.providers.aws.configuration.cleanup_config import CleanupConfig
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.exceptions.aws_exceptions import (
     AuthorizationError,
-    AWSConfigurationError,
     AWSEntityNotFoundError,
     AWSError,
     AWSValidationError,
@@ -39,8 +35,14 @@ from orb.providers.aws.exceptions.aws_exceptions import (
     ResourceInUseError,
 )
 from orb.providers.aws.infrastructure.aws_client import AWSClient
+from orb.providers.aws.infrastructure.handlers.fallback_machine_payload import (
+    build_fallback_machine_payload,
+)
 from orb.providers.aws.infrastructure.handlers.launch_template_cleanup import (
     LaunchTemplateCleanupService,
+)
+from orb.providers.aws.infrastructure.handlers.shared.outcome_template_mixin import (
+    OutcomeTemplateMixin,
 )
 from orb.providers.aws.infrastructure.tags import build_resource_tags
 from orb.providers.aws.resilience.call_executor import (
@@ -48,6 +50,7 @@ from orb.providers.aws.resilience.call_executor import (
     AWSCallExecutor,
 )
 from orb.providers.aws.resilience.retry_classifier import is_retryable_client_error
+from orb.providers.aws.utilities.config_guard import require_config_sections
 from orb.providers.base.handler import ProviderHandlerBase
 
 T = TypeVar("T")
@@ -56,7 +59,7 @@ TResponse = TypeVar("TResponse")
 
 
 @injectable
-class AWSHandler(ProviderHandlerBase, ABC):
+class AWSHandler(ProviderHandlerBase, OutcomeTemplateMixin, ABC):
     """
     Integrated AWS handler base class following Clean Architecture and CQRS patterns.
 
@@ -88,8 +91,9 @@ class AWSHandler(ProviderHandlerBase, ABC):
         machine_adapter=None,
         error_handler: Optional[ErrorHandlingPort] = None,
         aws_native_spec_service: Optional[Any] = None,
-        config_port: Optional[ConfigurationPort] = None,
+        config_port: Optional[ProviderConfigPort] = None,
         provider_name: Optional[str] = None,
+        config_sections_port: Optional[ConfigSectionsPort] = None,
     ) -> None:
         """
         Initialize AWS handler with standardized dependencies.
@@ -112,6 +116,7 @@ class AWSHandler(ProviderHandlerBase, ABC):
         self.error_handler = error_handler
         self.aws_native_spec_service = aws_native_spec_service
         self.config_port = config_port
+        self.config_sections_port = config_sections_port
         self._provider_name = provider_name
         self.max_retries = 3
         self.base_delay = 1  # seconds
@@ -129,7 +134,12 @@ class AWSHandler(ProviderHandlerBase, ABC):
 
         # Launch-template cleanup is its own concern — extracted to a service.
         self._lt_cleanup = LaunchTemplateCleanupService(
-            aws_client, config_port, logger, config_port_provider=lambda: self.config_port
+            aws_client,
+            config_port,
+            logger,
+            config_port_provider=lambda: self.config_port,
+            config_sections_port=config_sections_port,
+            config_sections_port_provider=lambda: self.config_sections_port,
         )
 
         # Setup required dependencies
@@ -156,67 +166,6 @@ class AWSHandler(ProviderHandlerBase, ABC):
 
         if machine_adapter:
             self._logger.debug("Machine adapter provided for AWS handler")
-
-    def acquire_hosts(self, request: Request, aws_template: AWSTemplate) -> dict[str, Any]:
-        """
-        Acquire hosts using the specified AWS template.
-
-        Validates common prerequisites then delegates to _acquire_hosts_internal.
-
-        Args:
-            request: The request to fulfill
-            aws_template: The AWS template to use
-
-        Returns:
-            dict[str, Any]: Structured result with resource IDs and instance data
-
-        Raises:
-            AWSValidationError: If the template is invalid
-            QuotaExceededError: If AWS quotas would be exceeded
-            InfrastructureError: For other AWS API errors
-        """
-        self._validate_prerequisites(aws_template)
-        return self._acquire_hosts_internal(request, aws_template)
-
-    @abstractmethod
-    def _acquire_hosts_internal(
-        self, request: Request, aws_template: AWSTemplate
-    ) -> dict[str, Any]:
-        """
-        Handler-specific host acquisition logic.
-
-        Called by acquire_hosts after common prerequisites have been validated.
-        Subclasses implement their AWS-specific provisioning here.
-
-        Args:
-            request: The request to fulfill
-            aws_template: The AWS template to use
-
-        Returns:
-            dict[str, Any]: Structured result with resource IDs and instance data
-        """
-
-    @abstractmethod
-    def check_hosts_status(self, request: Request) -> "CheckHostsStatusResult":
-        """Check the status of hosts for a request.
-
-        Returns a ``CheckHostsStatusResult`` containing both per-instance
-        detail dicts and the provider's ``ProviderFulfilment`` verdict.
-
-        Every concrete handler MUST emit a ``ProviderFulfilment`` — no
-        fallback to count-based logic is permitted.  The application layer
-        raises ``ProviderContractError`` if fulfilment is absent.
-
-        Args:
-            request: The request to check
-
-        Returns:
-            CheckHostsStatusResult with instances and fulfilment verdict.
-
-        Raises:
-            AWSEntityNotFoundError: If the AWS resource is not found
-            InfrastructureError: For other AWS API errors
-        """
 
     def _extract_instance_ids(self, api_response: dict[str, Any], extractor: Any) -> list[str]:
         """Extract instance IDs from API response if available."""
@@ -282,55 +231,6 @@ class AWSHandler(ProviderHandlerBase, ABC):
             stamped.setdefault("provider_api", provider_api_value)
             result.append(stamped)
         return result
-
-    @abstractmethod
-    def release_hosts(
-        self,
-        machine_ids: list[str],
-        resource_mapping: Optional[dict[str, tuple[Optional[str], int]]] = None,
-        request_id: str = "",
-    ) -> None:
-        """
-        Release hosts by instance ID.
-
-        Args:
-            machine_ids: List of instance IDs to terminate
-            resource_mapping: Optional mapping of instance_id to (resource_id, desired_capacity)
-                              for intelligent resource management (e.g. ASG/fleet capacity reduction)
-            request_id: Original provisioning request ID, used for launch template cleanup
-
-        Raises:
-            AWSEntityNotFoundError: If the AWS resource is not found
-            InfrastructureError: For other AWS API errors
-        """
-
-    @abstractmethod
-    def cancel_resource(self, resource_id: str, request_id: str) -> dict[str, Any]:
-        """
-        Cancel the AWS resource associated with a request.
-
-        Called when a request needs to be cancelled before instances are
-        assigned. Each handler implements the appropriate teardown for its
-        resource type (delete fleet, cancel spot fleet, delete ASG, etc.).
-
-        Args:
-            resource_id: The AWS resource ID (fleet ID, ASG name, etc.)
-            request_id: The ORB request ID, used for launch template cleanup
-
-        Returns:
-            Dictionary with cancellation results containing at minimum a
-            ``status`` key of ``"success"`` or ``"error"``.
-        """
-
-    def cancel_resource_with_members(
-        self, resource_id: str, request_id: str, instance_ids: list[str]
-    ) -> dict[str, Any]:
-        """Cancel a resource, given the instances created for it.
-
-        Fleet and group handlers abort the resource itself and ignore the ids;
-        handlers that launch instances directly override this to terminate them.
-        """
-        return self.cancel_resource(resource_id, request_id)
 
     @classmethod
     @abstractmethod
@@ -596,53 +496,7 @@ class AWSHandler(ProviderHandlerBase, ABC):
         self, inst: dict[str, Any], resource_id: str, provider_api: str = ""
     ) -> dict[str, Any]:
         """Construct minimal machine payload when machine adapter is unavailable."""
-        state = inst.get("State")
-        status = state.get("Name") if isinstance(state, dict) else state
-
-        launch_time = inst.get("LaunchTime")
-        if isinstance(launch_time, datetime):
-            launch_time = launch_time.isoformat()
-
-        instance_type = inst.get("InstanceType", "")
-        az = (inst.get("Placement") or {}).get("AvailabilityZone")
-
-        # Derive vcpus, availability_zone, region into provider_data (provider-owned fields)
-        from orb.providers.aws.utilities.ec2.instances import derive_cpu_ram_from_instance_type
-
-        try:
-            vcpus_str, _ = derive_cpu_ram_from_instance_type(instance_type)
-            vcpus = int(vcpus_str)
-        except (ValueError, TypeError):
-            vcpus = 0
-
-        fallback_provider_data: dict[str, Any] = {
-            "cloud_host_id": inst.get("InstanceId"),
-            "vcpus": vcpus,
-            "region": az[:-1] if az else self.aws_client.region_name,
-        }
-        if az:
-            fallback_provider_data["availability_zone"] = az
-
-        return {
-            "instance_id": inst.get("InstanceId"),
-            "resource_id": resource_id,
-            "status": status,
-            "private_ip": inst.get("PrivateIpAddress"),
-            "public_ip": inst.get("PublicIpAddress"),
-            "launch_time": launch_time,
-            "instance_type": instance_type,
-            "image_id": inst.get("ImageId"),
-            "subnet_id": inst.get("SubnetId"),
-            "security_group_ids": [sg["GroupId"] for sg in inst.get("SecurityGroups", [])],
-            "vpc_id": inst.get("VpcId"),
-            "tags": {},
-            "price_type": None,
-            "provider_api": provider_api,
-            "name": inst.get("InstanceId", inst.get("instance_id", "")),
-            "status_reason": None,
-            "provider_data": fallback_provider_data,
-            "metadata": {},
-        }
+        return build_fallback_machine_payload(inst, resource_id, self.aws_client, provider_api)
 
     def _get_instance_details(
         self,
@@ -804,15 +658,6 @@ class AWSHandler(ProviderHandlerBase, ABC):
     # Utility methods for AWS operations (keeping existing functionality)
     # get_handler_type is inherited from ProviderHandlerBase.
 
-    def _get_default_capacity_type(self, price_type: str) -> str:
-        """Get default target capacity type based on price type."""
-        if price_type == "spot":
-            return "spot"
-        elif price_type == "ondemand":
-            return "on-demand"
-        else:  # heterogeneous or None
-            return "on-demand"
-
     def _build_resource_tags(
         self,
         request_id: str,
@@ -839,12 +684,9 @@ class AWSHandler(ProviderHandlerBase, ABC):
         Returns:
             Merged list of {"Key": k, "Value": v} dicts ready for AWS API calls.
         """
-        if self.config_port is None:
-            raise AWSConfigurationError(
-                "config_port must be injected before calling _build_resource_tags"
-            )
+        sections = require_config_sections(self.config_sections_port, "_build_resource_tags")
         return build_resource_tags(
-            config_port=self.config_port,
+            config_port=sections,
             request_id=request_id,
             template_id=str(template.template_id),
             resource_prefix_key=resource_prefix_key,

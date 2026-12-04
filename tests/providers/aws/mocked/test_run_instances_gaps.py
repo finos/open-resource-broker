@@ -17,6 +17,7 @@ from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.exceptions.aws_exceptions import AWSInfrastructureError
 from orb.providers.aws.infrastructure.aws_client import AWSClient
 from orb.providers.aws.infrastructure.handlers.run_instances.handler import RunInstancesHandler
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from orb.providers.aws.infrastructure.launch_template.manager import (
     AWSLaunchTemplateManager,
     LaunchTemplateResult,
@@ -139,6 +140,7 @@ def handler(aws_client: AWSClient) -> RunInstancesHandler:
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
 
 
@@ -174,7 +176,7 @@ class TestRunInstancesGaps:
         template = _run_instances_template(subnet_id, sg_id, tags={"Env": "test", "Project": "orb"})
         request = _make_request(request_id="req-tags-001")
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"] is True
         instance_ids = result["provider_data"]["instance_ids"]
@@ -198,7 +200,7 @@ class TestRunInstancesGaps:
         template = _run_instances_template(subnet_id, sg_id, user_data=user_data_script)
         request = _make_request(request_id="req-ud-001")
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"] is True
 
@@ -229,7 +231,7 @@ class TestRunInstancesGaps:
         template = _run_instances_template(subnet_id, sg_id, key_name="test-key")
         request = _make_request(request_id="req-key-001")
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"] is True
 
@@ -256,7 +258,7 @@ class TestRunInstancesGaps:
         template = _run_instances_template(subnet_id, sg_id, machine_role=profile_arn)
         request = _make_request(request_id="req-iam-001")
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"] is True
 
@@ -280,7 +282,7 @@ class TestRunInstancesGaps:
         template = _run_instances_template(subnet_id, sg_id)
         request = _make_request(request_id="req-stop-001")
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
         instance_ids = result["provider_data"]["instance_ids"]
         reservation_id = result["resource_ids"][0]
 
@@ -291,7 +293,7 @@ class TestRunInstancesGaps:
             resource_ids=[reservation_id],
             provider_data={"instance_ids": instance_ids, "reservation_id": reservation_id},
         )
-        result = handler.check_hosts_status(status_request)
+        result = handler_result_of(handler.check_hosts_status(status_request))
 
         assert len(result.instances) == len(instance_ids)
         assert result.instances[0]["instance_id"] == instance_ids[0]
@@ -303,7 +305,7 @@ class TestRunInstancesGaps:
         template = _run_instances_template(subnet_id, sg_id)
         request = _make_request(request_id="req-term-001")
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
         instance_ids = result["provider_data"]["instance_ids"]
         reservation_id = result["resource_ids"][0]
 
@@ -314,7 +316,7 @@ class TestRunInstancesGaps:
             resource_ids=[reservation_id],
             provider_data={"instance_ids": instance_ids, "reservation_id": reservation_id},
         )
-        result = handler.check_hosts_status(status_request)
+        result = handler_result_of(handler.check_hosts_status(status_request))
 
         assert len(result.instances) == len(instance_ids)
         terminated_statuses = {entry["status"] for entry in result.instances}
@@ -331,7 +333,7 @@ class TestRunInstancesGaps:
         instance_ids: list[str] = []
         for i in range(3):
             req = _make_request(request_id=f"req-2step-{i}", requested_count=1)
-            res = handler.acquire_hosts(req, template)
+            res = handler_result_of(handler.acquire_hosts(req, template))
             assert res["success"] is True
             instance_ids.extend(res["provider_data"]["instance_ids"])
 
@@ -359,7 +361,7 @@ class TestRunInstancesGaps:
         template = _run_instances_template(subnet_id, sg_id)
         request = _make_request(request_id="req-idem-001")
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
         instance_ids = result["provider_data"]["instance_ids"]
 
         # Terminate directly first
@@ -397,6 +399,7 @@ class TestRunInstancesGaps:
             aws_ops=aws_ops,
             launch_template_manager=bad_lt_manager,
             config_port=config_port,
+            config_sections_port=config_port,
         )
 
         template = _run_instances_template(subnet_id="subnet-00000000", sg_id=sg_id)

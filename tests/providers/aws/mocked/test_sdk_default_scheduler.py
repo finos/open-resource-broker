@@ -344,7 +344,9 @@ def _inject_moto_factory(aws_client, logger) -> None:
     lt_manager.create_or_update_launch_template.side_effect = _create_or_update
 
     aws_ops = AWSOperations(aws_client, logger, cfg_port)
-    factory = AWSHandlerFactory(aws_client=aws_client, logger=logger, config=cfg_port)
+    factory = AWSHandlerFactory(
+        aws_client=aws_client, logger=logger, config=cfg_port, config_sections_port=cfg_port
+    )
 
     factory._handlers[ProviderApi.ASG.value] = ASGHandler(
         aws_client=aws_client,
@@ -352,6 +354,7 @@ def _inject_moto_factory(aws_client, logger) -> None:
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=cfg_port,
+        config_sections_port=cfg_port,
     )
     factory._handlers[ProviderApi.EC2_FLEET.value] = EC2FleetHandler(
         aws_client=aws_client,
@@ -359,6 +362,7 @@ def _inject_moto_factory(aws_client, logger) -> None:
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=cfg_port,
+        config_sections_port=cfg_port,
     )
     factory._handlers[ProviderApi.RUN_INSTANCES.value] = RunInstancesHandler(
         aws_client=aws_client,
@@ -366,6 +370,7 @@ def _inject_moto_factory(aws_client, logger) -> None:
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=cfg_port,
+        config_sections_port=cfg_port,
     )
     factory._handlers[ProviderApi.SPOT_FLEET.value] = SpotFleetHandler(
         aws_client=aws_client,
@@ -373,6 +378,7 @@ def _inject_moto_factory(aws_client, logger) -> None:
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=cfg_port,
+        config_sections_port=cfg_port,
     )
 
     strategy._aws_client = aws_client

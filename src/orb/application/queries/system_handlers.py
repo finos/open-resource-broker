@@ -1,6 +1,6 @@
 """System query handlers for administrative operations."""
 
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 from orb.application.base.handlers import BaseQueryHandler
 from orb.application.decorators import query_handler
@@ -9,31 +9,26 @@ from orb.application.dto.queries import (
     ValidateStorageQuery,
 )
 from orb.application.dto.system import (
-    CircuitBreakerSectionDTO,
     ConfigurationSectionResponse,
-    LoggingSectionDTO,
-    PathsSectionDTO,
     ProviderConfigDTO,
-    ProviderSectionDTO,
-    RequestLimitsSectionDTO,
-    SchedulerSectionDTO,
-    ServerSectionDTO,
-    StorageSectionDTO,
-    SystemConfigDTO,
     SystemStatusDTO,
     ValidationResultDTO,
 )
-from orb.application.ports.scheduler_port import SchedulerPort
 from orb.application.ports.system_info_port import SystemInfoPort
 from orb.application.queries.system import (
     GetConfigurationSectionQuery,
     GetProviderConfigQuery,
-    GetSystemConfigQuery,
     GetSystemStatusQuery,
     ValidateProviderConfigQuery,
 )
 from orb.domain.base import UnitOfWorkFactory
-from orb.domain.base.ports import ConfigurationPort, ErrorHandlingPort, LoggingPort
+from orb.domain.base.ports import (
+    ConfigLifecyclePort,
+    ConfigValuePort,
+    ErrorHandlingPort,
+    LoggingPort,
+    ProviderConfigPort,
+)
 from orb.domain.services.timestamp_service import TimestampService
 
 # Use TYPE_CHECKING to avoid direct infrastructure imports
@@ -51,7 +46,7 @@ class GetConfigurationSectionHandler(
         self,
         logger: LoggingPort,
         error_handler: ErrorHandlingPort,
-        config_manager: ConfigurationPort,
+        config_manager: ConfigValuePort,
     ):
         super().__init__(logger, error_handler)
         self._config_manager = config_manager
@@ -85,7 +80,8 @@ class GetProviderConfigHandler(BaseQueryHandler[GetProviderConfigQuery, Provider
     def __init__(
         self,
         logger: LoggingPort,
-        config_manager: ConfigurationPort,
+        config_manager: ProviderConfigPort,
+        config_value_port: ConfigValuePort,
         error_handler: ErrorHandlingPort,
         timestamp_service: TimestampService,
         system_info: SystemInfoPort,
@@ -95,13 +91,15 @@ class GetProviderConfigHandler(BaseQueryHandler[GetProviderConfigQuery, Provider
 
         Args:
             logger: Logging port for operation logging
-            config_manager: Configuration port for reading settings
+            config_manager: Provider configuration port
+            config_value_port: Configuration value port for the configuration sources
             error_handler: Error handling port for exception management
             timestamp_service: Service for timestamp formatting
             system_info: Port for system-level I/O (filesystem, env, metrics)
         """
         super().__init__(logger, error_handler)
         self._config_manager = config_manager
+        self._config_value_port = config_value_port
         self.timestamp_service = timestamp_service
         self._system_info = system_info
 
@@ -116,7 +114,7 @@ class GetProviderConfigHandler(BaseQueryHandler[GetProviderConfigQuery, Provider
             provider_config = config_manager.get_provider_config()
 
             # Get full configuration sources
-            config_sources = config_manager.get_configuration_sources()
+            config_sources = self._config_value_port.get_configuration_sources()
 
             # Determine default provider
             active_providers = (
@@ -177,7 +175,8 @@ class ValidateProviderConfigHandler(
     def __init__(
         self,
         logger: LoggingPort,
-        config_manager: ConfigurationPort,
+        config_manager: ConfigLifecyclePort,
+        provider_config_port: ProviderConfigPort,
         error_handler: ErrorHandlingPort,
     ) -> None:
         """
@@ -185,11 +184,13 @@ class ValidateProviderConfigHandler(
 
         Args:
             logger: Logging port for operation logging
-            config_manager: Configuration port for reading settings
+            config_manager: Configuration lifecycle port used to validate settings
+            provider_config_port: Provider configuration port
             error_handler: Error handling port for exception management
         """
         super().__init__(logger, error_handler)
         self._config_manager = config_manager
+        self._provider_config_port = provider_config_port
 
     async def execute_query(self, query: ValidateProviderConfigQuery) -> ValidationResultDTO:
         """Execute provider configuration validation query."""
@@ -209,7 +210,7 @@ class ValidateProviderConfigHandler(
 
             # Additional validation logic
             try:
-                provider_config = config_manager.get_provider_config()
+                provider_config = self._provider_config_port.get_provider_config()
                 if provider_config is not None:
                     active_providers = provider_config.get_active_providers()
                     if not active_providers:
@@ -241,7 +242,7 @@ class GetSystemStatusHandler(BaseQueryHandler[GetSystemStatusQuery, SystemStatus
     def __init__(
         self,
         logger: LoggingPort,
-        config_manager: ConfigurationPort,
+        config_manager: ConfigValuePort,
         error_handler: ErrorHandlingPort,
         timestamp_service: TimestampService,
         system_info: SystemInfoPort,
@@ -335,7 +336,7 @@ class ValidateStorageHandler(BaseQueryHandler[ValidateStorageQuery, dict[str, An
     def __init__(
         self,
         logger: LoggingPort,
-        config_manager: ConfigurationPort,
+        config_manager: ConfigValuePort,
         error_handler: ErrorHandlingPort,
         uow_factory: UnitOfWorkFactory,
     ) -> None:
@@ -380,7 +381,7 @@ class ValidateMCPHandler(BaseQueryHandler[ValidateMCPQuery, dict[str, Any]]):
     def __init__(
         self,
         logger: LoggingPort,
-        config_manager: ConfigurationPort,
+        config_manager: ConfigValuePort,
         error_handler: ErrorHandlingPort,
     ) -> None:
         """Initialize validate MCP handler."""
@@ -433,154 +434,3 @@ class ValidateMCPHandler(BaseQueryHandler[ValidateMCPQuery, dict[str, Any]]):
                 "warnings": [],
                 "mcp_enabled": False,
             }
-
-
-@query_handler(GetSystemConfigQuery)
-class GetSystemConfigHandler(BaseQueryHandler[GetSystemConfigQuery, SystemConfigDTO]):
-    """Handler for getting full system configuration overview."""
-
-    def __init__(
-        self,
-        logger: LoggingPort,
-        config_manager: ConfigurationPort,
-        scheduler: SchedulerPort,
-        error_handler: ErrorHandlingPort,
-        system_info: SystemInfoPort,
-    ) -> None:
-        super().__init__(logger, error_handler)
-        self._config_manager = config_manager
-        self._scheduler = scheduler
-        self._system_info = system_info
-
-    async def execute_query(self, query: GetSystemConfigQuery) -> SystemConfigDTO:
-        """Execute system config query."""
-        cfg = self._config_manager
-
-        # --- paths ---
-        loaded_templates_file: str | None = None
-        template_search_paths: list[str] | None = None
-        try:
-            scheduler = self._scheduler
-            all_paths = scheduler.get_template_paths() or []
-
-            for path in all_paths:
-                if self._system_info.path_exists(path):
-                    loaded_templates_file = path
-                    break
-
-            template_search_paths = all_paths
-        except Exception as exc:
-            # Best-effort template-path resolution; fall back to None so
-            # the response still renders without a scheduler port. Log
-            # the failure so a misconfigured scheduler is observable.
-            self.logger.debug("template path resolution failed: %s", exc)
-
-        paths = PathsSectionDTO(
-            root_dir=cfg.get_root_dir() if hasattr(cfg, "get_root_dir") else "",
-            config_dir=cfg.get_config_dir() if hasattr(cfg, "get_config_dir") else "",
-            work_dir=cfg.get_work_dir() if hasattr(cfg, "get_work_dir") else "",
-            log_dir=cfg.get_log_dir() if hasattr(cfg, "get_log_dir") else "",
-            scripts_dir=cfg.get_scripts_dir() if hasattr(cfg, "get_scripts_dir") else None,
-            loaded_config_file=cast(Any, cfg).get_loaded_config_file()
-            if hasattr(cfg, "get_loaded_config_file")
-            else None,
-            loaded_templates_file=loaded_templates_file,
-            template_search_paths=template_search_paths,
-        )
-
-        # --- provider ---
-        active_providers: list[str] = []
-        provider_mode = "legacy"
-        default_provider: str | None = None
-        try:
-            provider_config = (
-                cfg.get_provider_config() if hasattr(cfg, "get_provider_config") else None
-            )
-            if provider_config and hasattr(provider_config, "get_active_providers"):
-                providers = provider_config.get_active_providers()
-                active_providers = [p.name for p in providers]
-                default_provider = active_providers[0] if active_providers else None
-            if provider_config and hasattr(provider_config, "get_mode"):
-                provider_mode = provider_config.get_mode().value
-        except Exception as exc:
-            # Provider config inspection failed — fall back to defaults
-            self.logger.warning("Could not inspect provider configuration: %s", exc)
-        provider = ProviderSectionDTO(
-            active_providers=active_providers,
-            provider_mode=provider_mode,
-            default_provider=default_provider,
-        )
-
-        # --- storage ---
-        storage_strategy = cfg.get_storage_strategy()
-        storage_cfg = cfg.get_storage_config() if hasattr(cfg, "get_storage_config") else {}
-        storage = StorageSectionDTO(
-            strategy=storage_strategy,
-            data_path=storage_cfg.get("data_path") if isinstance(storage_cfg, dict) else None,
-            backup_enabled=bool(storage_cfg.get("backup_enabled", False))
-            if isinstance(storage_cfg, dict)
-            else False,
-            backup_path=storage_cfg.get("backup_path") if isinstance(storage_cfg, dict) else None,
-        )
-
-        # --- scheduler ---
-        scheduler = SchedulerSectionDTO(scheduler_type=cfg.get_scheduler_strategy())
-
-        # --- server (only if enabled) ---
-        server: ServerSectionDTO | None = None
-        server_cfg = cfg.get("server", {})
-        if isinstance(server_cfg, dict) and server_cfg.get("enabled"):
-            server = ServerSectionDTO(
-                enabled=True,
-                host=server_cfg.get("host"),
-                port=server_cfg.get("port"),
-            )
-
-        # --- always-shown sections ---
-        log_cfg = cfg.get_logging_config() if hasattr(cfg, "get_logging_config") else {}
-        logging_section: LoggingSectionDTO | None = None
-        if isinstance(log_cfg, dict):
-            logging_section = LoggingSectionDTO(
-                level=str(log_cfg.get("level", "INFO")),
-                log_file=log_cfg.get("file_path"),
-                console_enabled=bool(log_cfg.get("console_enabled", True)),
-            )
-
-        req_cfg = cfg.get_request_config() if hasattr(cfg, "get_request_config") else {}
-        request_limits: RequestLimitsSectionDTO | None = None
-        if isinstance(req_cfg, dict):
-            request_limits = RequestLimitsSectionDTO(
-                max_machines=req_cfg.get("max_machines_per_request"),
-                default_timeout=req_cfg.get("default_timeout"),
-                grace_period=req_cfg.get("default_grace_period"),
-            )
-
-        # --- verbose-only sections ---
-        circuit_breaker: CircuitBreakerSectionDTO | None = None
-        if query.verbose:
-            try:
-                cb = cfg.app_config.circuit_breaker
-                circuit_breaker = CircuitBreakerSectionDTO(
-                    enabled=cb.enabled,
-                    failure_threshold=cb.failure_threshold,
-                    recovery_timeout=cb.recovery_timeout,
-                )
-            except Exception:
-                cb_cfg = cfg.get("circuit_breaker", {})
-                if isinstance(cb_cfg, dict):
-                    circuit_breaker = CircuitBreakerSectionDTO(
-                        enabled=bool(cb_cfg.get("enabled", True)),
-                        failure_threshold=cb_cfg.get("failure_threshold", 5),
-                        recovery_timeout=cb_cfg.get("recovery_timeout", 60),
-                    )
-
-        return SystemConfigDTO(
-            paths=paths,
-            provider=provider,
-            storage=storage,
-            scheduler=scheduler,
-            server=server,
-            logging=logging_section,
-            request_limits=request_limits,
-            circuit_breaker=circuit_breaker,
-        )

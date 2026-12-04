@@ -26,6 +26,23 @@ from orb.providers.base.config_input import (
 
 _module_logger = get_logger(__name__)
 
+_CONSUMED_LEGACY_KEYS = ("aws_connection_timeout", "connection_timeout_ms")
+
+
+def _warn_unknown_aws_keys(data: Any) -> None:
+    """Report keys AWSProviderConfig ignores; ``data`` is raw user input."""
+    from orb.providers.aws.configuration.config import AWSProviderConfig
+
+    settings = provider_config_mapping(data)
+    if isinstance(settings, Mapping):
+        warn_unknown_config_keys(
+            AWSProviderConfig,
+            settings,
+            provider_instance_name(data),
+            _module_logger,
+            consumed_keys=_CONSUMED_LEGACY_KEYS,
+        )
+
 
 def create_aws_strategy(provider_config: Any) -> Any:
     """
@@ -54,6 +71,7 @@ def create_aws_strategy(provider_config: Any) -> Any:
             provider_instance_config = provider_config
             provider_name = provider_config.name
             # Create AWS configuration
+            _warn_unknown_aws_keys(provider_config)
             aws_config = AWSProviderConfig(**config_data)
         else:
             # Raw config dict
@@ -61,20 +79,17 @@ def create_aws_strategy(provider_config: Any) -> Any:
             provider_instance_config = None
             provider_name = None
             # Create AWS configuration
+            _warn_unknown_aws_keys(config_data)
             aws_config = AWSProviderConfig(**(config_data or {}))
 
         # Create a simple logger adapter for now
         # The DI container will inject the appropriate logger later if needed
         logger = LoggingAdapter()
 
-        config_port = None
-        try:
-            from orb.domain.base.ports.configuration_port import ConfigurationPort
-            from orb.infrastructure.di.container import get_container
+        from orb.providers.aws.config_ports import resolve_aws_config_ports
 
-            config_port = get_container().get(ConfigurationPort)
-        except Exception as e:
-            logger.debug("Could not get config port from DI container: %s", e)
+        config_ports = resolve_aws_config_ports(logger)
+        config_port = config_ports.provider_config
 
         console_port = None
         try:
@@ -93,6 +108,9 @@ def create_aws_strategy(provider_config: Any) -> Any:
             provider_instance_config=provider_instance_config,
             config_port=config_port,
             console=console_port,
+            config_sections_port=config_ports.sections,
+            config_paths_port=config_ports.paths,
+            config_value_port=config_ports.value,
         )
 
         # Initialize the strategy
@@ -119,7 +137,7 @@ def create_aws_strategy(provider_config: Any) -> Any:
             ):
                 health_check = get_container().get(HealthCheckPort)
                 try:
-                    _storage_strategy = config_port.get_storage_strategy()
+                    _storage_strategy = config_ports.sections.get_storage_strategy()
                 except Exception:
                     _storage_strategy = "json"
                 # When AWS is the sole enabled provider its connectivity gates
@@ -160,14 +178,7 @@ def create_aws_config(data: "ProviderInstanceConfig | Mapping[str, Any]") -> Any
 
         # AWSProviderConfig inherits from BaseSettings, so env vars are automatically loaded
         settings = provider_config_mapping(data)
-        if isinstance(settings, Mapping):
-            warn_unknown_config_keys(
-                AWSProviderConfig,
-                settings,
-                provider_instance_name(data),
-                _module_logger,
-                consumed_keys=("aws_connection_timeout", "connection_timeout_ms"),
-            )
+        _warn_unknown_aws_keys(data)
         return AWSProviderConfig(**settings)
     except ImportError as e:
         raise ImportError(f"AWS configuration not available: {e!s}")
@@ -353,12 +364,12 @@ def _register_aws_template_adapter(logger: "Optional[LoggingPort]" = None) -> No
         def aws_template_adapter_factory(container_instance):
             """Create AWS template adapter."""
             from orb.config.managers.configuration_manager import ConfigurationManager
-            from orb.domain.base.ports import ConfigurationPort, LoggingPort
+            from orb.domain.base.ports import LoggingPort, ProviderConfigPort
             from orb.providers.aws.infrastructure.aws_client import AWSClient
 
             aws_client = container_instance.get(AWSClient)
             logger_port = container_instance.get(LoggingPort)
-            config_port = container_instance.get(ConfigurationPort)
+            config_port = container_instance.get(ProviderConfigPort)
             config_mgr = container_instance.get(ConfigurationManager)
 
             return create_aws_template_adapter(aws_client, logger_port, config_port, config_mgr)
@@ -416,6 +427,8 @@ def register_aws_provider_instance(provider_instance, logger=None) -> bool:
     except Exception as e:
         # Extract the config snippet that was attempted so operators can diagnose
         # the failure without grepping code.
+        # getattr: provider_instance is untyped, and this error path must not fail again when it
+        # lacks config
         config_data = getattr(provider_instance, "config", None) or {}
         if logger:
             logger.error(

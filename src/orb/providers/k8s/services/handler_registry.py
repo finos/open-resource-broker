@@ -140,7 +140,7 @@ class K8sHandlerRegistry:
         Defaults to :attr:`KubernetesProviderApi.POD` when the request
         carries no ``provider_api`` field.
         """
-        api = getattr(request, "provider_api", None)
+        api = request.provider_api
         if api:
             raw = str(api)
             return self._api_aliases.get(raw, raw)
@@ -157,20 +157,14 @@ class K8sHandlerRegistry:
         (``retry_base_delay`` / ``retry_max_delay`` / ``max_retries`` /
         ``circuit_breaker_*``); this helper bridges the two so the configured
         values actually reach the handler's retry/circuit-breaker layer.
-
-        ``getattr`` with the K8sHandlerBase default is used so a config object
-        that predates these fields (or a hand-rolled test stub) still yields a
-        valid kwargs mapping rather than raising ``AttributeError``.
         """
         cfg = self._config
         return {
-            "max_retries": getattr(cfg, "max_retries", 3),
-            "base_delay": getattr(cfg, "retry_base_delay", 1.0),
-            "max_delay": getattr(cfg, "retry_max_delay", 30.0),
-            "circuit_breaker_failure_threshold": getattr(
-                cfg, "circuit_breaker_failure_threshold", 5
-            ),
-            "circuit_breaker_reset_timeout": getattr(cfg, "circuit_breaker_reset_timeout", 60),
+            "max_retries": cfg.max_retries,
+            "base_delay": cfg.retry_base_delay,
+            "max_delay": cfg.retry_max_delay,
+            "circuit_breaker_failure_threshold": cfg.circuit_breaker_failure_threshold,
+            "circuit_breaker_reset_timeout": cfg.circuit_breaker_reset_timeout,
         }
 
     def get_handler(self, provider_api: str) -> K8sHandlerBase:
@@ -269,6 +263,8 @@ class K8sHandlerRegistry:
         table = handler_classes if handler_classes is not None else cls._DEFAULT_HANDLER_CLASSES
         sources: dict[str, Any] = {**table, **(plugin_factories or {})}
         for handler_target in sources.values():
+            # getattr: handler_target is a handler class or a plugin factory callable, and a
+            # factory need not define get_example_templates
             getter = getattr(handler_target, "get_example_templates", None)
             if getter is None:
                 continue
@@ -337,7 +333,7 @@ class K8sHandlerRegistry:
         try:
             provider_api = self.resolve_provider_api(request)
             handler = self.get_handler(provider_api)
-            provider_data: dict[str, Any] = dict(getattr(request, "provider_data", None) or {})
+            provider_data: dict[str, Any] = dict(request.provider_data)
             provider_data.setdefault("request_id", str(request.request_id))
             # Overrides win: they carry the acquire-time resource name + origin id.
             for key, value in (provider_data_overrides or {}).items():
@@ -513,8 +509,7 @@ class K8sHandlerRegistry:
             provider_api = self.resolve_provider_api(request)
             handler = self.get_handler(provider_api)
             is_return = (
-                getattr(request, "request_type", None) == RequestType.RETURN
-                or getattr(getattr(request, "request_type", None), "value", None) == "return"
+                request.request_type == RequestType.RETURN or request.request_type.value == "return"
             )
             unreadable: set[str] = set()
             invalid: set[str] = set()
@@ -544,7 +539,7 @@ class K8sHandlerRegistry:
             # is entirely absent from provider_data — when it is explicitly set
             # to ``[]`` the acquire confirmed zero pods and we must not falsely
             # advance the return request.
-            provider_data: dict[str, Any] = getattr(request, "provider_data", None) or {}
+            provider_data: dict[str, Any] = request.provider_data
             confirmed_pod_names: set[str] = set(provider_data.get("pod_names") or [])
 
             # For return requests where pod_names is not recorded at all (key absent),
@@ -700,7 +695,7 @@ class K8sHandlerRegistry:
         The age is measured from the creation of the return request. A request
         without a creation time never times out.
         """
-        created = getattr(request, "created_at", None)
+        created = getattr(request, "created_at", None)  # getattr: created_at is None when unset
         if created is None:
             self._logger.warning(
                 "Kubernetes return has no creation time, so its unreadable wait cannot end: "
@@ -753,7 +748,7 @@ class K8sHandlerRegistry:
         )
 
         template_class = self._template_class
-        meta = getattr(request, "metadata", None) or {}
+        meta = getattr(request, "metadata", None) or {}  # getattr: stand-in may lack metadata
         if isinstance(meta, dict):
             template_payload = meta.get("template")
             if isinstance(template_payload, template_class):

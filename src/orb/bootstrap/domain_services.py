@@ -8,7 +8,7 @@ from orb.application.services.provider_validation_service import ProviderValidat
 from orb.application.services.request_status_service import RequestStatusService
 from orb.domain.base import UnitOfWorkFactory
 from orb.domain.base.configuration_service import DomainConfigurationService
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigSectionsPort, ProviderConfigPort
 from orb.domain.base.ports.event_publisher_port import EventPublisherPort
 from orb.domain.base.ports.logging_port import LoggingPort
 from orb.domain.base.ports.provider_selection_port import ProviderSelectionPort
@@ -28,7 +28,7 @@ def register_domain_services(container: DIContainer) -> None:
     def create_template_validation_service(c):
         service = TemplateValidationDomainService()
         # Inject dependencies after creation
-        config = c.get(ConfigurationPort)
+        config = c.get(ProviderConfigPort)
         logger = c.get(LoggingPort)
         service.inject_dependencies(config, logger)
         return service
@@ -66,7 +66,7 @@ def register_domain_services(container: DIContainer) -> None:
             query_bus=c.get(QueryBus),
             provider_selection_port=c.get(ProviderSelectionPort),
             scheduler=c.get(SchedulerPort),
-            config_manager=c.get(ConfigurationPort),
+            config_manager=c.get(ProviderConfigPort),
         )
 
     container.register_singleton(DeprovisioningOrchestrator, create_deprovisioning_orchestrator)
@@ -100,5 +100,5 @@ def register_domain_services(container: DIContainer) -> None:
     # Domain configuration service — translates raw config dicts into typed domain values
     container.register_singleton(
         DomainConfigurationService,
-        lambda c: DomainConfigurationService(c.get(ConfigurationPort)),
+        lambda c: DomainConfigurationService(c.get(ConfigSectionsPort)),
     )

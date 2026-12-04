@@ -38,6 +38,7 @@ from __future__ import annotations
 import reflex as rx
 
 from .list_grid_view import ColumnDef
+from .view_prefs import column_token
 
 
 def column_picker(
@@ -52,7 +53,7 @@ def column_picker(
         columns:              Python-level list of ``ColumnDef``.  Iterated at
                               compile time.  Non-lockable columns appear as
                               toggleable checkboxes.
-        visible_columns:      ``rx.Var[str]`` — comma-separated visible column
+        visible_columns:      ``rx.Var[str]`` — JSON array of visible column
                               keys, produced by ``view_prefs.visible_columns_var``.
                               Used to drive each checkbox's ``checked`` state via
                               the Var ``contains`` method.
@@ -90,7 +91,7 @@ def column_picker(
     def _checkbox(col: ColumnDef) -> rx.Component:
         return rx.hstack(
             rx.checkbox(
-                checked=visible_columns.contains("," + col.key + ","),  # type: ignore[attr-defined]  # Reflex Var methods such as contains exist at render time; the stubs type this as a plain value
+                checked=visible_columns.contains(column_token(col.key)),  # type: ignore[attr-defined]  # Reflex Var methods such as contains exist at render time; the stubs type this as a plain value
                 on_change=on_toggle(col.key),
                 id=f"col-toggle-{col.key}",
             ),

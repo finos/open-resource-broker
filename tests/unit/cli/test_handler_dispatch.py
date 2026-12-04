@@ -15,6 +15,15 @@ from orb.application.ports.scheduler_port import SchedulerPort
 from orb.cli import registry
 from orb.domain.base import UnitOfWorkFactory
 from orb.domain.base.exceptions import DomainException
+from orb.domain.base.ports import (
+    ConfigLifecyclePort,
+    ConfigPathsPort,
+    ConfigSectionsPort,
+    ConfigValuePort,
+    ProviderConfigPort,
+    ProviderSelectionPort,
+)
+from orb.domain.base.ports.configuration_port import ConfigurationPort
 from orb.domain.base.ports.console_port import ConsolePort
 from orb.infrastructure.di.container import DIContainer
 from orb.infrastructure.error.exception_handler import get_exception_handler
@@ -43,6 +52,7 @@ EXPECTED_KEYS = {
     ("mcp", "serve"),
     ("mcp", "validate"),
     ("providers", "add"),
+    ("providers", "scaffold"),
     ("providers", "exec"),
     ("providers", "get"),
     ("providers", "get-default"),
@@ -72,13 +82,19 @@ EXPECTED_KEYS = {
     ("server", "status"),
     ("server", "stop"),
     ("server", "ui-export"),
+    ("storage", "backup"),
+    ("storage", "compact"),
+    ("storage", "export"),
     ("storage", "health"),
+    ("storage", "import"),
     ("storage", "list"),
     ("storage", "metrics"),
     ("storage", "migrate"),
+    ("storage", "restore"),
     ("storage", "show"),
     ("storage", "test"),
     ("storage", "validate"),
+    ("storage", "wipe"),
     ("system", "health"),
     ("system", "metrics"),
     ("system", "reload"),
@@ -96,6 +112,27 @@ EXPECTED_KEYS = {
 
 # (resource, action) -> (handler class name, method) for every bound entry.
 BOUND = {
+    ("config", "reload"): ("SystemHandlers", "reload_provider_config"),
+    ("infrastructure", "discover"): ("InfrastructureHandlers", "discover"),
+    ("infrastructure", "show"): ("InfrastructureHandlers", "show"),
+    ("infrastructure", "validate"): ("InfrastructureHandlers", "validate"),
+    ("init", "*"): ("InitHandlers", "handle"),
+    ("providers", "add"): ("ProviderConfigHandler", "add"),
+    ("providers", "exec"): ("SystemHandlers", "execute_provider_operation"),
+    ("providers", "get"): ("ProviderConfigHandler", "get"),
+    ("providers", "get-default"): ("ProviderConfigHandler", "get_default"),
+    ("providers", "health"): ("SystemHandlers", "provider_health"),
+    ("providers", "list"): ("SystemHandlers", "list_providers"),
+    ("providers", "metrics"): ("SystemHandlers", "provider_metrics"),
+    ("providers", "remove"): ("ProviderConfigHandler", "remove"),
+    ("providers", "select"): ("SystemHandlers", "select_provider_strategy"),
+    ("providers", "set-default"): ("ProviderConfigHandler", "set_default"),
+    ("providers", "show"): ("ProviderConfigHandler", "show"),
+    ("providers", "update"): ("ProviderConfigHandler", "update"),
+    ("system", "health"): ("SystemHandlers", "system_health"),
+    ("system", "metrics"): ("SystemHandlers", "system_metrics"),
+    ("system", "reload"): ("SystemHandlers", "reload_provider_config"),
+    ("system", "status"): ("SystemHandlers", "system_status"),
     ("config", "get"): ("ConfigHandlers", "get_configuration"),
     ("config", "set"): ("ConfigHandlers", "set_configuration"),
     ("config", "show"): ("ConfigHandlers", "get_system_config"),
@@ -109,6 +146,7 @@ BOUND = {
     ("machines", "status"): ("MachineHandlers", "get_machine_status"),
     ("machines", "stop"): ("MachineHandlers", "stop_machines"),
     ("machines", "terminate"): ("RequestWriteHandlers", "request_return_machines"),
+    ("mcp", "serve"): ("McpServeHandlers", "serve"),
     ("requests", "cancel"): ("RequestWriteHandlers", "cancel_request"),
     ("requests", "confirm-terminated"): ("RequestWriteHandlers", "confirm_terminated"),
     ("requests", "get-bulk"): ("RequestReadHandlers", "get_multiple_requests"),
@@ -120,12 +158,25 @@ BOUND = {
     ("scheduler", "list"): ("SchedulerHandlers", "list_scheduler_strategies"),
     ("scheduler", "show"): ("SchedulerHandlers", "show_scheduler_config"),
     ("scheduler", "validate"): ("SchedulerHandlers", "validate_scheduler_config"),
+    ("server", "logs"): ("ServerHandlers", "logs"),
+    ("server", "reload"): ("ServerHandlers", "reload"),
+    ("server", "restart"): ("ServerHandlers", "restart"),
+    ("server", "start"): ("ServerHandlers", "start"),
+    ("server", "status"): ("ServerHandlers", "status"),
+    ("server", "stop"): ("ServerHandlers", "stop"),
+    ("server", "ui-export"): ("ServerHandlers", "ui_export"),
+    ("storage", "backup"): ("StorageTransferHandlers", "storage_backup"),
+    ("storage", "compact"): ("StorageTransferHandlers", "storage_compact"),
+    ("storage", "export"): ("StorageTransferHandlers", "storage_export"),
     ("storage", "health"): ("StorageHandlers", "storage_health"),
+    ("storage", "import"): ("StorageTransferHandlers", "storage_import"),
     ("storage", "list"): ("StorageHandlers", "list_storage_strategies"),
     ("storage", "metrics"): ("StorageHandlers", "storage_metrics"),
     ("storage", "migrate"): ("StorageHandlers", "storage_migrate"),
     ("storage", "show"): ("StorageHandlers", "show_storage_config"),
     ("storage", "test"): ("StorageHandlers", "test_storage"),
+    ("storage", "restore"): ("StorageTransferHandlers", "storage_restore"),
+    ("storage", "wipe"): ("StorageTransferHandlers", "storage_wipe"),
     ("storage", "validate"): ("StorageHandlers", "validate_storage_config"),
     ("templates", "create"): ("TemplateWriteHandlers", "create_template"),
     ("templates", "delete"): ("TemplateWriteHandlers", "delete_template"),
@@ -186,11 +237,15 @@ ORCHESTRATOR_MODULES = {
     "CreateTemplateOrchestrator": "create_template",
     "DeleteTemplateOrchestrator": "delete_template",
     "GetMachineOrchestrator": "get_machine",
+    "GetProviderHealthOrchestrator": "get_provider_health",
+    "GetProviderMetricsOrchestrator": "get_provider_metrics",
     "GetRequestStatusOrchestrator": "get_request_status",
+    "GetProviderConfigOrchestrator": "get_provider_config",
     "GetSchedulerConfigOrchestrator": "get_scheduler_config",
     "GetStorageConfigOrchestrator": "get_storage_config",
     "GetTemplateOrchestrator": "get_template",
     "ListMachinesOrchestrator": "list_machines",
+    "ListProvidersOrchestrator": "list_providers",
     "ListReclaimedMachinesOrchestrator": "list_reclaimed_machines",
     "ListRequestsOrchestrator": "list_requests",
     "ListReturnRequestsOrchestrator": "list_return_requests",
@@ -245,6 +300,13 @@ def fake_container(populated_registry: None) -> Iterator[tuple[DIContainer, dict
     container.register_instance(SchedulerPort, scheduler)
     container.register_instance(UnitOfWorkFactory, MagicMock(spec=UnitOfWorkFactory))
     container.register_instance(ConsolePort, MagicMock(spec=ConsolePort))
+    container.register_instance(ConfigurationPort, MagicMock(spec=ConfigurationPort))
+    container.register_instance(ProviderConfigPort, MagicMock(spec=ProviderConfigPort))
+    container.register_instance(ConfigSectionsPort, MagicMock(spec=ConfigSectionsPort))
+    container.register_instance(ConfigPathsPort, MagicMock(spec=ConfigPathsPort))
+    container.register_instance(ConfigValuePort, MagicMock(spec=ConfigValuePort))
+    container.register_instance(ConfigLifecyclePort, MagicMock(spec=ConfigLifecyclePort))
+    container.register_instance(ProviderSelectionPort, MagicMock(spec=ProviderSelectionPort))
     container.register_instance(ResponseFormattingService, _formatter())
     with patch("orb.infrastructure.di.container.get_container", return_value=container):
         yield container, orchestrators
@@ -280,6 +342,9 @@ DISPATCHES = [
     ("scheduler", "show", {}, "GetSchedulerConfigOrchestrator"),
     ("storage", "list", {}, "ListStorageStrategiesOrchestrator"),
     ("storage", "show", {}, "GetStorageConfigOrchestrator"),
+    ("providers", "list", {}, "ListProvidersOrchestrator"),
+    ("providers", "health", {}, "GetProviderHealthOrchestrator"),
+    ("providers", "metrics", {}, "GetProviderMetricsOrchestrator"),
 ]
 
 

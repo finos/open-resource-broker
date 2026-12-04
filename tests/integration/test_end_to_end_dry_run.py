@@ -10,6 +10,7 @@ from orb.infrastructure.mocking.dry_run_context import dry_run_context
 from orb.providers.aws.configuration.config import AWSProviderConfig
 from orb.providers.aws.infrastructure.adapters import AWSProvisioningAdapter
 from orb.providers.aws.strategy.aws_provider_strategy import AWSProviderStrategy
+from tests.providers.aws.outcome_helpers import outcome_for_test
 
 
 class TestEndToEndDryRun:
@@ -68,11 +69,13 @@ class TestEndToEndDryRun:
         template = self._make_template()
 
         mock_handler = Mock()
-        mock_handler.acquire_hosts.return_value = {
-            "success": True,
-            "resource_ids": ["fleet-123"],
-            "instances": [],
-        }
+        mock_handler.acquire_hosts.return_value = outcome_for_test(
+            {
+                "success": True,
+                "resource_ids": ["fleet-123"],
+                "instances": [],
+            }
+        )
 
         expected = {"success": True, "resource_ids": ["fleet-123"], "instances": []}
 

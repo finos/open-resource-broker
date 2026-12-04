@@ -79,6 +79,7 @@ def make_defaults_service(
     config_manager.get_provider_config.return_value = provider_config
     return TemplateDefaultsService(
         config_manager=config_manager,
+        config_sections_port=config_manager,
         logger=logger or MagicMock(),
         provider_registry=_Registry(),  # type: ignore[arg-type]
     )
@@ -95,7 +96,7 @@ class DefaultSpecService:
 
         native = MagicMock()
         native.spec_renderer = JinjaSpecRenderer(MagicMock())
-        self._service = AWSNativeSpecService(native, MagicMock())
+        self._service = AWSNativeSpecService(native, MagicMock(), config_sections_port=MagicMock())
 
     def process_provider_api_spec_with_merge(self, *_: Any, **__: Any) -> None:
         return None

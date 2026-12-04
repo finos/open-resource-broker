@@ -109,6 +109,8 @@ class SpotFleetValidator:
 
     def _retry(self, func: Any, operation_type: str = "standard", **kwargs: Any) -> Any:
         """Delegate to AWSOperations retry if available, else call directly."""
+        # getattr: _aws_ops is Optional and AWSOperations defines no _retry_with_backoff, only a
+        # stand-in does
         retry_method = getattr(self._aws_ops, "_retry_with_backoff", None)
         if retry_method is not None:
             return retry_method(func, operation_type=operation_type, **kwargs)

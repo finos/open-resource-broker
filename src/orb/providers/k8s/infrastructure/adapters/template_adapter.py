@@ -23,7 +23,7 @@ import re
 from collections.abc import Iterable
 from typing import Any, Optional
 
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigValuePort
 from orb.domain.base.ports.logging_port import LoggingPort
 from orb.domain.base.ports.template_adapter_port import TemplateAdapterPort
 from orb.domain.template.template_aggregate import Template
@@ -157,6 +157,7 @@ class K8sTemplateAdapter(TemplateAdapterPort):
         k8s_template = upcast_to_k8s_template(template)
 
         # Container image required via the generic ``Template.machine_image`` field.
+        # getattr: machine_image is Optional on K8sTemplate
         if not getattr(template, "machine_image", None):
             errors["machine_image"] = (
                 "Container image is required — set Template.machine_image on the kubernetes template."
@@ -279,7 +280,7 @@ class K8sTemplateAdapter(TemplateAdapterPort):
 def create_k8s_template_adapter(
     kubernetes_client: K8sClient,
     logger: LoggingPort,
-    config: ConfigurationPort,
+    config: ConfigValuePort,
 ) -> K8sTemplateAdapter:
     """Construct a :class:`K8sTemplateAdapter` with its template-config manager.
 

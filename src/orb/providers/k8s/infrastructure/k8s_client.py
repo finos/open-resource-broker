@@ -334,6 +334,7 @@ class K8sClient:
         client = self._api_client
         if client is None:
             return None
+        # getattr: ApiClient.configuration is absent on a client replaced by a stand-in
         return getattr(client, "configuration", None)
 
     # ------------------------------------------------------------------
@@ -402,6 +403,7 @@ class K8sClient:
         """
         client: Optional[Any] = self._api_client
         if client is not None:
+            # getattr: close exists on ApiClient but not on every replacement client
             close = getattr(client, "close", None)
             if callable(close):
                 try:

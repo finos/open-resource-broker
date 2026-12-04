@@ -63,18 +63,14 @@ async def abort_provisioning(
     if not provider_api:
         return AbortOutcome(supported=True, success=False, reason="the request has no provider API")
 
-    parameters: dict[str, Any] = {
-        "request_id": request_id,
-        "provider_api": provider_api,
-        "resource_ids": list(resource_ids),
-    }
-    if instance_ids is not None:
-        parameters["instance_ids"] = list(instance_ids)
     result = await port.execute_operation(
         provider_name,
         Operation(
             operation_type=OperationType.CANCEL_PROVISIONING,
-            parameters=parameters,
+            request_id=request_id,
+            provider_api=provider_api,
+            resource_ids=list(resource_ids),
+            instance_ids=None if instance_ids is None else list(instance_ids),
             context={"correlation_id": request_id, "request_id": request_id},
         ),
     )

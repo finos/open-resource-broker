@@ -1127,6 +1127,50 @@ orb storage metrics [OPTIONS]
 | `--format` | Output format | `--format table` |
 | `--strategy` | Show metrics for specific storage strategy | `--strategy json` |
 
+#### `storage export`
+
+Write the stored requests, machines, templates and event log to one JSON file. The
+same document is written on every storage backend.
+
+**Usage:**
+```bash
+orb storage export --output FILE
+orb storage export --output -
+```
+
+**Options:**
+| Flag | Description | Example |
+|------|-------------|---------|
+| `--output` | File to write, or `-` for stdout. There is no default, so an export never goes to the terminal by accident. | `--output orb-export.json` |
+
+The file is created readable by its owner only. Nothing is redacted: a template can
+carry `user_data`, which may hold credentials, and the command prints a warning on
+stderr when any template does. Keep the file private.
+
+#### `storage import`
+
+Read an export file into the active storage.
+
+**Usage:**
+```bash
+orb storage import FILE
+orb storage import FILE --yes
+```
+
+**Options:**
+| Flag | Description | Example |
+|------|-------------|---------|
+| `--yes` | Write the records. Without it the command only checks the file. | `--yes` |
+
+Without `--yes` the command validates the file, lists the ids that already exist and
+writes nothing. It exits 0 when there is no conflict and 2 when there is one, so a
+script can tell. With `--yes` the records are written and existing ids are replaced,
+except a stored request or machine that is newer than the one in the file: that one
+is reported and kept, and the command exits 2. Event log entries whose id is already
+stored are skipped, so importing the same file twice adds nothing. Every record is
+checked before the first write; an unknown `format_version` or an unreadable record
+stops the import with nothing written.
+
 ### Scheduler
 
 Scheduler management and configuration.

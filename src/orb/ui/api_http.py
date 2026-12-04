@@ -28,19 +28,23 @@ class _AuthEnabledCache:
     """Holds the last resolved ``auth.enabled`` value and when it goes stale."""
 
     def __init__(self) -> None:
+        """Start with an empty cache."""
         self.value: bool | None = None
         self.expiry: float = 0.0
 
     def get(self, now: float) -> bool | None:
+        """Return the cached value, or None when unset or expired."""
         if self.value is not None and now < self.expiry:
             return self.value
         return None
 
     def set(self, value: bool, expiry: float) -> None:
+        """Cache the value until the expiry time."""
         self.value = value
         self.expiry = expiry
 
     def clear(self) -> None:
+        """Drop the cached value."""
         self.value = None
         self.expiry = 0.0
 
@@ -328,6 +332,14 @@ async def list_requests(
 async def get_request(request_id: str) -> dict[str, Any]:
     # ORB exposes per-request detail under .../{id}/status (not .../{id}).
     return await _get(f"/requests/{request_id}/status")
+
+
+async def get_request_timeline(request_id: str) -> dict[str, Any]:
+    return await _get(f"/requests/{request_id}/timeline")
+
+
+async def get_machine_history(machine_id: str) -> dict[str, Any]:
+    return await _get(f"/machines/{machine_id}/history")
 
 
 async def batch_get_request_status(request_ids: list[str], verbose: bool = True) -> dict[str, Any]:

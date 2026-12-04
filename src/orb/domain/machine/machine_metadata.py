@@ -357,17 +357,24 @@ class ResourceTag(ValueObject):
         return self
 
     def to_dict(self) -> dict[str, str]:
-        """Convert tag to dictionary."""
-        return {"Key": self.key, "Value": self.value}
+        """Convert tag to a provider-neutral dictionary."""
+        return {"key": self.key, "value": self.value}
 
     @classmethod
     def from_dict(cls, data: dict[str, str]) -> ResourceTag:
-        """Create tag from dictionary."""
-        if "Key" in data and "Value" in data:
+        """Create a tag from the shape produced by ``to_dict``.
+
+        The capitalised ``{"Key", "Value"}`` shape is also read. Any other
+        shape raises ``ValueError``.
+        """
+        keys = set(data)
+        if keys == {"key", "value"}:
+            return cls(key=data["key"], value=data["value"])
+        if keys == {"Key", "Value"}:
             return cls(key=data["Key"], value=data["Value"])
-        else:
-            # Handle case where data is in key-value format
-            return [cls(key=k, value=v) for k, v in data.items()]  # type: ignore[return-value]  # returns list[Self@ResourceTag] where the declared type is ResourceTag
+        raise ValueError(
+            "Tag dictionary must have the keys 'key' and 'value' (or 'Key' and 'Value')"
+        )
 
     @classmethod
     def get_default_tags(cls) -> list[ResourceTag]:

@@ -12,6 +12,7 @@ from orb.domain.base.provider_fulfilment import (
 )
 from orb.providers.aws.exceptions.aws_exceptions import AWSInfrastructureError
 from orb.providers.aws.infrastructure.handlers.ec2_fleet.handler import EC2FleetHandler
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 
 
 def _make_handler():
@@ -95,7 +96,7 @@ class TestEC2FleetHandlerCheckHostsStatus:
         with patch.object(
             handler, "_check_single_fleet_status", return_value=_fleet_result(["i-aaa"])
         ):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
         assert isinstance(result, CheckHostsStatusResult)
 
     def test_check_hosts_status_all_running(self):
@@ -108,7 +109,7 @@ class TestEC2FleetHandlerCheckHostsStatus:
             "_check_single_fleet_status",
             return_value=_fleet_result(instance_ids, "fleet-111"),
         ):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert len(result.instances) == 2
         returned_ids = {r["instance_id"] for r in result.instances}
@@ -123,7 +124,7 @@ class TestEC2FleetHandlerCheckHostsStatus:
             "_check_single_fleet_status",
             return_value=_fleet_result(["i-running1"], "fleet-222"),
         ):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert len(result.instances) == 1
         assert result.instances[0]["instance_id"] == "i-running1"
@@ -137,7 +138,7 @@ class TestEC2FleetHandlerCheckHostsStatus:
             "_check_single_fleet_status",
             side_effect=AWSInfrastructureError("Fleet not found"),
         ):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert result.instances == []
         assert result.fulfilment.state == "in_progress"
@@ -157,7 +158,7 @@ class TestEC2FleetHandlerCheckHostsStatus:
         with patch.object(
             handler, "_check_single_fleet_status", side_effect=single_fleet_side_effect
         ):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert len(result.instances) == 3
         returned_ids = {r["instance_id"] for r in result.instances}
@@ -176,7 +177,7 @@ class TestEC2FleetHandlerCheckHostsStatus:
         with patch.object(
             handler, "_check_single_fleet_status", side_effect=single_fleet_side_effect
         ):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert result.fulfilment.state == "partial"
         assert result.fulfilment.final is True
@@ -195,7 +196,7 @@ class TestEC2FleetHandlerCheckHostsStatus:
         with patch.object(
             handler, "_check_single_fleet_status", side_effect=single_fleet_side_effect
         ):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert result.fulfilment.state == "partial"
         assert result.fulfilment.final is False
@@ -259,7 +260,7 @@ class TestEC2FleetHandlerCheckHostsStatus:
         with patch.object(
             handler, "_check_single_fleet_status", side_effect=single_fleet_side_effect
         ):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         f = result.fulfilment
         assert f.state == "partial"
@@ -296,7 +297,7 @@ class TestEC2FleetHandlerCheckHostsStatus:
         with patch.object(
             handler, "_check_single_fleet_status", side_effect=single_fleet_side_effect
         ):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         f = result.fulfilment
         assert f.state == "partial"
@@ -317,7 +318,7 @@ class TestEC2FleetHandlerCheckHostsStatus:
         with patch.object(
             handler, "_check_single_fleet_status", side_effect=_make_client_error("InternalError")
         ):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert result.instances == []
 
@@ -335,7 +336,7 @@ class TestEC2FleetHandlerCheckHostsStatus:
         with patch.object(
             handler, "_check_single_fleet_status", return_value=_fleet_result(["i-1", "i-2", "i-3"])
         ):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert len(result.instances) == 3
 
@@ -350,7 +351,7 @@ class TestEC2FleetHandlerCheckHostsStatus:
             fulfilment=ProviderFulfilment(state="in_progress", message="waiting"),
         )
         with patch.object(handler, "_check_single_fleet_status", return_value=empty_result):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert result.instances == []
         assert result.fulfilment.state == "in_progress"
@@ -474,7 +475,12 @@ class TestEC2FleetHandlerNameTag:
         )
 
         handler = EC2FleetHandler(
-            aws_client, logger, aws_ops, launch_template_manager, config_port=config_port
+            aws_client,
+            logger,
+            aws_ops,
+            launch_template_manager,
+            config_port=config_port,
+            config_sections_port=config_port,
         )
 
         template = MagicMock()

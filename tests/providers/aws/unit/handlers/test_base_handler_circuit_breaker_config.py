@@ -22,13 +22,13 @@ class _ConcreteHandler(AWSHandler):
     def _acquire_hosts_internal(self, request, aws_template):  # type: ignore[override]
         pass  # type: ignore[return]
 
-    def check_hosts_status(self, request):  # type: ignore[override]
+    def _check_hosts_status_internal(self, request):  # type: ignore[override]
         return []
 
-    def release_hosts(self, machine_ids, resource_mapping=None, request_id=""):  # type: ignore[override]
+    def _release_hosts_internal(self, machine_ids, resource_mapping=None, request_id=""):  # type: ignore[override]
         pass
 
-    def cancel_resource(self, resource_id, request_id):  # type: ignore[override]
+    def _cancel_resource_internal(self, resource_id, request_id):  # type: ignore[override]
         return {}
 
     @classmethod

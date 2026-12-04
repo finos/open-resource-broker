@@ -40,8 +40,8 @@ FATAL_WAITING_REASONS: frozenset[str] = frozenset(
 def is_pod_ready(conditions: list[Any]) -> bool:
     """Return ``True`` iff ``conditions`` has a ``Ready=True`` entry."""
     for cond in conditions:
-        ctype = getattr(cond, "type", None)
-        cstatus = getattr(cond, "status", None)
+        ctype = getattr(cond, "type", None)  # getattr: V1PodCondition.type is Optional
+        cstatus = getattr(cond, "status", None)  # getattr: V1PodCondition.status is Optional
         if ctype == "Ready" and cstatus == "True":
             return True
     return False
@@ -106,16 +106,18 @@ def extract_status_reason(
     4. ``PodScheduled=False`` condition reason.
     """
     for cs in container_statuses:
-        state = getattr(cs, "state", None)
+        state = getattr(cs, "state", None)  # getattr: V1ContainerStatus.state is Optional
         if state is None:
             continue
-        terminated = getattr(state, "terminated", None)
+        terminated = getattr(state, "terminated", None)  # getattr: Optional in V1ContainerState
         if terminated is not None:
+            # getattr: V1ContainerStateTerminated.reason is None until the server sets it
             reason = getattr(terminated, "reason", None)
             if reason:
                 return str(reason)
-        waiting = getattr(state, "waiting", None)
+        waiting = getattr(state, "waiting", None)  # getattr: V1ContainerState.waiting is Optional
         if waiting is not None:
+            # getattr: V1ContainerStateWaiting.reason is None until the server sets it
             reason = getattr(waiting, "reason", None)
             if reason:
                 return str(reason)
@@ -123,18 +125,19 @@ def extract_status_reason(
     # surface as ``Init:<reason>`` in kubectl but the raw waiting reason is
     # available on the init container status directly.
     for ics in init_container_statuses or []:
-        state = getattr(ics, "state", None)
+        state = getattr(ics, "state", None)  # getattr: V1ContainerStatus.state is Optional
         if state is None:
             continue
-        waiting = getattr(state, "waiting", None)
+        waiting = getattr(state, "waiting", None)  # getattr: V1ContainerState.waiting is Optional
         if waiting is not None:
+            # getattr: V1ContainerStateWaiting.reason is None until the server sets it
             reason = getattr(waiting, "reason", None)
             if reason and reason in FATAL_WAITING_REASONS:
                 return str(reason)
     for cond in conditions:
-        ctype = getattr(cond, "type", None)
-        cstatus = getattr(cond, "status", None)
-        reason = getattr(cond, "reason", None)
+        ctype = getattr(cond, "type", None)  # getattr: V1PodCondition.type is Optional
+        cstatus = getattr(cond, "status", None)  # getattr: V1PodCondition.status is Optional
+        reason = getattr(cond, "reason", None)  # getattr: V1PodCondition.reason is Optional
         if ctype == "PodScheduled" and cstatus == "False" and reason:
             return str(reason)
     return None
@@ -182,13 +185,15 @@ def is_crash_loop_or_repeated_failure(
     """
     skip_restart_count = restart_policy == "OnFailure"
     for cs in container_statuses:
+        # getattr: V1ContainerStatus.restart_count is Optional and None when the API server omits it
         restart_count = int(getattr(cs, "restart_count", 0) or 0)
 
         # Fast path: current state is already CrashLoopBackOff.  Always fatal.
-        state = getattr(cs, "state", None)
+        state = getattr(cs, "state", None)  # getattr: V1ContainerStatus.state is Optional
         if state is not None:
-            waiting = getattr(state, "waiting", None)
+            waiting = getattr(state, "waiting", None)  # getattr: Optional in V1ContainerState
             if waiting is not None:
+                # getattr: V1ContainerStateWaiting.reason is None until the server sets it
                 reason = getattr(waiting, "reason", None)
                 if reason == "CrashLoopBackOff":
                     return True
@@ -198,10 +203,12 @@ def is_crash_loop_or_repeated_failure(
         # an accumulated restart count at or above the threshold.  Skipped for
         # OnFailure pods, where such restarts are the intended retry behaviour.
         if not skip_restart_count and restart_count >= restart_threshold:
-            last_state = getattr(cs, "last_state", None)
+            last_state = getattr(cs, "last_state", None)  # getattr: Optional in V1ContainerStatus
             if last_state is not None:
+                # getattr: V1ContainerState.terminated is None until the server sets it
                 last_terminated = getattr(last_state, "terminated", None)
                 if last_terminated is not None:
+                    # getattr: V1ContainerStateTerminated.exit_code is None until the server sets it
                     exit_code = getattr(last_terminated, "exit_code", None)
                     if isinstance(exit_code, int) and exit_code != 0:
                         return True

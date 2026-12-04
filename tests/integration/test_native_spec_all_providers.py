@@ -103,7 +103,9 @@ class TestNativeSpecAllProviders:
         )
 
         self.aws_native_spec_service = AWSNativeSpecService(
-            native_spec_service=native_spec_service, config_port=mock_config_port
+            native_spec_service=native_spec_service,
+            config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
     def test_ec2fleet_native_spec_integration(self):

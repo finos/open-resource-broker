@@ -50,6 +50,34 @@ src/orb/providers/<name>/
     defaults_loader.py
 ```
 
+## Quick start: scaffold
+
+`orb providers scaffold <name>` writes a skeleton package in the layout above. The name uses lowercase letters, digits and single underscores. The command refuses to overwrite an existing directory and needs no configuration file.
+
+```bash
+orb providers scaffold my_cloud --output-dir src/orb/providers
+```
+
+`--output-dir` defaults to `src/orb/providers` and must already exist. The command generates:
+
+- `__init__.py`
+- `provider_plugin.py`
+- `registration.py`
+- `configuration/config.py`
+- `strategy/<name>_provider_strategy.py`
+- `cli/<name>_cli_spec.py`
+- `defaults_loader.py`
+- `scheduler/hostfactory_field_mapping.py`
+- `domain/template/<name>_template_aggregate.py`
+- `domain/template/<name>_template_dto_config.py`
+
+The generated package registers and passes the structural checks in `tests/providers/contract/test_provider_conformance.py`. The strategy's `execute_operation` and `check_health` raise `NotImplementedError` until you add the provider's cloud calls.
+
+The command does not edit shared files. You still:
+
+1. Add the printed line under `[project.entry-points."orb.providers"]` in `pyproject.toml`.
+2. Add the provider to `KNOWN_PROVIDERS`, `MINIMAL_VALIDATOR_CONFIG` and `EXEMPT` in `tests/providers/contract/test_provider_conformance.py`.
+
 ## Mandatory steps
 
 Complete these steps in order. Each one has a corresponding section in the extension points reference below.
@@ -154,7 +182,7 @@ For example, the AWS provider declares `aws = "orb.providers.aws.provider_plugin
 
 That is the complete integration point for bootstrap. No shared ORB registration or bootstrap file needs editing.
 
-When ORB starts it calls `discover_provider_plugins()` (in `src/orb/providers/registration.py`), which walks `importlib.metadata.entry_points(group="orb.providers")` and invokes each target callable. `ProviderPlugin.register_plugin` constructs an instance of your subclass, calls `register_provider()` against the live `ProviderRegistry`, and appends `provider_name` to the internal discovery list so the bootstrap loops pick up the provider.
+When ORB starts it calls `discover_provider_plugins()` (in `src/orb/providers/registration.py`), which walks `importlib.metadata.entry_points(group="orb.providers")` and invokes each target callable. `ProviderPlugin.register_plugin` constructs an instance of your subclass, calls `register_provider()` against the live `ProviderRegistry`, and appends `provider_name` to the internal discovery list so the bootstrap loops pick up the provider. A provider without an `orb.providers.<name>.registration` module is then bootstrapped from that instance: its satellite registries, DI services and template class come from the plugin, at the same startup steps that run a registration module for an in-tree provider. A legacy zero-argument callable entry point is invoked but has no instance, so it gets none of that.
 
 ### 4. Add SDK dependencies
 

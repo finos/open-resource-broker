@@ -17,10 +17,14 @@ Subclasses implement the three variation points:
 from abc import ABC, abstractmethod
 from typing import Any, Optional
 
-from orb.domain.base.ports import LoggingPort
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigSectionsPort, LoggingPort
 from orb.domain.request.aggregate import Request
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
+
+
+def default_capacity_type(price_type: Optional[str]) -> str:
+    """Default target capacity type for a price type (spot only for ``spot``)."""
+    return "spot" if price_type == "spot" else "on-demand"
 
 
 class BaseConfigBuilder(ABC):
@@ -29,7 +33,7 @@ class BaseConfigBuilder(ABC):
     def __init__(
         self,
         native_spec_service: Optional[Any],
-        config_port: Optional[ConfigurationPort],
+        config_port: Optional[ConfigSectionsPort],
         logger: LoggingPort,
     ) -> None:
         self._native_spec_service = native_spec_service
@@ -121,6 +125,7 @@ class BaseConfigBuilder(ABC):
         template_tags: Optional[dict[str, Any]] = None,
         *,
         resource_id: Optional[str] = None,
+        created_by: Optional[str] = None,
     ) -> dict[str, Any]:
         """Build base_tags and custom_tags for Jinja template rendering.
 
@@ -129,23 +134,16 @@ class BaseConfigBuilder(ABC):
         expected by the Jinja default specs.  ``resource_id`` is opt-in: only
         builders that know the resource name before creation pass it.
         """
-        from orb.providers.aws.infrastructure.tags import SYSTEM_TAG_PREFIX, build_system_tags
+        from orb.providers.aws.infrastructure.tags import tag_context
 
-        system_tags = build_system_tags(
-            request_id=request_id,
-            template_id=template_id,
-            provider_api=provider_api,
+        base_tags, custom_tags = tag_context(
+            request_id,
+            template_id,
+            provider_api,
+            template_tags,
             resource_id=resource_id,
+            created_by=created_by,
         )
-        base_tags = [{"key": t["Key"], "value": t["Value"]} for t in system_tags]
-
-        custom_tags: list[dict[str, str]] = []
-        if template_tags:
-            custom_tags = [
-                {"key": k, "value": str(v)}
-                for k, v in template_tags.items()
-                if not k.startswith(SYSTEM_TAG_PREFIX)
-            ]
 
         return {
             "base_tags": base_tags,

@@ -1,8 +1,9 @@
 """WipeDatabaseService — truncates all ORB data tables.
 
-Deliberately destructive.  Only callable when allow_destructive_admin=true
-and the environment is not production.  This service is invoked exclusively
-by the admin router which enforces those guards before reaching here.
+Deliberately destructive.  Only callable once the destructive-admin guard passes
+(allow_destructive_admin flag and non-production environment).  Callers: the admin
+router (via check_destructive_admin_allowed) and the storage wipe/restore CLI
+(via destructive_admin_denial).
 """
 
 from __future__ import annotations

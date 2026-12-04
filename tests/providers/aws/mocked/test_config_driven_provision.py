@@ -18,6 +18,7 @@ import pytest
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.infrastructure.aws_client import AWSClient
 from orb.providers.aws.infrastructure.aws_handler_factory import AWSHandlerFactory
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from orb.providers.aws.infrastructure.launch_template.manager import (
     AWSLaunchTemplateManager,
     LaunchTemplateResult,
@@ -100,7 +101,9 @@ def _make_factory_with_config_port(
     from orb.providers.aws.infrastructure.handlers.ec2_fleet.handler import EC2FleetHandler
     from orb.providers.aws.infrastructure.handlers.run_instances.handler import RunInstancesHandler
 
-    factory = AWSHandlerFactory(aws_client=aws_client, logger=logger, config=config_port)
+    factory = AWSHandlerFactory(
+        aws_client=aws_client, logger=logger, config=config_port, config_sections_port=config_port
+    )
     lt_manager = _make_lt_manager(aws_client, logger)
     aws_ops = AWSOperations(aws_client, logger, config_port)
 
@@ -110,6 +113,7 @@ def _make_factory_with_config_port(
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
     factory._handlers[ProviderApi.EC2_FLEET.value] = EC2FleetHandler(
         aws_client=aws_client,
@@ -117,6 +121,7 @@ def _make_factory_with_config_port(
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
     factory._handlers[ProviderApi.RUN_INSTANCES.value] = RunInstancesHandler(
         aws_client=aws_client,
@@ -124,6 +129,7 @@ def _make_factory_with_config_port(
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
     return factory
 
@@ -302,7 +308,7 @@ class TestResourcePrefixConfig:
         )
         request = _make_request(request_id="req-prefix-asg-001", requested_count=1)
 
-        result = factory.create_handler("ASG").acquire_hosts(request, template)
+        result = handler_result_of(factory.create_handler("ASG").acquire_hosts(request, template))
 
         assert result["success"] is True
         asg_name = result["resource_ids"][0]
@@ -342,7 +348,7 @@ class TestResourcePrefixConfig:
         )
         request = _make_request(request_id="req-noprefix-asg-001", requested_count=1)
 
-        result = factory.create_handler("ASG").acquire_hosts(request, template)
+        result = handler_result_of(factory.create_handler("ASG").acquire_hosts(request, template))
 
         assert result["success"] is True
         asg_name = result["resource_ids"][0]
@@ -381,7 +387,9 @@ class TestResourcePrefixConfig:
         )
         request = _make_request(request_id="req-prefix-fleet-001", requested_count=1)
 
-        result = factory.create_handler("EC2Fleet").acquire_hosts(request, template)
+        result = handler_result_of(
+            factory.create_handler("EC2Fleet").acquire_hosts(request, template)
+        )
 
         assert result["success"] is True
         fleet_id = result["resource_ids"][0]
@@ -532,7 +540,12 @@ class TestConfigPortInjection:
         logger = container.get(LoggingPort)
 
         aws_client = _make_aws_client()
-        factory = AWSHandlerFactory(aws_client=aws_client, logger=logger, config=config_port)
+        factory = AWSHandlerFactory(
+            aws_client=aws_client,
+            logger=logger,
+            config=config_port,
+            config_sections_port=config_port,
+        )
 
         asg_handler = factory.create_handler("ASG")
         fleet_handler = factory.create_handler("EC2Fleet")
@@ -541,8 +554,8 @@ class TestConfigPortInjection:
         assert fleet_handler.config_port is not None
 
         # Both handlers must return the same prefix for the same key
-        asg_prefix = asg_handler.config_port.get_resource_prefix("asg")
-        fleet_prefix = fleet_handler.config_port.get_resource_prefix("asg")
+        asg_prefix = asg_handler.config_sections_port.get_resource_prefix("asg")
+        fleet_prefix = fleet_handler.config_sections_port.get_resource_prefix("asg")
         assert asg_prefix == fleet_prefix, (
             f"Handlers returned different prefixes: {asg_prefix!r} vs {fleet_prefix!r}"
         )

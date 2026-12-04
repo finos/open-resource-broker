@@ -283,6 +283,7 @@ class K8sNodeWatcher:
         watch = self._active_watch
         if watch is not None:
             try:
+                # getattr: the watch object may be a stand-in without stop()
                 stop_fn = getattr(watch, "stop", None)
                 if callable(stop_fn):
                     stop_fn()
@@ -384,6 +385,7 @@ class K8sNodeWatcher:
                         exc,
                         exc_info=True,
                     )
+            # getattr: watch may lack resource_version
             return getattr(watch, "resource_version", resource_version)
         except Exception as exc:
             if self._is_resource_version_too_old(exc):
@@ -401,7 +403,7 @@ class K8sNodeWatcher:
             return False
         if not isinstance(exc, ApiException):
             return False
-        return getattr(exc, "status", None) == 410
+        return getattr(exc, "status", None) == 410  # getattr: exc.status: only ApiException has it
 
     # ------------------------------------------------------------------
     # Event translation
@@ -414,10 +416,10 @@ class K8sNodeWatcher:
         node = event.get("object")
         if node is None:
             return
-        metadata = getattr(node, "metadata", None)
+        metadata = getattr(node, "metadata", None)  # getattr: V1Node.metadata is Optional
         if metadata is None:
             return
-        node_name = getattr(metadata, "name", None)
+        node_name = getattr(metadata, "name", None)  # getattr: V1ObjectMeta.name is Optional
         if not node_name:
             return
 
@@ -447,15 +449,17 @@ class K8sNodeWatcher:
         monitoring.  Missing fields default to ``None``.
         """
         raw_conditions = (
+            # getattr: V1NodeStatus.conditions is Optional and None when the API server omits it
             list(getattr(status, "conditions", None) or []) if status is not None else []
         )
         result: list[dict] = []
         for cond in raw_conditions:
             result.append(
                 {
-                    "type": getattr(cond, "type", None),
-                    "status": getattr(cond, "status", None),
-                    "reason": getattr(cond, "reason", None),
+                    "type": getattr(cond, "type", None),  # getattr: Optional in V1NodeCondition
+                    "status": getattr(cond, "status", None),  # getattr: Optional in V1NodeCondition
+                    "reason": getattr(cond, "reason", None),  # getattr: Optional in V1NodeCondition
+                    # getattr: V1NodeCondition.last_transition_time is None until the server sets it
                     "lastTransitionTime": str(getattr(cond, "last_transition_time", None) or ""),
                 }
             )
@@ -476,11 +480,13 @@ class K8sNodeWatcher:
         helpers so adding a new cloud requires only a data change, not an
         ``if/elif`` extension here.
         """
-        metadata = getattr(node, "metadata", None)
-        status = getattr(node, "status", None)
+        metadata = getattr(node, "metadata", None)  # getattr: V1Node.metadata is Optional
+        status = getattr(node, "status", None)  # getattr: V1Node.status is Optional
 
+        # getattr: V1ObjectMeta.name is Optional and None when the API server omits it
         name: str = getattr(metadata, "name", "") if metadata is not None else ""
         labels: dict[str, str] = (
+            # getattr: V1ObjectMeta.labels is Optional and None when the API server omits it
             dict(getattr(metadata, "labels", None) or {}) if metadata is not None else {}
         )
 
@@ -498,7 +504,9 @@ class K8sNodeWatcher:
         capacity_type: Optional[str] = _resolve_capacity_type(labels)
 
         # Resource quantities from node.status.capacity and .allocatable.
+        # getattr: V1NodeStatus.capacity is Optional and None when the API server omits it
         capacity = getattr(status, "capacity", None) if status is not None else None
+        # getattr: V1NodeStatus.allocatable is Optional and None when the API server omits it
         allocatable = getattr(status, "allocatable", None) if status is not None else None
 
         cpu_capacity: Optional[str] = None
@@ -511,7 +519,9 @@ class K8sNodeWatcher:
                 cpu_capacity = capacity.get("cpu")
                 memory_capacity = capacity.get("memory")
             else:
+                # getattr: node capacity lists cpu only when the kubelet reports it
                 cpu_capacity = getattr(capacity, "cpu", None)
+                # getattr: node capacity lists memory only when the kubelet reports it
                 memory_capacity = getattr(capacity, "memory", None)
 
         if allocatable is not None:
@@ -519,7 +529,9 @@ class K8sNodeWatcher:
                 cpu_allocatable = allocatable.get("cpu")
                 memory_allocatable = allocatable.get("memory")
             else:
+                # getattr: node allocatable lists cpu only when the kubelet reports it
                 cpu_allocatable = getattr(allocatable, "cpu", None)
+                # getattr: node allocatable lists memory only when the kubelet reports it
                 memory_allocatable = getattr(allocatable, "memory", None)
 
         conditions = self._extract_conditions(status)

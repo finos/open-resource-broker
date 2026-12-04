@@ -20,6 +20,13 @@ from orb.api.dependencies import get_health_check_port
 from orb.api.server import create_fastapi_app
 from orb.application.ports.scheduler_port import SchedulerPort
 from orb.config.schemas.server_schema import AuthConfig, ServerConfig
+from orb.domain.base.ports import (
+    ConfigLifecyclePort,
+    ConfigPathsPort,
+    ConfigSectionsPort,
+    ConfigValuePort,
+    ProviderConfigPort,
+)
 from orb.domain.base.ports.configuration_port import ConfigurationPort
 from orb.domain.base.ports.console_port import ConsolePort
 from orb.domain.base.ports.health_check_port import HealthCheckPort
@@ -142,7 +149,8 @@ def test_readyz_endpoint_leaks_nothing(tmp_path: Path, aws_fails: bool) -> None:
 def test_cli_health_command_leaks_nothing(
     tmp_path: Path, aws_fails: bool, storage_raises: bool
 ) -> None:
-    from orb.interface.health_command_handler import handle_health_check
+    from orb.interface.health_command_handler import HealthHandlers
+    from tests.utilities.cli_handlers import build_handler
 
     health = _health_check(tmp_path, aws_fails=aws_fails, storage_raises=storage_raises)
     scheduler = MagicMock(spec=SchedulerPort)
@@ -159,15 +167,19 @@ def test_cli_health_command_leaks_nothing(
     services: dict[Any, Any] = {
         SchedulerPort: scheduler,
         ConfigurationPort: config,
+        ProviderConfigPort: config,
+        ConfigSectionsPort: config,
+        ConfigPathsPort: config,
+        ConfigValuePort: config,
+        ConfigLifecyclePort: config,
         HealthCheckPort: health,
         ConsolePort: console,
     }
     container = MagicMock()
     container.get.side_effect = lambda t: services.get(t, MagicMock())
     args = MagicMock()
-    args._container = container
 
-    result = handle_health_check(args)
+    result = build_handler(HealthHandlers, container).handle_health_check(args)
 
     checks = scheduler.format_health_response.call_args[0][0]
     _assert_clean(repr(checks))

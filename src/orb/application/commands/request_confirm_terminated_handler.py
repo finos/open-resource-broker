@@ -9,7 +9,7 @@ from orb.application.dto.commands import ConfirmMachinesTerminatedCommand
 from orb.domain.base import UnitOfWorkFactory
 from orb.domain.base.exceptions import ConcurrencyError, EntityNotFoundError
 from orb.domain.base.ports import (
-    ConfigurationPort,
+    ConfigSectionsPort,
     ErrorHandlingPort,
     EventPublisherPort,
     LoggingPort,
@@ -41,7 +41,7 @@ class ConfirmMachinesTerminatedHandler(BaseCommandHandler[ConfirmMachinesTermina
         logger: LoggingPort,
         event_publisher: EventPublisherPort,
         error_handler: ErrorHandlingPort,
-        config_port: ConfigurationPort,
+        config_port: ConfigSectionsPort,
     ) -> None:
         super().__init__(logger, event_publisher, error_handler)
         self.uow_factory = uow_factory

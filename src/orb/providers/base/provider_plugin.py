@@ -617,9 +617,10 @@ class ProviderPlugin(ABC):
             [project.entry-points."orb.providers"]
             azure = "orb.providers.azure.provider_plugin:AzurePlugin.register_plugin"
 
-        The method appends :attr:`provider_name` to the module-level
-        ``_REGISTERED_PROVIDERS`` list in :mod:`orb.providers.registration`
-        so that the bootstrap loops that iterate that list pick up the provider.
+        The instance is recorded in :mod:`orb.providers.registration`, so the
+        bootstrap loops pick up the provider.  A provider with no
+        ``orb.providers.<name>.registration`` module then has its satellites and
+        DI services run from this instance.
         """
         instance = cls()
         if not instance.provider_name:
@@ -628,18 +629,14 @@ class ProviderPlugin(ABC):
         # Register with the live provider registry
         instance.register_provider()
 
-        # Append to the module-level discovery list so bootstrap loops find it
+        # Record the instance so the bootstrap loops find it and, for a plugin
+        # without a registration module, run its satellites and DI services.
         try:
-            import orb.providers.registration as _reg_mod
+            from orb.providers.registration import record_plugin
 
-            if instance.provider_name not in _reg_mod._REGISTERED_PROVIDERS:
-                _reg_mod._REGISTERED_PROVIDERS.append(instance.provider_name)
+            record_plugin(instance)
         except Exception as exc:
-            _logger.warning(
-                "Could not append %r to _REGISTERED_PROVIDERS: %s",
-                instance.provider_name,
-                exc,
-            )
+            _logger.warning("Could not record %r for bootstrap: %s", instance.provider_name, exc)
 
     @classmethod
     def reset_for_testing(cls) -> None:

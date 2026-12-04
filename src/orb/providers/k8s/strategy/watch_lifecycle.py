@@ -204,6 +204,7 @@ class K8sWatchManagerLifecycle:
         # There is a running event loop.  Determine whether this call is
         # arriving from the event-loop thread itself or from a foreign
         # thread (e.g. a signal handler or a cleanup thread).
+        # getattr: _thread_id is a private attribute, not on every loop
         loop_thread_id: int | None = getattr(loop, "_thread_id", None)
         on_loop_thread = (
             loop_thread_id is not None and threading.current_thread().ident == loop_thread_id

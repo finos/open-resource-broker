@@ -78,6 +78,7 @@ class TestCleanArchitectureIntegration:
         """Template defaults service with all dependencies."""
         return TemplateDefaultsService(
             config_manager=mock_config_manager,
+            config_sections_port=mock_config_manager,
             logger=mock_logger,
             template_factory=template_factory,
             extension_registry=TemplateExtensionRegistry,  # type: ignore[arg-type]

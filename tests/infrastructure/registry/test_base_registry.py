@@ -2,6 +2,8 @@
 
 from unittest.mock import Mock
 
+import pytest
+
 from orb.infrastructure.registry.base_registry import BaseRegistry, RegistryMode
 
 
@@ -27,10 +29,8 @@ class ConcreteRegistry(BaseRegistry):
 class TestBaseRegistryConsolidatedMethods:
     """Test consolidated methods in BaseRegistry."""
 
-    def setup_method(self):
-        """Set up test fixtures."""
-        # Clear singleton instances to avoid interference
-        ConcreteRegistry._instances.clear()
+    @pytest.fixture(autouse=True)
+    def _registry(self, reset_registries):
         self.registry = ConcreteRegistry(mode=RegistryMode.SINGLE_CHOICE)
 
     def test_is_registered_consolidated(self):
@@ -90,10 +90,10 @@ class TestBaseRegistryConsolidatedMethods:
 
         assert new_error == old_error
 
-    def test_multi_choice_instance_methods(self):
+    def test_multi_choice_instance_methods(self, reset_registries):
         """Test instance-related methods in multi-choice mode."""
         # Clear and create multi-choice registry
-        ConcreteRegistry._instances.clear()
+        reset_registries()
         registry = ConcreteRegistry(mode=RegistryMode.MULTI_CHOICE)
 
         strategy_factory = Mock(return_value=FakeStrategy())
@@ -108,10 +108,10 @@ class TestBaseRegistryConsolidatedMethods:
         instances = registry.get_registered_instances()
         assert "aws-us-east-1" in instances
 
-    def test_error_formatting_with_instances(self):
+    def test_error_formatting_with_instances(self, reset_registries):
         """Test error formatting includes both types and instances."""
         # Clear and create multi-choice registry
-        ConcreteRegistry._instances.clear()
+        reset_registries()
         registry = ConcreteRegistry(mode=RegistryMode.MULTI_CHOICE)
 
         strategy_factory = Mock(return_value=FakeStrategy())
@@ -125,3 +125,30 @@ class TestBaseRegistryConsolidatedMethods:
         assert "Provider 'missing' not found" in error_msg
         assert "Available provider types: aws" in error_msg
         assert "Available provider instances: aws-us-east-1" in error_msg
+
+
+class TestRegistrySingletonState:
+    """Registries are process-wide singletons; these pin the two sharp edges."""
+
+    def test_state_persists_until_reset(self, reset_registries):
+        first = ConcreteRegistry(mode=RegistryMode.SINGLE_CHOICE)
+        first.register_type("kept", Mock(), Mock())
+
+        again = ConcreteRegistry()
+        assert again is first
+        assert again.is_registered("kept")
+
+        reset_registries()
+        fresh = ConcreteRegistry(mode=RegistryMode.SINGLE_CHOICE)
+        assert fresh is not first
+        assert not fresh.is_registered("kept")
+
+    def test_second_construction_ignores_arguments(self, reset_registries):
+        factory = Mock()
+        first = ConcreteRegistry(mode=RegistryMode.SINGLE_CHOICE)
+
+        second = ConcreteRegistry(mode=RegistryMode.MULTI_CHOICE, factory=factory)
+
+        assert second is first
+        assert second.mode == RegistryMode.SINGLE_CHOICE
+        assert second._factory is None

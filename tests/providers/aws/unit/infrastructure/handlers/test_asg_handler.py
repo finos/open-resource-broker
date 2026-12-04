@@ -12,6 +12,7 @@ from orb.domain.base.provider_fulfilment import (
 )
 from orb.providers.aws.exceptions.aws_exceptions import AWSInfrastructureError
 from orb.providers.aws.infrastructure.handlers.asg.handler import ASGHandler
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 
 
 def _make_handler() -> Any:
@@ -77,7 +78,7 @@ class TestASGHandlerCheckHostsStatus:
             "_get_asg_status",
             return_value=_asg_result(instance_ids, "asg-111", state="fulfilled"),
         ):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert isinstance(result, CheckHostsStatusResult)
         assert isinstance(result.fulfilment, ProviderFulfilment)
@@ -98,7 +99,7 @@ class TestASGHandlerCheckHostsStatus:
             "_get_asg_status",
             return_value=_asg_result(all_ids, "asg-222", state="in_progress"),
         ):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert isinstance(result, CheckHostsStatusResult)
         assert isinstance(result.fulfilment, ProviderFulfilment)
@@ -112,7 +113,7 @@ class TestASGHandlerCheckHostsStatus:
         with patch.object(
             handler, "_get_asg_status", side_effect=AWSInfrastructureError("ASG not found")
         ):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert isinstance(result, CheckHostsStatusResult)
         assert isinstance(result.fulfilment, ProviderFulfilment)
@@ -127,7 +128,7 @@ class TestASGHandlerCheckHostsStatus:
         with patch.object(
             handler, "_get_asg_status", side_effect=AWSInfrastructureError("AWS error")
         ):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert isinstance(result, CheckHostsStatusResult)
         assert isinstance(result.fulfilment, ProviderFulfilment)
@@ -140,7 +141,7 @@ class TestASGHandlerCheckHostsStatus:
         request = _make_request([])
 
         with patch.object(handler, "_get_asg_status") as mock_get:
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert isinstance(result, CheckHostsStatusResult)
         assert isinstance(result.fulfilment, ProviderFulfilment)
@@ -159,7 +160,7 @@ class TestASGHandlerCheckHostsStatus:
             "_get_asg_status",
             return_value=_asg_result(instance_ids, "asg-cnt", state="fulfilled"),
         ):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert isinstance(result, CheckHostsStatusResult)
         assert isinstance(result.fulfilment, ProviderFulfilment)
@@ -177,7 +178,7 @@ class TestASGHandlerCheckHostsStatus:
             "_get_asg_status",
             return_value=_asg_result(instance_ids, "asg-ids", state="fulfilled"),
         ):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert isinstance(result, CheckHostsStatusResult)
         assert isinstance(result.fulfilment, ProviderFulfilment)
@@ -199,7 +200,7 @@ class TestASGHandlerCheckHostsStatus:
             return _asg_result(ids_b, "asg-B", state="fulfilled")
 
         with patch.object(handler, "_get_asg_status", side_effect=get_asg_status_side_effect):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert isinstance(result, CheckHostsStatusResult)
         assert isinstance(result.fulfilment, ProviderFulfilment)
@@ -219,7 +220,7 @@ class TestASGHandlerCheckHostsStatus:
             "_get_asg_status",
             return_value=_asg_result(active_ids, "asg-strict", state="fulfilled"),
         ):
-            result = handler.check_hosts_status(request)
+            result = handler_result_of(handler.check_hosts_status(request))
 
         assert isinstance(result, CheckHostsStatusResult)
         assert isinstance(result.fulfilment, ProviderFulfilment)
@@ -281,6 +282,7 @@ class TestASGHandlerNameTag:
         config_port = MagicMock()
         config_port.get_resource_prefix.return_value = "myteam-"
         handler.config_port = config_port
+        handler.config_sections_port = config_port
 
         aws_template = MagicMock()
         aws_template.template_id = "tmpl-1"
@@ -303,6 +305,7 @@ class TestASGHandlerNameTag:
         config_port = MagicMock()
         config_port.get_resource_prefix.return_value = ""
         handler.config_port = config_port
+        handler.config_sections_port = config_port
 
         aws_template = MagicMock()
         aws_template.template_id = "tmpl-2"
@@ -353,12 +356,11 @@ class TestASGAcquireAsyncPolling:
         """provider_data must carry requires_async_polling=True for ASG acquires."""
         handler = _make_handler()
         handler.config_port = MagicMock()
-        handler.config_port.get_resource_prefix.return_value = "orb-asg-"
+        handler.config_sections_port = MagicMock()
+        handler.config_sections_port.get_resource_prefix.return_value = "orb-asg-"
 
         request = _make_request(["asg-async-test"])
         aws_template = MagicMock()
-        aws_template.instance_protection = False
-        aws_template.lifecycle_hooks = None
 
         with patch.object(handler, "_create_asg_internal", return_value="orb-asg-req-001"):
             with patch.object(handler, "aws_ops") as mock_ops:
@@ -377,6 +379,7 @@ class TestASGCreateTagging:
         config_port = MagicMock()
         config_port.get_resource_prefix.return_value = "orb-"
         handler.config_port = config_port
+        handler.config_sections_port = config_port
         handler.launch_template_manager.create_or_update_launch_template.return_value = MagicMock(
             template_id="lt-1", version="1"
         )
@@ -390,8 +393,6 @@ class TestASGCreateTagging:
         aws_template = MagicMock()
         aws_template.template_id = "tmpl-1"
         aws_template.tags = None
-        aws_template.instance_protection = None
-        aws_template.lifecycle_hooks = None
         request = MagicMock()
         request.request_id = "req-1"
 

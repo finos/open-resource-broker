@@ -198,7 +198,12 @@ class TestInjectableMigration(unittest.TestCase):
 
         self.container.register_singleton(
             AWSClient,
-            lambda c: AWSClient(config=mock_config, logger=Mock(spec=LoggingPort)),
+            lambda c: AWSClient(
+                config=mock_config,
+                config_sections_port=mock_config,
+                config_value_port=mock_config,
+                logger=Mock(spec=LoggingPort),
+            ),
         )
 
         # Register AWS handler factory manually
@@ -210,6 +215,7 @@ class TestInjectableMigration(unittest.TestCase):
                 aws_client=c.get(AWSClient),
                 logger=Mock(spec=LoggingPort),
                 config=Mock(spec=ConfigurationPort),
+                config_sections_port=Mock(spec=ConfigurationPort),
             ),
         )
 

@@ -25,8 +25,7 @@ import time
 from typing import TYPE_CHECKING, Any, Callable, ClassVar, Iterable, Mapping, Optional, Sequence
 
 from orb.domain.base.operation_outcome import OperationOutcome
-from orb.domain.base.ports import LoggingPort
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigSectionsPort, LoggingPort, ProviderConfigPort
 from orb.infrastructure.di.injectable import injectable
 from orb.infrastructure.logging.logger import get_logger
 from orb.providers.base.strategy import (
@@ -171,9 +170,7 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
         "job": "Job",
     }
 
-    # Class-level frozen seed for plugin factories — used only to seed the
-    # per-instance dict created in ``__init__``.  Never mutate this dict
-    # directly; use :meth:`register_handler` which operates on the instance.
+    # Frozen seed for the per-instance plugin factories; use register_handler.
     _DEFAULT_HANDLER_FACTORIES: dict[str, Callable[..., K8sHandlerBase]] = {}
 
     def register_handler(
@@ -185,13 +182,11 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
 
         The factory must accept the full seven-kwarg surface:
         ``kubernetes_client``, ``config``, ``logger``, ``pod_state_cache``,
-        ``cache_alive``, ``native_spec_service``, and ``node_state_cache``.
-        Plugin authors typically subclass
-        :class:`orb.providers.k8s.handlers.base_handler.K8sHandlerBase`
-        which already accepts those kwargs.
+        ``cache_alive``, ``native_spec_service`` and ``node_state_cache``;
+        subclassing ``K8sHandlerBase`` provides that.
 
-        Registration is scoped to this strategy instance — two strategy
-        objects for different clusters do not share plugin state.
+        Registration is scoped to this strategy instance: two strategies for
+        different clusters do not share handlers.
 
         Args:
             provider_api: The ``provider_api`` template field this handler
@@ -201,9 +196,7 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
 
         Raises:
             ValueError: If ``provider_api`` is already registered to a
-                different handler class.  Idempotent re-registration of
-                the same class is allowed so that plugin reloads do not
-                fail.
+                different handler class; re-registering the same class is fine.
         """
         existing = self._handler_factories.get(provider_api)
         if existing is not None and existing is not handler_class:
@@ -212,6 +205,10 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
                 f"different handler class ({existing!r}); refusing to overwrite."
             )
         self._handler_factories[provider_api] = handler_class
+
+    def handler_factories(self) -> dict[str, Callable[..., K8sHandlerBase]]:
+        """Return a copy of the handler factories registered on this instance."""
+        return dict(self._handler_factories)
 
     def unregister_handler(self, provider_api: str) -> None:
         """Remove a plugin-registered handler from this instance (for tests / reload)."""
@@ -223,7 +220,7 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
         logger: LoggingPort,
         provider_name: Optional[str] = None,
         provider_instance_config: Optional[Any] = None,
-        config_port: Optional[ConfigurationPort] = None,
+        config_port: Optional[ProviderConfigPort] = None,
         console: Optional[Any] = None,
         kubernetes_client: Optional[K8sClient] = None,
         handler_overrides: Optional[dict[str, K8sHandlerBase]] = None,
@@ -237,6 +234,7 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
         events_watcher: Optional[K8sEventsWatcher] = None,
         node_events_cache: Optional[K8sNodeEventsCache] = None,
         native_spec_service: Optional[Any] = None,
+        config_sections_port: Optional[ConfigSectionsPort] = None,
     ) -> None:
         if not isinstance(config, self._CONFIG_CLASS):
             raise ValueError(f"{type(self).__name__} requires {self._CONFIG_CLASS.__name__}")
@@ -300,7 +298,7 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
         self._native_spec_resolver = K8sNativeSpecResolver(
             config=self._k8s_config,
             logger=self._logger,
-            config_port=self._config_port,
+            config_port=config_sections_port,
             injected_native_spec_service=native_spec_service,
         )
         # Infrastructure discovery service — constructed lazily by
@@ -696,8 +694,8 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
         operation types return ``UNSUPPORTED_OPERATION``.
 
         The shared call site (``ProvisioningOrchestrationService``) puts
-        the live :class:`Request` and :class:`Template` aggregates into
-        ``operation.parameters``; AWS ignores them.  When they are
+        the live :class:`Request` and :class:`Template` aggregates on
+        ``Operation.request`` and ``Operation.template``; AWS ignores them.  When they are
         absent (older callers) the strategy raises an explicit error
         rather than fabricate a request silently.
         """
@@ -835,7 +833,7 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
             )
         template = operation.template
         if template is not None:
-            existing_meta = dict(getattr(request, "metadata", None) or {})
+            existing_meta = dict(request.metadata)
             if "template" not in existing_meta:
                 existing_meta["template"] = template
                 request = request.update_metadata(existing_meta)
@@ -853,11 +851,7 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
                 "Operation.request for the kubernetes provider.",
                 "MISSING_REQUEST",
             )
-        machine_ids = list(
-            operation.parameters.get("instance_ids")
-            or operation.parameters.get("machine_ids")
-            or []
-        )
+        machine_ids = list(operation.instance_ids or operation.machine_ids or [])
         # A return request carries its own request_id and no controller name, so
         # the controller-backed handlers (Deployment/StatefulSet/Job) would
         # otherwise resolve the wrong resource name and no-op.  The deprovisioning
@@ -867,18 +861,18 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
         # for every controller kind; each handler reads only its own key, and the
         # Pod handler ignores all of them (it deletes by machine_ids).
         overrides: dict[str, Any] = {}
-        resource_id = operation.parameters.get("resource_id")
+        resource_id = operation.resource_id
         if resource_id:
             for key in self._RESOURCE_NAME_KEYS:
                 overrides[key] = resource_id
-        origin_request_id = operation.parameters.get("request_id")
+        origin_request_id = operation.origin_request_id
         if origin_request_id:
             overrides["request_id"] = str(origin_request_id)
         outcome = await self.return_machines(
             machine_ids,
             request,
             provider_data_overrides=overrides or None,
-            machine_coordinates=operation.parameters.get("machine_coordinates"),
+            machine_coordinates=operation.machine_coordinates,
         )
         return _outcome_to_provider_result(
             outcome, fallback_operation="terminate_instances", provider_type=self.provider_type
@@ -893,15 +887,11 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
                 "Operation.request for the kubernetes provider.",
                 "MISSING_REQUEST",
             )
-        resource_ids = list(
-            operation.parameters.get("resource_ids")
-            or operation.parameters.get("instance_ids")
-            or []
-        )
+        resource_ids = list(operation.resource_ids or operation.instance_ids or [])
         outcome = await self.get_status(
             resource_ids,
             request,
-            machine_coordinates=operation.parameters.get("machine_coordinates"),
+            machine_coordinates=operation.machine_coordinates,
         )
         return _outcome_to_provider_result(
             outcome, fallback_operation="get_instance_status", provider_type=self.provider_type
@@ -926,11 +916,7 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
                 "Operation.request for the kubernetes provider.",
                 "MISSING_REQUEST",
             )
-        resource_ids = list(
-            operation.parameters.get("resource_ids")
-            or operation.parameters.get("instance_ids")
-            or []
-        )
+        resource_ids = list(operation.resource_ids or operation.instance_ids or [])
         outcome = await self.get_status(resource_ids, request)
         result = _outcome_to_provider_result(
             outcome,
@@ -965,22 +951,16 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
         which finds every Pod / Deployment / StatefulSet / Job carrying the
         request-id label and deletes them.
         """
-        request_id = operation.parameters.get("request_id") or (
-            str(
-                getattr(
-                    operation.request,
-                    "request_id",
-                    "",
-                )
-            )
-        )
+        # On TERMINATE_INSTANCES a legacy parameters["request_id"] folds into origin_request_id.
+        request_id = operation.request_id or operation.origin_request_id
+        # getattr: operation.request is None when the operation carries no typed request
+        request_id = request_id or getattr(operation.request, "request_id", None)
         if not request_id:
             return ProviderResult.error_result(
-                "cancel_resource requires request_id in operation.parameters",
-                "MISSING_REQUEST_ID",
+                "cancel_resource requires request_id in operation.parameters", "MISSING_REQUEST_ID"
             )
         result = await self._instance_operation_service.cancel_resource(
-            request_id=request_id,
+            request_id=str(request_id),
             kubernetes_client=self.kubernetes_client,
         )
         if result.status == "partial":
@@ -988,9 +968,7 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
                 f"cancel_resource partially failed for request {request_id}: "
                 f"{[f for f in result.failed]}",
                 "PARTIAL_CANCEL_FAILURE",
-            ).model_copy(
-                update={"data": result.to_dict(), "success": True}  # surface partial data
-            )
+            ).model_copy(update={"data": result.to_dict(), "success": True})  # surface partial data
         return ProviderResult.success_result(
             result.to_dict(),
             {"operation": "cancel_resource", "provider": self.provider_type},
@@ -1094,8 +1072,10 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
     def get_provider_name_pattern(self) -> str:
         return self._CAPABILITY_SERVICE_CLASS.get_provider_name_pattern(self._PROVIDER_TYPE)
 
-    def get_supported_apis(self) -> list[str]:
-        return list(self._HANDLER_CLASSES)
+    @classmethod
+    def get_supported_apis(cls) -> list[str]:
+        """Return the provider APIs of this type: the handler table's keys."""
+        return list(cls._HANDLER_CLASSES)
 
     def resolve_api_alias(self, raw_api: str) -> str:
         """Normalise alternate-case provider_api spellings to canonical form.
@@ -1242,7 +1222,7 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
 
         Delegates to :class:`K8sNativeSpecResolver` which owns the
         config-port / injected-service gating.  Returns ``None`` when the
-        provider config opts out, when no ``ConfigurationPort`` is wired,
+        provider config opts out, when no ``ProviderConfigPort`` is wired,
         or when no ``native_spec_service`` was passed at construction time.
         """
         return self._native_spec_resolver.resolve()

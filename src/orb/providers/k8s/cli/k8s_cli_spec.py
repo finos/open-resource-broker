@@ -50,18 +50,24 @@ class K8sCLISpec:
     def extract_config(self, args: argparse.Namespace) -> dict[str, Any]:
         """Return a full provider config dict from parsed args (add path)."""
         return {
+            # getattr: the flag is set only when the k8s CLI options are registered
             "namespace": getattr(args, "kubernetes_namespace", None) or "default",
+            # getattr: the flag is set only when the k8s CLI options are registered
             "kubeconfig_path": getattr(args, "kubernetes_kubeconfig", None),
+            # getattr: the flag is set only when the k8s CLI options are registered
             "context": getattr(args, "kubernetes_context", None),
         }
 
     def extract_partial_config(self, args: argparse.Namespace) -> dict[str, Any]:
         """Return only the fields the operator explicitly supplied (update path)."""
         result: dict[str, Any] = {}
+        # getattr: the flag is set only when the k8s CLI options are registered
         if getattr(args, "kubernetes_namespace", None) is not None:
             result["namespace"] = args.kubernetes_namespace
+        # getattr: the flag is set only when the k8s CLI options are registered
         if getattr(args, "kubernetes_kubeconfig", None) is not None:
             result["kubeconfig_path"] = args.kubernetes_kubeconfig
+        # getattr: the flag is set only when the k8s CLI options are registered
         if getattr(args, "kubernetes_context", None) is not None:
             result["context"] = args.kubernetes_context
         return result
@@ -78,7 +84,9 @@ class K8sCLISpec:
     def generate_name(self, args: argparse.Namespace) -> str:
         """Generate a provider instance name from the kubeconfig context and namespace."""
         try:
+            # getattr: the flag is set only when the k8s CLI options are registered
             context = getattr(args, "kubernetes_context", None) or ""
+            # getattr: the flag is set only when the k8s CLI options are registered
             namespace = getattr(args, "kubernetes_namespace", None) or "default"
             sanitized_context = re.sub(r"[^a-zA-Z0-9\-_]", "-", context)
             sanitized_namespace = re.sub(r"[^a-zA-Z0-9\-_]", "-", namespace)

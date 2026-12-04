@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from orb.domain.base.clock import Clock
+from orb.domain.base.ports import ProviderConfigPort
 from orb.domain.base.ports.logging_port import LoggingPort
 from orb.domain.base.ports.provider_selection_port import ProviderSelectionPort
 from orb.infrastructure.di.buses import CommandBus, QueryBus
@@ -17,6 +18,9 @@ def register_orchestrators(container: DIContainer) -> None:
     from orb.application.services.orchestration.create_template import CreateTemplateOrchestrator
     from orb.application.services.orchestration.delete_template import DeleteTemplateOrchestrator
     from orb.application.services.orchestration.get_machine import GetMachineOrchestrator
+    from orb.application.services.orchestration.get_machine_metrics import (
+        GetMachineMetricsOrchestrator,
+    )
     from orb.application.services.orchestration.get_provider_config import (
         GetProviderConfigOrchestrator,
     )
@@ -144,6 +148,14 @@ def register_orchestrators(container: DIContainer) -> None:
             GetMachineOrchestrator,
             lambda c: GetMachineOrchestrator(
                 command_bus=c.get(CommandBus),
+                query_bus=c.get(QueryBus),
+                logger=c.get(LoggingPort),
+            ),
+        )
+    if not container.is_registered(GetMachineMetricsOrchestrator):
+        container.register_singleton(
+            GetMachineMetricsOrchestrator,
+            lambda c: GetMachineMetricsOrchestrator(
                 query_bus=c.get(QueryBus),
                 logger=c.get(LoggingPort),
             ),
@@ -345,7 +357,6 @@ def register_orchestrators(container: DIContainer) -> None:
         DashboardSummaryOrchestrator,
     )
     from orb.domain.base import UnitOfWorkFactory
-    from orb.domain.base.ports.configuration_port import ConfigurationPort
     from orb.domain.base.ports.provider_registry_port import ProviderRegistryPort
 
     if not container.is_registered(CleanupDatabaseService):
@@ -353,7 +364,7 @@ def register_orchestrators(container: DIContainer) -> None:
             CleanupDatabaseService,
             lambda c: CleanupDatabaseService(
                 uow_factory=c.get(UnitOfWorkFactory),
-                configuration_port=c.get(ConfigurationPort),
+                configuration_port=c.get(ProviderConfigPort),
                 provider_registry=c.get(ProviderRegistryPort),
                 logger=c.get(LoggingPort),
             ),

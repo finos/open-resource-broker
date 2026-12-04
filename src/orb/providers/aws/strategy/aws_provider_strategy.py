@@ -14,8 +14,21 @@ from typing import TYPE_CHECKING, Any, Callable, Optional
 from botocore.exceptions import BotoCoreError, ClientError
 
 from orb.domain.base.operation_outcome import Accepted, Completed, Failed, OperationOutcome
-from orb.domain.base.ports import LoggingPort
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.operation_outcome_rules import (
+    create_exception_failure,
+    create_failure,
+    create_outcome,
+    decide_termination,
+    decide_termination_exception,
+    termination_outcome,
+)
+from orb.domain.base.ports import (
+    ConfigPathsPort,
+    ConfigSectionsPort,
+    ConfigValuePort,
+    LoggingPort,
+    ProviderConfigPort,
+)
 from orb.infrastructure.di.injectable import injectable
 
 # Import AWS-specific components
@@ -23,7 +36,7 @@ from orb.providers.aws.configuration.config import AWSProviderConfig
 from orb.providers.aws.exceptions.aws_exceptions import AWSError
 from orb.providers.aws.infrastructure.aws_client import AWSClient
 from orb.providers.aws.services.capability_service import AWSCapabilityService
-from orb.providers.aws.services.handler_registry import AWSHandlerRegistry
+from orb.providers.aws.services.handler_registry import AWSHandlerRegistry, PluginHandlerMixin
 from orb.providers.aws.services.health_check_service import AWSHealthCheckService
 from orb.providers.aws.services.infrastructure_discovery_service import (
     AWSInfrastructureDiscoveryService,
@@ -54,7 +67,7 @@ from orb.providers.base.strategy import (
 
 
 @injectable
-class AWSProviderStrategy(ProviderStrategy):
+class AWSProviderStrategy(PluginHandlerMixin, ProviderStrategy):
     """
     AWS implementation of the ProviderStrategy interface.
 
@@ -72,8 +85,11 @@ class AWSProviderStrategy(ProviderStrategy):
         aws_client_resolver: Optional[Callable[[], AWSClient]] = None,
         provider_name: Optional[str] = None,
         provider_instance_config: Optional[Any] = None,
-        config_port: Optional[ConfigurationPort] = None,
+        config_port: Optional[ProviderConfigPort] = None,
         console: Optional[Any] = None,
+        config_sections_port: Optional[ConfigSectionsPort] = None,
+        config_paths_port: Optional[ConfigPathsPort] = None,
+        config_value_port: Optional[ConfigValuePort] = None,
     ) -> None:
         """Initialize AWS provider strategy with focused services."""
         if not isinstance(config, AWSProviderConfig):
@@ -90,6 +106,9 @@ class AWSProviderStrategy(ProviderStrategy):
         self._aws_provisioning_port_resolver = aws_provisioning_port_resolver
         self._provider_name = provider_name
         self._config_port = config_port
+        self._config_sections_port = config_sections_port
+        self._config_paths_port = config_paths_port
+        self._config_value_port = config_value_port
 
         # Initialize services (lazy)
         self._instance_service: Optional[AWSInstanceOperationService] = None
@@ -144,163 +163,9 @@ class AWSProviderStrategy(ProviderStrategy):
     @classmethod
     def get_ui_column_schema(cls) -> list:
         """Return AWS-specific UI column descriptors for all resource types."""
-        from orb.application.dto.system import UIColumnDescriptor
+        from orb.providers.aws.strategy.ui_columns import aws_ui_column_schema
 
-        return [
-            # ------------------------------------------------------------------
-            # machines
-            # ------------------------------------------------------------------
-            UIColumnDescriptor(
-                key="aws_machine_instance_type",
-                path="provider_data.instance_type",
-                label="Instance Type",
-                kind="badge",
-                resource_type="machines",
-                provider="aws",
-                sortable=True,
-                default_visible=True,
-            ),
-            UIColumnDescriptor(
-                key="aws_availability_zone",
-                path="provider_data.availability_zone",
-                label="AZ",
-                kind="text",
-                resource_type="machines",
-                provider="aws",
-                sortable=True,
-                default_visible=True,
-            ),
-            UIColumnDescriptor(
-                key="aws_lifecycle",
-                path="provider_data.lifecycle",
-                label="Lifecycle",
-                kind="badge",
-                resource_type="machines",
-                provider="aws",
-                badge_color_map={"spot": "orange", "ondemand": "blue"},
-            ),
-            UIColumnDescriptor(
-                key="aws_image_id",
-                path="provider_data.image_id",
-                label="AMI",
-                kind="code",
-                resource_type="machines",
-                provider="aws",
-            ),
-            UIColumnDescriptor(
-                key="aws_subnet_id",
-                path="provider_data.subnet_id",
-                label="Subnet",
-                kind="code",
-                resource_type="machines",
-                provider="aws",
-            ),
-            # ------------------------------------------------------------------
-            # requests
-            # ------------------------------------------------------------------
-            UIColumnDescriptor(
-                key="aws_request_type",
-                path="provider_data.request_type",
-                label="Request Type",
-                kind="badge",
-                resource_type="requests",
-                provider="aws",
-                badge_color_map={
-                    "RunInstances": "teal",
-                    "EC2Fleet": "blue",
-                    "SpotFleet": "purple",
-                    "ASG": "orange",
-                },
-                default_visible=True,
-            ),
-            UIColumnDescriptor(
-                key="aws_launch_template_id",
-                path="provider_data.launch_template_id",
-                label="Launch Template",
-                kind="code",
-                resource_type="requests",
-                provider="aws",
-            ),
-            UIColumnDescriptor(
-                key="aws_launch_template_version",
-                path="provider_data.launch_template_version",
-                label="LT Version",
-                kind="text",
-                resource_type="requests",
-                provider="aws",
-            ),
-            UIColumnDescriptor(
-                key="aws_fulfillment_method",
-                path="provider_data.fulfillment_method",
-                label="Fulfillment Method",
-                kind="text",
-                resource_type="requests",
-                provider="aws",
-            ),
-            # ------------------------------------------------------------------
-            # templates
-            # ------------------------------------------------------------------
-            UIColumnDescriptor(
-                key="aws_provider_api",
-                path="provider_api",
-                label="Provider API",
-                kind="badge",
-                resource_type="templates",
-                provider="aws",
-                badge_color_map={
-                    "RunInstances": "teal",
-                    "EC2Fleet": "blue",
-                    "SpotFleet": "purple",
-                    "ASG": "orange",
-                    "aws": "indigo",
-                },
-                default_visible=True,
-                sortable=True,
-            ),
-            UIColumnDescriptor(
-                key="aws_template_instance_type",
-                path="instance_type",
-                label="Instance Type",
-                kind="text",
-                resource_type="templates",
-                provider="aws",
-                default_visible=True,
-                sortable=True,
-            ),
-            UIColumnDescriptor(
-                key="aws_allocation_strategy",
-                path="allocation_strategy",
-                label="Allocation Strategy",
-                kind="text",
-                resource_type="templates",
-                provider="aws",
-            ),
-            UIColumnDescriptor(
-                key="aws_price_type",
-                path="price_type",
-                label="Price Type",
-                kind="badge",
-                resource_type="templates",
-                provider="aws",
-                badge_color_map={"ondemand": "blue", "spot": "orange", "mixed": "purple"},
-            ),
-            UIColumnDescriptor(
-                key="aws_key_name",
-                path="key_name",
-                label="Key Name",
-                kind="text",
-                resource_type="templates",
-                provider="aws",
-            ),
-            UIColumnDescriptor(
-                key="aws_image_id",
-                path="image_id",
-                label="AMI",
-                kind="code",
-                resource_type="templates",
-                provider="aws",
-            ),
-        ]
+        return aws_ui_column_schema()
 
     @property
     def provider_name(self) -> Optional[str]:
@@ -317,12 +182,18 @@ class AWSProviderStrategy(ProviderStrategy):
                     self._logger.debug("AWS client created via resolver")
                 except Exception as exc:
                     self._logger.warning("Failed to resolve AWSClient: %s", exc, exc_info=True)
-            elif self._config_port is not None:
+            elif (
+                self._config_port is not None
+                and self._config_sections_port is not None
+                and self._config_value_port is not None
+            ):
                 try:
                     self._aws_client = AWSClient(
                         config=self._config_port,
                         logger=self._logger,
                         provider_name=self._provider_name,
+                        config_sections_port=self._config_sections_port,
+                        config_value_port=self._config_value_port,
                     )
                     self._logger.debug("AWS client created directly")
                 except Exception as exc:
@@ -435,6 +306,10 @@ class AWSProviderStrategy(ProviderStrategy):
             return await asyncio.to_thread(
                 self._get_instance_service().get_machine_health, operation
             )
+        elif operation.operation_type == ProviderOperationType.GET_MACHINE_METRICS:
+            return await asyncio.to_thread(
+                self._get_instance_service().get_machine_metrics, operation
+            )
         elif operation.operation_type == ProviderOperationType.TAG_INSTANCES:
             return await self._tag_instances(operation)
         elif operation.operation_type == ProviderOperationType.CANCEL_PROVISIONING:
@@ -450,7 +325,7 @@ class AWSProviderStrategy(ProviderStrategy):
 
     async def _tag_instances(self, operation: ProviderOperation) -> ProviderResult:
         """Apply per-instance tags via EC2 CreateTags (batched, fire-and-forget)."""
-        instance_tags: dict[str, dict[str, str]] = operation.parameters.get("instance_tags", {})
+        instance_tags: dict[str, dict[str, str]] = operation.instance_tags or {}
         if not instance_tags:
             return ProviderResult.success_result({})
         try:
@@ -501,14 +376,12 @@ class AWSProviderStrategy(ProviderStrategy):
         if self._handler_registry is None:
             handler_factory = self._get_handler_factory()
             if handler_factory:
-                # Get provider defaults for handler registry
-                provider_defaults = self._get_provider_defaults()
-
                 self._handler_registry = AWSHandlerRegistry(
                     handler_factory=handler_factory,
                     provider_instance_config=self._provider_instance_config,
-                    provider_defaults=provider_defaults,
+                    provider_defaults=self._get_provider_defaults(),
                     logger=self._logger,
+                    extra_handler_classes=self._extra_handler_classes,
                 )
         return self._handler_registry  # type: ignore[return-value]  # returns AWSHandlerRegistry | None where the declared type is AWSHandlerRegistry
 
@@ -538,7 +411,9 @@ class AWSProviderStrategy(ProviderStrategy):
                 aws_client=self.aws_client,
                 logger=self._logger,
                 config=self._config_port,
+                config_sections_port=self._config_sections_port,
                 provider_name=self._provider_name,
+                extra_handler_classes=self._extra_handler_classes,
             )
         return None
 
@@ -561,7 +436,7 @@ class AWSProviderStrategy(ProviderStrategy):
                 aws_client=self.aws_client,  # type: ignore[arg-type]  # __init__ declares aws_client as AWSClient; the value passed is AWSClient | None
                 logger=self._logger,
                 provider_strategy=self,
-                config_port=self._config_port,
+                config_port=self._config_paths_port,
             )
             machine_adapter = AWSMachineAdapter(
                 aws_client=self.aws_client,  # type: ignore[arg-type]  # __init__ declares aws_client as AWSClient; the value passed is AWSClient | None
@@ -583,7 +458,8 @@ class AWSProviderStrategy(ProviderStrategy):
             self._launch_template_sweep_service = AWSLaunchTemplateSweepService(
                 aws_client=self.aws_client,  # type: ignore[arg-type]  # __init__ declares aws_client as AWSClient; the value passed is AWSClient | None
                 logger=self._logger,
-                config_port=self._config_port,
+                config_port=self._config_sections_port,
+                provider_config_port=self._config_port,
             )
         return self._launch_template_sweep_service
 
@@ -643,18 +519,17 @@ class AWSProviderStrategy(ProviderStrategy):
         Each handler (EC2Fleet, SpotFleet, ASG, RunInstances) has fleet-type-aware
         logic for discovering instances from resource IDs. This delegates to the
         correct handler's check_hosts_status method rather than using a generic
-        service that lacks per-handler context.
-
-        The handler returns a CheckHostsStatusResult containing both instance
-        details and a ProviderFulfilment verdict.  The fulfilment is forwarded
-        in metadata so RequestStatusService can consume it without any
-        provider-specific logic.
+        service that lacks per-handler context. The fulfilment verdict is forwarded
+        in metadata for RequestStatusService.
         """
         try:
-            from orb.domain.base.provider_fulfilment import ProviderFulfilment
+            from orb.providers.aws.infrastructure.handlers.shared import (
+                handler_outcomes,
+                resource_id_tags as tags,
+            )
 
-            resource_ids = operation.parameters.get("resource_ids", [])
-            provider_api = operation.parameters.get("provider_api", "RunInstances")
+            resource_ids = operation.resource_ids or []
+            provider_api: Any = operation.provider_api or "RunInstances"
             provider_api_value = (
                 provider_api.value if hasattr(provider_api, "value") else provider_api
             )
@@ -680,14 +555,14 @@ class AWSProviderStrategy(ProviderStrategy):
             from orb.domain.request.aggregate import Request
             from orb.domain.request.value_objects import RequestType
 
-            request_id = operation.parameters.get("request_id") or (
+            request_id = operation.request_id or (
                 operation.context.get("request_id") if operation.context else None
             )
 
-            requested_count = int(operation.parameters.get("requested_count") or 1)
+            requested_count = int(operation.requested_count or 1)
             request = Request.create_new_request(
                 request_type=RequestType.ACQUIRE,
-                template_id=operation.parameters.get("template_id", "unknown"),
+                template_id=operation.template_id or "unknown",
                 machine_count=requested_count,
                 provider_type="aws",
                 provider_name="aws-default",
@@ -695,15 +570,14 @@ class AWSProviderStrategy(ProviderStrategy):
             )
             request.resource_ids = resource_ids
 
-            # check_hosts_status makes blocking boto3 I/O calls (describe_fleet_instances,
-            # describe_instances, etc.).  Running it directly in an async handler blocks
-            # the uvicorn event loop, which prevents uvicorn from accepting any further
-            # connections until the call completes.  For large requests (e.g. 100 instances)
-            # this starvation causes all concurrent polls to fail with ConnectionError.
-            # Offloading to a thread pool executor keeps the event loop responsive.
-            check_result = await asyncio.to_thread(handler.check_hosts_status, request)
-            instance_details = check_result.instances
-            fulfilment: ProviderFulfilment = check_result.fulfilment
+            # check_hosts_status makes blocking boto3 calls; run them off the event loop
+            # so uvicorn keeps accepting connections while large requests are described.
+            outcome = await asyncio.to_thread(handler.check_hosts_status, request)
+            instance_details, fulfilment = handler_outcomes.status_payload(outcome)
+            if operation.tag_resources:  # set by the writing sync only
+                await asyncio.to_thread(
+                    tags.tag_launched_resources, handler, provider_api_value, instance_details
+                )
 
             metadata: dict[str, Any] = {
                 "operation": "describe_resource_instances",
@@ -903,6 +777,8 @@ class AWSProviderStrategy(ProviderStrategy):
             Dict with ``region`` and ``profile`` keys.
         """
         return {
+            # getattr: args is an argparse.Namespace that only has aws_profile and aws_region
+            # when the subcommand registered those flags
             "profile": getattr(args, "aws_profile", None) or None,
             "region": getattr(args, "aws_region", None) or cls.get_default_region(),
         }
@@ -924,6 +800,7 @@ class AWSProviderStrategy(ProviderStrategy):
     def get_cli_infrastructure_defaults(cls, args: Any) -> dict[str, Any]:
         """Extract AWS-specific infrastructure defaults from parsed CLI args."""
         result: dict[str, Any] = {}
+        # getattr: args is an argparse.Namespace, which lacks a flag the subcommand did not register
         if getattr(args, "subnet_ids", None):
             result["subnet_ids"] = [s.strip() for s in args.subnet_ids.split(",")]
         if getattr(args, "security_group_ids", None):
@@ -933,50 +810,10 @@ class AWSProviderStrategy(ProviderStrategy):
         return result
 
     def register_health_checks(self, health_check: HealthCheck) -> None:
-        """Register AWS-specific health checks if this is the default instance.
+        """Register AWS-specific health checks if this is the default instance."""
+        from orb.providers.aws.strategy.health_registration import register_strategy_health_checks
 
-        Connectivity-check registration MUST go through the
-        ``is_default_provider_instance`` scoping gate so a secondary AWS
-        instance does not register a check that drags the overall status down,
-        and the readiness ``kind`` is chosen by ``connectivity_check_kind`` so
-        a sole broken provider gates ``/readyz``. This mirrors
-        ``create_aws_strategy`` (aws/registration.py). This method has no live
-        caller today, but the gate is applied here so a future re-wire cannot
-        silently reintroduce secondary-provider status drag.
-        """
-        if self._aws_client is None and not (self._aws_client_resolver or self._config_port):
-            return
-        from orb.providers.aws.health import lazy_aws_client_getter, register_aws_health_checks
-        from orb.providers.health_scoping import (
-            connectivity_check_kind,
-            is_default_provider_instance,
-        )
-
-        provider_cfg = None
-        storage_strategy = "json"
-        if self._config_port is not None:
-            try:
-                storage_strategy = self._config_port.get_storage_strategy()
-            except Exception as e:
-                self._logger.debug(
-                    "Could not resolve storage strategy from config port; defaulting to %r: %s",
-                    storage_strategy,
-                    e,
-                )
-            try:
-                provider_cfg = self._config_port.get_provider_config()
-            except Exception as e:
-                self._logger.debug("Could not resolve provider config from config port: %s", e)
-
-        if not is_default_provider_instance(self._provider_name, provider_cfg):
-            return
-
-        register_aws_health_checks(
-            health_check,
-            lazy_aws_client_getter(lambda: self.aws_client),
-            storage_strategy,
-            kind=connectivity_check_kind(provider_cfg),
-        )
+        register_strategy_health_checks(self, health_check)
 
     def cleanup(self) -> None:
         """Clean up AWS provider resources."""
@@ -995,7 +832,7 @@ class AWSProviderStrategy(ProviderStrategy):
         )
 
         try:
-            image_specifications = operation.parameters.get("image_specifications", [])
+            image_specifications = operation.image_specifications or []
             if not image_specifications:
                 return ProviderResult.success_result({"resolved_images": {}})
 
@@ -1025,10 +862,10 @@ class AWSProviderStrategy(ProviderStrategy):
             AWSImageResolutionService,
         )
 
-        cache_dir = self._config_port.get_cache_dir() if self._config_port else ""
+        cache_dir = self._config_paths_port.get_cache_dir() if self._config_paths_port else ""
 
         cache = AWSImageCache(
-            provider_name=getattr(self, "provider_name", "aws"),
+            provider_name=self.provider_name or "aws",
             cache_dir=cache_dir,
             ttl_seconds=3600,
         )
@@ -1047,33 +884,27 @@ class AWSProviderStrategy(ProviderStrategy):
     # Typed provisioning interface — OperationOutcome
     # ------------------------------------------------------------------
 
-    async def acquire(self, request: Request) -> OperationOutcome:
-        """Submit an acquisition request to AWS.
+    async def acquire(
+        self,
+        request: Request,
+        template_config: dict[str, Any] | None = None,
+        *,
+        count: int | None = None,
+    ) -> OperationOutcome:
+        """Submit an acquisition request and return the outcome the orchestrator decides.
 
-        AWS provider operations are asynchronous: the API call (EC2Fleet,
-        SpotFleet, RunInstances, ASG) returns a request/fleet ID immediately
-        while instances transition through ``pending``.  The outcome is
-        therefore always ``Accepted`` on success.
-
-        Args:
-            request: Domain request describing resources to acquire.
-
-        Returns:
-            ``Accepted`` with pending instance IDs on success.
-            ``Failed`` on provider rejection or configuration error.
+        ``template_config`` is the provider-formatted template; ``count`` defaults to
+        the requested count. A failure raised after the provider call returned carries
+        the ids already created.
         """
+        result: ProviderResult | None = None
         try:
-            # Build operation using the strategy-layer types already imported at the
-            # module level (ProviderOperation / ProviderOperationType from
-            # orb.providers.base.strategy).  These are what execute_operation() expects.
             operation = ProviderOperation(
                 operation_type=ProviderOperationType.CREATE_INSTANCES,
-                parameters={
-                    "template_config": {},
-                    "count": request.requested_count,
-                    "request_id": str(request.request_id),
-                    "request_metadata": dict(request.metadata),
-                },
+                template_config=template_config or {},
+                count=request.requested_count if count is None else count,
+                request_id=str(request.request_id),
+                request_metadata=dict(request.metadata),
                 context={
                     "correlation_id": str(request.request_id),
                     "request_id": str(request.request_id),
@@ -1083,80 +914,66 @@ class AWSProviderStrategy(ProviderStrategy):
             result = await self.execute_operation(operation)
 
             if not result.success:
-                return Failed(
-                    error=result.error_message or "AWS acquire failed",
-                    recoverable=False,
-                )
+                return create_failure(result.error_message)
 
-            resource_ids: list[str] = (result.data or {}).get("resource_ids", [])
-            request_id = str(request.request_id)
-
-            self._logger.info(
-                "AWS acquire accepted: request_id=%s, pending_resource_ids=%s",
-                request_id,
-                resource_ids,
+            outcome = create_outcome(
+                str(request.request_id),
+                result.data.get("resource_ids", []),
+                result.metadata,
+                result.data.get("provider_data"),
+                result.routing_info,
             )
-            return Accepted(
-                request_id=request_id,
-                pending_resource_ids=resource_ids,
-                metadata=result.metadata or {},
-            )
+            return outcome
 
         except Exception as exc:
             self._logger.error("AWS acquire failed: %s", exc, exc_info=True)
-            return Failed(error=str(exc), recoverable=False)
+            return create_exception_failure(
+                exc,
+                metadata=self._created_ids(result.data) if result is not None else None,
+            )
+
+    @staticmethod
+    def _created_ids(data: Any) -> dict[str, Any]:
+        """Ids already created, read from a create result's data (empty when unreadable)."""
+        if not isinstance(data, dict):
+            return {}
+        instances = [i for i in data.get("instances") or [] if isinstance(i, dict)]
+        return {
+            "resource_ids": [str(r) for r in data.get("resource_ids") or []],
+            "instance_ids": [str(i["instance_id"]) for i in instances if i.get("instance_id")],
+        }
 
     async def return_machines(self, machine_ids: list[str], request: Request) -> OperationOutcome:
-        """Submit a return (termination) request to AWS.
+        """Submit a return request and return the outcome the orchestrator decides.
 
-        AWS terminates asynchronously — ``TerminateInstances`` returns
-        immediately while instances move through ``shutting-down``.  The
-        outcome is therefore ``Accepted`` with the terminating IDs.
-
-        Args:
-            machine_ids: EC2 instance IDs to terminate.
-            request: Domain request providing context.
-
-        Returns:
-            ``Accepted`` with terminating instance IDs on success.
-            ``Failed`` on provider rejection or configuration error.
+        ``Accepted`` with the terminating ids on success; otherwise ``Failed`` listing
+        which ids succeeded and which failed.
         """
+        requested = list(machine_ids)
+        request_id = str(request.request_id)
         try:
             operation = ProviderOperation(
                 operation_type=ProviderOperationType.TERMINATE_INSTANCES,
-                parameters={
-                    "instance_ids": machine_ids,
-                    "request_id": str(request.request_id),
-                    "template_id": request.template_id,
-                    "provider_api": request.provider_api or "RunInstances",
-                },
+                instance_ids=machine_ids,
+                template_id=request.template_id,
+                provider_api=request.provider_api or "RunInstances",
+                request=request,
                 context={
-                    "correlation_id": str(request.request_id),
-                    "request_id": str(request.request_id),
+                    "correlation_id": request_id,
+                    "request_id": request_id,
                 },
             )
             result = await self.execute_operation(operation)
-
-            if not result.success:
-                return Failed(
-                    error=result.error_message or "AWS return_machines failed",
-                    recoverable=False,
-                )
-
-            self._logger.info(
-                "AWS termination accepted: request_id=%s, terminating=%s",
-                request.request_id,
-                machine_ids,
-            )
-            return Accepted(
-                request_id=str(request.request_id),
-                pending_resource_ids=list(machine_ids),
-                metadata=result.metadata or {},
-            )
-
         except Exception as exc:
             self._logger.error("AWS return_machines failed: %s", exc, exc_info=True)
-            return Failed(error=str(exc), recoverable=False)
+            return termination_outcome(
+                decide_termination_exception(requested), request_id, str(exc), {}
+            )
+
+        decision = decide_termination(
+            requested, result.success, result.error_message, result.metadata
+        )
+        return termination_outcome(decision, request_id, result.error_message, result.metadata)
 
     async def get_status(self, resource_ids: list[str], request: Request) -> OperationOutcome:
         """Query AWS instance status for previously submitted resources.
@@ -1177,11 +994,9 @@ class AWSProviderStrategy(ProviderStrategy):
         try:
             operation = ProviderOperation(
                 operation_type=ProviderOperationType.GET_INSTANCE_STATUS,
-                parameters={
-                    "instance_ids": resource_ids,
-                    "template_id": request.template_id,
-                    "provider_api": request.provider_api or "RunInstances",
-                },
+                instance_ids=resource_ids,
+                template_id=request.template_id,
+                provider_api=request.provider_api or "RunInstances",
                 context={
                     "correlation_id": str(request.request_id),
                     "request_id": str(request.request_id),

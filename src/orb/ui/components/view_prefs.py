@@ -31,18 +31,13 @@ under the given ``name`` key.
 
 ``visible_columns`` encoding
 -----------------------------
-Column visibility is stored as a comma-separated string of column keys, e.g.
-``"id,status,template_id,created_at"``.  The ``list_grid_view`` component uses
-``visible_columns.contains(col_key)`` which maps to a JS ``String.includes()``
-call.  To avoid false positives (e.g. ``"id"`` matching inside ``"request_id"``),
-keys should either:
-- be designed not to be substrings of each other, OR
-- use the ``","+key+","`` prefix/suffix encoding that page agents opt into.
-
-The helpers here use the plain comma-join (no wrapping commas) because the
-existing column key sets in this codebase do not have ambiguous substring
-relationships.  If a page's column set does, the page agent should wrap with
-``","+",".join(defaults)+","`` and adjust ``on_toggle`` accordingly.
+Column visibility is stored as a JSON array of column keys, e.g.
+``'["id","status","created_at"]'`` (``encode_columns`` / ``decode_columns``).
+``list_grid_view`` and ``column_picker`` test a key with
+``visible_columns.contains(column_token(key))``, which maps to a JS
+``String.includes()`` on ``'"key"'``.  The quotes keep the match exact, so
+``"name"`` does not match inside ``"key_name"``.  ``decode_columns`` also reads
+the comma-delimited strings earlier versions stored.
 
 Usage
 -----
@@ -61,7 +56,44 @@ Usage
 
 from __future__ import annotations
 
+import json
+from collections.abc import Iterable
+
 import reflex as rx
+
+
+def decode_columns(raw: str) -> list[str]:
+    """Column keys held by a stored value.
+
+    The value is a JSON array of keys.  Older sessions stored the keys as a
+    comma-delimited string, fenced (``",a,b,"``) or not (``"a,b"``); both read
+    the same way, so a stored value from any earlier version still decodes.
+    """
+    if not raw.startswith("["):
+        return [k for k in raw.split(",") if k]
+    try:
+        keys = json.loads(raw)
+    except ValueError:
+        return []
+    return [k for k in keys if isinstance(k, str)] if isinstance(keys, list) else []
+
+
+def normalize_columns(raw: str) -> str:
+    """*raw* in the stored JSON form; an empty value stays empty."""
+    return encode_columns(decode_columns(raw)) if raw else raw
+
+
+def encode_columns(keys: Iterable[str]) -> str:
+    """Stored form of a column set: a compact JSON array."""
+    return json.dumps(list(keys), separators=(",", ":"))
+
+
+def column_token(key: str) -> str:
+    """Text a stored value contains when *key* is visible.
+
+    The key sits between JSON quotes, so ``"name"`` never matches ``"key_name"``.
+    """
+    return json.dumps(key)
 
 
 def view_mode_var(page: str, default: str = "list") -> rx.LocalStorage:
@@ -88,8 +120,8 @@ def view_mode_var(page: str, default: str = "list") -> rx.LocalStorage:
 def visible_columns_var(page: str, default: list[str]) -> rx.LocalStorage:
     """Return a LocalStorage default for the visible-columns set of *page*.
 
-    The value is stored as a comma-separated string of column keys,
-    e.g. ``"id,status,created_at"``.
+    The value is stored as a JSON array of column keys,
+    e.g. ``'["id","status","created_at"]'``.
 
     Args:
         page:    Short page identifier, e.g. ``"templates"``.
@@ -108,20 +140,30 @@ def visible_columns_var(page: str, default: list[str]) -> rx.LocalStorage:
             )
 
     The ``list_grid_view`` component consumes it as a Var and calls
-    ``.contains(col_key)`` to determine visibility at runtime.
+    ``.contains(column_token(col_key))`` to determine visibility at runtime.
 
     To toggle a column key on/off the ``on_toggle`` handler should do::
 
         @rx.event
         def toggle_column(self, key: str, checked: bool) -> None:
-            keys = [k for k in self.visible_cols.split(",") if k]
+            keys = decode_columns(self.visible_cols)
             if checked and key not in keys:
                 keys.append(key)
             elif not checked and key in keys:
                 keys.remove(key)
-            self.visible_cols = ",".join(keys)
+            self.visible_cols = encode_columns(keys)
     """
-    return rx.LocalStorage(",".join(default), name=f"orb-{page}-visible-cols")
+    return rx.LocalStorage(encode_columns(default), name=f"orb-{page}-visible-cols")
+
+
+def column_layout_var(page: str) -> rx.LocalStorage:
+    """Return a LocalStorage default for the column layout of *page*.
+
+    The value is JSON, ``{"order": [column keys], "widths": {key: pixels}}``; the
+    empty string means the default order and widths. See
+    ``components.column_layout`` for how a drag writes it.
+    """
+    return rx.LocalStorage("", name=f"orb-{page}-column-layout")
 
 
 def sort_state_vars(

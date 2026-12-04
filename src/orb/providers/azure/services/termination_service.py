@@ -190,7 +190,7 @@ class AzureTerminationService:
         is_dry_run: bool,
     ) -> _TerminationOperationContext:
         """Validate and resolve a termination operation into a dispatch context."""
-        instance_ids = operation.parameters.get("instance_ids", [])
+        instance_ids = operation.instance_ids or []
         if not instance_ids:
             raise AzureValidationError(
                 "Instance IDs are required for termination",
@@ -212,11 +212,11 @@ class AzureTerminationService:
                 error_code="HANDLER_NOT_FOUND",
             )
 
-        raw_resource_mapping = operation.parameters.get("resource_mapping", {})
+        raw_resource_mapping = operation.resource_mapping or {}
         grouped_resource_mapping = group_instance_ids_by_resource(
             instance_ids, raw_resource_mapping
         )
-        default_resource_id = operation.parameters.get("resource_id")
+        default_resource_id = operation.resource_id
         if not default_resource_id and grouped_resource_mapping:
             default_resource_id = next(iter(grouped_resource_mapping.keys()))
         if not default_resource_id and not is_dry_run:

@@ -19,14 +19,15 @@ from orb.application.services.orchestration.dtos import (
     ListProvidersOutput,
 )
 from orb.interface.response_formatting_service import ResponseFormattingService
-from orb.interface.system_command_handlers import (
-    handle_list_providers,
-    handle_provider_config,
-    handle_provider_health,
-    handle_provider_metrics,
-    handle_reload_provider_config,
-    handle_system_metrics,
-)
+from orb.interface.system_command_handlers import SystemHandlers
+from tests.utilities.cli_handlers import handler_method
+
+handle_list_providers = handler_method(SystemHandlers, "list_providers")
+handle_provider_config = handler_method(SystemHandlers, "provider_config")
+handle_provider_health = handler_method(SystemHandlers, "provider_health")
+handle_provider_metrics = handler_method(SystemHandlers, "provider_metrics")
+handle_reload_provider_config = handler_method(SystemHandlers, "reload_provider_config")
+handle_system_metrics = handler_method(SystemHandlers, "system_metrics")
 
 
 def _make_formatter() -> MagicMock:
@@ -65,8 +66,8 @@ class TestHandleProviderHealth:
             ResponseFormattingService: formatter,
         }.get(t, MagicMock())
 
-        args = Namespace(_container=container, provider_name="aws-1", provider_type="aws")
-        result = await handle_provider_health(args)
+        args = Namespace(provider_name="aws-1", provider_type="aws")
+        result = await handle_provider_health(args, container)
 
         orch.execute.assert_awaited_once()
         call_input = orch.execute.call_args[0][0]
@@ -90,8 +91,8 @@ class TestHandleProviderHealth:
             ResponseFormattingService: formatter,
         }.get(t, MagicMock())
 
-        args = Namespace(_container=container)
-        result = await handle_provider_health(args)
+        args = Namespace()
+        result = await handle_provider_health(args, container)
 
         orch.execute.assert_awaited_once()
         assert "health" in result.data
@@ -121,12 +122,11 @@ class TestHandleListProviders:
         }.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             provider_name=None,
             provider_type=None,
             filter=None,
         )
-        result = await handle_list_providers(args)
+        result = await handle_list_providers(args, container)
 
         orch.execute.assert_awaited_once()
         assert result.data["count"] == 1
@@ -145,12 +145,11 @@ class TestHandleListProviders:
         container.get.side_effect = lambda t: {ListProvidersOrchestrator: orch}.get(t, MagicMock())
 
         args = Namespace(
-            _container=container,
             provider_name="k8s-1",
             provider_type="k8s",
             filter=["region=us-east-1"],
         )
-        await handle_list_providers(args)
+        await handle_list_providers(args, container)
 
         call_input = orch.execute.call_args[0][0]
         assert call_input.provider_name == "k8s-1"
@@ -179,8 +178,8 @@ class TestHandleProviderConfig:
             ResponseFormattingService: formatter,
         }.get(t, MagicMock())
 
-        args = Namespace(_container=container)
-        result = await handle_provider_config(args)
+        args = Namespace()
+        result = await handle_provider_config(args, container)
 
         orch.execute.assert_awaited_once()
         assert "config" in result.data
@@ -207,8 +206,8 @@ class TestHandleProviderMetrics:
             ResponseFormattingService: formatter,
         }.get(t, MagicMock())
 
-        args = Namespace(_container=container, provider_name="aws-1", timeframe="1h")
-        result = await handle_provider_metrics(args)
+        args = Namespace(provider_name="aws-1", timeframe="1h")
+        result = await handle_provider_metrics(args, container)
 
         orch.execute.assert_awaited_once()
         call_input = orch.execute.call_args[0][0]
@@ -230,8 +229,8 @@ class TestHandleProviderMetrics:
             t, MagicMock()
         )
 
-        args = Namespace(_container=container, provider_name=None)
-        await handle_provider_metrics(args)
+        args = Namespace(provider_name=None)
+        await handle_provider_metrics(args, container)
 
         call_input = orch.execute.call_args[0][0]
         assert call_input.timeframe == "24h"
@@ -255,8 +254,8 @@ class TestHandleReloadProviderConfig:
             ResponseFormattingService: fmt,
         }.get(t, MagicMock())
 
-        args = Namespace(_container=container)
-        result = await handle_reload_provider_config(args)
+        args = Namespace()
+        result = await handle_reload_provider_config(args, container)
 
         registry.reload.assert_awaited_once()
         fmt.format_success.assert_called_once()
@@ -277,8 +276,8 @@ class TestHandleReloadProviderConfig:
             ResponseFormattingService: fmt,
         }.get(t, MagicMock())
 
-        args = Namespace(_container=container)
-        result = await handle_reload_provider_config(args)
+        args = Namespace()
+        result = await handle_reload_provider_config(args, container)
 
         fmt.format_error.assert_called_once()
         assert isinstance(result, InterfaceResponse)
@@ -298,8 +297,8 @@ class TestHandleReloadProviderConfig:
             ResponseFormattingService: fmt,
         }.get(t, MagicMock())
 
-        args = Namespace(_container=container)
-        result = await handle_reload_provider_config(args)
+        args = Namespace()
+        result = await handle_reload_provider_config(args, container)
 
         fmt.format_error.assert_called()
         err_msg = fmt.format_error.call_args[0][0]
@@ -313,17 +312,19 @@ class TestHandleSystemMetrics:
 
     @pytest.mark.asyncio
     async def test_returns_empty_metrics_when_prometheus_not_installed(self):
-        args = Namespace(_container=MagicMock())
+        args_container = MagicMock()
+        args = Namespace()
 
         with patch.dict("sys.modules", {"prometheus_client": None}):
-            result = await handle_system_metrics(args)
+            result = await handle_system_metrics(args, args_container)
 
         assert isinstance(result, InterfaceResponse)
         assert result.data.get("metrics") == {} or "metrics" in result.data
 
     @pytest.mark.asyncio
     async def test_returns_metrics_dict_when_prometheus_available(self):
-        args = Namespace(_container=MagicMock())
+        args_container = MagicMock()
+        args = Namespace()
 
         mock_prometheus = MagicMock()
         mock_prometheus.generate_latest.return_value = (
@@ -334,7 +335,7 @@ class TestHandleSystemMetrics:
         mock_prometheus.REGISTRY = MagicMock()
 
         with patch.dict("sys.modules", {"prometheus_client": mock_prometheus}):
-            result = await handle_system_metrics(args)
+            result = await handle_system_metrics(args, args_container)
 
         assert isinstance(result, InterfaceResponse)
         assert "metrics" in result.data
@@ -342,14 +343,15 @@ class TestHandleSystemMetrics:
 
     @pytest.mark.asyncio
     async def test_prometheus_exception_returns_error_response(self):
-        args = Namespace(_container=MagicMock())
+        args_container = MagicMock()
+        args = Namespace()
 
         mock_prometheus = MagicMock()
         mock_prometheus.generate_latest.side_effect = RuntimeError("prometheus exploded")
         mock_prometheus.REGISTRY = MagicMock()
 
         with patch.dict("sys.modules", {"prometheus_client": mock_prometheus}):
-            result = await handle_system_metrics(args)
+            result = await handle_system_metrics(args, args_container)
 
         assert isinstance(result, InterfaceResponse)
         assert result.exit_code == 1
@@ -371,8 +373,8 @@ class TestHandleConfigCommandHandlers:
         container = MagicMock()
         container.get.return_value = fmt
 
-        args = Namespace(_container=container, key=None, flag_key=None)
-        result = await handle_get_configuration(args)
+        args = Namespace(key=None, flag_key=None)
+        result = await handle_get_configuration(args, container)
 
         fmt.format_error.assert_called_once()
         assert isinstance(result, InterfaceResponse)
@@ -388,8 +390,8 @@ class TestHandleConfigCommandHandlers:
         container = MagicMock()
         container.get.return_value = fmt
 
-        args = Namespace(_container=container, key=None, value="v")
-        result = await handle_set_configuration(args)
+        args = Namespace(key=None, value="v")
+        result = await handle_set_configuration(args, container)
 
         fmt.format_error.assert_called_once()
         assert isinstance(result, InterfaceResponse)
@@ -405,8 +407,8 @@ class TestHandleConfigCommandHandlers:
         container = MagicMock()
         container.get.return_value = fmt
 
-        args = Namespace(_container=container, key="k", value=None)
-        result = await handle_set_configuration(args)
+        args = Namespace(key="k", value=None)
+        result = await handle_set_configuration(args, container)
 
         fmt.format_error.assert_called_once()
         assert isinstance(result, InterfaceResponse)
@@ -430,8 +432,8 @@ class TestHandleConfigCommandHandlers:
             QueryBusPort: mock_bus,
         }.get(t, MagicMock())
 
-        args = Namespace(_container=container, key="foo", flag_key=None)
-        result = await handle_get_configuration(args)
+        args = Namespace(key="foo", flag_key=None)
+        result = await handle_get_configuration(args, container)
 
         mock_bus.execute.assert_awaited_once()
         fmt.format_config.assert_called_once()
@@ -456,8 +458,8 @@ class TestHandleConfigCommandHandlers:
             CommandBusPort: mock_bus,
         }.get(t, MagicMock())
 
-        args = Namespace(_container=container, key="foo", value="bar")
-        result = await handle_set_configuration(args)
+        args = Namespace(key="foo", value="bar")
+        result = await handle_set_configuration(args, container)
 
         mock_bus.execute.assert_awaited_once()
         assert isinstance(result, InterfaceResponse)
@@ -482,8 +484,8 @@ class TestHandleConfigCommandHandlers:
             QueryBusPort: mock_bus,
         }.get(t, MagicMock())
 
-        args = Namespace(_container=container, verbose=False)
-        result = await handle_get_system_config(args)
+        args = Namespace(verbose=False)
+        result = await handle_get_system_config(args, container)
 
         mock_bus.execute.assert_awaited_once()
         fmt.format_config.assert_called_once()

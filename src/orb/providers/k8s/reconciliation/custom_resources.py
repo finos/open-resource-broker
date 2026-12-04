@@ -51,7 +51,8 @@ class K8sCustomResource:
 
     def __post_init__(self) -> None:
         for name in ("version", "plural"):
-            if not getattr(self, name):  # getattr: iterates the dataclass's own field names
+            # getattr: name is data: it iterates the dataclass's own field names
+            if not getattr(self, name):
                 raise ValueError(f"K8sCustomResource.{name} must be a non-empty string")
         if _is_builtin_group(self.group):
             raise ValueError(

@@ -7,6 +7,7 @@ import boto3
 import pytest
 from botocore.stub import Stubber
 
+from orb.domain.base.operation_outcome import Failed
 from orb.providers.aws.exceptions.aws_exceptions import AWSInfrastructureError
 from orb.providers.aws.infrastructure.handlers.asg.capacity_manager import ASGCapacityManager
 from orb.providers.aws.infrastructure.handlers.asg.handler import ASGHandler
@@ -503,8 +504,8 @@ def test_asg_cancel_reports_members_that_were_not_terminated():
 
     result = handler.cancel_resource("asg-1", "req-1")
 
-    assert result["status"] == "error"
-    assert "may still be running" in result["message"] and "i-2" in result["message"]
+    assert isinstance(result, Failed)
+    assert "may still be running" in result.error and "i-2" in result.error
 
 
 def test_run_instances_cancel_reports_instances_that_were_not_terminated():
@@ -526,5 +527,5 @@ def test_run_instances_cancel_reports_instances_that_were_not_terminated():
     ):
         result = handler.cancel_resource_with_members("r-1", "req-1", ["i-1", "i-2"])
 
-    assert result["status"] == "error"
-    assert "may still be running" in result["message"] and "i-2" in result["message"]
+    assert isinstance(result, Failed)
+    assert "may still be running" in result.error and "i-2" in result.error
