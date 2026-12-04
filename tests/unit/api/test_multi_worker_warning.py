@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import logging
-from typing import Any
-from unittest.mock import patch
 
 import pytest
 
@@ -18,25 +16,15 @@ def _messages(caplog: pytest.LogCaptureFixture) -> list[str]:
     return [r.getMessage() for r in caplog.records if r.name == "orb.api.server"]
 
 
-def _register_events_route(app: Any) -> None:
-    # The SSE warning looks for an /events path among the app's routes. A plain
-    # route keeps that path visible, whichever way the framework wraps routers.
-    async def events() -> dict[str, str]:
-        return {}
-
-    app.add_api_route("/api/v1/events", events)
-
-
 def _build(workers: int) -> None:
-    with patch("orb.api.server._register_routers", side_effect=_register_events_route):
-        create_fastapi_app(
-            ServerConfig(  # type: ignore[call-arg]
-                enabled=True,
-                workers=workers,
-                auth=AuthConfig(enabled=False, strategy="replace"),  # type: ignore[call-arg]
-                rate_limiting=RateLimitConfig(enabled=True, requests_per_minute=60, burst=10),  # type: ignore[call-arg]
-            )
+    create_fastapi_app(
+        ServerConfig(  # type: ignore[call-arg]
+            enabled=True,
+            workers=workers,
+            auth=AuthConfig(enabled=False, strategy="replace"),  # type: ignore[call-arg]
+            rate_limiting=RateLimitConfig(enabled=True, requests_per_minute=60, burst=10),  # type: ignore[call-arg]
         )
+    )
 
 
 def test_sse_warning_is_emitted_for_several_workers(caplog: pytest.LogCaptureFixture) -> None:
