@@ -137,7 +137,7 @@ class AWSProvisioningAdapter(ResourceProvisioningPort):
         try:
             # Acquire hosts using the handler — raises typed exception on failure
             result: dict[str, Any] = handler_result_of(
-                handler.acquire_hosts(request, aws_template)  # type: ignore[arg-type]
+                handler.acquire_hosts(request, aws_template)
             )
 
             # Some handler paths swallow exceptions and return a failure dict

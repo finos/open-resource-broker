@@ -22,7 +22,7 @@ class GetMachineMetricsOrchestrator(
         self._query_bus = query_bus
         self._logger = logger
 
-    async def execute(self, input: GetMachineMetricsInput) -> GetMachineMetricsOutput:  # type: ignore[return]
+    async def execute(self, input: GetMachineMetricsInput) -> GetMachineMetricsOutput:
         self._logger.info(
             "GetMachineMetricsOrchestrator: machine_id=%s range=%s", input.machine_id, input.range
         )

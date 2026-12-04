@@ -40,7 +40,7 @@ class PluginHandlerMixin:
         if not isinstance(provider_api, str) or not provider_api:
             raise ValueError(f"provider_api must be a non-empty string, got {provider_api!r}")
         built_in = {api.value for api in ProviderApi}
-        if provider_api in built_in or self.resolve_api_alias(provider_api) in built_in:  # type: ignore[attr-defined]
+        if provider_api in built_in or self.resolve_api_alias(provider_api) in built_in:  # type: ignore[attr-defined]  # resolve_api_alias is declared on the strategy that mixes this class in, not on PluginHandlerMixin
             raise ValueError(
                 f"provider_api {provider_api!r} is a built-in AWS API; cannot override."
             )
