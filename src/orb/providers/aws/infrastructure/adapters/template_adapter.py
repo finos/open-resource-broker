@@ -188,6 +188,7 @@ class AWSTemplateAdapter(TemplateAdapterPort):
         if not is_microvm:
             # Validate instance type(s) — not applicable to MicroVM
             machine_types_map = template.machine_types
+            # getattr: abis_instance_requirements is declared on AWSTemplate, not base Template
             abis = getattr(template, "abis_instance_requirements", None)
             if not (machine_types_map or abis):
                 errors["machine_types"] = (
@@ -408,6 +409,7 @@ class AWSTemplateAdapter(TemplateAdapterPort):
         errors = []
 
         # Validate fleet type if specified
+        # getattr: fleet_type is on AWSTemplate (not base Template); spot_price is an optional extra
         fleet_type = getattr(template, "fleet_type", None)
         if fleet_type and fleet_type not in ["instant", "request", "maintain"]:
             errors.append(
@@ -438,6 +440,7 @@ class AWSTemplateAdapter(TemplateAdapterPort):
     def _determine_provider_api(self, template: Template) -> str:
         """Determine the appropriate provider API based on template configuration."""
         # Check for spot fleet indicators
+        # getattr: fleet_type is on AWSTemplate (not base Template); spot_price is an optional extra
         if (
             getattr(template, "spot_price", None)
             or getattr(template, "fleet_type", None) == "request"

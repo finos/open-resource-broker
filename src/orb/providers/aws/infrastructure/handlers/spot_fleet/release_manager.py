@@ -44,6 +44,7 @@ class SpotFleetReleaseManager(BaseFleetReleaseManager):
         logger: LoggingPort,
         retry_fn: Optional[Callable[..., Any]] = None,
     ) -> None:
+        # getattr: aws_ops may be a test double without _retry_with_backoff
         resolved_retry_fn: Callable[..., Any] = (
             retry_fn
             or getattr(aws_ops, "_retry_with_backoff", None)

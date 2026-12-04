@@ -288,6 +288,7 @@ class ASGConfigBuilder(BaseConfigBuilder):
                 template.context if hasattr(template, "context") and template.context else None
             ),
             "has_context": hasattr(template, "context") and bool(template.context),
+            # getattr: optional ASG extension attributes not declared on AWSTemplate
             "has_instance_protection": bool(getattr(template, "instance_protection", None)),
             "has_lifecycle_hooks": bool(getattr(template, "lifecycle_hooks", None)),
             "abis_instance_requirements": abis_instance_requirements,

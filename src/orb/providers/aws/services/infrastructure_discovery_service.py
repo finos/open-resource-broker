@@ -329,6 +329,7 @@ class AWSInfrastructureDiscoveryService:
             cli_args = provider_config.get("cli_args")
 
             # Handle summary flag
+            # getattr: cli_args is a subcommand argparse.Namespace that may omit display flags
             if cli_args and getattr(cli_args, "summary", False):
                 return self._discover_infrastructure_summary(provider_config)
 

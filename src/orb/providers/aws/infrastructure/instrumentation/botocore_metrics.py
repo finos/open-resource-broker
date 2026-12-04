@@ -251,6 +251,7 @@ class BotocoreMetricsHandler:
 
             # Extract request metadata
             endpoint = kwargs.get("endpoint", {})
+            # getattr: botocore event kwargs may omit endpoint or supply a stub
             region = getattr(endpoint, "region_name", "unknown")
             request_size = (
                 self._estimate_request_size(kwargs.get("params", {}))
@@ -314,6 +315,7 @@ class BotocoreMetricsHandler:
 
             # Determine status code if available
             http_response = kwargs.get("http_response")
+            # getattr: botocore after-call http_response may be None or lack status_code
             status_code = getattr(http_response, "status_code", 200)
 
             attrs_base = {"service": context.service, "operation": context.operation}
