@@ -88,7 +88,7 @@ def derive_raw_template(operation: Any) -> dict[str, Any] | None:
     return raw or None
 
 
-class ParametersMirror(dict):  # type: ignore[type-arg]
+class ParametersMirror(dict):
     """``parameters`` view that writes changes through to the typed fields."""
 
     def __init__(self, owner: Any, data: dict[str, Any]) -> None:
@@ -98,7 +98,7 @@ class ParametersMirror(dict):  # type: ignore[type-arg]
     def __eq__(self, other: object) -> bool:
         return dict.__eq__(self, other)
 
-    __hash__ = None  # type: ignore[assignment]
+    __hash__ = None
 
     def _field_for(self, key: Any) -> str | None:
         if key == _ORIGIN_KEY and _is(self._owner.operation_type, _TERMINATE):
@@ -128,7 +128,7 @@ class ParametersMirror(dict):  # type: ignore[type-arg]
         super().__delitem__(key)
         self._push(key, None)
 
-    def update(self, *args: Any, **kwargs: Any) -> None:  # type: ignore[override]
+    def update(self, *args: Any, **kwargs: Any) -> None:
         """Write each pair through to the typed fields."""
         for key, value in dict(*args, **kwargs).items():
             self[key] = value

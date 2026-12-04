@@ -10,7 +10,7 @@
   "getattr_justification_aws": 56,
   "getattr_justification_k8s": 294,
   "application_service_locator_sites": 0,
-  "stdlib_logger_files_outside_boundary": 17,
+  "stdlib_logger_files_outside_boundary": 16,
   "interface_service_locator_sites": 0,
   "reasonless_suppressions": 0,
   "interface_container_parameters": 0,
