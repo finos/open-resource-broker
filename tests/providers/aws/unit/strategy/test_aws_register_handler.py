@@ -30,6 +30,7 @@ class StubHandler:
         machine_adapter,
         config_port,
         provider_name,
+        config_sections_port,
     ):
         self.provider_name = provider_name
 
@@ -161,7 +162,7 @@ def test_raising_plugin_constructor_falls_back_to_run_instances():
     s.register_handler(KEY, RaisingHandler)
     assert s.get_handler(KEY) is None
     s._get_handler_registry()._handler_cache["RunInstances"] = StubHandler(
-        *[None] * 6, provider_name="fallback"
+        *[None] * 6, provider_name="fallback", config_sections_port=None
     )
     result = _describe(s, KEY)
     assert result.success

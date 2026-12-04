@@ -574,7 +574,7 @@ class AWSProviderStrategy(PluginHandlerMixin, ProviderStrategy):
             # so uvicorn keeps accepting connections while large requests are described.
             outcome = await asyncio.to_thread(handler.check_hosts_status, request)
             instance_details, fulfilment = handler_outcomes.status_payload(outcome)
-            if operation.parameters.get("tag_resources"):  # set by the writing sync only
+            if operation.tag_resources:  # set by the writing sync only
                 await asyncio.to_thread(
                     tags.tag_launched_resources, handler, provider_api_value, instance_details
                 )

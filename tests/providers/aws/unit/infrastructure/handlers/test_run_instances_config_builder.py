@@ -240,7 +240,7 @@ class TestHandlerReadsCollaboratorsAtCallTime:
 
     def test_config_port_assigned_after_construction_is_used(self):
         handler = self._handler()
-        handler.config_port = _config_port(prefix="late-")
+        handler.config_sections_port = _config_port(prefix="late-")
 
         params = handler._create_run_instances_params_legacy(*self._args())
 
@@ -249,7 +249,7 @@ class TestHandlerReadsCollaboratorsAtCallTime:
 
     def test_native_spec_service_assigned_and_removed_after_construction(self):
         handler = self._handler()
-        handler.config_port = _config_port()
+        handler.config_sections_port = _config_port()
         service = MagicMock()
         service.process_provider_api_spec_with_merge.return_value = {"ImageId": "ami-1"}
         handler.aws_native_spec_service = service

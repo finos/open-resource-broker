@@ -92,7 +92,13 @@ def _run_instances_sets(service: Any, price_type: str) -> dict[str, set[str]]:
 
 
 def _launch_template_sets(service: Any) -> dict[str, set[str]]:
-    manager = AWSLaunchTemplateManager(MagicMock(), MagicMock(), _config_port(), service)
+    manager = AWSLaunchTemplateManager(
+        MagicMock(),
+        MagicMock(),
+        _config_port(),
+        service,
+        config_sections_port=_config_port(),
+    )
     template = _template("EC2Fleet")
     request = fake_request(2)
     if service is None:
@@ -163,6 +169,7 @@ def test_asg_tags_sent_after_the_legacy_create():
         aws_ops=MagicMock(),
         launch_template_manager=MagicMock(),
         config_port=_config_port(),
+        config_sections_port=_config_port(),
     )
     handler._retry_with_backoff = MagicMock()
 
@@ -221,7 +228,13 @@ def test_run_instances_default_spec_keeps_the_unprefixed_values():
 
 def test_launch_template_default_spec_keeps_the_unprefixed_values():
     service = DefaultSpecService()
-    manager = AWSLaunchTemplateManager(MagicMock(), MagicMock(), _config_port(), service)
+    manager = AWSLaunchTemplateManager(
+        MagicMock(),
+        MagicMock(),
+        _config_port(),
+        service,
+        config_sections_port=_config_port(),
+    )
     request = fake_request(2)
     data = service.render_default_spec(
         "launch-template", manager._prepare_template_context(_template("EC2Fleet"), request)

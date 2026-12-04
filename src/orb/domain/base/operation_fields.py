@@ -37,6 +37,10 @@ TYPED_FIELDS: tuple[str, ...] = (
     "zones",
     "source_image_family",
     "source_image_project",
+    "tag_resources",
+    "range",
+    "window_seconds",
+    "period_seconds",
 )
 
 _ORIGIN_KEY = "request_id"

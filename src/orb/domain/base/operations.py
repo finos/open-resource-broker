@@ -77,6 +77,10 @@ class Operation:
     zones: Optional[list[str]] = None
     source_image_family: Optional[str] = None
     source_image_project: Optional[str] = None
+    tag_resources: Optional[bool] = None
+    range: Optional[str] = None
+    window_seconds: Optional[int] = None
+    period_seconds: Optional[int] = None
 
     def __post_init__(self) -> None:
         """Validate operation parameters, fold them into typed fields and mirror back."""

@@ -269,12 +269,10 @@ class GetMachineMetricsHandler(BaseQueryHandler[GetMachineMetricsQuery, MachineM
 
         operation = Operation(
             operation_type=OperationType.GET_MACHINE_METRICS,
-            parameters={
-                "machine": machine,
-                "range": query.range,
-                "window_seconds": window,
-                "period_seconds": period,
-            },
+            machine=machine,
+            range=query.range,
+            window_seconds=window,
+            period_seconds=period,
             context={"machine_id": str(machine.machine_id)},
         )
         data: dict[str, Any] = {}

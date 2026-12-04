@@ -134,7 +134,10 @@ def _manager() -> AWSLaunchTemplateManager:
     config_port = MagicMock()
     config_port.get_resource_prefix.return_value = ""
     return AWSLaunchTemplateManager(
-        aws_client=MagicMock(), logger=MagicMock(), config_port=config_port
+        aws_client=MagicMock(),
+        logger=MagicMock(),
+        config_port=config_port,
+        config_sections_port=config_port,
     )
 
 

@@ -41,6 +41,10 @@ SAMPLES = {
     "zones": ["z"],
     "source_image_family": "fam",
     "source_image_project": "proj",
+    "tag_resources": True,
+    "range": "6h",
+    "window_seconds": 21600,
+    "period_seconds": 300,
 }
 
 

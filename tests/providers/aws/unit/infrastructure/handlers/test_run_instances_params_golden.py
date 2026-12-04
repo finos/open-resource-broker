@@ -89,6 +89,7 @@ def _handler(service: Optional[_SpecService], lt_state: Optional[LTNetworkingSta
         MagicMock(),
         manager,
         config_port=config_port,
+        config_sections_port=config_port,
         aws_native_spec_service=service,
     )
     return handler, inspected

@@ -58,14 +58,14 @@ class AWSMachineMetricsService:
         self._cache_lock = threading.Lock()
 
     def get_machine_metrics(self, operation: ProviderOperation) -> ProviderResult:
-        """Return metrics for ``operation.parameters["machine"]``."""
-        machine = operation.parameters.get("machine")
+        """Return metrics for ``operation.machine``."""
+        machine = operation.machine
         if machine is None:
             return ProviderResult.error_result(
                 "A machine is required for metrics", "MISSING_MACHINE"
             )
-        window = int(operation.parameters.get("window_seconds", 3600))
-        period = int(operation.parameters.get("period_seconds", 300))
+        window = int(operation.window_seconds or 3600)
+        period = int(operation.period_seconds or 300)
         instance_id = str(machine.machine_id)
         key = (instance_id, f"{window}:{period}")
 
