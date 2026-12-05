@@ -638,7 +638,8 @@ nothing; an orphan is deleted only with `auto_cleanup_orphans`, past
 `orphan_min_age_seconds`, after a storage re-check, and with a uid
 precondition so an object recreated under the same name is kept. Objects
 without a request-id label or a uid, or already being deleted, are never
-deleted. The GC refuses an empty `_ORPHAN_GC_KINDS`.
+deleted; an orphan without a uid is warned about once, then logged at debug.
+The GC refuses an empty `_ORPHAN_GC_KINDS`.
 
 Only namespaced kinds are supported: an object without a namespace is never
 an orphan. Built-in API groups (core, `apps`, `batch`, `autoscaling`,

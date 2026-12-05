@@ -86,7 +86,6 @@ class _SweepStats(Protocol):
     skipped_unlabeled: int
     total_orphans_deleted: int
     delete_failures: int
-    last_error: Optional[str]
 
 
 def _status(exc: BaseException) -> Optional[int]:
@@ -108,14 +107,21 @@ class CustomResourceSweep:
         stats: _SweepStats,
         stats_lock: threading.Lock,
         may_delete: Callable[[str, Optional[str], Optional[str]], bool],
+        set_last_error: Callable[[Optional[str]], None],
     ) -> None:
-        """Share the collector's client, stats and delete guard."""
+        """Share the collector's client, stats, delete guard and last-error setter.
+
+        *set_last_error* takes *stats_lock* itself, so it is never called while
+        the lock is held.
+        """
         self._client = client
         self._logger = logger
         self._stats = stats
         self._stats_lock = stats_lock
         self._may_delete = may_delete
-        # Kinds already reported as not served (404) or forbidden (403).
+        self._set_last_error = set_last_error
+        # Kinds already reported as not served (404) or forbidden (403), and
+        # objects already reported as listed without a uid.
         self._warned: set[str] = set()
 
     def collect(
@@ -196,13 +202,12 @@ class CustomResourceSweep:
             with self._stats_lock:
                 first = key not in self._warned
                 self._warned.add(key)
-                if status == 403:
-                    self._stats.last_error = f"list {resource} forbidden (namespace={ns_label})"
+            if status == 403:
+                self._set_last_error(f"list {resource} forbidden (namespace={ns_label})")
             log = self._logger.warning if first else self._logger.debug
             log("Orphan GC: %s %s; skipping it (namespace=%s)", resource, reason, ns_label)
             return
-        with self._stats_lock:
-            self._stats.last_error = f"list {resource} failed: {exc}"
+        self._set_last_error(f"list {resource} failed: {exc}")
         self._logger.warning(
             "Orphan GC: list %s failed for namespace=%s: %s",
             resource,
@@ -214,12 +219,18 @@ class CustomResourceSweep:
     def delete(self, orphan: OrphanCustomResource) -> None:
         """Best-effort delete under the GC's guards; 404 and a changed uid are not failures.
 
-        An object listed without a uid is kept: its delete could not be pinned to it.
+        An object listed without a uid is kept: its delete could not be pinned to
+        it.  That is warned once per object, then logged at debug on later sweeps.
         """
         label = f"{orphan.resource} {orphan.namespace}/{orphan.name}"
         if not orphan.uid:
             # Without a uid the delete could not be pinned to the listed object.
-            self._logger.warning("Keeping %s: it was listed without a uid", label)
+            key = f"nouid:{label}"
+            with self._stats_lock:
+                first = key not in self._warned
+                self._warned.add(key)
+            log = self._logger.warning if first else self._logger.debug
+            log("Keeping %s: it was listed without a uid", label)
             return
         if not self._may_delete(label, orphan.request_id, orphan.creation_timestamp):
             return
@@ -248,7 +259,7 @@ class CustomResourceSweep:
                 return
             with self._stats_lock:
                 self._stats.delete_failures += 1
-                self._stats.last_error = f"delete {label}: {exc}"
+            self._set_last_error(f"delete {label}: {exc}")
             self._logger.warning("Orphan custom resource delete failed: %s error=%s", label, exc)
             return
         with self._stats_lock:

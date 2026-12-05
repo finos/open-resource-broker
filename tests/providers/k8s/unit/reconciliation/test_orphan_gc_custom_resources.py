@@ -372,6 +372,22 @@ async def test_an_object_listed_without_a_uid_is_never_deleted() -> None:
 
 
 @pytest.mark.asyncio
+async def test_an_object_without_a_uid_is_warned_once_then_logged_at_debug() -> None:
+    gc, _, logger = _make_gc(
+        objects=[_obj(name="sb", request_id="req-gone", uid=None)],
+        auto_cleanup_orphans=True,
+    )
+
+    def uid_lines(calls: Any) -> int:
+        return sum("without a uid" in str(c) for c in calls)
+
+    for _ in range(3):
+        await gc.run_once()
+    assert uid_lines(logger.warning.call_args_list) == 1
+    assert uid_lines(logger.debug.call_args_list) == 2
+
+
+@pytest.mark.asyncio
 async def test_an_object_recreated_under_the_same_name_is_kept() -> None:
     # The uid precondition fails with 409 Conflict.
     gc, _, logger = _make_gc(
@@ -433,6 +449,8 @@ async def test_delete_failure_is_counted() -> None:
     await gc.run_once()
     assert gc.stats.delete_failures == 1
     assert gc.stats.total_orphans_deleted == 0
+    assert gc.stats.last_error is not None
+    assert gc.stats.last_error.startswith("delete sandboxes.sandbox.example.io/v1alpha1 orb/sb")
 
 
 # ---------------------------------------------------------------------------

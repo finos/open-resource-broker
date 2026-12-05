@@ -154,6 +154,7 @@ class OrphanGarbageCollector:
             stats=self.stats,
             stats_lock=self._stats_lock,
             may_delete=self._may_delete,
+            set_last_error=self._set_last_error,
         )
 
     # ------------------------------------------------------------------
@@ -548,7 +549,7 @@ class OrphanGarbageCollector:
                 return
             with self._stats_lock:
                 self.stats.delete_failures += 1
-                self.stats.last_error = f"delete pod {orphan.pod_name}: {exc}"
+            self._set_last_error(f"delete pod {orphan.pod_name}: {exc}")
             self._logger.warning(
                 "Orphan pod delete failed: pod=%s namespace=%s error=%s",
                 orphan.pod_name,
