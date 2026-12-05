@@ -157,18 +157,27 @@ Fail the render for unsupported combinations.
 {{- fail "provider.k8s.nodeWatchEnabled needs rbac.clusterScoped: true: nodes are cluster-scoped" }}
 {{- end }}
 {{- end }}
+{{- if eq .Values.provider.type "kubeswift" }}
+{{- if has "*" (default (list) .Values.provider.kubeswift.namespaces) }}
+{{- fail "provider.kubeswift.namespaces does not support \"*\": list the namespaces, the chart creates a Role in each" }}
+{{- end }}
+{{- if .Values.rbac.clusterScoped }}
+{{- fail "rbac.clusterScoped applies to provider.type k8s only: the kubeswift provider gets a Role in each of provider.kubeswift.namespaces" }}
+{{- end }}
+{{- end }}
 {{- if and (has "*" .Values.provider.k8s.namespaces) (gt (len .Values.provider.k8s.namespaces) 1) }}
 {{- fail "provider.k8s.namespaces: \"*\" cannot be combined with other namespaces" }}
 {{- end }}
 {{- end }}
 
 {{/*
-Namespaces the k8s provider manages: provider.k8s.namespaces, or the release
-namespace when that list is empty. Returned as a JSON list.
+Namespaces the k8s or kubeswift provider manages: provider.<type>.namespaces, or
+the release namespace when that list is empty. Returned as a JSON list.
 */}}
 {{- define "orb.k8sNamespaces" -}}
-{{- if .Values.provider.k8s.namespaces }}
-{{- toJson .Values.provider.k8s.namespaces }}
+{{- $namespaces := (index .Values.provider .Values.provider.type | default dict).namespaces }}
+{{- if $namespaces }}
+{{- toJson $namespaces }}
 {{- else }}
 {{- toJson (list .Release.Namespace) }}
 {{- end }}

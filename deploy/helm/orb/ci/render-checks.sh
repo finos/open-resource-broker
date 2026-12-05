@@ -109,6 +109,34 @@ case "$(cluster_rules <<<"$out")" in *nodes*) fail "wildcard without node watch 
 out=$(render "${tag[@]}" --set provider.type=aws --set rbac.clusterScoped=true)
 expect_eq "aws rbac" "$(rbac_objects <<<"$out")" ""
 
+# The KubeSwift provider: its own Role in each namespace (SwiftSandbox objects, never pods),
+# a ServiceAccount token, no ClusterRole and no wildcard.
+ks=(--set provider.type=kubeswift)
+out=$(render "${tag[@]}" "${ks[@]}")
+expect_eq "kubeswift provider config" "$(provider_config <<<"$out")" \
+    '{"in_cluster":true,"namespace":"team-x","namespaces":["team-x"]}'
+expect_eq "kubeswift rbac" "$(rbac_objects <<<"$out")" "Role/team-x RoleBinding/team-x "
+expect_eq "kubeswift rules" "$(yq -N -o=json 'select(.kind == "Role") | .rules' <<<"$out" | jq -c .)" \
+    '[{"apiGroups":["sandbox.kubeswift.io"],"resources":["swiftsandboxes"],"verbs":["get","list","create","delete"]},{"apiGroups":["sandbox.kubeswift.io"],"resources":["swiftsandboxpools"],"verbs":["get"]}]'
+expect_eq "kubeswift automount" \
+    "$(yq -N 'select(.kind == "Deployment") | .spec.template.spec.automountServiceAccountToken' <<<"$out")" "true"
+out=$(render "${tag[@]}" "${ks[@]}" --set 'provider.kubeswift.namespaces={sb-a,sb-b}')
+expect_eq "kubeswift explicit config" "$(provider_config <<<"$out")" \
+    '{"in_cluster":true,"namespace":"sb-a","namespaces":["sb-a","sb-b"]}'
+expect_eq "kubeswift explicit rbac" "$(rbac_objects <<<"$out")" \
+    "Role/sb-a Role/sb-b RoleBinding/sb-a RoleBinding/sb-b "
+# provider.k8s settings do not leak into the kubeswift provider.
+out=$(render "${tag[@]}" "${ks[@]}" --set 'provider.k8s.namespaces={jobs-a}')
+expect_eq "kubeswift ignores k8s namespaces" "$(provider_config <<<"$out" | jq -c .namespaces)" '["team-x"]'
+expect_reject "provider/kubeswift/namespaces/0" "${tag[@]}" "${ks[@]}" --set 'provider.kubeswift.namespaces={*}'
+expect_reject "does not support" "${tag[@]}" "${ks[@]}" --skip-schema-validation --set 'provider.kubeswift.namespaces={*}'
+expect_reject "applies to provider.type k8s only" "${tag[@]}" "${ks[@]}" --set rbac.clusterScoped=true
+expect_eq "kubeswift without rbac.create" "$(render "${tag[@]}" "${ks[@]}" --set rbac.create=false | rbac_objects)" ""
+# With leader election the Lease Role sits beside the provider Role.
+out=$(render "${tag[@]}" "${ks[@]}" --set leaderElection.enabled=true)
+expect_eq "kubeswift with election" \
+    "$(yq -N 'select(.kind == "Role") | .metadata.name' <<<"$out" | sort | tr '\n' ' ')" "orb orb-lease "
+
 # Storage backends. SQL is refused until the image has a PostgreSQL driver.
 expect_reject "requires an ORB image with PostgreSQL driver support" "${tag[@]}" --set storage.type=sql
 expect_reject "requires an ORB image with PostgreSQL driver support" "${tag[@]}" --skip-schema-validation --set storage.type=sql

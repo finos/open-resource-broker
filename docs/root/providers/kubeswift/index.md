@@ -36,6 +36,11 @@ same cluster never matches them.
 `orb providers add` takes `--kubeswift-namespace`, `--kubeswift-kubeconfig`
 and `--kubeswift-context`.
 
+With the Helm chart, set `provider.type: kubeswift` and list the namespaces in
+`provider.kubeswift.namespaces` (empty means the release namespace). The chart
+writes an in-cluster provider instance and creates the Role below in each
+namespace.
+
 ## Template
 
 ```json

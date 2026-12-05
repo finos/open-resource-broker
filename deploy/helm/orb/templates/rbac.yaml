@@ -62,6 +62,43 @@ roleRef:
 {{- end }}
 {{- end }}
 {{- end }}
+{{- if and .Values.rbac.create (eq .Values.provider.type "kubeswift") }}
+{{- range $namespace := include "orb.k8sNamespaces" . | fromJsonArray }}
+---
+# Namespaced Role for the KubeSwift provider: SwiftSandbox objects and pool reads,
+# never pods. Mirrors docs/root/providers/kubeswift/index.md (RBAC).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "orb.fullname" $ }}
+  namespace: {{ $namespace }}
+  labels:
+    {{- include "orb.labels" $ | nindent 4 }}
+rules:
+  - apiGroups: ["sandbox.kubeswift.io"]
+    resources: ["swiftsandboxes"]
+    verbs: ["get", "list", "create", "delete"]
+  - apiGroups: ["sandbox.kubeswift.io"]
+    resources: ["swiftsandboxpools"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "orb.fullname" $ }}
+  namespace: {{ $namespace }}
+  labels:
+    {{- include "orb.labels" $ | nindent 4 }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "orb.serviceAccountName" $ }}
+    namespace: {{ $.Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "orb.fullname" $ }}
+{{- end }}
+{{- end }}
 {{- $wildcard := has "*" (include "orb.k8sNamespaces" . | fromJsonArray) }}
 {{- $nodeWatch := .Values.provider.k8s.nodeWatchEnabled }}
 {{- if and .Values.rbac.create .Values.rbac.clusterScoped (eq .Values.provider.type "k8s") (or $wildcard $nodeWatch) }}

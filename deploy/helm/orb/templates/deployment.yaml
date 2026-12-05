@@ -36,9 +36,9 @@ spec:
       {{- end }}
       serviceAccountName: {{ include "orb.serviceAccountName" . }}
       # Mount the SA token only when it is needed to call the API server: the k8s
-      # provider, or leader election (Lease). Otherwise the pod gets no token,
+      # or kubeswift provider, or leader election (Lease). Otherwise the pod gets no token,
       # reducing the blast radius of a container escape.
-      automountServiceAccountToken: {{ or (eq .Values.provider.type "k8s") .Values.leaderElection.enabled }}
+      automountServiceAccountToken: {{ or (has .Values.provider.type (list "k8s" "kubeswift")) .Values.leaderElection.enabled }}
       terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}

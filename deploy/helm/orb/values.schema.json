@@ -197,6 +197,7 @@
         "type": {
           "enum": [
             "k8s",
+            "kubeswift",
             "aws"
           ]
         },
@@ -212,6 +213,22 @@
             },
             "nodeWatchEnabled": {
               "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "kubeswift": {
+          "type": "object",
+          "properties": {
+            "namespaces": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "not": {
+                  "const": "*"
+                }
+              }
             }
           },
           "additionalProperties": false

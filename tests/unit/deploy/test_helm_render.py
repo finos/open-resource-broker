@@ -125,6 +125,18 @@ def test_the_rendered_election_settings_load_into_the_server_config():
     assert config.leader_election.enabled and config.leader_election.lease_name == "orb-reconciler"
 
 
+def test_the_rendered_kubeswift_settings_load_into_the_provider_config():
+    from orb.providers.kubeswift.configuration.config import create_kubeswift_config
+
+    provider = docker_json(render("-f", str(CHART / "ci" / "kubeswift-values.yaml")))["provider"]
+    entry = provider["providers"][0]
+    assert entry["type"] == provider["default_provider_type"] == "kubeswift"
+    config = create_kubeswift_config(entry["config"])
+    assert config.in_cluster is True
+    assert config.namespace == "orb"  # the release namespace is listed, so it is the default
+    assert config.namespaces == ["sandboxes", "orb"]
+
+
 def test_a_63_character_name_still_gives_a_valid_lease_name():
     from orb.config.schemas.server_schema import LeaderElectionConfig
 

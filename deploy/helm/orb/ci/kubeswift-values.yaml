@@ -1,0 +1,4 @@
+provider:
+  type: kubeswift
+  kubeswift:
+    namespaces: [sandboxes, orb]

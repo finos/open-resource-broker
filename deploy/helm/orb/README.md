@@ -41,8 +41,9 @@ oci://ghcr.io/finos/charts/orb --version <version> --set image.tag=<version>`).
 | `storage.persistence.existingClaim` | `""` | Use a claim you manage |
 | `ui.mode` | `embedded` | `embedded`, `split` or `disabled`; selects probe paths |
 | `ingress.enabled` | `false` | Create an Ingress |
-| `provider.type` | `k8s` | Active provider (`k8s` or `aws`) |
+| `provider.type` | `k8s` | Active provider (`k8s`, `kubeswift` or `aws`) |
 | `provider.k8s.namespaces` | `[]` | Namespaces the k8s provider manages; empty means the release namespace |
+| `provider.kubeswift.namespaces` | `[]` | Namespaces the kubeswift provider creates SwiftSandbox objects in; empty means the release namespace |
 | `server.port` | `8000` | REST API port |
 | `server.workers` | `1` | uvicorn worker count |
 | `auth.enabled` | `false` | Enable authentication |
@@ -92,6 +93,11 @@ provider:
   k8s:
     namespaces: [hpc-jobs, batch]
 ```
+
+With the kubeswift provider, the chart creates a `Role` and `RoleBinding` in each namespace in
+`provider.kubeswift.namespaces` (empty means the release namespace), granting `get`, `list`,
+`create` and `delete` on `swiftsandboxes` and `get` on `swiftsandboxpools`. It never reads pods.
+`"*"` and `rbac.clusterScoped` are refused for this provider.
 
 No Kubernetes RBAC is created when `provider.type` is `aws`.
 
