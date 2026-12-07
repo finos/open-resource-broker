@@ -200,11 +200,11 @@ def _reload_configuration() -> None:
     """Make the running process see the config file init just wrote (best effort)."""
     try:
         from orb.config.managers.configuration_manager import ConfigurationManager
-        from orb.interface.format_selection import invalidate_formats
+        from orb.interface.format_selection import FormatSelector
 
         container = get_di_container()
         container.get(ConfigurationManager).reload()
-        invalidate_formats(container)
+        container.get(FormatSelector).invalidate()
     except Exception as exc:
         logger.warning("Configuration reload after init skipped: %s", exc)
 
@@ -300,18 +300,23 @@ async def init_orb(
         config_file = config_dir / "config.json"
         init_config: Optional[dict[str, Any]] = None
         if not config_file.exists() or body.force:
+            from orb.domain.base.ports.provider_registry_port import ProviderRegistryPort
             from orb.interface.init_command_handler import (
                 InvalidInitInputError,
-                _test_provider_credentials,
                 build_default_config,
                 validate_init_options,
             )
+            from orb.interface.init_provider_helpers import (
+                _test_provider_credentials,
+                registry_or_none,
+            )
 
             container = get_di_container()
+            registry = registry_or_none(lambda: container.get(ProviderRegistryPort))
             try:
                 validate_init_options(body.options)
                 init_config = build_default_config(
-                    container,
+                    registry,
                     provider_type=body.provider_type,
                     scheduler_type=body.scheduler_type,
                     options=body.options,
@@ -327,7 +332,7 @@ async def init_orb(
                 _test_provider_credentials,
                 provider["type"],
                 provider["config"].get("profile"),
-                container,
+                registry,
                 **provider["config"],
             )
             if not verified:
@@ -342,9 +347,17 @@ async def init_orb(
 
         # ── Write the config file ────────────────────────────────────────────
         if init_config is not None:
+            from orb.domain.base.ports.provider_registry_port import ProviderRegistryPort
             from orb.interface.init_command_handler import _write_config_file
+            from orb.interface.init_provider_helpers import registry_or_none
 
-            _write_config_file(config_file, init_config, None, get_di_container())
+            container = get_di_container()
+            _write_config_file(
+                config_file,
+                init_config,
+                None,
+                registry_or_none(lambda: container.get(ProviderRegistryPort)),
+            )
             created_files.append(str(config_file))
             _reload_configuration()
 
@@ -558,12 +571,12 @@ async def reload_config(request: Request, _user=Depends(require_role("admin"))) 
     caller_ip = request.client.host if request.client else "unknown"
     try:
         from orb.config.managers.configuration_manager import ConfigurationManager
-        from orb.interface.format_selection import invalidate_formats
+        from orb.interface.format_selection import FormatSelector
 
         container = get_di_container()
         cm = container.get(ConfigurationManager)
         cm.reload()
-        invalidate_formats(container)
+        container.get(FormatSelector).invalidate()
         logger.warning("ADMIN_RELOAD_CONFIG by ip=%s", caller_ip)
         return JSONResponse(
             status_code=200,

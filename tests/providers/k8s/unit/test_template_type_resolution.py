@@ -46,7 +46,9 @@ def _build(
         providers=[SimpleNamespace(name="k8s_ctx", type="k8s", template_defaults={})],
         provider_defaults={"k8s": SimpleNamespace(template_defaults=template_defaults)},
     )
-    service = TemplateDefaultsService(config_manager=config_manager, logger=MagicMock())
+    service = TemplateDefaultsService(
+        config_manager=config_manager, config_sections_port=config_manager, logger=MagicMock()
+    )
     factory = TemplateFactory()
     register_k8s_template_factory(factory)
     resolved = service.resolve_template_defaults(row, instance)

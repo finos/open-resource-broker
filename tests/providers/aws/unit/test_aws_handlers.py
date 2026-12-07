@@ -7,6 +7,8 @@ from unittest.mock import Mock
 import boto3
 import pytest
 
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
+
 try:
     from moto import mock_aws
 
@@ -74,7 +76,14 @@ class TestContextFieldSupport:
         # Create handler with mocked dependencies
         mock_config_port = Mock()
         mock_config_port.get_resource_prefix.return_value = ""
-        handler = EC2FleetHandler(Mock(), Mock(), Mock(), Mock(), config_port=mock_config_port)
+        handler = EC2FleetHandler(
+            Mock(),
+            Mock(),
+            Mock(),
+            Mock(),
+            config_port=mock_config_port,
+            config_sections_port=mock_config_port,
+        )
 
         # Mock the aws_native_spec_service to return None (use fallback)
         handler.aws_native_spec_service = None
@@ -107,7 +116,14 @@ class TestContextFieldSupport:
         # Create handler with mocked dependencies
         mock_config_port = Mock()
         mock_config_port.get_resource_prefix.return_value = ""
-        handler = ASGHandler(Mock(), Mock(), Mock(), Mock(), config_port=mock_config_port)
+        handler = ASGHandler(
+            Mock(),
+            Mock(),
+            Mock(),
+            Mock(),
+            config_port=mock_config_port,
+            config_sections_port=mock_config_port,
+        )
 
         # Test _create_asg_config method
         config = handler._config_builder.build(
@@ -149,7 +165,9 @@ class TestContextFieldSupport:
         # Create handler with mocked dependencies
         aws_client = Mock()
         aws_client.sts_client.get_caller_identity.return_value = {"Account": "123456789012"}
-        handler = SpotFleetHandler(aws_client, Mock(), Mock(), Mock(), config_port=Mock())
+        handler = SpotFleetHandler(
+            aws_client, Mock(), Mock(), Mock(), config_port=Mock(), config_sections_port=Mock()
+        )
 
         # Test _create_spot_fleet_config method
         config = handler._config_builder.build(
@@ -192,7 +210,9 @@ class TestContextFieldSupport:
         aws_client = Mock()
         aws_client.sts_client.get_caller_identity.return_value = {"Account": "123456789012"}
 
-        handler = SpotFleetHandler(aws_client, Mock(), Mock(), Mock(), config_port=Mock())
+        handler = SpotFleetHandler(
+            aws_client, Mock(), Mock(), Mock(), config_port=Mock(), config_sections_port=Mock()
+        )
         handler.aws_native_spec_service = None
 
         config = handler._config_builder.build(
@@ -229,7 +249,14 @@ class TestContextFieldSupport:
         # Create handler with mocked dependencies
         mock_config_port = Mock()
         mock_config_port.get_resource_prefix.return_value = ""
-        handler = EC2FleetHandler(Mock(), Mock(), Mock(), Mock(), config_port=mock_config_port)
+        handler = EC2FleetHandler(
+            Mock(),
+            Mock(),
+            Mock(),
+            Mock(),
+            config_port=mock_config_port,
+            config_sections_port=mock_config_port,
+        )
 
         # Mock the aws_native_spec_service to return None (use fallback)
         handler.aws_native_spec_service = None
@@ -275,7 +302,14 @@ class TestEC2FleetHandler:
 
         mock_config_port = Mock()
         mock_config_port.get_resource_prefix.return_value = ""
-        handler = EC2FleetHandler(Mock(), Mock(), Mock(), Mock(), config_port=mock_config_port)
+        handler = EC2FleetHandler(
+            Mock(),
+            Mock(),
+            Mock(),
+            Mock(),
+            config_port=mock_config_port,
+            config_sections_port=mock_config_port,
+        )
         handler.aws_native_spec_service = None
 
         from orb.domain.request.aggregate import Request
@@ -326,6 +360,7 @@ class TestEC2FleetHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Create test request and template
@@ -350,7 +385,7 @@ class TestEC2FleetHandler:
         )
 
         # Test acquire_hosts method
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"]
         assert "resource_ids" in result
@@ -375,6 +410,7 @@ class TestEC2FleetHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Create test request and template with invalid configuration
@@ -399,7 +435,7 @@ class TestEC2FleetHandler:
         )
 
         # Should handle failure gracefully - the handler catches exceptions and returns error result
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
         assert not result["success"]
         assert "error_message" in result
 
@@ -416,6 +452,7 @@ class TestEC2FleetHandler:
             aws_ops=Mock(),
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
         handler._validate_prerequisites = Mock()
         handler._create_fleet_config = Mock(return_value={})
@@ -470,6 +507,7 @@ class TestEC2FleetHandler:
             aws_ops=Mock(),
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
         handler._validate_prerequisites = Mock()
         handler._create_fleet_config = Mock(return_value={})
@@ -529,6 +567,7 @@ class TestEC2FleetHandler:
             aws_ops=Mock(),
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
         handler._validate_prerequisites = Mock()
         handler._create_fleet_config = Mock(return_value={})
@@ -580,6 +619,7 @@ class TestEC2FleetHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Test release_hosts method with empty machine_ids to trigger early return
@@ -651,6 +691,7 @@ class TestEC2FleetHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Mock the AWS operations for termination
@@ -689,6 +730,7 @@ class TestEC2FleetHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Create test instances
@@ -733,6 +775,7 @@ class TestEC2FleetHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Create test instances
@@ -773,6 +816,7 @@ class TestEC2FleetHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Create test instances
@@ -868,6 +912,7 @@ class TestEC2FleetHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Mock capacity lookup calls to avoid Moto fleet state issues
@@ -954,6 +999,7 @@ class TestASGHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Create test request and template
@@ -971,7 +1017,7 @@ class TestASGHandler:
         aws_ops.execute_with_standard_error_handling = Mock(return_value="test-asg")
 
         # Test acquire_hosts method
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"]
         assert "resource_ids" in result
@@ -1036,6 +1082,7 @@ class TestASGHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Test release_hosts method with empty machine_ids to trigger early return
@@ -1092,6 +1139,7 @@ class TestASGHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Mock the AWS operations for termination
@@ -1131,6 +1179,7 @@ class TestASGHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Create test instances
@@ -1178,6 +1227,7 @@ class TestASGHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Create test instances
@@ -1220,6 +1270,7 @@ class TestASGHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Create test instances
@@ -1286,7 +1337,9 @@ class TestSpotFleetHandler:
         aws_client = Mock()
         aws_client.sts_client.get_caller_identity.return_value = {"Account": "123456789012"}
 
-        handler = SpotFleetHandler(aws_client, Mock(), Mock(), Mock(), config_port=Mock())
+        handler = SpotFleetHandler(
+            aws_client, Mock(), Mock(), Mock(), config_port=Mock(), config_sections_port=Mock()
+        )
         handler.aws_native_spec_service = None
 
         from orb.domain.request.aggregate import Request
@@ -1334,6 +1387,7 @@ class TestSpotFleetHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Create test request and template
@@ -1358,7 +1412,7 @@ class TestSpotFleetHandler:
         )
 
         # Test acquire_hosts method
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"]
         assert "resource_ids" in result
@@ -1368,7 +1422,14 @@ class TestSpotFleetHandler:
         """Ensure ASG MixedInstancesPolicy carries spot distribution when price_type is spot."""
         mock_config_port = Mock()
         mock_config_port.get_resource_prefix.return_value = ""
-        handler = ASGHandler(Mock(), Mock(), Mock(), Mock(), config_port=mock_config_port)
+        handler = ASGHandler(
+            Mock(),
+            Mock(),
+            Mock(),
+            Mock(),
+            config_port=mock_config_port,
+            config_sections_port=mock_config_port,
+        )
         handler.aws_native_spec_service = None
 
         template = SimpleNamespace(
@@ -1402,7 +1463,14 @@ class TestSpotFleetHandler:
         """Ensure percent_on_demand alone triggers InstancesDistribution."""
         mock_config_port = Mock()
         mock_config_port.get_resource_prefix.return_value = ""
-        handler = ASGHandler(Mock(), Mock(), Mock(), Mock(), config_port=mock_config_port)
+        handler = ASGHandler(
+            Mock(),
+            Mock(),
+            Mock(),
+            Mock(),
+            config_port=mock_config_port,
+            config_sections_port=mock_config_port,
+        )
         handler.aws_native_spec_service = None
 
         template = SimpleNamespace(
@@ -1434,7 +1502,14 @@ class TestSpotFleetHandler:
         """Ensure ASG distribution honors percent_on_demand for heterogeneous pricing."""
         mock_config_port = Mock()
         mock_config_port.get_resource_prefix.return_value = ""
-        handler = ASGHandler(Mock(), Mock(), Mock(), Mock(), config_port=mock_config_port)
+        handler = ASGHandler(
+            Mock(),
+            Mock(),
+            Mock(),
+            Mock(),
+            config_port=mock_config_port,
+            config_sections_port=mock_config_port,
+        )
         handler.aws_native_spec_service = None
 
         template = SimpleNamespace(
@@ -1481,6 +1556,7 @@ class TestSpotFleetHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Test that handler can be created successfully
@@ -1506,6 +1582,7 @@ class TestSpotFleetHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Test that handler can be created successfully
@@ -1577,6 +1654,7 @@ class TestSpotFleetHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Mock the AWS operations for termination
@@ -1613,6 +1691,7 @@ class TestSpotFleetHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Create test instances
@@ -1690,6 +1769,7 @@ class TestSpotFleetHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Create test instances
@@ -1730,6 +1810,7 @@ class TestSpotFleetHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Create test instances
@@ -1896,6 +1977,7 @@ class TestSpotFleetHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Mock the AWS operations for termination
@@ -1932,6 +2014,7 @@ class TestSpotFleetHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Mock the AWS operations for termination
@@ -1972,6 +2055,7 @@ class TestRunInstancesHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Create test request and template
@@ -1995,7 +2079,7 @@ class TestRunInstancesHandler:
         )
 
         # Test acquire_hosts method
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"]
         assert "resource_ids" in result
@@ -2021,6 +2105,7 @@ class TestRunInstancesHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Create test request and template with large configuration
@@ -2043,7 +2128,7 @@ class TestRunInstancesHandler:
         )
 
         # Should handle failure gracefully
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
         assert not result["success"]
         assert "error_message" in result
 
@@ -2066,6 +2151,7 @@ class TestRunInstancesHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Create test request and template with user data
@@ -2090,7 +2176,7 @@ class TestRunInstancesHandler:
         )
 
         # Test acquire_hosts method
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"]
         assert "resource_ids" in result
@@ -2115,6 +2201,7 @@ class TestRunInstancesHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Create test instances
@@ -2153,6 +2240,7 @@ class TestRunInstancesHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Create test instances
@@ -2198,6 +2286,7 @@ class TestRunInstancesHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Create test instances
@@ -2238,6 +2327,7 @@ class TestRunInstancesHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Mock the AWS operations for termination
@@ -2267,6 +2357,7 @@ class TestRunInstancesHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Create test spot instances
@@ -2310,6 +2401,7 @@ class TestRunInstancesHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Create instances from different reservations
@@ -2355,6 +2447,7 @@ class TestRunInstancesHandler:
             aws_ops=aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
 
         # Create test instances
@@ -2428,7 +2521,9 @@ class TestABISOverrides:
         template = self._abis_template()
         request = SimpleNamespace(requested_count=2, request_id="req-abis-1", metadata={})
 
-        handler = EC2FleetHandler(Mock(), Mock(), Mock(), Mock(), config_port=Mock())
+        handler = EC2FleetHandler(
+            Mock(), Mock(), Mock(), Mock(), config_port=Mock(), config_sections_port=Mock()
+        )
         handler.aws_native_spec_service = None  # Force legacy path for deterministic config
 
         config = handler._create_fleet_config(
@@ -2450,7 +2545,9 @@ class TestABISOverrides:
 
         aws_client = Mock()
         aws_client.sts_client.get_caller_identity.return_value = {"Account": "123456789012"}
-        handler = SpotFleetHandler(aws_client, Mock(), Mock(), Mock(), config_port=Mock())
+        handler = SpotFleetHandler(
+            aws_client, Mock(), Mock(), Mock(), config_port=Mock(), config_sections_port=Mock()
+        )
         handler.aws_native_spec_service = None
 
         config = handler._config_builder.build(
@@ -2470,7 +2567,9 @@ class TestABISOverrides:
         template = self._abis_template(subnet_ids=["subnet-1"])
         request = SimpleNamespace(requested_count=1, metadata={})
 
-        handler = ASGHandler(Mock(), Mock(), Mock(), Mock(), config_port=Mock())
+        handler = ASGHandler(
+            Mock(), Mock(), Mock(), Mock(), config_port=Mock(), config_sections_port=Mock()
+        )
         handler.aws_native_spec_service = None
 
         config = handler._config_builder.build(
@@ -2520,7 +2619,9 @@ class TestMultiInstanceOverrides:
         template = self._multi_type_template(provider_api="EC2Fleet")
         request = SimpleNamespace(requested_count=3, request_id="req-multi", metadata={})
 
-        handler = EC2FleetHandler(Mock(), Mock(), Mock(), Mock(), config_port=Mock())
+        handler = EC2FleetHandler(
+            Mock(), Mock(), Mock(), Mock(), config_port=Mock(), config_sections_port=Mock()
+        )
         handler.aws_native_spec_service = None
 
         config = handler._fleet_config_builder._build_legacy(
@@ -2543,7 +2644,9 @@ class TestMultiInstanceOverrides:
 
         aws_client = Mock()
         aws_client.sts_client.get_caller_identity.return_value = {"Account": "123456789012"}
-        handler = SpotFleetHandler(aws_client, Mock(), Mock(), Mock(), config_port=Mock())
+        handler = SpotFleetHandler(
+            aws_client, Mock(), Mock(), Mock(), config_port=Mock(), config_sections_port=Mock()
+        )
         handler.aws_native_spec_service = None
 
         config = handler._config_builder.build(
@@ -2562,7 +2665,9 @@ class TestMultiInstanceOverrides:
         template = self._multi_type_template(provider_api="ASG")
         request = SimpleNamespace(requested_count=2, metadata={}, request_id="req-asg")
 
-        handler = ASGHandler(Mock(), Mock(), Mock(), Mock(), config_port=Mock())
+        handler = ASGHandler(
+            Mock(), Mock(), Mock(), Mock(), config_port=Mock(), config_sections_port=Mock()
+        )
         handler.aws_native_spec_service = None
 
         config = handler._config_builder._build_legacy(
@@ -2592,7 +2697,9 @@ class TestMultiInstanceOverrides:
             security_group_ids=["sg-1"],
         )
 
-        handler = EC2FleetHandler(Mock(), Mock(), Mock(), Mock(), config_port=Mock())
+        handler = EC2FleetHandler(
+            Mock(), Mock(), Mock(), Mock(), config_port=Mock(), config_sections_port=Mock()
+        )
         # Conflicting values are now tolerated; should not raise
         handler._validate_prerequisites(cast(AWSTemplate, template))  # type: ignore[arg-type]
 
@@ -2629,6 +2736,7 @@ class TestRequiresAsyncPollingKey:
             aws_ops=mock_aws_ops,
             launch_template_manager=Mock(),
             config_port=mock_config_port,
+            config_sections_port=mock_config_port,
         )
         handler._validate_prerequisites = Mock()
         return handler

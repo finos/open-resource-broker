@@ -31,8 +31,7 @@ from typing import Any, Optional
 
 from botocore.exceptions import ClientError
 
-from orb.domain.base.ports import LoggingPort
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigSectionsPort, LoggingPort, ProviderConfigPort
 from orb.domain.base.provider_fulfilment import CheckHostsStatusResult, ProviderFulfilment
 from orb.domain.request.aggregate import Request
 from orb.domain.template.template_aggregate import Template
@@ -67,6 +66,7 @@ from orb.providers.aws.infrastructure.handlers.shared.fleet_fulfilment import (
     compute_ec2fleet_fulfilment,
 )
 from orb.providers.aws.infrastructure.handlers.shared.fleet_grouping_mixin import FleetGroupingMixin
+from orb.providers.aws.infrastructure.handlers.shared.resource_id_tags import tag_after_launch
 from orb.providers.aws.infrastructure.launch_template.manager import (
     AWSLaunchTemplateManager,
 )
@@ -87,13 +87,13 @@ class EC2FleetHandler(AWSHandler, FleetGroupingMixin):
         request_adapter: Optional[RequestAdapterPort] = None,
         machine_adapter: Optional[AWSMachineAdapter] = None,
         aws_native_spec_service=None,
-        config_port: Optional[ConfigurationPort] = None,
+        config_port: Optional[ProviderConfigPort] = None,
         provider_name: Optional[str] = None,
+        config_sections_port: Optional[ConfigSectionsPort] = None,
         fleet_config_builder: Optional[EC2FleetConfigBuilder] = None,
         fleet_release_manager: Optional[EC2FleetReleaseManager] = None,
     ) -> None:
-        """
-        Initialize the EC2 Fleet handler.
+        """Initialize the EC2 Fleet handler.
 
         Args:
             aws_client: AWS client instance
@@ -119,11 +119,10 @@ class EC2FleetHandler(AWSHandler, FleetGroupingMixin):
             aws_native_spec_service=aws_native_spec_service,
             config_port=config_port,
             provider_name=provider_name,
+            config_sections_port=config_sections_port,
         )
         self._fleet_config_builder = fleet_config_builder or EC2FleetConfigBuilder(
-            native_spec_service=aws_native_spec_service,
-            config_port=config_port,
-            logger=logger,
+            aws_native_spec_service, config_sections_port, logger
         )
         self._fleet_release_manager = fleet_release_manager or EC2FleetReleaseManager(
             aws_client=aws_client,
@@ -229,6 +228,7 @@ class EC2FleetHandler(AWSHandler, FleetGroupingMixin):
                     # answer for those types and no further polling is needed.
                     "requires_async_polling": fleet_type is AWSFleetType.INSTANT,
                     "capacity_constrained": capacity_constrained,
+                    "tag_failure": fleet_result.get("tag_failure"),
                 },
             }
         except Exception as e:
@@ -285,6 +285,8 @@ class EC2FleetHandler(AWSHandler, FleetGroupingMixin):
         self._logger.info("Successfully created EC2 Fleet: %s", fleet_id)
 
         instance_ids = self._extract_instant_instance_ids(response)
+        # Before the errors branch, so a fleet that then fails is tagged too (its log line is the only record).
+        tag_failure = tag_after_launch(self, [fleet_id, *instance_ids], fleet_id)
 
         # Check for errors in response (especially for instant fleets)
         errors = self._extract_fleet_errors(response)
@@ -336,15 +338,11 @@ class EC2FleetHandler(AWSHandler, FleetGroupingMixin):
                     response,
                 )
 
-        return {"fleet_id": fleet_id, "instance_ids": instance_ids}
+        return {"fleet_id": fleet_id, "instance_ids": instance_ids, "tag_failure": tag_failure}
 
     def _extract_instant_instance_ids(self, response: dict[str, Any]) -> list[str]:
         """Extract instance IDs from an instant fleet response."""
-        instance_ids: list[str] = []
-        for inst_block in response.get("Instances", []):
-            for instance_id in inst_block.get("InstanceIds", []):
-                instance_ids.append(instance_id)
-        return instance_ids
+        return [i for block in response.get("Instances", []) for i in block.get("InstanceIds", [])]
 
     def _extract_fleet_errors(self, response: dict[str, Any]) -> list[dict[str, Any]]:
         """Normalize EC2 Fleet error payloads for logging and persistence."""
@@ -419,7 +417,7 @@ class EC2FleetHandler(AWSHandler, FleetGroupingMixin):
             lt_version=launch_template_version,
         )
 
-    def check_hosts_status(self, request: Request) -> CheckHostsStatusResult:
+    def _check_hosts_status_internal(self, request: Request) -> CheckHostsStatusResult:
         """Check the status of instances in the fleet.
 
         Fulfilment semantics (per fleet type):
@@ -711,7 +709,7 @@ class EC2FleetHandler(AWSHandler, FleetGroupingMixin):
             requested_count=requested_count,
         )
 
-    def release_hosts(
+    def _release_hosts_internal(
         self,
         machine_ids: list[str],
         resource_mapping: Optional[dict[str, tuple[Optional[str], int]]] = None,
@@ -891,7 +889,7 @@ class EC2FleetHandler(AWSHandler, FleetGroupingMixin):
         """Find the EC2 Fleet ID for a specific instance by querying active fleets."""
         return self._fleet_release_manager.find_fleet_for_instance(instance_id)
 
-    def cancel_resource(self, resource_id: str, request_id: str) -> dict[str, Any]:
+    def _cancel_resource_internal(self, resource_id: str, request_id: str) -> dict[str, Any]:
         """Cancel an EC2 Fleet by deleting it and terminating its instances.
 
         Args:

@@ -9,7 +9,7 @@ from typing import Any, Callable, Optional
 
 from botocore.exceptions import ClientError
 
-from orb.domain.base.ports import ConfigurationPort, LoggingPort
+from orb.domain.base.ports import ConfigSectionsPort, LoggingPort
 from orb.domain.request.aggregate import Request
 from orb.infrastructure.di.injectable import injectable
 from orb.infrastructure.resilience import CircuitBreakerOpenError
@@ -32,7 +32,7 @@ class AWSOperations:
         self,
         aws_client: AWSClient,
         logger: LoggingPort,
-        config_port: Optional[ConfigurationPort] = None,
+        config_port: Optional[ConfigSectionsPort] = None,
     ) -> None:
         """
         Initialize AWS operations utility.

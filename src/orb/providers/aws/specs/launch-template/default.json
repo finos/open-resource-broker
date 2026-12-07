@@ -54,10 +54,9 @@
       "ResourceType": "instance",
       "Tags": [
         {"Key": "Name", "Value": {{ instance_name | tojson }}},
-        {"Key": "RequestId", "Value": {{ request_id | tojson }}},
-        {"Key": "orb:request-id", "Value": {{ request_id | tojson }}},
-        {"Key": "TemplateId", "Value": {{ template_id | tojson }}},
-        {"Key": "CreatedBy", "Value": {{ created_by | tojson }}}{% if has_custom_tags %},
+        {% for tag in base_tags %}
+        {"Key": {{ tag.key | tojson }}, "Value": {{ tag.value | tojson }}}{% if not loop.last or has_custom_tags %},{% endif %}
+        {% endfor %}{% if has_custom_tags %}
         {% for tag in custom_tags %}
         {"Key": {{ tag.key | tojson }}, "Value": {{ tag.value | tojson }}}{% if not loop.last %},{% endif %}
         {% endfor %}{% endif %}

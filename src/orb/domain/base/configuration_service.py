@@ -1,6 +1,6 @@
-"""Domain service for translating ConfigurationPort data into domain-meaningful values."""
+"""Domain service for translating ConfigSectionsPort data into domain-meaningful values."""
 
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigSectionsPort
 from orb.domain.constants import (
     REQUEST_ID_PATTERN,
     REQUEST_ID_PREFIX_ACQUIRE,
@@ -9,12 +9,12 @@ from orb.domain.constants import (
 
 
 class DomainConfigurationService:
-    """Translates raw config dicts from ConfigurationPort into typed, domain-meaningful values.
+    """Translates raw config dicts from ConfigSectionsPort into typed, domain-meaningful values.
 
     Handlers depend on this service, not on the raw dict structure.
     """
 
-    def __init__(self, config_port: ConfigurationPort) -> None:
+    def __init__(self, config_port: ConfigSectionsPort) -> None:
         self._config_port = config_port
 
     def get_acquire_request_prefix(self) -> str:

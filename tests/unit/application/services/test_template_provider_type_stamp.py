@@ -45,7 +45,10 @@ def _service(
         registry.get_default_api.return_value = None
         registry.get_template_row_migration.return_value = None
     return TemplateDefaultsService(
-        config_manager=config, logger=MagicMock(), provider_registry=registry
+        config_manager=config,
+        config_sections_port=config,
+        logger=MagicMock(),
+        provider_registry=registry,
     )
 
 

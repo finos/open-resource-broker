@@ -1,9 +1,13 @@
 """Core service registrations for dependency injection."""
 
+from typing import TYPE_CHECKING
+
 from orb.application.ports.scheduler_port import SchedulerPort
 from orb.config.managers.configuration_manager import ConfigurationManager
+from orb.domain.base.event_log import EventLogRepository
 from orb.domain.base.ports import (
-    ConfigurationPort,
+    ConfigSectionsPort,
+    ConfigValuePort,
     EventPublisherPort,
     LoggingPort,
     ProviderDiscoveryPort,
@@ -12,6 +16,50 @@ from orb.domain.base.ports import (
 from orb.infrastructure.di.buses import CommandBus, QueryBus
 from orb.infrastructure.di.container import DIContainer
 from orb.providers.base.metrics import NoOpProviderMetrics, OtelProviderMetrics, ProviderMetricsPort
+
+if TYPE_CHECKING:
+    from orb.application.events.bus.event_bus import EventBus
+
+
+def _create_event_log_repository(c: DIContainer) -> EventLogRepository:
+    """The event log repository over the configured storage backend."""
+    from orb.infrastructure.storage.repositories.event_log_repository import (
+        StorageEventLogRepository,
+        create_event_log_strategy,
+    )
+
+    manager = c.get(ConfigurationManager)
+    events = manager.app_config.events
+    strategy = create_event_log_strategy(
+        manager.get_storage_strategy(), manager.app_config.model_dump()
+    )
+    return StorageEventLogRepository(
+        strategy,
+        max_per_subject=events.max_events_per_request,
+        retention_days=events.event_retention_days,
+    )
+
+
+def _register_event_log_recorder(c: DIContainer, bus: "EventBus") -> None:
+    """Subscribe the event log recorder when events are enabled.
+
+    A backend that cannot hold the log never keeps the application from starting.
+    """
+    from orb.application.events.handlers.event_log_recorder import (
+        RECORDED_EVENT_TYPES,
+        EventLogRecorder,
+    )
+
+    logger = c.get(LoggingPort)
+    if not c.get(ConfigurationManager).app_config.events.enabled:
+        return
+    try:
+        recorder = EventLogRecorder(c.get(EventLogRepository), logger)
+    except Exception as e:
+        logger.warning("Event log recorder not registered (event log disabled): %s", e)
+        return
+    for event_type in RECORDED_EVENT_TYPES:
+        bus.register_handler(event_type, recorder)
 
 
 def register_core_services(container: DIContainer) -> None:
@@ -22,6 +70,7 @@ def register_core_services(container: DIContainer) -> None:
     if not container.has(ConfigurationManager):
 
         def create_configuration_manager(c):
+            """Build the configuration manager."""
             return ConfigurationManager()  # Uses default config discovery
 
         container.register_singleton(ConfigurationManager, create_configuration_manager)
@@ -29,6 +78,7 @@ def register_core_services(container: DIContainer) -> None:
     # Register ProviderMetricsPort — OtelProviderMetrics when SDK available and
     # configured; NoOpProviderMetrics otherwise (safe default, no guards needed).
     def create_provider_metrics_port(c: DIContainer) -> ProviderMetricsPort:
+        """Build the provider metrics port."""
         import importlib
 
         try:
@@ -68,6 +118,8 @@ def register_core_services(container: DIContainer) -> None:
     from orb.application.events.handlers.metrics_event_handler import MetricsEventHandler
 
     def create_event_bus(c: DIContainer) -> EventBus:
+        """Build the event bus, register the metrics and logging handlers, and
+        import the handlers package so its decorators register."""
         bus = EventBus(logger=c.get(LoggingPort))
         handler = MetricsEventHandler(logger=c.get(LoggingPort))
         bus.register_handler("RequestCreatedEvent", handler)
@@ -81,6 +133,7 @@ def register_core_services(container: DIContainer) -> None:
 
         importlib.import_module("orb.application.events.handlers")
 
+        _register_event_log_recorder(c, bus)
         bus.auto_register_handlers(c.get(LoggingPort))
 
         # Wire SseEventHandler so domain events are pushed to active SSE
@@ -141,6 +194,7 @@ def register_core_services(container: DIContainer) -> None:
         return bus
 
     container.register_singleton(EventBus, create_event_bus)
+    container.register_singleton(EventLogRepository, _create_event_log_repository)
 
     # Register event publisher
     from orb.infrastructure.events.publisher import ConfigurableEventPublisher
@@ -176,7 +230,7 @@ def register_core_services(container: DIContainer) -> None:
         from orb.domain.base.ports.spec_rendering_port import SpecRenderingPort
 
         return NativeSpecService(
-            config_port=c.get(ConfigurationPort),
+            config_port=c.get(ConfigSectionsPort),
             spec_renderer=c.get(SpecRenderingPort),
             logger=c.get(LoggingPort),
         )
@@ -195,7 +249,7 @@ def _create_scheduler_strategy(container: "DIContainer") -> SchedulerPort:
     from orb.infrastructure.scheduler.factory import SchedulerStrategyFactory
 
     factory = container.get(SchedulerStrategyFactory)
-    config = container.get(ConfigurationPort)
+    config = container.get(ConfigSectionsPort)
     scheduler_type = config.get_scheduler_strategy()
     return factory.create_strategy(scheduler_type, container)
 
@@ -205,9 +259,8 @@ def _create_storage_strategy(container: "DIContainer") -> StoragePort:
     from orb.infrastructure.storage.factory import StorageStrategyFactory
 
     factory = container.get(StorageStrategyFactory)
-    config = container.get(ConfigurationPort)
-    storage_type = config.get_storage_strategy()
-    return factory.create_strategy(storage_type, config)
+    storage_type = container.get(ConfigSectionsPort).get_storage_strategy()
+    return factory.create_strategy(storage_type, container.get(ConfigValuePort))
 
 
 def _create_provider_strategy(container: "DIContainer") -> ProviderDiscoveryPort:

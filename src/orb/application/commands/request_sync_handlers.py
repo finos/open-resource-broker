@@ -96,11 +96,9 @@ class PopulateMachineIdsHandler(BaseCommandHandler[PopulateMachineIdsCommand, No
 
             operation = ProviderOperation(
                 operation_type=ProviderOperationType.DESCRIBE_RESOURCE_INSTANCES,
-                parameters={
-                    "resource_ids": request.resource_ids,
-                    "provider_api": request.provider_api,
-                    "template_id": request.template_id,
-                },
+                resource_ids=request.resource_ids,
+                provider_api=request.provider_api,
+                template_id=request.template_id,
                 request=request,
             )
 
@@ -179,7 +177,9 @@ class SyncRequestHandler(BaseCommandHandler[SyncRequestCommand, None]):  # type:
             (
                 provider_machines,
                 provider_metadata,
-            ) = await machine_sync_service.fetch_provider_machines(request, db_machines)
+            ) = await machine_sync_service.fetch_provider_machines(
+                request, db_machines, tag_resources=True
+            )
 
             synced_machines, _ = await machine_sync_service.sync_machines_with_provider(
                 request, db_machines, provider_machines

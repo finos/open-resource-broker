@@ -14,7 +14,7 @@ from orb.application.queries.scheduler import (
     ValidateSchedulerConfigurationQuery,
 )
 from orb.application.services.scheduler_registry_service import SchedulerRegistryService
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigSectionsPort, ConfigValuePort
 from orb.domain.base.ports.error_handling_port import ErrorHandlingPort
 from orb.domain.base.ports.logging_port import LoggingPort
 from orb.domain.services.generic_filter_service import GenericFilterService
@@ -32,7 +32,7 @@ class ListSchedulerStrategiesHandler(
         error_handler: ErrorHandlingPort,
         scheduler_service: SchedulerRegistryService,
         generic_filter_service: GenericFilterService,
-        config_port: ConfigurationPort,
+        config_port: ConfigSectionsPort,
     ):
         super().__init__(logger, error_handler)
         self._scheduler_service = scheduler_service
@@ -134,11 +134,13 @@ class GetSchedulerConfigurationHandler(
         logger: LoggingPort,
         error_handler: ErrorHandlingPort,
         scheduler_service: SchedulerRegistryService,
-        config_port: ConfigurationPort,
+        config_port: ConfigSectionsPort,
+        config_value_port: ConfigValuePort,
     ):
         super().__init__(logger, error_handler)
         self._scheduler_service = scheduler_service
         self._config_port = config_port
+        self._config_value_port = config_value_port
 
     async def execute_query(
         self, query: GetSchedulerConfigurationQuery
@@ -167,7 +169,7 @@ class GetSchedulerConfigurationHandler(
         found = False
 
         try:
-            configuration = self._config_port.get_configuration_value("scheduler", {})
+            configuration = self._config_value_port.get_configuration_value("scheduler", {})
             found = True
         except Exception:
             configuration = {"error": "Failed to load scheduler configuration"}
@@ -192,11 +194,13 @@ class ValidateSchedulerConfigurationHandler(
         logger: LoggingPort,
         error_handler: ErrorHandlingPort,
         scheduler_service: SchedulerRegistryService,
-        config_port: ConfigurationPort,
+        config_port: ConfigSectionsPort,
+        config_value_port: ConfigValuePort,
     ):
         super().__init__(logger, error_handler)
         self._scheduler_service = scheduler_service
         self._config_port = config_port
+        self._config_value_port = config_value_port
 
     async def execute_query(
         self, query: ValidateSchedulerConfigurationQuery
@@ -238,7 +242,7 @@ class ValidateSchedulerConfigurationHandler(
 
             # Check configuration completeness
             try:
-                scheduler_config = self._config_port.get_configuration_value("scheduler", {})
+                scheduler_config = self._config_value_port.get_configuration_value("scheduler", {})
                 if isinstance(scheduler_config, dict) and not scheduler_config.get("type"):
                     warnings.append("Scheduler type not specified in configuration")
             except Exception as e:

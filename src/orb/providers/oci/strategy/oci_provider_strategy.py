@@ -21,6 +21,7 @@ from orb.providers.oci.async_utils import run_blocking_operation
 from orb.providers.oci.cli_client import OCICommandError, run_oci
 from orb.providers.oci.configuration.config import OCIProviderConfig
 from orb.providers.oci.handlers import OCIComputeHandler
+from orb.providers.oci.handlers.oci_template_row import template_row
 from orb.providers.oci.mapping import OCITemplateMapper
 from orb.providers.oci.naming import generate_oci_provider_name
 from orb.providers.oci.services import OCIPricingService
@@ -91,16 +92,7 @@ class OCIProviderStrategy(ProviderStrategy):
         if operation.operation_type == ProviderOperationType.HEALTH_CHECK:
             return await run_blocking_operation(self._health_result, operation)
         if operation.operation_type == ProviderOperationType.VALIDATE_TEMPLATE:
-            params = operation.parameters or {}
-            template_data = (
-                params.get("template_config")
-                or params.get("template_data")
-                or params.get("template")
-                or params.get("configuration")
-                or params
-            )
-            if not isinstance(template_data, dict):
-                template_data = {}
+            template_data = template_row(operation, merge=False)
             try:
                 missing = OCITemplateMapper.validate_required_fields(template_data)
                 pricing_estimate = OCIPricingService.estimate_hourly_cost(template_data)

@@ -17,7 +17,7 @@ from src.domain.request.value_objects import (
     MachineCount,  # Number of machines in request
     RequestTag,  # Tags for requests
     RequestConfiguration,  # Request configuration
-    LaunchTemplateInfo,  # Launch template information
+    TemplateReferenceInfo,  # Provider template reference information
     RequestEvent,  # Request events
 )
 ```

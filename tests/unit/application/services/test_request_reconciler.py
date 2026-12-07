@@ -105,7 +105,9 @@ class _Harness:
         )
         self.reconciler._query_service.get_machines_for_request = AsyncMock(return_value=[])
 
-    async def _fetch(self, request: Request, _machines: list[Any]) -> tuple[list[Any], dict]:
+    async def _fetch(
+        self, request: Request, _machines: list[Any], **_: Any
+    ) -> tuple[list[Any], dict]:
         key = str(request.request_id)
         self.active += 1
         self.max_active = max(self.max_active, self.active)
@@ -180,6 +182,8 @@ async def test_pass_refreshes_every_in_flight_request() -> None:
     summary = await harness.reconciler.reconcile_once()
     assert summary.reconciled == 3
     assert sorted(harness.synced) == sorted(str(r.request_id) for r in requests)
+    fetch = harness.reconciler._machine_sync_service.fetch_provider_machines
+    assert all(call.kwargs == {"tag_resources": True} for call in fetch.call_args_list)
 
 
 @pytest.mark.unit
@@ -386,7 +390,7 @@ def _fetch_fails_for(harness: _Harness, failing: list[Request]) -> None:
 
     keys = {str(r.request_id) for r in failing}
 
-    async def fetch(request: Request, _machines: list[Any]) -> tuple[list[Any], dict]:
+    async def fetch(request: Request, _machines: list[Any], **_: Any) -> tuple[list[Any], dict]:
         if str(request.request_id) in keys:
             return FailedProviderFetch(), {}
         harness.synced.append(str(request.request_id))

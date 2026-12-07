@@ -5,11 +5,11 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from orb.domain.request.request_metadata import (
-    LaunchTemplateInfo,
     MachineCount,
     RequestConfiguration,
     RequestTag,
     RequestTimeout,
+    TemplateReferenceInfo,
 )
 
 
@@ -184,38 +184,38 @@ class TestRequestConfiguration:
         assert keys == {"a", "b"}
 
 
-class TestLaunchTemplateInfo:
+class TestTemplateReferenceInfo:
     def test_valid(self):
-        lt = LaunchTemplateInfo(template_id="lt-123")
+        lt = TemplateReferenceInfo(template_id="lt-123")
         assert lt.template_id == "lt-123"
         assert lt.version == "$Latest"
 
     def test_empty_template_id_raises(self):
         with pytest.raises(Exception):
-            LaunchTemplateInfo(template_id="")
+            TemplateReferenceInfo(template_id="")
 
     def test_is_latest_version_default(self):
-        lt = LaunchTemplateInfo(template_id="lt-123")
+        lt = TemplateReferenceInfo(template_id="lt-123")
         assert lt.is_latest_version() is True
 
     def test_is_latest_version_explicit(self):
-        lt = LaunchTemplateInfo(template_id="lt-123", version="latest")
+        lt = TemplateReferenceInfo(template_id="lt-123", version="latest")
         assert lt.is_latest_version() is True
 
     def test_is_not_latest_version(self):
-        lt = LaunchTemplateInfo(template_id="lt-123", version="5")
+        lt = TemplateReferenceInfo(template_id="lt-123", version="5")
         assert lt.is_latest_version() is False
 
     def test_get_display_name_uses_name(self):
-        lt = LaunchTemplateInfo(template_id="lt-123", template_name="my-template")
+        lt = TemplateReferenceInfo(template_id="lt-123", template_name="my-template")
         assert lt.get_display_name() == "my-template"
 
     def test_get_display_name_falls_back_to_id(self):
-        lt = LaunchTemplateInfo(template_id="lt-123")
+        lt = TemplateReferenceInfo(template_id="lt-123")
         assert lt.get_display_name() == "lt-123"
 
     def test_str_with_name(self):
-        lt = LaunchTemplateInfo(template_id="lt-123", template_name="my-tmpl", version="3")
+        lt = TemplateReferenceInfo(template_id="lt-123", template_name="my-tmpl", version="3")
         assert "lt-123" in str(lt)
         assert "my-tmpl" in str(lt)
         assert "3" in str(lt)

@@ -8,6 +8,7 @@ from botocore.exceptions import ClientError
 from orb.config.schemas.cleanup_schema import CleanupConfig, CleanupResourcesConfig
 from orb.providers.aws.infrastructure.handlers.asg.handler import ASGHandler
 from orb.providers.aws.infrastructure.handlers.ec2_fleet.handler import EC2FleetHandler
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from orb.providers.aws.infrastructure.handlers.spot_fleet.handler import SpotFleetHandler
 
 # ---------------------------------------------------------------------------
@@ -41,7 +42,14 @@ def _make_asg_handler(config_port=None):
     logger = MagicMock()
     aws_ops = MagicMock()
     lt_manager = MagicMock()
-    handler = ASGHandler(aws_client, logger, aws_ops, lt_manager, config_port=config_port)
+    handler = ASGHandler(
+        aws_client,
+        logger,
+        aws_ops,
+        lt_manager,
+        config_port=config_port,
+        config_sections_port=config_port,
+    )
     handler._machine_adapter = None
     return handler
 
@@ -51,7 +59,14 @@ def _make_ec2_fleet_handler(config_port=None):
     logger = MagicMock()
     aws_ops = MagicMock()
     lt_manager = MagicMock()
-    handler = EC2FleetHandler(aws_client, logger, aws_ops, lt_manager, config_port=config_port)
+    handler = EC2FleetHandler(
+        aws_client,
+        logger,
+        aws_ops,
+        lt_manager,
+        config_port=config_port,
+        config_sections_port=config_port,
+    )
     handler._machine_adapter = None
     return handler
 
@@ -61,7 +76,14 @@ def _make_spot_fleet_handler(config_port=None):
     logger = MagicMock()
     aws_ops = MagicMock()
     lt_manager = MagicMock()
-    handler = SpotFleetHandler(aws_client, logger, aws_ops, lt_manager, config_port=config_port)
+    handler = SpotFleetHandler(
+        aws_client,
+        logger,
+        aws_ops,
+        lt_manager,
+        config_port=config_port,
+        config_sections_port=config_port,
+    )
     handler._machine_adapter = None
     return handler
 
@@ -762,14 +784,14 @@ class TestCancelResourceLTCleanup:
         config_port = _make_config_port()
         handler = _make_ec2_fleet_handler(config_port=config_port)
         with patch.object(handler._fleet_release_manager, "release"):
-            result = handler.cancel_resource("fleet-cancel-2", "req-cancel-2")
+            result = handler_result_of(handler.cancel_resource("fleet-cancel-2", "req-cancel-2"))
         assert result["status"] == "success"
 
     def test_spot_fleet_cancel_resource_returns_success(self):
         config_port = _make_config_port()
         handler = _make_spot_fleet_handler(config_port=config_port)
         with patch.object(handler._release_manager, "release"):
-            result = handler.cancel_resource("sfr-cancel-2", "req-cancel-2")
+            result = handler_result_of(handler.cancel_resource("sfr-cancel-2", "req-cancel-2"))
         assert result["status"] == "success"
 
     def test_ec2_fleet_cancel_resource_returns_error_on_exception(self):
@@ -778,14 +800,14 @@ class TestCancelResourceLTCleanup:
         with patch.object(
             handler._fleet_release_manager, "release", side_effect=RuntimeError("boom")
         ):
-            result = handler.cancel_resource("fleet-cancel-3", "req-cancel-3")
+            result = handler_result_of(handler.cancel_resource("fleet-cancel-3", "req-cancel-3"))
         assert result["status"] == "error"
 
     def test_spot_fleet_cancel_resource_returns_error_on_exception(self):
         config_port = _make_config_port()
         handler = _make_spot_fleet_handler(config_port=config_port)
         with patch.object(handler._release_manager, "release", side_effect=RuntimeError("boom")):
-            result = handler.cancel_resource("sfr-cancel-3", "req-cancel-3")
+            result = handler_result_of(handler.cancel_resource("sfr-cancel-3", "req-cancel-3"))
         assert result["status"] == "error"
 
 
@@ -802,7 +824,7 @@ class TestASGCancelResource:
             patch.object(handler, "_delete_asg") as mock_delete_asg,
             patch.object(handler, "_cleanup_on_zero_capacity") as mock_cleanup,
         ):
-            result = handler.cancel_resource("asg-cancel-1", "req-cancel-1")
+            result = handler_result_of(handler.cancel_resource("asg-cancel-1", "req-cancel-1"))
         mock_delete_asg.assert_called_once_with("asg-cancel-1")
         mock_cleanup.assert_called_once_with("asg", "req-cancel-1", [])
         assert result["status"] == "success"
@@ -834,7 +856,7 @@ class TestASGCancelResource:
             patch.object(handler, "_delete_asg"),
             patch.object(handler, "_cleanup_on_zero_capacity") as mock_cleanup,
         ):
-            result = handler.cancel_resource("asg-cancel-8", "req-cancel-8")
+            result = handler_result_of(handler.cancel_resource("asg-cancel-8", "req-cancel-8"))
         mock_cleanup.assert_not_called()
         assert result["status"] == "success"
 
@@ -852,7 +874,7 @@ class TestASGCancelResource:
         config_port = _make_config_port()
         handler = _make_asg_handler(config_port=config_port)
         with patch.object(handler, "_delete_asg", side_effect=RuntimeError("fail")):
-            result = handler.cancel_resource("asg-cancel-3", "req-cancel-3")
+            result = handler_result_of(handler.cancel_resource("asg-cancel-3", "req-cancel-3"))
         assert result["status"] == "error"
         assert "asg-cancel-3" in result["message"]
 

@@ -216,15 +216,19 @@ class KubeAuthStrategy(AuthPort):
         """
         from orb.infrastructure.adapters.logging_adapter import LoggingAdapter
 
+        # getattr: an auth config built without a provider_auth section has no such attribute
         provider_auth = getattr(auth_config, "provider_auth", None)
         k8s_auth_cfg = (
+            # getattr: no kubernetes section unless configured
             getattr(provider_auth, "kubernetes", None) if provider_auth is not None else None
         )
 
         sa_role_mapping: dict[str, list[str]] = (
+            # getattr: may be omitted; no mapping means no roles
             getattr(k8s_auth_cfg, "sa_role_mapping", {}) if k8s_auth_cfg is not None else {}
         )
         audiences: Optional[list[str]] = (
+            # getattr: may be omitted; None keeps the default
             getattr(k8s_auth_cfg, "audiences", None) if k8s_auth_cfg is not None else None
         )
 
@@ -255,6 +259,7 @@ class KubeAuthStrategy(AuthPort):
         # True.  The registration-gate (inbound_auth_enabled=False → strategy never
         # registered) is the primary control, but honouring the per-instance flag
         # gives operators defense-in-depth and a consistent is_enabled() signal.
+        # getattr: the kubernetes auth section may omit enabled; the strategy is on by default
         enabled: bool = getattr(k8s_auth_cfg, "enabled", True) if k8s_auth_cfg is not None else True
         return cls(
             logger=logger,
@@ -309,10 +314,13 @@ class KubeAuthStrategy(AuthPort):
 
             review = V1TokenReview(spec=V1TokenReviewSpec(**spec_kwargs))
             response: Any = auth_api.create_token_review(review)
+            # getattr: V1TokenReview.status is None when the API server returns no verdict
             status = getattr(response, "status", None)
 
+            # getattr: V1TokenReviewStatus.authenticated is Optional
             if status is None or not getattr(status, "authenticated", False):
                 error = (
+                    # getattr: V1TokenReviewStatus.error is Optional
                     getattr(status, "error", "Token not authenticated")
                     if status
                     else "Empty TokenReview status"
@@ -327,8 +335,11 @@ class KubeAuthStrategy(AuthPort):
             # The ``user`` field has the form:
             #   username: "system:serviceaccount:<namespace>:<name>"
             #   groups:   ["system:serviceaccounts", "system:serviceaccounts:<ns>", ...]
+            # getattr: V1TokenReviewStatus.user is None for an unauthenticated review
             user_info = getattr(status, "user", None)
+            # getattr: V1UserInfo.username is None when the token carries no username
             username: str = getattr(user_info, "username", "") if user_info is not None else ""
+            # getattr: V1UserInfo.uid is None when the token carries no uid
             user_uid: str = getattr(user_info, "uid", "") if user_info is not None else ""
 
             # Normalise the principal to "namespace:name" for role lookup.

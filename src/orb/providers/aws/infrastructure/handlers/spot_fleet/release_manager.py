@@ -46,6 +46,7 @@ class SpotFleetReleaseManager(BaseFleetReleaseManager):
     ) -> None:
         resolved_retry_fn: Callable[..., Any] = (
             retry_fn
+            # getattr: AWSOperations defines no _retry_with_backoff, only an injected stand-in does
             or getattr(aws_ops, "_retry_with_backoff", None)
             or (lambda fn, operation_type="standard", **kwargs: fn(**kwargs))
         )

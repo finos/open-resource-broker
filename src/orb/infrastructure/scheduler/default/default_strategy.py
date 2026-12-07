@@ -31,6 +31,9 @@ class DefaultSchedulerStrategy(BaseSchedulerStrategy):
         logger: "Any | None" = None,
         provider_registry_service: "Any | None" = None,
         path_resolver: "Any | None" = None,
+        config_value_port: Any = None,
+        provider_config_port: Any = None,
+        config_paths_port: Any = None,
     ) -> None:
         """Initialize the instance."""
         self._template_defaults_service = template_defaults_service
@@ -39,6 +42,9 @@ class DefaultSchedulerStrategy(BaseSchedulerStrategy):
             logger=logger,
             provider_registry_service=provider_registry_service,
             path_resolver=path_resolver,
+            config_value_port=config_value_port,
+            provider_config_port=provider_config_port,
+            config_paths_port=config_paths_port,
         )
         # Initialize field mapper
         self.field_mapper = DefaultFieldMapper()
@@ -114,7 +120,7 @@ class DefaultSchedulerStrategy(BaseSchedulerStrategy):
     def get_config_file_path(self) -> str:
         """Get config file path - using default configuration."""
         # Use default_config.json
-        return self.config_manager.resolve_file("config", "default_config.json")
+        return self._paths_port.resolve_file("config", "default_config.json")
 
     def parse_template_config(self, raw_data: dict[str, Any]) -> Template:
         """

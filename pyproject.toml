@@ -597,6 +597,7 @@ include-package-data = true
 "orb.providers.k8s" = ["specs/*/*.json"]
 "orb.infrastructure.storage.sql.migrations" = ["alembic.ini", "script.py.mako"]
 "orb.providers.oci.config" = ["*.json"]
+"orb.providers.base.scaffold_templates" = ["*.tmpl"]
 "orb.ui" = ["rxconfig.py", "_static/**/*", "_static/*"]
 "orb.k8s_legacy.alembic" = ["alembic.ini", "script.py.mako"]
 "orb.k8s_legacy.alembic.versions" = ["*.py"]

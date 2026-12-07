@@ -100,6 +100,7 @@ class HandlersConfig(BaseModel):
         for name in HandlerCapabilityConfig.model_fields:
             legacy_set = name in self.model_fields_set
             capability_set = name in self.capabilities.model_fields_set
+            # getattr: name is data, it iterates HandlerCapabilityConfig.model_fields
             legacy = getattr(self, name)
             capability = getattr(self.capabilities, name)
             if legacy == capability:
@@ -201,6 +202,11 @@ class AWSProviderConfig(BaseSettings, BaseProviderConfig):
     # Tagging configuration
     tagging: TaggingConfiguration = Field(
         default_factory=TaggingConfiguration  # type: ignore[call-arg]  # pydantic accepts a model class as default_factory; the checker wants a plain callable
+    )
+
+    spot_placement_score_enabled: bool = Field(
+        False,
+        description="Rank a template's subnets by EC2 spot placement score before one-shot launches",
     )
 
     # AWS-specific batch sizes configuration

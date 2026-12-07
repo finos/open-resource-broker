@@ -136,6 +136,15 @@ class GetMachineHealthQuery(Query, BaseModel):
     refresh: bool = False
 
 
+class GetMachineMetricsQuery(Query, BaseModel):
+    """Query to get time-series metrics for a machine over a range (1h, 6h, 24h, 7d)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    machine_id: str
+    range: str = "1h"
+
+
 class ListMachinesQuery(Query, BaseModel):
     """Query to list machines."""
 

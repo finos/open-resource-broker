@@ -30,7 +30,10 @@ def _defaults_service(registry: Any = None) -> TemplateDefaultsService:
         providers=[SimpleNamespace(name="aws-main", type="aws", template_defaults={})],
     )
     return TemplateDefaultsService(
-        config_manager=config, logger=MagicMock(), provider_registry=registry
+        config_manager=config,
+        config_sections_port=config,
+        logger=MagicMock(),
+        provider_registry=registry,
     )
 
 

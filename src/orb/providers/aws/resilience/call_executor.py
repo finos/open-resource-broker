@@ -110,7 +110,7 @@ class AWSCallExecutor:
         # getattr: collaborators are built from partial clients in tests and adapters
         provider_name = getattr(aws_client, "_provider_name", None)
         # getattr: collaborators are built from partial clients in tests and adapters
-        config_port = getattr(aws_client, "_config_manager", None)
+        config_port = getattr(aws_client, "_config_value_port", None)
         return cls(
             logger,
             handler_type=service,

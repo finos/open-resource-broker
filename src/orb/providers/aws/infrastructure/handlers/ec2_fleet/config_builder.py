@@ -6,8 +6,7 @@ including native-spec processing and legacy fallback.
 
 from typing import Any, Optional
 
-from orb.domain.base.ports import LoggingPort
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigSectionsPort, LoggingPort
 from orb.domain.request.aggregate import Request
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.domain.template.value_objects import AWSFleetType
@@ -38,7 +37,7 @@ class EC2FleetConfigBuilder(BaseConfigBuilder):
     def __init__(
         self,
         native_spec_service: Optional[Any],
-        config_port: Optional[ConfigurationPort],
+        config_port: Optional[ConfigSectionsPort],
         logger: LoggingPort,
     ) -> None:
         super().__init__(native_spec_service, config_port, logger)

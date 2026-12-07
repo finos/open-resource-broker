@@ -3,7 +3,7 @@
 from typing import TYPE_CHECKING
 
 from orb.config.constants import STORAGE_BACKEND_JSON
-from orb.domain.base.ports import ConfigurationPort
+from orb.domain.base.ports import ConfigSectionsPort
 from orb.infrastructure.logging.logger import get_logger
 from orb.infrastructure.storage.factory import StorageStrategyFactory
 
@@ -16,7 +16,7 @@ def register_storage_services(container: "DIContainer") -> None:
 
     # Register storage strategy factory with lazy initialization
     def create_factory(c):
-        config = c.get(ConfigurationPort)
+        config = c.get(ConfigSectionsPort)
         return StorageStrategyFactory(config_manager=config)
 
     container.register_factory(StorageStrategyFactory, create_factory)

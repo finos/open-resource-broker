@@ -418,7 +418,7 @@ class OrphanGarbageCollector:
                 exc_info=True,
             )
             return []
-        return list(getattr(response, "items", []) or [])
+        return list(getattr(response, "items", []) or [])  # getattr: V1PodList.items is Optional
 
     @staticmethod
     def _classify_orphan(
@@ -430,19 +430,21 @@ class OrphanGarbageCollector:
         instance_label: str,
         instance_id: str,
     ) -> Optional[OrphanPod]:
-        metadata = getattr(pod, "metadata", None)
+        metadata = getattr(pod, "metadata", None)  # getattr: V1Pod.metadata is Optional
         if metadata is None:
             return None
-        pod_name = getattr(metadata, "name", None)
+        pod_name = getattr(metadata, "name", None)  # getattr: V1ObjectMeta.name is Optional
         if not pod_name:
             return None
-        labels = dict(getattr(metadata, "labels", None) or {})
+        labels = dict(getattr(metadata, "labels", None) or {})  # getattr: Optional in V1ObjectMeta
         if not instance_id or labels.get(instance_label) != instance_id:
             return None
         request_id = labels.get(request_id_label)
         if request_id is not None and request_id in known_ids:
             return None
+        # getattr: V1ObjectMeta.namespace is Optional and None when the API server omits it
         pod_namespace = getattr(metadata, "namespace", None) or namespace or ""
+        # getattr: V1ObjectMeta.creation_timestamp is Optional and None when the API server omits it
         creation_timestamp = getattr(metadata, "creation_timestamp", None)
         return OrphanPod(
             pod_name=pod_name,
@@ -573,7 +575,7 @@ def _is_not_found(exc: BaseException) -> bool:
         return False
     if not isinstance(exc, ApiException):
         return False
-    return getattr(exc, "status", None) == 404
+    return getattr(exc, "status", None) == 404  # getattr: exc.status: only ApiException has it
 
 
 __all__ = [

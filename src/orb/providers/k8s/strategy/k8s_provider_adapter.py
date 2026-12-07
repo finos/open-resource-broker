@@ -116,7 +116,7 @@ class K8sResourceValidator:
             return False
         return True
 
-    def validate_launch_template(self, template: Any) -> bool:
+    def validate_template_reference(self, template: Any) -> bool:
         """Not applicable for Kubernetes — always returns False."""
         return False
 

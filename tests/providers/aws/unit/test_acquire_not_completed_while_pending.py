@@ -42,6 +42,7 @@ def _fleet_handler(fleet_type: AWSFleetType) -> tuple[Any, Any]:
         aws_ops=ops,
         launch_template_manager=Mock(),
         config_port=config,
+        config_sections_port=config,
     )
     handler._validate_prerequisites = Mock()
     return handler, SimpleNamespace(template_id="t", fleet_type=fleet_type, provider_api=None)

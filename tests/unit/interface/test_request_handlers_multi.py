@@ -48,9 +48,9 @@ class TestHandleGetMultipleRequests:
         handle_get_multiple_requests = handler_method(RequestReadHandlers, "get_multiple_requests")
 
         container, _ = _make_container_with_query_bus()
-        args = _make_ns(_container=container)
+        args = _make_ns()
 
-        result = await handle_get_multiple_requests(args)
+        result = await handle_get_multiple_requests(args, container)
 
         assert isinstance(result, dict)
         assert "error" in result
@@ -71,9 +71,9 @@ class TestHandleGetMultipleRequests:
         mock_result.total_requested = 2
 
         container, query_bus = _make_container_with_query_bus(result=mock_result)
-        args = _make_ns(_container=container, request_ids=["r-1", "r-2"])
+        args = _make_ns(request_ids=["r-1", "r-2"])
 
-        result = await handle_get_multiple_requests(args)
+        result = await handle_get_multiple_requests(args, container)
 
         query_bus.execute.assert_awaited_once()
         query_arg = query_bus.execute.call_args[0][0]
@@ -97,9 +97,9 @@ class TestHandleGetMultipleRequests:
         mock_result.total_requested = 1
 
         container, query_bus = _make_container_with_query_bus(result=mock_result)
-        args = _make_ns(_container=container, flag_request_ids=["r-xyz"])
+        args = _make_ns(flag_request_ids=["r-xyz"])
 
-        await handle_get_multiple_requests(args)
+        await handle_get_multiple_requests(args, container)
 
         query_arg = query_bus.execute.call_args[0][0]
         assert "r-xyz" in query_arg.request_ids
@@ -119,9 +119,9 @@ class TestHandleGetMultipleRequests:
         mock_result.total_requested = 1
 
         container, query_bus = _make_container_with_query_bus(result=mock_result)
-        args = _make_ns(_container=container, flag_ids=["r-abc"])
+        args = _make_ns(flag_ids=["r-abc"])
 
-        await handle_get_multiple_requests(args)
+        await handle_get_multiple_requests(args, container)
 
         query_arg = query_bus.execute.call_args[0][0]
         assert "r-abc" in query_arg.request_ids
@@ -141,9 +141,9 @@ class TestHandleGetMultipleRequests:
         mock_result.total_requested = 1
 
         container, query_bus = _make_container_with_query_bus(result=mock_result)
-        args = _make_ns(_container=container, request_ids=["r-1"])
+        args = _make_ns(request_ids=["r-1"])
 
-        await handle_get_multiple_requests(args)
+        await handle_get_multiple_requests(args, container)
 
         query_arg = query_bus.execute.call_args[0][0]
         assert query_arg.include_machines is True
@@ -163,9 +163,9 @@ class TestHandleGetMultipleRequests:
         mock_result.total_requested = 1
 
         container, query_bus = _make_container_with_query_bus(result=mock_result)
-        args = _make_ns(_container=container, request_ids=["r-1"], include_machines=False)
+        args = _make_ns(request_ids=["r-1"], include_machines=False)
 
-        await handle_get_multiple_requests(args)
+        await handle_get_multiple_requests(args, container)
 
         query_arg = query_bus.execute.call_args[0][0]
         assert query_arg.include_machines is False
@@ -188,9 +188,9 @@ class TestHandleGetMultipleRequests:
         mock_result.total_requested = 1
 
         container, _ = _make_container_with_query_bus(result=mock_result)
-        args = _make_ns(_container=container, request_ids=["r-1"])
+        args = _make_ns(request_ids=["r-1"])
 
-        result = await handle_get_multiple_requests(args)
+        result = await handle_get_multiple_requests(args, container)
 
         req.model_dump.assert_called_once()
         assert result["requests"][0] == {"request_id": "r-1", "status": "pending"}
@@ -210,9 +210,9 @@ class TestHandleGetMultipleRequests:
         mock_result.total_requested = 1
 
         container, _ = _make_container_with_query_bus(result=mock_result)
-        args = _make_ns(_container=container, request_ids=["r-missing"])
+        args = _make_ns(request_ids=["r-missing"])
 
-        result = await handle_get_multiple_requests(args)
+        result = await handle_get_multiple_requests(args, container)
 
         assert "r-missing" in result["not_found_ids"]
 
@@ -232,13 +232,12 @@ class TestHandleGetMultipleRequests:
 
         container, query_bus = _make_container_with_query_bus(result=mock_result)
         args = _make_ns(
-            _container=container,
             request_ids=["r-1"],
             flag_request_ids=["r-2"],
             flag_ids=["r-3"],
         )
 
-        await handle_get_multiple_requests(args)
+        await handle_get_multiple_requests(args, container)
 
         query_arg = query_bus.execute.call_args[0][0]
         assert set(query_arg.request_ids) == {"r-1", "r-2", "r-3"}

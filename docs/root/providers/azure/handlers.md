@@ -124,6 +124,15 @@ The provider strategy reports `CREATE_INSTANCES`, `TERMINATE_INSTANCES`,
 `GET_INSTANCE_STATUS`, `DESCRIBE_RESOURCE_INSTANCES`, `VALIDATE_TEMPLATE`,
 `HEALTH_CHECK`, `START_INSTANCES` and `STOP_INSTANCES` in its capabilities.
 
+### Not supported on Azure
+
+| Operation | What happens on Azure |
+|-----------|-----------------------|
+| `CLEANUP_MACHINE_RESOURCES` (per-machine resource cleanup) | The strategy returns `UNSUPPORTED_OPERATION`. The machine is left as it is and the request fails with `MACHINE_CLEANUP_FAILED`. With `force_cleanup`, ORB marks the machine terminated in its own records without touching any Azure resource. |
+| `GET_MACHINE_HEALTH` (per-machine health check) | The strategy returns `UNSUPPORTED_OPERATION`. A refreshed machine health query falls back to the last stored health snapshot. |
+
+The provider-level `HEALTH_CHECK` is supported.
+
 ## Choosing a `provider_api` at template-generate time
 
 ```bash

@@ -245,6 +245,25 @@ Mixed pricing and instance types for optimal cost and performance:
 | `allocation_strategy_on_demand` | string | On-demand allocation | `"prioritized"` |
 | `pools_count` | integer | Number of spot pools | `3` |
 
+#### On-demand and spot split per provider API
+
+`price_type` and `percent_on_demand` decide how the requested count is divided between on-demand and spot capacity. EC2 Fleet, Spot Fleet and Auto Scaling groups read them differently. Each difference is deliberate and unchanged for existing templates; for the same template, switching `provider_api` can change the split.
+
+| `price_type` | `percent_on_demand` | EC2 Fleet | Spot Fleet | Auto Scaling group |
+|---|---|---|---|---|
+| `ondemand` | unset | all on-demand | all on-demand | all on-demand |
+| `ondemand` | `0` | all on-demand | all on-demand | all spot |
+| `ondemand` | `N` (1-100) | all on-demand | all on-demand | `floor(requested * N / 100)` on-demand, the rest spot |
+| `spot` | unset or `0` | all spot | all spot | all spot |
+| `spot` | `N` (1-100) | all spot, `N` ignored | `max(1, floor(requested * N / 100))` on-demand, the rest spot | `floor(requested * N / 100)` on-demand, the rest spot |
+| `heterogeneous` | unset | explicit targets: 0 on-demand, all spot | all spot | all on-demand with the default spec; the fallback builder used when no native spec service is present renders all spot |
+| `heterogeneous` | `0` | explicit targets: 0 on-demand, all spot | all spot | all spot |
+| `heterogeneous` | `N` (1-100) | `floor(requested * N / 100)` on-demand, the rest spot | `max(1, floor(requested * N / 100))` on-demand, the rest spot | `floor(requested * N / 100)` on-demand, the rest spot |
+
+- EC2 Fleet only splits for `heterogeneous`; `spot` and `ondemand` fleets use `DefaultTargetCapacityType` alone and never read `percent_on_demand`.
+- Spot Fleet keeps at least one on-demand instance whenever a percentage above zero applies, and ignores the percentage for `ondemand`.
+- For Auto Scaling groups any set `percent_on_demand` wins over `price_type`; with no percentage, `spot` is all spot and the other price types are all on-demand. AWS applies `OnDemandPercentageAboveBaseCapacity` and rounds the real split itself, so the counts above are the ones ORB renders into the template context.
+
 ## Symphony Attributes
 
 Symphony attributes define the resource characteristics visible to the scheduler:

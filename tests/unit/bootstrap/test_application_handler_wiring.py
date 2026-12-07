@@ -44,10 +44,10 @@ from orb.application.queries.request_query_handlers import (
     SyncAndListReturnRequestsHandler,
 )
 from orb.application.queries.storage_handlers import ListStorageStrategiesHandler
+from orb.application.queries.system_config_handler import GetSystemConfigHandler
 from orb.application.queries.system_handlers import (
     GetConfigurationSectionHandler,
     GetProviderConfigHandler,
-    GetSystemConfigHandler,
     GetSystemStatusHandler,
     ValidateMCPHandler,
     ValidateProviderConfigHandler,

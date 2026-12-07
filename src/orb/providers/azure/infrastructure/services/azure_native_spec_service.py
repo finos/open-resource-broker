@@ -8,7 +8,7 @@ from typing import Any, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 from orb.application.services.native_spec_service import NativeSpecService
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigPathsPort, ConfigSectionsPort, ProviderConfigPort
 from orb.domain.request.aggregate import Request
 from orb.infrastructure.di.injectable import injectable
 from orb.infrastructure.utilities.common.deep_merge import deep_merge
@@ -40,9 +40,18 @@ class _AzureProviderExtensionsConfig(BaseModel):
 class AzureNativeSpecService:
     """Azure-specific native spec processing for VMSS and SingleVM payloads."""
 
-    def __init__(self, native_spec_service: NativeSpecService, config_port: ConfigurationPort):
+    def __init__(
+        self,
+        native_spec_service: NativeSpecService,
+        config_port: ProviderConfigPort,
+        *,
+        config_sections_port: ConfigSectionsPort,
+        config_paths_port: ConfigPathsPort,
+    ):
         self.native_spec_service = native_spec_service
         self.config_port = config_port
+        self.config_sections_port = config_sections_port
+        self.config_paths_port = config_paths_port
 
     def process_provider_api_spec_with_merge(
         self,
@@ -65,7 +74,7 @@ class AzureNativeSpecService:
 
         rendered_native_spec = self.native_spec_service.render_spec(native_spec, context)
 
-        native_config = self.config_port.get_native_spec_config() or {}
+        native_config = self.config_sections_port.get_native_spec_config() or {}
         merge_mode = native_config.get("merge_mode", "merge")
         if merge_mode not in {"merge", "replace"}:
             raise AzureValidationError(
@@ -108,7 +117,7 @@ class AzureNativeSpecService:
 
         configured_base_path = Path(base_path).expanduser()
         if not configured_base_path.is_absolute():
-            root_dir = self.config_port.get_root_dir()
+            root_dir = self.config_paths_port.get_root_dir()
             if not root_dir:
                 raise AzureValidationError(
                     "Azure native spec relative base paths require a configured ORB root directory",
@@ -134,7 +143,7 @@ class AzureNativeSpecService:
 
     def _build_azure_context(self, template: AzureTemplate, request: Request) -> dict[str, Any]:
         """Build Azure-specific native spec rendering context."""
-        package_info = self.config_port.get_package_info() or {}
+        package_info = self.config_sections_port.get_package_info() or {}
 
         return {
             "request_id": str(request.request_id),

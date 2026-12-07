@@ -20,6 +20,7 @@ from botocore.exceptions import ClientError
 from orb.infrastructure.template.jinja_spec_renderer import JinjaSpecRenderer
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.infrastructure.handlers.run_instances.handler import RunInstancesHandler
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from orb.providers.aws.infrastructure.launch_template.manager import (
     AWSLaunchTemplateManager,
     LTInspection,
@@ -48,13 +49,14 @@ def _handler(*, spec: bool, lt_manager: Any = None) -> RunInstancesHandler:
         native = MagicMock()
         native.spec_renderer = JinjaSpecRenderer(logger)
         native.is_native_spec_enabled.return_value = False
-        native_service = AWSNativeSpecService(native, config_port)
+        native_service = AWSNativeSpecService(native, config_port, config_sections_port=config_port)
     return RunInstancesHandler(
         aws_client=aws_client,
         logger=logger,
         aws_ops=AWSOperations(aws_client, logger, config_port),
         launch_template_manager=lt_manager or _make_launch_template_manager(aws_client),
         config_port=config_port,
+        config_sections_port=config_port,
         aws_native_spec_service=native_service,
     )
 
@@ -80,7 +82,9 @@ def _acquire(handler: RunInstancesHandler, template: AWSTemplate, spot_out: _Spo
     """The acquire result, or ``{"success": False}`` when the launch raised."""
     with patch.object(handler.aws_client.ec2_client, "run_instances", side_effect=spot_out):
         try:
-            return handler.acquire_hosts(_make_request(request_id="req-fallback"), template)
+            return handler_result_of(
+                handler.acquire_hosts(_make_request(request_id="req-fallback"), template)
+            )
         except Exception as exc:
             return {"success": False, "error": str(exc)}
 
@@ -202,8 +206,11 @@ def _user_lt_handler(market_options: bool) -> tuple[RunInstancesHandler, str]:
         aws_client=aws_client,
         logger=logger,
         aws_ops=AWSOperations(aws_client, logger, config_port),
-        launch_template_manager=AWSLaunchTemplateManager(aws_client, logger, config_port),
+        launch_template_manager=AWSLaunchTemplateManager(
+            aws_client, logger, config_port, config_sections_port=config_port
+        ),
         config_port=config_port,
+        config_sections_port=config_port,
     )
     return handler, lt_id
 

@@ -185,6 +185,44 @@ When telemetry is disabled:
 {"enabled": false}
 ```
 
+### `GET /api/v1/machines/{machine_id}/metrics`
+
+Time-series metrics for one machine. Requires `viewer` role. Query parameter
+`range` is one of `1h` (default), `6h`, `24h`, `7d`; any other value is treated as `1h`.
+
+```bash
+curl "http://localhost:8000/api/v1/machines/i-0123456789abcdef0/metrics?range=6h"
+```
+
+```json
+{
+  "machine_id": "i-0123456789abcdef0",
+  "range": "6h",
+  "source": "cloudwatch",
+  "series": [
+    {"name": "cpu_percent", "unit": "%", "available": true, "reason": null,
+     "points": [{"ts": "2026-01-01T00:00:00+00:00", "value": 12.5}]},
+    {"name": "memory_percent", "unit": "%", "available": false, "reason": "no_agent", "points": []},
+    {"name": "network_in_bytes", "unit": "bytes", "available": true, "reason": null, "points": []},
+    {"name": "network_out_bytes", "unit": "bytes", "available": true, "reason": null, "points": []}
+  ]
+}
+```
+
+| Series | CloudWatch source | Statistic |
+|---|---|---|
+| `cpu_percent` | `AWS/EC2` `CPUUtilization` | Average |
+| `network_in_bytes` | `AWS/EC2` `NetworkIn` | Sum per period |
+| `network_out_bytes` | `AWS/EC2` `NetworkOut` | Sum per period |
+| `memory_percent` | `CWAgent` `mem_used_percent` | Average |
+
+- **Granularity.** EC2 basic monitoring publishes every 5 minutes, so the period is 300 s for `1h`, `6h` and `24h` and 3600 s for `7d`. Detailed monitoring is not required.
+- **Memory needs the CloudWatch agent.** EC2 publishes no memory metric. Install the CloudWatch agent on the instance with `mem_used_percent` enabled. The agent may publish under `InstanceId` alone or with `ImageId` and `InstanceType` (`append_dimensions`); ORB looks up the dimension set with one `ListMetrics` call, so either layout works. Without the agent the series is unavailable with reason `no_agent`.
+- **No zero filling.** A series with no datapoints at all, or whose newest datapoint is older than 3 periods (`stale`, delayed publishing), is reported as missing: `available` is `false` and `reason` says why (`no_data`, `stale`, `no_agent`, `permission`, `throttled`, `error`, `provider_unsupported`). Gaps inside a series are absent timestamps and the series stays `available`. Consumers must not chart absent timestamps as zero.
+- **`source`.** `cloudwatch` when AWS answered; `unavailable` when it could not (missing IAM permission, throttling, a non-AWS provider). The response is `200` in both cases; an unknown machine is `404`.
+- **IAM.** `cloudwatch:GetMetricData`, plus `cloudwatch:ListMetrics` for memory. See [IAM permissions](iam-permissions.md#machine-metrics-via-cloudwatch-optional).
+- **Cost.** CloudWatch bills `GetMetricData` at $0.01 per 1,000 metrics requested. One request asks for up to 4 metrics, so each uncached call costs at most $0.00004; the memory lookup adds one `ListMetrics` call ($0.01 per 1,000 requests). Answers are cached in process for 30 seconds per machine and range (at most 256 entries, oldest evicted first); failures, including a failed memory lookup, are not cached. A dashboard polling one machine and range every second therefore makes at most two lookups a minute.
+
 ### `GET /health`
 
 Application health check (liveness/readiness probe).

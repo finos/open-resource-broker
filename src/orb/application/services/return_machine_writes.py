@@ -15,6 +15,7 @@ from orb.domain.base.exceptions import ConcurrencyError
 from orb.domain.base.ports import LoggingPort
 from orb.domain.machine.machine_status import MachineStatus
 from orb.domain.request.request_identifiers import RequestId
+from orb.domain.request.request_types import RequestStatus
 
 
 def _each(machine_ids: Iterable[str], write: Callable[[str], None]) -> None:
@@ -82,19 +83,31 @@ def persist_return_request(
     return list(events or [])
 
 
-def mark_machines_shutting_down(uow_factory: UnitOfWorkFactory, machine_ids: list[str]) -> None:
-    """Mark machines that are not yet terminal as shutting down."""
+def mark_machines_shutting_down(
+    uow_factory: UnitOfWorkFactory, machine_ids: list[str]
+) -> list[Any]:
+    """Mark machines that are not yet terminal as shutting down.
+
+    Returns the events the saves released; the caller publishes them after commit.
+    """
+    events: list[Any] = []
     with uow_factory.create_unit_of_work() as uow:
 
         def mark(machine_id: str) -> None:
             """Mark one machine as shutting down."""
             machine = uow.machines.get_by_id(machine_id)
             if machine and not machine.status.is_terminal:
-                uow.machines.save(
-                    machine.update_status(MachineStatus.SHUTTING_DOWN, "Termination in progress")
+                events.extend(
+                    uow.machines.save(
+                        machine.update_status(
+                            MachineStatus.SHUTTING_DOWN, "Termination in progress"
+                        )
+                    )
+                    or []
                 )
 
         _each(machine_ids, mark)
+    return events
 
 
 def clear_return_request_ids(
@@ -113,3 +126,26 @@ def clear_return_request_ids(
                 uow.machines.save(machine.model_copy(update={"return_request_id": None}))
 
         _each(machine_ids, clear)
+
+
+def force_request_failed(uow_factory: UnitOfWorkFactory, request_id: Any) -> list[Any]:
+    """Save the request as failed whatever state it is in; return the events to publish."""
+    with uow_factory.create_unit_of_work() as uow:
+
+        def force_failed() -> list[Any]:
+            """Re-read the request and save it as failed."""
+            stuck_request = uow.requests.get_by_id(request_id)
+            if not stuck_request:
+                return []
+            return list(
+                uow.requests.save(
+                    stuck_request.update_status(
+                        RequestStatus.FAILED,
+                        "System error: failed to update status after double failure",
+                        force=True,
+                    )
+                )
+                or []
+            )
+
+        return retry_on_concurrency(force_failed)

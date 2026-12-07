@@ -46,9 +46,9 @@ def _container(status: str, cancel_effective: bool = False, provider_abort=None)
 @pytest.mark.asyncio
 async def test_successful_cancel_exits_zero():
     args = argparse.Namespace(request_id="req-1", reason=None, force=False)
-    args._container = _container("cancelled")
+    args_container = _container("cancelled")
 
-    result = await handle_cancel_request(args)
+    result = await handle_cancel_request(args, args_container)
 
     assert isinstance(result, InterfaceResponse)
     assert result.data["status"] == "cancelled"
@@ -74,9 +74,9 @@ def test_status_polling_still_treats_cancelled_as_a_problem():
 async def test_effective_cancel_of_a_settled_request_exits_zero_and_reports_true_status(status):
     abort = [{"resource_id": "fleet-1", "outcome": "aborted", "message": ""}]
     args = argparse.Namespace(request_id="req-1", reason=None, force=False)
-    args._container = _container(status, cancel_effective=True, provider_abort=abort)
+    args_container = _container(status, cancel_effective=True, provider_abort=abort)
 
-    result = await handle_cancel_request(args)
+    result = await handle_cancel_request(args, args_container)
 
     assert result.exit_code == 0
     assert result.data["provider_abort"] == abort
@@ -87,9 +87,9 @@ async def test_effective_cancel_of_a_settled_request_exits_zero_and_reports_true
 @pytest.mark.parametrize("status", ["partial", "timeout"])
 async def test_cancel_that_did_nothing_keeps_the_status_mapping(status):
     args = argparse.Namespace(request_id="req-1", reason=None, force=False)
-    args._container = _container(status, cancel_effective=False)
+    args_container = _container(status, cancel_effective=False)
 
-    result = await handle_cancel_request(args)
+    result = await handle_cancel_request(args, args_container)
 
     assert result.exit_code != 0
     assert "provider_abort" not in result.data
@@ -100,12 +100,12 @@ async def test_cancel_that_did_nothing_keeps_the_status_mapping(status):
 async def test_provider_abort_outcomes_are_rendered_and_nothing_else_changes():
     abort = [{"resource_id": "fleet-1", "outcome": "already_gone", "message": ""}]
     with_abort = argparse.Namespace(request_id="req-1", reason=None, force=False)
-    with_abort._container = _container("cancelled", cancel_effective=True, provider_abort=abort)
+    with_abort_container = _container("cancelled", cancel_effective=True, provider_abort=abort)
     without = argparse.Namespace(request_id="req-1", reason=None, force=False)
-    without._container = _container("cancelled", cancel_effective=True)
+    without_container = _container("cancelled", cancel_effective=True)
 
-    rendered = await handle_cancel_request(with_abort)
-    baseline = await handle_cancel_request(without)
+    rendered = await handle_cancel_request(with_abort, with_abort_container)
+    baseline = await handle_cancel_request(without, without_container)
 
     assert rendered.data["provider_abort"] == abort
     assert {k: v for k, v in rendered.data.items() if k != "provider_abort"} == baseline.data

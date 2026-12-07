@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 import reflex as rx
 
 from .drawer_utils import drawer_section as _drawer_section
+from .event_timeline import event_timeline
 from .machine_quick_view import MachineQuickViewState as _MachineQuickViewState
 from .request_modal import RequestModalState as _RequestModalState
 from .status_badge import request_status_badge as _request_status_badge
@@ -194,49 +195,6 @@ def _live_poll_control(state: type) -> rx.Component:
         display="inline-flex",
         height="32px",
         padding_x="0.25rem",
-    )
-
-
-def _timeline_event_row(event: dict) -> rx.Component:
-    """Single timeline row: colored circle + label + timestamp.
-
-    ``event`` has keys: label (str), ts (str), color (str), present (str "1"/"0").
-    """
-    circle_bg = rx.match(
-        event["color"],
-        ("blue", rx.color("blue", 9)),
-        ("amber", rx.color("amber", 9)),
-        ("violet", rx.color("violet", 9)),
-        ("green", rx.color("green", 9)),
-        ("red", rx.color("red", 9)),
-        rx.color("gray", 6),
-    )
-    return rx.hstack(
-        # Timeline dot
-        rx.box(
-            width="10px",
-            height="10px",
-            border_radius="50%",
-            background=circle_bg,
-            flex_shrink="0",
-        ),
-        # Label
-        rx.text(
-            event["label"],
-            size="1",
-            color=rx.cond(event["present"] == "1", rx.color("gray", 12), rx.color("gray", 9)),
-            min_width="160px",
-        ),
-        # Timestamp or dash placeholder
-        rx.cond(
-            event["present"] == "1",
-            rx.code(event["ts"], size="1"),
-            rx.text("—", size="1", color=rx.color("gray", 8)),
-        ),
-        spacing="2",
-        align="center",
-        width="100%",
-        padding_y="2px",
     )
 
 
@@ -454,21 +412,8 @@ def request_drawer(state: type) -> rx.Component:
                         rx.fragment(),
                     ),
                 ),
-                # Single "Timeline" section — the structured event-row list
-                # subsumes the old plain-kv "Timing" section (created /
-                # last_checked / completed) and adds started + first_check
-                # with status-coloured dots.
-                _section(
-                    "Timeline",
-                    rx.vstack(
-                        rx.foreach(
-                            state.selected_request_timeline,
-                            _timeline_event_row,
-                        ),
-                        spacing="1",
-                        width="100%",
-                    ),
-                ),
+                # Recorded events when there are any, else the five lifecycle points.
+                _section("Request history", event_timeline(state.selected_request_timeline)),
                 rx.cond(
                     state.selected_request_has_machines
                     | (state.selected_request_requested_count > 0),

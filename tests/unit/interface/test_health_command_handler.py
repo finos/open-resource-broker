@@ -10,6 +10,13 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from orb.application.ports.scheduler_port import SchedulerPort
+from orb.domain.base.ports import (
+    ConfigLifecyclePort,
+    ConfigPathsPort,
+    ConfigSectionsPort,
+    ConfigValuePort,
+    ProviderConfigPort,
+)
 from orb.domain.base.ports.configuration_port import ConfigurationPort
 from orb.domain.base.ports.console_port import ConsolePort
 from orb.domain.base.ports.health_check_port import HealthCheckPort
@@ -17,6 +24,14 @@ from orb.domain.base.ports.health_check_port import HealthCheckPort
 # ---------------------------------------------------------------------------
 # helpers
 # ---------------------------------------------------------------------------
+
+
+def handle_health_check(args, container) -> dict[str, Any]:
+    """Run the health check on a handler wired from ``container``."""
+    from orb.interface.health_command_handler import HealthHandlers
+    from tests.utilities.cli_handlers import build_handler
+
+    return build_handler(HealthHandlers, container).handle_health_check(args)
 
 
 def _make_args(**kwargs) -> argparse.Namespace:
@@ -67,6 +82,11 @@ def _make_container(overrides: dict | None = None):
     dispatch: dict[Any, Any] = {
         SchedulerPort: mock_scheduler,
         ConfigurationPort: mock_config,
+        ProviderConfigPort: mock_config,
+        ConfigSectionsPort: mock_config,
+        ConfigPathsPort: mock_config,
+        ConfigValuePort: mock_config,
+        ConfigLifecyclePort: mock_config,
         HealthCheckPort: mock_health_port,
         ConsolePort: mock_console,
         TemplateRepository: mock_template_repo,
@@ -100,8 +120,6 @@ def _set_providers(mocks: dict, names: list[str]) -> None:
 class TestHandleHealthCheckHappyPath:
     def test_returns_dict_with_summary(self, tmp_path):
         """handle_health_check returns the formatted response dict."""
-        from orb.interface.health_command_handler import handle_health_check
-
         cfg_file = tmp_path / "config.json"
         cfg_file.write_text("{}")
 
@@ -115,17 +133,14 @@ class TestHandleHealthCheckHappyPath:
         }
 
         args = _make_args()
-        args._container = container
 
-        result = handle_health_check(args)
+        result = handle_health_check(args, container)
 
         assert isinstance(result, dict)
         assert "summary" in result
 
     def test_format_health_response_called_with_checks_list(self, tmp_path):
         """scheduler.format_health_response receives a list of check dicts."""
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         mocks["scheduler"].format_health_response.return_value = {
             "checks": [],
@@ -133,9 +148,8 @@ class TestHandleHealthCheckHappyPath:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         mocks["scheduler"].format_health_response.assert_called_once()
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
@@ -151,8 +165,6 @@ class TestHandleHealthCheckHappyPath:
 class TestHealthCheckPortBranches:
     def test_healthy_status_maps_to_pass(self):
         """run_all_checks returning 'healthy' → 'pass' CLI status."""
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         mocks["health_port"].run_all_checks.return_value = {
             "database": {"status": "healthy", "details": {"latency": "5ms"}}
@@ -163,9 +175,8 @@ class TestHealthCheckPortBranches:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         db_check = next(c for c in checks_arg if c["name"] == "database")
@@ -173,8 +184,6 @@ class TestHealthCheckPortBranches:
 
     def test_unknown_status_maps_to_warn(self):
         """run_all_checks returning 'unknown' → 'warn' CLI status."""
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         mocks["health_port"].run_all_checks.return_value = {
             "cache": {"status": "unknown", "details": {}}
@@ -185,9 +194,8 @@ class TestHealthCheckPortBranches:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         cache_check = next(c for c in checks_arg if c["name"] == "cache")
@@ -195,8 +203,6 @@ class TestHealthCheckPortBranches:
 
     def test_non_healthy_non_unknown_maps_to_fail(self):
         """run_all_checks returning 'degraded' → 'fail' CLI status."""
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         mocks["health_port"].run_all_checks.return_value = {
             "scheduler": {"status": "degraded", "details": {"error": "timeout"}}
@@ -207,9 +213,8 @@ class TestHealthCheckPortBranches:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         sched_check = next(c for c in checks_arg if c["name"] == "scheduler")
@@ -217,8 +222,6 @@ class TestHealthCheckPortBranches:
 
     def test_health_port_exception_appended_as_warn(self):
         """If run_all_checks raises, a 'warn' check is appended for health_monitor."""
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         mocks["health_port"].run_all_checks.side_effect = RuntimeError("db down")
         mocks["scheduler"].format_health_response.return_value = {
@@ -227,9 +230,8 @@ class TestHealthCheckPortBranches:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         names = [c["name"] for c in checks_arg]
@@ -247,8 +249,6 @@ class TestHealthCheckPortBranches:
 class TestConfigFileCheck:
     def test_config_file_missing_gives_fail_status(self, tmp_path):
         """Config file path that does not exist → 'fail' check status."""
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         mocks["config"].get_config_file_path.return_value = str(tmp_path / "nonexistent.json")
         mocks["scheduler"].format_health_response.return_value = {
@@ -257,9 +257,8 @@ class TestConfigFileCheck:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         cfg_check = next(c for c in checks_arg if c["name"] == "config_file")
@@ -267,8 +266,6 @@ class TestConfigFileCheck:
 
     def test_config_file_exists_gives_pass_status(self, tmp_path):
         """Config file path that exists → 'pass' check status."""
-        from orb.interface.health_command_handler import handle_health_check
-
         cfg = tmp_path / "config.json"
         cfg.write_text("{}")
 
@@ -280,9 +277,8 @@ class TestConfigFileCheck:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         cfg_check = next(c for c in checks_arg if c["name"] == "config_file")
@@ -290,8 +286,6 @@ class TestConfigFileCheck:
 
     def test_none_config_path_uses_default(self):
         """get_config_file_path returns None → default path './config/config.json' is used."""
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         mocks["config"].get_config_file_path.return_value = None
         mocks["scheduler"].format_health_response.return_value = {
@@ -300,9 +294,8 @@ class TestConfigFileCheck:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         cfg_check = next(c for c in checks_arg if c["name"] == "config_file")
@@ -318,8 +311,6 @@ class TestConfigFileCheck:
 class TestTemplateChecks:
     def test_existing_template_paths_gives_pass(self, tmp_path):
         """Scheduler returns a path that exists → templates_file 'pass'."""
-        from orb.interface.health_command_handler import handle_health_check
-
         tpl = tmp_path / "templates.json"
         tpl.write_text("{}")
 
@@ -331,9 +322,8 @@ class TestTemplateChecks:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         tpl_check = next(c for c in checks_arg if c["name"] == "templates_file")
@@ -341,8 +331,6 @@ class TestTemplateChecks:
 
     def test_no_existing_template_paths_gives_fail(self, tmp_path):
         """Scheduler returns a path that does not exist → templates_file 'fail'."""
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         mocks["scheduler"].get_template_paths.return_value = [str(tmp_path / "ghost.json")]
         mocks["scheduler"].format_health_response.return_value = {
@@ -351,9 +339,8 @@ class TestTemplateChecks:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         tpl_check = next(c for c in checks_arg if c["name"] == "templates_file")
@@ -361,8 +348,6 @@ class TestTemplateChecks:
 
     def test_template_paths_exception_gives_fail(self):
         """get_template_paths raising → templates_file 'fail' with error appended."""
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         mocks["scheduler"].get_template_paths.side_effect = RuntimeError("no config")
         mocks["scheduler"].format_health_response.return_value = {
@@ -371,9 +356,8 @@ class TestTemplateChecks:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         tpl_check = next(c for c in checks_arg if c["name"] == "templates_file")
@@ -382,8 +366,6 @@ class TestTemplateChecks:
 
     def test_templates_loaded_empty_gives_warn(self):
         """find_active_templates returns [] → 'warn' status (not 'fail')."""
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         mocks["template_repo"].find_active_templates.return_value = []
         mocks["scheduler"].format_health_response.return_value = {
@@ -392,9 +374,8 @@ class TestTemplateChecks:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         loaded_check = next(c for c in checks_arg if c["name"] == "templates_loaded")
@@ -402,8 +383,6 @@ class TestTemplateChecks:
 
     def test_templates_loaded_non_empty_gives_pass(self):
         """find_active_templates returns non-empty list → 'pass' status."""
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         mocks["template_repo"].find_active_templates.return_value = [{"template_id": "t1"}]
         mocks["scheduler"].format_health_response.return_value = {
@@ -412,9 +391,8 @@ class TestTemplateChecks:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         loaded_check = next(c for c in checks_arg if c["name"] == "templates_loaded")
@@ -422,8 +400,6 @@ class TestTemplateChecks:
 
     def test_templates_loaded_exception_gives_fail(self):
         """find_active_templates raising → 'fail' status with error."""
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         mocks["template_repo"].find_active_templates.side_effect = Exception("db error")
         mocks["scheduler"].format_health_response.return_value = {
@@ -432,9 +408,8 @@ class TestTemplateChecks:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         loaded_check = next(c for c in checks_arg if c["name"] == "templates_loaded")
@@ -450,8 +425,6 @@ class TestTemplateChecks:
 class TestProviderHealthCheck:
     def test_no_providers_gives_warn(self):
         """No provider instances configured → 'warn' provider_health check."""
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         _set_providers(mocks, [])
         mocks["scheduler"].format_health_response.return_value = {
@@ -460,9 +433,8 @@ class TestProviderHealthCheck:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         ph = next(c for c in checks_arg if c["name"] == "provider_health")
@@ -470,8 +442,6 @@ class TestProviderHealthCheck:
 
     def test_all_healthy_providers_gives_pass(self):
         """All providers return is_healthy=True → 'pass' provider_health check."""
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         _set_providers(mocks, ["aws", "k8s"])
 
@@ -484,9 +454,8 @@ class TestProviderHealthCheck:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         ph = next(c for c in checks_arg if c["name"] == "provider_health")
@@ -494,8 +463,6 @@ class TestProviderHealthCheck:
 
     def test_partial_healthy_providers_gives_warn(self):
         """Some providers healthy, some not → 'warn' provider_health check."""
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         _set_providers(mocks, ["aws", "k8s"])
 
@@ -508,9 +475,8 @@ class TestProviderHealthCheck:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         ph = next(c for c in checks_arg if c["name"] == "provider_health")
@@ -518,8 +484,6 @@ class TestProviderHealthCheck:
 
     def test_no_providers_healthy_gives_warn(self):
         """No providers healthy → 'warn' (not fail) provider_health check."""
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         _set_providers(mocks, ["aws"])
 
@@ -532,9 +496,8 @@ class TestProviderHealthCheck:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         ph = next(c for c in checks_arg if c["name"] == "provider_health")
@@ -542,8 +505,6 @@ class TestProviderHealthCheck:
 
     def test_health_check_returns_none_appends_error_message(self):
         """An unknown probe result → provider_health warns."""
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         _set_providers(mocks, ["aws"])
         mocks["registry_service"].probe_strategy_health = AsyncMock(
@@ -555,9 +516,8 @@ class TestProviderHealthCheck:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         ph = next(c for c in checks_arg if c["name"] == "provider_health")
@@ -565,8 +525,6 @@ class TestProviderHealthCheck:
 
     def test_per_provider_exception_appended_as_error(self):
         """A probe that raises → provider_health warns without the error text."""
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         _set_providers(mocks, ["aws"])
         mocks["registry_service"].probe_strategy_health = AsyncMock(
@@ -578,9 +536,8 @@ class TestProviderHealthCheck:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         ph = next(c for c in checks_arg if c["name"] == "provider_health")
@@ -589,8 +546,6 @@ class TestProviderHealthCheck:
 
     def test_provider_registry_exception_appended_as_warn(self):
         """If getting registry service itself raises → 'warn' appended."""
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         mocks["config"].get_active_providers.side_effect = Exception("registry unavailable")
         mocks["scheduler"].format_health_response.return_value = {
@@ -599,9 +554,8 @@ class TestProviderHealthCheck:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         ph = next(c for c in checks_arg if c["name"] == "provider_health")
@@ -617,8 +571,6 @@ class TestProviderHealthCheck:
 class TestWorkAndLogsDirectoryChecks:
     def test_work_directory_exists_gives_pass(self, tmp_path):
         """Scheduler returns an existing work directory → 'pass'."""
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         mocks["scheduler"].get_working_directory.return_value = str(tmp_path)
         mocks["scheduler"].format_health_response.return_value = {
@@ -627,9 +579,8 @@ class TestWorkAndLogsDirectoryChecks:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         wd = next(c for c in checks_arg if c["name"] == "work_directory")
@@ -637,8 +588,6 @@ class TestWorkAndLogsDirectoryChecks:
 
     def test_work_directory_missing_gives_fail(self, tmp_path):
         """Scheduler returns a non-existent work directory → 'fail'."""
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         mocks["scheduler"].get_working_directory.return_value = str(tmp_path / "ghost")
         mocks["scheduler"].format_health_response.return_value = {
@@ -647,9 +596,8 @@ class TestWorkAndLogsDirectoryChecks:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         wd = next(c for c in checks_arg if c["name"] == "work_directory")
@@ -657,8 +605,6 @@ class TestWorkAndLogsDirectoryChecks:
 
     def test_work_directory_exception_gives_fail(self):
         """get_working_directory raising → 'fail' check."""
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         mocks["scheduler"].get_working_directory.side_effect = RuntimeError("not configured")
         mocks["scheduler"].format_health_response.return_value = {
@@ -667,9 +613,8 @@ class TestWorkAndLogsDirectoryChecks:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         wd = next(c for c in checks_arg if c["name"] == "work_directory")
@@ -677,8 +622,6 @@ class TestWorkAndLogsDirectoryChecks:
 
     def test_logs_directory_exists_gives_pass(self, tmp_path):
         """Scheduler returns an existing logs directory → 'pass'."""
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         mocks["scheduler"].get_logs_directory.return_value = str(tmp_path)
         mocks["scheduler"].format_health_response.return_value = {
@@ -687,9 +630,8 @@ class TestWorkAndLogsDirectoryChecks:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         ld = next(c for c in checks_arg if c["name"] == "logs_directory")
@@ -697,8 +639,6 @@ class TestWorkAndLogsDirectoryChecks:
 
     def test_logs_directory_missing_gives_fail(self, tmp_path):
         """Scheduler returns a non-existent logs directory → 'fail'."""
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         mocks["scheduler"].get_logs_directory.return_value = str(tmp_path / "ghost_logs")
         mocks["scheduler"].format_health_response.return_value = {
@@ -707,9 +647,8 @@ class TestWorkAndLogsDirectoryChecks:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         ld = next(c for c in checks_arg if c["name"] == "logs_directory")
@@ -717,8 +656,6 @@ class TestWorkAndLogsDirectoryChecks:
 
     def test_logs_directory_exception_gives_fail(self):
         """get_logs_directory raising → 'fail' check."""
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         mocks["scheduler"].get_logs_directory.side_effect = RuntimeError("not set")
         mocks["scheduler"].format_health_response.return_value = {
@@ -727,9 +664,8 @@ class TestWorkAndLogsDirectoryChecks:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks_arg = mocks["scheduler"].format_health_response.call_args[0][0]
         ld = next(c for c in checks_arg if c["name"] == "logs_directory")
@@ -745,8 +681,6 @@ class TestWorkAndLogsDirectoryChecks:
 class TestHealthConsoleOutput:
     def test_should_log_to_console_true_outputs_info(self):
         """When should_log_to_console() is True, console.info is called."""
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         mocks["scheduler"].should_log_to_console.return_value = True
         mocks["scheduler"].format_health_response.return_value = {
@@ -755,16 +689,13 @@ class TestHealthConsoleOutput:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         mocks["console"].info.assert_called()
 
     def test_should_log_to_console_false_no_console_output(self):
         """When should_log_to_console() is False (HF mode), console output is skipped."""
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         mocks["scheduler"].should_log_to_console.return_value = False
         mocks["scheduler"].format_health_response.return_value = {
@@ -773,9 +704,8 @@ class TestHealthConsoleOutput:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         # In HF mode the console.info/success/warning/error for individual checks
         # must NOT be called; only the top-level error path may call console.
@@ -791,8 +721,6 @@ class TestHealthConsoleOutput:
         existing directory) guarantees a passing check deterministically,
         regardless of the process working directory.
         """
-        from orb.interface.health_command_handler import handle_health_check
-
         cfg = tmp_path / "config.json"
         cfg.write_text("{}")
 
@@ -807,16 +735,13 @@ class TestHealthConsoleOutput:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         mocks["console"].success.assert_called()
 
     def test_warn_check_calls_console_warning(self):
         """A warn check in console mode calls console.warning."""
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         mocks["scheduler"].should_log_to_console.return_value = True
         mocks["scheduler"].format_health_response.return_value = {
@@ -825,16 +750,13 @@ class TestHealthConsoleOutput:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         mocks["console"].warning.assert_called()
 
     def test_fail_check_calls_console_error(self):
         """A fail check in console mode calls console.error."""
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         mocks["scheduler"].should_log_to_console.return_value = True
         mocks["scheduler"].format_health_response.return_value = {
@@ -843,9 +765,8 @@ class TestHealthConsoleOutput:
         }
 
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         mocks["console"].error.assert_called()
 
@@ -859,8 +780,6 @@ class TestHealthConsoleOutput:
 class TestHealthCheckOuterException:
     def test_outer_exception_returns_error_dict(self):
         """If an outer exception escapes, handle_health_check returns error dict."""
-        from orb.interface.health_command_handler import handle_health_check
-
         container = MagicMock()
         container.get.side_effect = RuntimeError("container blew up")
         # ConsolePort call inside except block:
@@ -870,9 +789,8 @@ class TestHealthCheckOuterException:
         )
 
         args = _make_args()
-        args._container = container
 
-        result = handle_health_check(args)
+        result = handle_health_check(args, container)
 
         assert result["success"] is False
         assert "message" in result
@@ -894,8 +812,6 @@ def _all_text(value: Any) -> str:
 @pytest.mark.unit
 class TestNoProviderInternalsInResponses:
     def test_provider_status_message_and_exception_text_stay_out_of_checks(self):
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         _set_providers(mocks, ["aws-a", "aws-b"])
         mocks["registry_service"].probe_strategy_health = AsyncMock(
@@ -903,9 +819,8 @@ class TestNoProviderInternalsInResponses:
         )
 
         args = _make_args()
-        args._container = container
         with patch("orb.interface.health_command_handler.logger") as log:
-            result = handle_health_check(args)
+            result = handle_health_check(args, container)
 
         checks = mocks["scheduler"].format_health_response.call_args[0][0]
         console_calls = _all_text(mocks["console"].mock_calls)
@@ -918,8 +833,6 @@ class TestNoProviderInternalsInResponses:
         assert _RAW_ERROR in logged
 
     def test_failing_checks_report_a_generic_error(self):
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         mocks["scheduler"].get_template_paths.side_effect = RuntimeError(_RAW_ERROR)
         mocks["scheduler"].get_working_directory.side_effect = RuntimeError(_RAW_ERROR)
@@ -930,8 +843,7 @@ class TestNoProviderInternalsInResponses:
         }
 
         args = _make_args()
-        args._container = container
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks = mocks["scheduler"].format_health_response.call_args[0][0]
         assert _RAW_ERROR not in _all_text(checks)
@@ -939,8 +851,6 @@ class TestNoProviderInternalsInResponses:
         assert any(c.get("error") for c in checks)
 
     def test_unexpected_failure_returns_a_generic_error(self):
-        from orb.interface.health_command_handler import handle_health_check
-
         mock_console = MagicMock(spec=ConsolePort)
 
         def _get(t):
@@ -951,9 +861,8 @@ class TestNoProviderInternalsInResponses:
         container = MagicMock()
         container.get.side_effect = _get
         args = _make_args()
-        args._container = container
 
-        result = handle_health_check(args)
+        result = handle_health_check(args, container)
 
         assert result["success"] is False
         assert _RAW_ERROR not in _all_text(result)
@@ -969,8 +878,6 @@ class TestNoProviderInternalsInResponses:
 @pytest.mark.unit
 class TestNoPathsInResponses:
     def test_paths_are_logged_not_returned(self, tmp_path):
-        from orb.interface.health_command_handler import handle_health_check
-
         present = tmp_path / "present"
         present.mkdir()
         missing_config = str(tmp_path / "secret-dir" / "config.json")
@@ -983,10 +890,9 @@ class TestNoPathsInResponses:
         mocks["scheduler"].get_working_directory.return_value = str(tmp_path / "work-missing")
         mocks["scheduler"].get_logs_directory.return_value = str(present)
         args = _make_args()
-        args._container = container
 
         with patch("orb.interface.health_command_handler.logger") as log:
-            result = handle_health_check(args)
+            result = handle_health_check(args, container)
 
         checks = mocks["scheduler"].format_health_response.call_args[0][0]
         for surface in (
@@ -998,14 +904,11 @@ class TestNoPathsInResponses:
         assert missing_config in _all_text(log.warning.call_args_list)
 
     def test_template_paths_missing_everywhere_are_not_listed(self, tmp_path):
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         mocks["scheduler"].get_template_paths.return_value = [str(tmp_path / "a.json")]
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks = mocks["scheduler"].format_health_response.call_args[0][0]
         templates = next(c for c in checks if c["name"] == "templates_file")
@@ -1020,7 +923,6 @@ class TestHungProviderBoundsTheCommand:
         import time
 
         from orb.application.services.provider_registry_service import ProviderRegistryService
-        from orb.interface.health_command_handler import handle_health_check
         from orb.monitoring.health import HealthCheck, HealthCheckConfig, HealthStatus
 
         release = threading.Event()
@@ -1047,11 +949,10 @@ class TestHungProviderBoundsTheCommand:
         )
         _set_providers(mocks, ["aws-a", "aws-b"])
         args = _make_args()
-        args._container = container
 
         started = time.monotonic()
         try:
-            handle_health_check(args)
+            handle_health_check(args, container)
             elapsed = time.monotonic() - started
         finally:
             release.set()
@@ -1070,8 +971,6 @@ class TestHealthChecksTheDeployment:
     def test_config_check_uses_the_loaded_file_not_the_working_directory(
         self, tmp_path, monkeypatch
     ):
-        from orb.interface.health_command_handler import handle_health_check
-
         loaded = tmp_path / "etc" / "orb" / "config.json"
         loaded.parent.mkdir(parents=True)
         loaded.write_text("{}")
@@ -1083,29 +982,79 @@ class TestHealthChecksTheDeployment:
         mocks["config"].get_loaded_config_file.return_value = str(loaded)
         mocks["config"].get_config_file_path.return_value = None
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         checks = mocks["scheduler"].format_health_response.call_args[0][0]
         config_check = next(c for c in checks if c["name"] == "config_file")
         assert config_check["status"] == "pass"
 
     def test_only_configured_provider_instances_are_probed(self):
-        from orb.interface.health_command_handler import handle_health_check
-
         container, mocks = _make_container()
         registry = mocks["registry_service"]
         registry.get_available_strategies.return_value = ["aws", "azure", "gcp", "aws-default"]
         registry.probe_strategy_health = AsyncMock(return_value=_snapshot("healthy"))
         _set_providers(mocks, ["aws-default"])
         args = _make_args()
-        args._container = container
 
-        handle_health_check(args)
+        handle_health_check(args, container)
 
         probed = [c.args[0] for c in registry.probe_strategy_health.await_args_list]
         assert probed == ["aws-default"]
         checks = mocks["scheduler"].format_health_response.call_args[0][0]
         provider_check = next(c for c in checks if c["name"] == "provider_health")
         assert provider_check["status"] == "pass"
+
+
+# ---------------------------------------------------------------------------
+# A collaborator that cannot be resolved degrades its own check only
+# ---------------------------------------------------------------------------
+
+
+def _unresolvable(container: MagicMock, port: type) -> None:
+    resolve = container.get.side_effect
+    container.get.side_effect = lambda t: (
+        (_ for _ in ()).throw(RuntimeError("no " + t.__name__)) if t is port else resolve(t)
+    )
+
+
+@pytest.mark.unit
+class TestUnresolvableCollaboratorDegradesOneCheck:
+    @pytest.mark.parametrize(
+        ("port_name", "check", "status"),
+        [
+            ("HealthCheckPort", "health_monitor", "warn"),
+            ("TemplateRepository", "templates_loaded", "fail"),
+            ("ProviderRegistryService", "provider_health", "warn"),
+        ],
+    )
+    def test_the_other_checks_still_run(self, port_name, check, status):
+        from orb.application.services.provider_registry_service import ProviderRegistryService
+        from orb.domain.template.repository import TemplateRepository
+
+        port = {
+            "HealthCheckPort": HealthCheckPort,
+            "TemplateRepository": TemplateRepository,
+            "ProviderRegistryService": ProviderRegistryService,
+        }[port_name]
+        container, mocks = _make_container()
+        _unresolvable(container, port)
+        args = _make_args()
+
+        handle_health_check(args, container)
+
+        checks = mocks["scheduler"].format_health_response.call_args[0][0]
+        by_name = {c["name"]: c["status"] for c in checks}
+        assert by_name[check] == status
+        assert {"config_file", "work_directory", "logs_directory"} <= set(by_name)
+
+    @pytest.mark.parametrize("port", [SchedulerPort, ConfigPathsPort, ProviderConfigPort])
+    def test_a_missing_core_collaborator_fails_the_command_without_raising(self, port):
+        container, mocks = _make_container()
+        _unresolvable(container, port)
+        args = _make_args()
+
+        result = handle_health_check(args, container)
+
+        assert result["success"] is False
+        mocks["console"].error.assert_called_once()

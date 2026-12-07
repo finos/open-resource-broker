@@ -15,6 +15,7 @@ fulfilment state machine resolves.
 import pytest
 
 from orb.domain.base.provider_fulfilment import CheckHostsStatusResult
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from tests.providers.aws.mocked.test_provision_lifecycle import (
     _asg_template,
     _ec2_fleet_template,
@@ -74,13 +75,13 @@ class TestASGStatusMapping:
         template = _asg_template(subnet_id, sg_id)
         request = _make_request(request_id="map-asg-001", requested_count=2)
 
-        acquire_result = handler.acquire_hosts(request, template)
+        acquire_result = handler_result_of(handler.acquire_hosts(request, template))
         asg_name = acquire_result["resource_ids"][0]
 
         status_request = _make_request(
             request_id="map-asg-001", requested_count=2, resource_ids=[asg_name]
         )
-        result = handler.check_hosts_status(status_request)
+        result = handler_result_of(handler.check_hosts_status(status_request))
 
         assert isinstance(result, CheckHostsStatusResult)
         assert len(result.instances) == 2
@@ -95,11 +96,11 @@ class TestASGStatusMapping:
         template = _asg_template(subnet_id, sg_id)
         request = _make_request(request_id="map-asg-002", requested_count=2)
 
-        asg_name = handler.acquire_hosts(request, template)["resource_ids"][0]
+        asg_name = handler_result_of(handler.acquire_hosts(request, template))["resource_ids"][0]
         status_request = _make_request(
             request_id="map-asg-002", requested_count=2, resource_ids=[asg_name]
         )
-        result = handler.check_hosts_status(status_request)
+        result = handler_result_of(handler.check_hosts_status(status_request))
 
         assert result.fulfilment.running_count == 2
         assert result.fulfilment.target_units == 2
@@ -119,14 +120,14 @@ class TestEC2FleetStatusMapping:
         template = _ec2_fleet_template(subnet_id, sg_id, fleet_type=fleet_type)
         request = _make_request(request_id=f"map-fleet-{fleet_type}", requested_count=2)
 
-        acquire_result = handler.acquire_hosts(request, template)
+        acquire_result = handler_result_of(handler.acquire_hosts(request, template))
         fleet_id = acquire_result["resource_ids"][0]
 
         status_request = _make_request(
             request_id=f"map-fleet-{fleet_type}", requested_count=2, resource_ids=[fleet_id]
         )
         status_request.metadata = acquire_result.get("provider_data", {})
-        result = handler.check_hosts_status(status_request)
+        result = handler_result_of(handler.check_hosts_status(status_request))
 
         assert isinstance(result, CheckHostsStatusResult)
         assert len(result.instances) == 2
@@ -147,7 +148,7 @@ class TestEC2FleetStatusMapping:
         template = _ec2_fleet_template(subnet_id, sg_id, fleet_type="maintain")
         request = _make_request(request_id="map-fleet-shortfall", requested_count=3)
 
-        fleet_id = handler.acquire_hosts(request, template)["resource_ids"][0]
+        fleet_id = handler_result_of(handler.acquire_hosts(request, template))["resource_ids"][0]
 
         active = ec2_client.describe_fleet_instances(FleetId=fleet_id)["ActiveInstances"]
         active_ids = [i["InstanceId"] for i in active]
@@ -157,7 +158,7 @@ class TestEC2FleetStatusMapping:
         status_request = _make_request(
             request_id="map-fleet-shortfall", requested_count=3, resource_ids=[fleet_id]
         )
-        result = handler.check_hosts_status(status_request)
+        result = handler_result_of(handler.check_hosts_status(status_request))
 
         assert result.fulfilment.target_units == 3
         assert result.fulfilment.running_count == 2
@@ -178,13 +179,13 @@ class TestSpotFleetStatusMapping:
         template = _spot_fleet_template(subnet_id, sg_id, fleet_type=fleet_type)
         request = _make_request(request_id=f"map-spot-{fleet_type}", requested_count=2)
 
-        acquire_result = handler.acquire_hosts(request, template)
+        acquire_result = handler_result_of(handler.acquire_hosts(request, template))
         fleet_id = acquire_result["resource_ids"][0]
 
         status_request = _make_request(
             request_id=f"map-spot-{fleet_type}", requested_count=2, resource_ids=[fleet_id]
         )
-        result = handler.check_hosts_status(status_request)
+        result = handler_result_of(handler.check_hosts_status(status_request))
 
         assert isinstance(result, CheckHostsStatusResult)
         assert len(result.instances) == 2
@@ -208,7 +209,7 @@ class TestRunInstancesShortfall:
         template = _run_instances_template(subnet_id, sg_id)
         request = _make_request(request_id="map-run-shortfall", requested_count=3)
 
-        acquire_result = handler.acquire_hosts(request, template)
+        acquire_result = handler_result_of(handler.acquire_hosts(request, template))
         instance_ids = acquire_result["provider_data"]["instance_ids"]
         reservation_id = acquire_result["resource_ids"][0]
         ec2_client.terminate_instances(InstanceIds=instance_ids[:1])
@@ -219,7 +220,7 @@ class TestRunInstancesShortfall:
             resource_ids=[reservation_id],
             provider_data={"instance_ids": instance_ids, "reservation_id": reservation_id},
         )
-        result = handler.check_hosts_status(status_request)
+        result = handler_result_of(handler.check_hosts_status(status_request))
 
         assert result.fulfilment.target_units == 3
         assert result.fulfilment.running_count < 3

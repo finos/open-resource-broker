@@ -15,6 +15,7 @@ import pytest
 from orb.infrastructure.template.jinja_spec_renderer import JinjaSpecRenderer
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.infrastructure.handlers.run_instances.handler import RunInstancesHandler
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from orb.providers.aws.infrastructure.services.aws_native_spec_service import AWSNativeSpecService
 from orb.providers.aws.utilities.aws_operations import AWSOperations
 from tests.providers.aws.conftest import _make_aws_client, _make_config_port, _make_logger
@@ -42,7 +43,10 @@ def handler(moto_aws):
         aws_ops=AWSOperations(aws_client, logger, config_port),
         launch_template_manager=_make_launch_template_manager(aws_client),
         config_port=config_port,
-        aws_native_spec_service=AWSNativeSpecService(native, config_port),
+        config_sections_port=config_port,
+        aws_native_spec_service=AWSNativeSpecService(
+            native, config_port, config_sections_port=config_port
+        ),
     )
 
 
@@ -55,7 +59,9 @@ def _acquire(handler: RunInstancesHandler, template: AWSTemplate) -> dict[str, A
         return real(**kwargs)
 
     with patch.object(handler.aws_client.ec2_client, "run_instances", side_effect=capture):
-        result = handler.acquire_hosts(_make_request(request_id="req-spot-spec"), template)
+        result = handler_result_of(
+            handler.acquire_hosts(_make_request(request_id="req-spot-spec"), template)
+        )
     assert result["success"] is True
     sent["_instance_ids"] = result["instance_ids"]
     return sent

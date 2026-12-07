@@ -132,8 +132,15 @@ def test_aws_handler_factory_constructs_all_handlers(orb_config_dir, moto_aws):
     config_port = container.get(ConfigurationPort)
     logger = container.get(LoggingPort)
 
-    aws_client = AWSClient(config=config_port, logger=logger)
-    factory = AWSHandlerFactory(aws_client=aws_client, logger=logger, config=config_port)
+    aws_client = AWSClient(
+        config=config_port,
+        config_sections_port=config_port,
+        config_value_port=config_port,
+        logger=logger,
+    )
+    factory = AWSHandlerFactory(
+        aws_client=aws_client, logger=logger, config=config_port, config_sections_port=config_port
+    )
 
     for api in [
         ProviderApi.EC2_FLEET.value,
@@ -162,8 +169,15 @@ def test_constructed_handlers_have_config_port(orb_config_dir, moto_aws):
     config_port = container.get(ConfigurationPort)
     logger = container.get(LoggingPort)
 
-    aws_client = AWSClient(config=config_port, logger=logger)
-    factory = AWSHandlerFactory(aws_client=aws_client, logger=logger, config=config_port)
+    aws_client = AWSClient(
+        config=config_port,
+        config_sections_port=config_port,
+        config_value_port=config_port,
+        logger=logger,
+    )
+    factory = AWSHandlerFactory(
+        aws_client=aws_client, logger=logger, config=config_port, config_sections_port=config_port
+    )
 
     for api in [
         ProviderApi.EC2_FLEET.value,

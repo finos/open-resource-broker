@@ -71,6 +71,7 @@ def _make_service(
 
     return TemplateGenerationService(
         config_manager=config_manager,
+        config_sections_port=config_manager,
         scheduler_strategy=scheduler,
         logger=logger,
         provider_registry_service=provider_registry,

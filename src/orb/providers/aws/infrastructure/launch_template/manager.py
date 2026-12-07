@@ -15,19 +15,18 @@ from typing import Any, Optional
 
 from botocore.exceptions import ClientError
 
-from orb.domain.base.ports import LoggingPort
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ConfigSectionsPort, LoggingPort, ProviderConfigPort
 from orb.domain.request.aggregate import Request
 from orb.infrastructure.di.injectable import injectable
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.exceptions.aws_exceptions import (
-    AWSConfigurationError,
     AWSValidationError,
     InfrastructureError,
 )
 from orb.providers.aws.infrastructure.aws_client import AWSClient
-from orb.providers.aws.infrastructure.tags import build_system_tags, merge_tags
+from orb.providers.aws.infrastructure.tags import build_system_tags, merge_tags, tag_context
 from orb.providers.aws.resilience.call_executor import AWSCallExecutor
+from orb.providers.aws.utilities.config_guard import require_config_sections
 
 _OVERRIDE_FIELDS = frozenset(
     {
@@ -40,7 +39,6 @@ _OVERRIDE_FIELDS = frozenset(
         "machine_role",
         "machine_disk_size_gb",
         "iops",
-        "ebs_optimized",
         "monitoring_enabled",
     }
 )
@@ -87,8 +85,9 @@ class AWSLaunchTemplateManager:
         self,
         aws_client: AWSClient,
         logger: LoggingPort,
-        config_port: Optional[ConfigurationPort] = None,
+        config_port: Optional[ProviderConfigPort] = None,
         aws_native_spec_service: Optional[Any] = None,
+        config_sections_port: Optional[ConfigSectionsPort] = None,
     ) -> None:
         """
         Initialize the launch template manager.
@@ -96,12 +95,14 @@ class AWSLaunchTemplateManager:
         Args:
             aws_client: AWS client instance
             logger: Logger for logging messages
-            config_port: Configuration port for resource prefixes and package info
+            config_port: Provider configuration port
             aws_native_spec_service: AWS native spec service for template rendering
+            config_sections_port: Sections port for resource prefixes and package info
         """
         self.aws_client = aws_client
         self._logger = logger
         self.config_port = config_port
+        self.config_sections_port = config_sections_port
         self.aws_native_spec_service = aws_native_spec_service
         self._executor = AWSCallExecutor.for_client(aws_client, "launch_template", logger)
 
@@ -175,12 +176,9 @@ class AWSLaunchTemplateManager:
         launch_template_data = self._create_launch_template_data(aws_template, request)
 
         # Get the launch template name
-        if self.config_port is None:
-            raise AWSConfigurationError(
-                "config_port must be injected before calling _create_per_request_version"
-            )
+        sections = require_config_sections(self.config_sections_port, "_create_per_request_version")
         launch_template_name = (
-            f"{self.config_port.get_resource_prefix('launch_template')}"
+            f"{sections.get_resource_prefix('launch_template')}"
             f"{request.request_id}-{aws_template.template_id}"
         )
 
@@ -309,6 +307,7 @@ class AWSLaunchTemplateManager:
 
     def _has_overrides(self, aws_template: AWSTemplate) -> bool:
         """Return True if any override field is non-None on the template."""
+        # getattr: field is data, it iterates _OVERRIDE_FIELDS
         return any(getattr(aws_template, field, None) is not None for field in _OVERRIDE_FIELDS)
 
     def inspect_launch_template(self, launch_template_id: str, version: str) -> LTInspection:
@@ -397,10 +396,6 @@ class AWSLaunchTemplateManager:
             lt_data["IamInstanceProfile"] = {
                 "Name": self._extract_instance_profile_name(aws_template.machine_role)
             }
-
-        ebs_optimized = getattr(aws_template, "ebs_optimized", None)
-        if ebs_optimized is not None:
-            lt_data["EbsOptimized"] = ebs_optimized
 
         if aws_template.monitoring_enabled is not None:
             lt_data["Monitoring"] = {"Enabled": aws_template.monitoring_enabled}
@@ -491,6 +486,7 @@ class AWSLaunchTemplateManager:
         Tag-step failures are not caught here; they follow the
         tagging.on_tag_failure contract via _tag_resource_safe.
         """
+        # getattr: f is data, it iterates _OVERRIDE_FIELDS
         override_fields = [
             f for f in _OVERRIDE_FIELDS if getattr(aws_template, f, None) is not None
         ]
@@ -624,27 +620,23 @@ class AWSLaunchTemplateManager:
 
     def _prepare_template_context(self, template: AWSTemplate, request: Request) -> dict[str, Any]:
         """Prepare context with all computed values for template rendering."""
-
         # Get package name for CreatedBy tag
         created_by = "open-resource-broker"
-        if self.config_port:
+        if self.config_sections_port:
             try:
-                package_info = self.config_port.get_package_info()
+                package_info = self.config_sections_port.get_package_info()
                 created_by = package_info.get("name", "open-resource-broker")
             except Exception as e:
                 self._logger.debug("Could not get package name from config port: %s", e)
 
-        # Process custom tags
-        custom_tags = []
-        if template.tags:
-            custom_tags = [{"key": str(k), "value": str(v)} for k, v in template.tags.items()]
+        ids = (str(request.request_id), str(template.template_id))
+        base_tags, custom_tags = tag_context(
+            *ids, "LaunchTemplate", template.tags, created_by=created_by
+        )
 
         # Get instance name
-        if self.config_port is None:
-            raise AWSConfigurationError(
-                "config_port must be injected before calling _prepare_template_context"
-            )
-        instance_name = f"{self.config_port.get_resource_prefix('instance')}{request.request_id}"
+        sections = require_config_sections(self.config_sections_port, "_prepare_template_context")
+        instance_name = f"{sections.get_resource_prefix('instance')}{request.request_id}"
 
         return {
             # Basic values
@@ -681,7 +673,7 @@ class AWSLaunchTemplateManager:
                 if hasattr(template, "machine_role") and template.machine_role
                 else None
             ),
-            "ebs_optimized": (getattr(template, "ebs_optimized", None)),
+            "ebs_optimized": None,
             "monitoring_enabled": (
                 template.monitoring_enabled
                 if hasattr(template, "monitoring_enabled")
@@ -710,7 +702,7 @@ class AWSLaunchTemplateManager:
             "has_user_data": hasattr(template, "machine_bootstrap")
             and bool(template.machine_bootstrap),
             "has_instance_profile": bool(template.machine_role),
-            "has_ebs_optimized": getattr(template, "ebs_optimized", None) is not None,
+            "has_ebs_optimized": False,
             "has_monitoring": hasattr(template, "monitoring_enabled")
             and template.monitoring_enabled is not None,
             "has_root_device_volume_size": hasattr(template, "machine_disk_size_gb")
@@ -719,6 +711,7 @@ class AWSLaunchTemplateManager:
             "has_custom_tags": bool(custom_tags),
             # Dynamic values
             "created_by": created_by,
+            "base_tags": base_tags,
             "custom_tags": custom_tags,
         }
 
@@ -827,11 +820,6 @@ class AWSLaunchTemplateManager:
                 instance_profile_name = instance_profile_name.split("/")[-1]
             launch_template_data["IamInstanceProfile"] = {"Name": instance_profile_name}
 
-        # Add EBS optimization if specified (check if attribute exists)
-        ebs_optimized = getattr(aws_template, "ebs_optimized", None)
-        if ebs_optimized is not None:
-            launch_template_data["EbsOptimized"] = ebs_optimized
-
         # Add monitoring if specified
         if (
             hasattr(aws_template, "monitoring_enabled")
@@ -896,11 +884,8 @@ class AWSLaunchTemplateManager:
             List of tag dictionaries
         """
         # Get instance name
-        if self.config_port is None:
-            raise AWSConfigurationError(
-                "config_port must be injected before calling _create_instance_tags"
-            )
-        instance_name = f"{self.config_port.get_resource_prefix('instance')}{request.request_id}"
+        sections = require_config_sections(self.config_sections_port, "_create_instance_tags")
+        instance_name = f"{sections.get_resource_prefix('instance')}{request.request_id}"
 
         user_tags: list[dict[str, str]] = [{"Key": "Name", "Value": instance_name}]
         if aws_template.tags:
@@ -934,12 +919,11 @@ class AWSLaunchTemplateManager:
         Returns:
             List of tag dictionaries
         """
-        if self.config_port is None:
-            raise AWSConfigurationError(
-                "config_port must be injected before calling _create_launch_template_tags"
-            )
+        sections = require_config_sections(
+            self.config_sections_port, "_create_launch_template_tags"
+        )
         template_name = (
-            f"{self.config_port.get_resource_prefix('launch_template')}"
+            f"{sections.get_resource_prefix('launch_template')}"
             f"{request.request_id}-{aws_template.template_id}"
         )
 

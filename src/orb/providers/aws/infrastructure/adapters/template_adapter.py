@@ -9,7 +9,7 @@ Follows the Adapter/Port pattern established in the codebase.
 import re
 from typing import Any, Optional
 
-from orb.domain.base.ports.configuration_port import ConfigurationPort
+from orb.domain.base.ports import ProviderConfigPort
 from orb.domain.base.ports.logging_port import LoggingPort
 from orb.domain.base.ports.template_adapter_port import TemplateAdapterPort
 from orb.domain.template.template_aggregate import Template
@@ -188,6 +188,8 @@ class AWSTemplateAdapter(TemplateAdapterPort):
         if not is_microvm:
             # Validate instance type(s) — not applicable to MicroVM
             machine_types_map = template.machine_types
+            # getattr: template is the generic Template port type; abis_instance_requirements is
+            # declared only on AWSTemplate
             abis = getattr(template, "abis_instance_requirements", None)
             if not (machine_types_map or abis):
                 errors["machine_types"] = (
@@ -408,19 +410,13 @@ class AWSTemplateAdapter(TemplateAdapterPort):
         errors = []
 
         # Validate fleet type if specified
+        # getattr: template is the generic Template port type; fleet_type is declared only on
+        # AWSTemplate
         fleet_type = getattr(template, "fleet_type", None)
         if fleet_type and fleet_type not in ["instant", "request", "maintain"]:
             errors.append(
                 f"Invalid fleet type: {fleet_type}. Must be 'instant', 'request', or 'maintain'"
             )
-
-        # Validate spot price if specified
-        spot_price = getattr(template, "spot_price", None)
-        if spot_price:
-            try:
-                float(spot_price)
-            except (ValueError, TypeError):
-                errors.append(f"Invalid spot price format: {spot_price}")
 
         return errors
 
@@ -438,10 +434,8 @@ class AWSTemplateAdapter(TemplateAdapterPort):
     def _determine_provider_api(self, template: Template) -> str:
         """Determine the appropriate provider API based on template configuration."""
         # Check for spot fleet indicators
-        if (
-            getattr(template, "spot_price", None)
-            or getattr(template, "fleet_type", None) == "request"
-        ):
+        # getattr: core Template does not declare fleet_type
+        if getattr(template, "fleet_type", None) == "request":
             return "SpotFleet"
 
         # Default to EC2Fleet
@@ -505,7 +499,7 @@ class AWSTemplateAdapter(TemplateAdapterPort):
 def create_aws_template_adapter(
     aws_client: AWSClient,
     logger: LoggingPort,
-    config: ConfigurationPort,
+    config: ProviderConfigPort,
     config_manager: Optional[Any] = None,
 ) -> AWSTemplateAdapter:
     """

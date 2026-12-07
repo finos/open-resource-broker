@@ -47,7 +47,9 @@ class KubernetesTemplateExampleGeneratorAdapter:
         """Return example templates for the Kubernetes provider.
 
         Args:
-            provider_name: Ignored — used only for API parity with the port.
+            provider_name: Name of the provider instance.  When a live
+                strategy of that name is cached, the handlers registered on it
+                with ``register_handler`` contribute their examples too.
             provider_api: When given, only examples whose ``provider_api``
                 matches are returned (e.g. ``"Pod"``, ``"Deployment"``).
 
@@ -56,11 +58,13 @@ class KubernetesTemplateExampleGeneratorAdapter:
             instances.
         """
         handler_classes, plugin_factories = _resolve_handler_tables(self._strategy_class)
+        plugin_factories.update(_instance_handler_factories(provider_name))
         examples = K8sHandlerRegistry.generate_example_templates(
             plugin_factories=plugin_factories, handler_classes=handler_classes
         )
 
         if provider_api:
+            # getattr: a plugin handler may return example templates that do not define provider_api
             examples = [t for t in examples if getattr(t, "provider_api", None) == provider_api]
 
         return examples
@@ -88,6 +92,20 @@ def _resolve_handler_tables(
     # getattr: a class passed here may predate the hook and not declare the table
     factories = getattr(strategy_class, "_DEFAULT_HANDLER_FACTORIES", None) or {}
     return (dict(handler_classes) if handler_classes is not None else None), dict(factories)
+
+
+def _instance_handler_factories(provider_name: str) -> dict[str, Any]:
+    """Return the handlers registered on the cached strategy named ``provider_name``.
+
+    Looks in the registry's cache only: it never creates a strategy or a client,
+    so it is empty when no strategy has been built for that name.
+    """
+    from orb.providers.registry import get_provider_registry
+
+    strategy = get_provider_registry().get_strategy(provider_name)
+    # getattr: the cached strategy may belong to another provider type with no such accessor
+    accessor: Any = getattr(strategy, "handler_factories", None)
+    return accessor() if accessor is not None else {}
 
 
 def create_k8s_template_example_generator(

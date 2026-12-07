@@ -27,6 +27,7 @@ from orb.providers.aws.infrastructure.aws_client import AWSClient
 from orb.providers.aws.infrastructure.handlers.asg.handler import ASGHandler
 from orb.providers.aws.infrastructure.handlers.ec2_fleet.handler import EC2FleetHandler
 from orb.providers.aws.infrastructure.handlers.run_instances.handler import RunInstancesHandler
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from orb.providers.aws.infrastructure.handlers.spot_fleet.handler import SpotFleetHandler
 from orb.providers.aws.infrastructure.launch_template.manager import AWSLaunchTemplateManager
 from orb.providers.aws.utilities.aws_operations import AWSOperations
@@ -81,8 +82,11 @@ class _Setup:
             aws_client=aws_client,
             logger=logger,
             aws_ops=AWSOperations(aws_client, logger, config_port),
-            launch_template_manager=AWSLaunchTemplateManager(aws_client, logger, config_port),
+            launch_template_manager=AWSLaunchTemplateManager(
+                aws_client, logger, config_port, config_sections_port=config_port
+            ),
             config_port=config_port,
+            config_sections_port=config_port,
         )
         self.template = AWSTemplate(
             template_id=f"tpl-{provider_api.lower()}",
@@ -124,7 +128,9 @@ class _Setup:
         return patch.object(client, self.create_method, side_effect=error)
 
     def acquire(self) -> Any:
-        return self.handler.acquire_hosts(_make_request(request_id=REQUEST_ID), self.template)
+        return handler_result_of(
+            self.handler.acquire_hosts(_make_request(request_id=REQUEST_ID), self.template)
+        )
 
     def our_version(self) -> str:
         return self.versions()[f"Override for request {REQUEST_ID}"]

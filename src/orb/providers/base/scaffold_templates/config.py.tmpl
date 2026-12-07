@@ -1,0 +1,21 @@
+"""$Class provider configuration."""
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from orb.config.schemas.provider_base import BaseProviderConfig
+
+
+class ${Class}ProviderConfig(BaseSettings, BaseProviderConfig):  # type: ignore[misc]
+    """Configuration for the $Class provider."""
+
+    model_config = SettingsConfigDict(  # type: ignore[assignment]
+        env_prefix="ORB_${NAME}_",
+        case_sensitive=False,
+        populate_by_name=True,
+        env_nested_delimiter="__",
+        extra="forbid",
+    )
+
+    provider_type: str = Field("$name", description="Provider type identifier")
+    region: str = Field(default="default", description="Region or location slug")

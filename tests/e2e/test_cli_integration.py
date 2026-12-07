@@ -8,6 +8,8 @@ from unittest.mock import Mock
 
 import pytest
 
+from tests.utilities.cli_handlers import handler_method
+
 
 class TestCLIIntegration:
     """Test complete CLI integration scenarios."""
@@ -60,13 +62,14 @@ class TestCLIIntegration:
         )
 
         # Test async function-based handler
-        from orb.interface.command_handlers import handle_provider_config
+        from orb.interface.system_command_handlers import SystemHandlers
 
-        # Handlers resolve the DI container from args._container.
+        handle_provider_config = handler_method(SystemHandlers, "provider_config")
+
+        # The container is passed to the handler.
         mock_command = Mock()
-        mock_command._container = mock_container
 
-        result = await handle_provider_config(mock_command)
+        result = await handle_provider_config(mock_command, mock_container)
 
         assert result.data["message"] == "Provider configuration retrieved successfully"
         assert result.data["config"] == expected_config
@@ -102,16 +105,17 @@ class TestCLIIntegration:
         mock_container.get.side_effect = container_get
 
         # Test async function-based handler
-        from orb.interface.command_handlers import handle_reload_provider_config
+        from orb.interface.system_command_handlers import SystemHandlers
 
-        # Handlers resolve the DI container from args._container.
+        handle_reload_provider_config = handler_method(SystemHandlers, "reload_provider_config")
+
+        # The container is passed to the handler.
         mock_command = Mock()
-        mock_command._container = mock_container
         mock_command.config_path = self.config_path
         mock_command.file = None
         mock_command.data = None
 
-        result = await handle_reload_provider_config(mock_command)
+        result = await handle_reload_provider_config(mock_command, mock_container)
 
         assert "provider configuration" in result.data["message"].lower()
 

@@ -353,6 +353,44 @@ of these, or an AWS template that names no provider, is not checked at load.
 
 Correct the template and run `orb templates validate` to confirm it.
 
+Before upgrading, run `orb templates validate` on each templates file. A
+template that breaks one of these rules is left out of `orb templates list`:
+
+- AWS: an image that does not start with `ami-`, `/`, `ssm:` or `resolve:ssm:`
+  (MicroVM also accepts `arn:aws:`); a subnet ID that does not start with
+  `subnet-`; a security group ID that does not start with `sg-`; a `fleet_type`
+  that EC2Fleet or SpotFleet does not support; `percent_on_demand` outside 0 to
+  100.
+- Azure: `location` and `region` set to different values; `provider_data` or
+  `allocation_strategy` set; `VMSSUniform` without Uniform orchestration;
+  `spot_percentage` on a template that is not VMSS-based, without Flexible
+  orchestration, or with Low priority; `eviction_policy` or
+  `billing_profile_max_price` on a template that is not Spot;
+  `zone_balance` without `zones`; `overprovision` without Uniform orchestration;
+  a capacity reservation group on a Spot template; no image source; no SSH key
+  on a template that is not CycleCloud; no `cluster_name` on a CycleCloud
+  template; `custom_data` that is not valid base64; repeated entries in
+  `vm_sizes` or `vm_size_preferences`, or a `vm_sizes` entry that repeats
+  `vm_size`; `vm_size_preferences` without the Prioritized allocation strategy.
+- GCP: a `template_id` that is not an RFC 1035 label; `key_name` set; a zonal
+  MIG without exactly one zone; a regional MIG with only one zone; a SingleVM
+  template without `max_machines` of 1 and exactly one zone; no `source_image`
+  and no `source_image_family` with `source_image_project`; more than one
+  machine type, a machine type weight other than 1, or separate on-demand and
+  priority machine type pools.
+- Kubernetes: `max_machines` below 1; a `provider_api` other than Pod,
+  Deployment, StatefulSet or Job; an empty `machine_image`; a `namespace` that
+  is not a DNS-1123 label; a `service_account` that is not a DNS-1123
+  subdomain; a CPU or memory quantity that cannot be parsed; a toleration that
+  is not valid; a `restart_policy` of `Always` on a Job, or `Never` or
+  `OnFailure` on a Deployment or StatefulSet.
+- OCI: a `capacity_type` other than `ondemand` or `preemptible`; `ocpus`,
+  `memory_gbs` or `boot_volume_gbs` of 0 or less.
+- Any template whose `provider_api` is VMSS, VMSSUniform, CycleCloud or MIG
+  while no provider of that type is enabled.
+
+A missing AWS image does not skip the template at load.
+
 A `fleet_type` on an AWS template that uses ASG, RunInstances or MicroVM does not
 skip the template. Those APIs do not read the field, so `orb templates validate`
 reports a warning and the template stays valid. EC2Fleet and SpotFleet templates

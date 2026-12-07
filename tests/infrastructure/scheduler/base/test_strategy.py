@@ -143,7 +143,7 @@ class TestBaseSchedulerStrategy:
         config_manager.get_logging_config.return_value = {"level": "DEBUG"}
 
         strategy = ConcreteSchedulerStrategy(config_manager)
-        strategy._init_base(config_port=config_manager)
+        strategy._init_base(config_port=config_manager, config_value_port=config_manager)
 
         assert strategy.get_log_level() == "DEBUG"
 
@@ -156,7 +156,7 @@ class TestBaseSchedulerStrategy:
         config_manager.get_logging_config.return_value = {}
 
         strategy = ConcreteSchedulerStrategy(config_manager)
-        strategy._init_base(config_port=config_manager)
+        strategy._init_base(config_port=config_manager, config_value_port=config_manager)
 
         # No env fallback — returns hard default
         assert strategy.get_log_level() == "INFO"

@@ -110,15 +110,23 @@ To limit the delete permissions to what ORB creates, `ec2:DeleteLaunchTemplate` 
 
 ORB tags all resources it creates with `orb:` prefixed keys (`orb:managed-by`, `orb:request-id`, `orb:template-id`, `orb:provider-api`, `orb:created-at`).
 
-Auto Scaling groups, the instances they launch, and the launch templates ORB creates also carry `orb:resource-id`, the identifier of the ORB-created resource that owns the tag:
+EC2 Fleets, Auto Scaling groups, Spot Fleet requests, the instances and spot instance requests ORB launches directly, and the launch templates ORB creates also carry `orb:resource-id`, the identifier of the ORB-created resource that owns the tag:
 
 | Resource | `orb:resource-id` value |
 |----------|-------------------------|
 | Auto Scaling group | the group name |
 | Instances launched by the group | the group name (propagated at launch) |
 | Launch template created by ORB | the template ID; the template name if the follow-up tagging call fails and `on_tag_failure` is `warn` |
+| EC2 Fleet | the fleet ID |
+| Instances of an `instant` EC2 Fleet | the fleet ID |
+| Instances of a `maintain` or `request` EC2 Fleet | the fleet ID, written by the request sync once the instances exist |
+| Spot Fleet request | the Spot Fleet request ID |
+| Instances of a Spot Fleet | the Spot Fleet request ID, written by the request sync once the instances exist |
+| EBS volumes attached at launch to any of the instances above | the same ID as the instance, written by the request sync |
+| Instances launched with RunInstances | the reservation ID |
+| Spot instance requests created by RunInstances | the reservation ID |
 
-Other resource types do not carry this tag yet. Existing groups and templates are not re-tagged. The tagging call uses:
+Instances of `maintain` and `request` EC2 Fleets and of Spot Fleets launch after the create call returns, so ORB tags them (volumes first, then the instance) from the request sync that already updates request and machine state. The same sync tags the volumes of Auto Scaling group and RunInstances instances that are still untagged. For those instances, finding the volumes that still need the tag uses `ec2:DescribeVolumes`; without it the step logs one warning per resource, leaves their volumes untagged and does not look them up again until the server restarts. Reading a request's status never writes tags. A volume or instance whose tagging fails is retried on the next sync, and an instance that already carries the tag is not touched. Once every instance of a resource carries the tag, later syncs make no describe calls for it while its instance set is unchanged. Disks attached after launch are not tagged. Existing resources are not re-tagged. Fleets, Spot Fleet requests, RunInstances instances and spot instance requests are tagged by a `CreateTags` call that follows the create call, because their IDs are known only from the create response. ORB retries that call briefly while EC2 makes a new ID visible. If `ec2:CreateTags`, `ec2:DescribeInstances` or `ec2:DescribeVolumes` is denied, the tagging step logs one warning and does not call again for that resource until the server restarts. Another lookup failure, such as an instance that no longer exists, is logged once per resource and retried quietly on later syncs. The tagging call uses:
 
 ```
 ec2:CreateTags
@@ -135,7 +143,7 @@ autoscaling:CreateOrUpdateTags
 Tagging is non-fatal by default. The `on_tag_failure` setting in the provider `tagging` config block controls the behaviour:
 
 - `warn` (default) — ORB logs a warning and the provisioning request continues normally. Resources are created but will not carry `orb:` tags.
-- `fail` — ORB raises an error and the request fails.
+- `fail` — ORB raises an error and the request fails. This applies only to tagging done at or before creation (Auto Scaling group tags, launch template tags, tags sent with the create call). Once a resource has been created, ORB never fails the request because tagging failed, in either mode: `warn` logs a warning and `fail` logs an error. This covers the `orb:resource-id` tagging of fleets, Spot Fleet requests, RunInstances instances and spot instance requests. The untagged resource IDs and the error code are recorded in the request result as `provider_data.tag_failure`, except when an `instant` EC2 Fleet returns only errors and the request fails, where the log line is the only record.
 
 Because the default is `warn`, missing `ec2:CreateTags` permission will not prevent instance provisioning. You will see log lines like:
 
@@ -159,6 +167,8 @@ To change the behaviour:
   }
 }
 ```
+
+Keep `"Resource": "*"` on the `ec2:CreateTags` statement and do not add an `ec2:CreateAction` condition to it. ORB tags fleets, Spot Fleet requests, RunInstances instances and spot instance requests after they are created, and a `CreateTags` call made after creation carries no `ec2:CreateAction`, so such a condition denies it and those resources silently stay without `orb:resource-id`.
 
 ## Launch template describe / version-create
 
@@ -191,12 +201,48 @@ It is **not** required when every template either pins a literal `ami-*` id, or 
 
 Without `ssm:GetParameter`, the AMI resolution step fails before any EC2 call, surfacing as an opaque resolution error rather than as a missing-IAM error. Either grant the permission or override `image_id` per template.
 
+## Machine metrics via CloudWatch (optional)
+
+`GET /api/v1/machines/{machine_id}/metrics` reads CPU, network and memory for a machine from CloudWatch. It needs:
+
+```
+cloudwatch:GetMetricData
+cloudwatch:ListMetrics
+```
+
+`cloudwatch:GetMetricData` is required. `cloudwatch:ListMetrics` is used only to find the dimension set the CloudWatch agent publishes memory under; without it the memory series is reported as unavailable with reason `permission` and the other series still work. Neither action supports resource-level permissions, so the resource is `*`.
+
+```json
+{
+  "Sid": "CloudWatchMachineMetrics",
+  "Effect": "Allow",
+  "Action": ["cloudwatch:GetMetricData", "cloudwatch:ListMetrics"],
+  "Resource": "*"
+}
+```
+
+Without `cloudwatch:GetMetricData` the endpoint still answers `200`; `source` is `unavailable` and every series carries reason `permission`. Provisioning is not affected. See [Machine metrics](monitoring.md#get-apiv1machinesmachine_idmetrics) for the data sources and cost.
+
 ## Failure behaviour
 
 | Flag | Config key | Values | Default | Effect |
 |---|---|---|---|---|
-| `ORB_AWS_TAGGING__ON_TAG_FAILURE` | `tagging.on_tag_failure` | `warn`, `fail` | `warn` | `warn` — logs a warning and provisioning continues; resources are created without `orb:` tags. `fail` — request fails if tagging fails. |
+| `ORB_AWS_TAGGING__ON_TAG_FAILURE` | `tagging.on_tag_failure` | `warn`, `fail` | `warn` | `warn` — logs a warning and provisioning continues; resources are created without `orb:` tags. `fail` — request fails if tagging fails at or before creation; tagging after creation never fails the request. |
 | `ORB_AWS_LAUNCH_TEMPLATE__ON_UPDATE_FAILURE` | `launch_template.on_update_failure` | `fail`, `warn`, `warn_on_iam_denial` | `warn_on_iam_denial` | `warn_on_iam_denial` — fall back to existing LT only on IAM denials from `CreateLaunchTemplateVersion`; other errors propagate. `warn` — fall back on any `CreateLaunchTemplateVersion` ClientError; tagging and non-AWS errors propagate. `fail` — propagate any failure. |
+| `ORB_AWS_SPOT_PLACEMENT_SCORE_ENABLED` | `spot_placement_score_enabled` | `true`, `false` | `false` | `true` — before a one-shot spot launch, ORB asks EC2 for zone scores and narrows the template's subnets to the top-scoring zones (see [Spot placement scoring](#spot-placement-scoring-optional)). Any failure, including a denied call, logs a warning and the launch proceeds with the template's own subnets. |
+
+## Spot placement scoring (optional)
+
+Needed only when `spot_placement_score_enabled` is `true` (default `false`). ORB then calls `ec2:GetSpotPlacementScores` and `ec2:DescribeSubnets` once each before a one-shot spot launch. Neither action supports resource-level permissions, so the statement uses `"Resource": "*"`.
+
+| Action | Why |
+|---|---|
+| `ec2:GetSpotPlacementScores` | Scores each availability zone for the template's instance types |
+| `ec2:DescribeSubnets` | Maps the template's subnets to zone ids, which is how scores are reported |
+
+If either call is denied or fails, ORB logs a warning (at most once per failure type every 15 minutes) and launches with the template's subnets unchanged. Scoring never blocks provisioning.
+
+AWS limits scoring: the target capacity accepted is based on your recent Spot usage, and AWS can limit new request configurations within a 24-hour period. A request over either limit fails, and ORB falls back as above.
 
 ## Example least-privilege IAM policy
 
@@ -258,6 +304,7 @@ The policy below covers all four handler types with tagging and launch template 
       "Effect": "Allow",
       "Action": [
         "ec2:DescribeInstances",
+        "ec2:DescribeVolumes",
         "ec2:TerminateInstances"
       ],
       "Resource": "*"
@@ -298,10 +345,21 @@ The policy below covers all four handler types with tagging and launch template 
         "ssm:GetParameter"
       ],
       "Resource": "arn:aws:ssm:*::parameter/aws/service/*"
+    },
+    {
+      "Sid": "SpotPlacementScoringOptional",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:GetSpotPlacementScores",
+        "ec2:DescribeSubnets"
+      ],
+      "Resource": "*"
     }
   ]
 }
 ```
+
+`SpotPlacementScoringOptional` is needed only when spot placement scoring is enabled (see [Spot placement scoring](#spot-placement-scoring-optional)).
 
 `SSMForAMIResolution` can be omitted if no template ever uses an SSM-style `image_id` (see [AMI resolution via SSM](#ami-resolution-via-ssm-conditional)). The resource scopes access to the AWS-published public parameters under `/aws/service/`.
 
@@ -310,7 +368,7 @@ The policy below covers all four handler types with tagging and launch template 
 
 ### Minimal policy (EC2Fleet only, tagging optional)
 
-If you only use EC2Fleet and are comfortable with the default `on_tag_failure: warn` behaviour, you can omit `ec2:CreateTags` and the policy reduces to:
+If you only use EC2Fleet and are comfortable with the default `on_tag_failure: warn` behaviour, you can omit `ec2:CreateTags` and the policy reduces to the one below. Without `ec2:CreateTags`, fleets, instant fleet instances, Spot Fleet requests, RunInstances instances and spot instance requests carry no `orb:` tags set after creation, and a warning is logged for each:
 
 ```json
 {

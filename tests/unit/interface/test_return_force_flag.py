@@ -40,8 +40,7 @@ async def test_force_flag_is_passed_to_the_return(force: bool) -> None:
         ResponseFormattingService: formatter,
     }.get(t, MagicMock())
     args = argparse.Namespace(all=False, force=force, machine_ids=["pod-a"], machine_ids_flag=[])
-    args._container = container
 
-    await handle_request_return_machines(args)
+    await handle_request_return_machines(args, container)
 
     assert orchestrator.execute.call_args[0][0].force is force

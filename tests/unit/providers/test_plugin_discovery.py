@@ -162,3 +162,70 @@ def test_discover_passes_custom_group(group_name: str) -> None:
         discover_provider_plugins(entry_point_group=group_name)
 
     assert captured["group"] == group_name
+
+
+class _Recorded:
+    provider_name = "recorded_plugin"
+
+    def __init__(self, fail: bool = False) -> None:
+        self.fail = fail
+        self.initialized: list[Any] = []
+
+    def initialize_provider(self, template_factory: Any = None, logger: Any = None) -> None:
+        if self.fail:
+            raise RuntimeError("settings class is broken")
+        self.initialized.append((template_factory, logger))
+
+
+@pytest.fixture
+def clean_plugin_state():
+    from orb.providers import registration as reg
+
+    registered, plugins = list(reg._REGISTERED_PROVIDERS), dict(reg._PLUGINS)
+    yield reg
+    reg._REGISTERED_PROVIDERS[:] = registered
+    reg._PLUGINS.clear()
+    reg._PLUGINS.update(plugins)
+
+
+def test_record_plugin_adds_the_name_and_the_instance_once(clean_plugin_state) -> None:
+    reg = clean_plugin_state
+    first, second = _Recorded(), _Recorded()
+
+    reg.record_plugin(first)  # type: ignore[arg-type]
+    reg.record_plugin(second)  # type: ignore[arg-type]
+
+    assert reg._REGISTERED_PROVIDERS.count("recorded_plugin") == 1
+    assert reg._PLUGINS["recorded_plugin"] is second
+
+
+def test_a_name_with_a_registration_module_never_takes_the_plugin_branch(
+    clean_plugin_state,
+) -> None:
+    reg = clean_plugin_state
+    reg.record_plugin(_Recorded())  # type: ignore[arg-type]
+    reg._PLUGINS["aws"] = _Recorded()  # type: ignore[assignment]
+
+    assert reg.registered_plugin("aws") is None
+    assert reg.registered_plugin("recorded_plugin") is reg._PLUGINS["recorded_plugin"]
+    assert reg.registered_plugin("never_recorded") is None
+
+
+def test_plugin_initialization_failure_is_logged_for_an_unconfigured_type(
+    clean_plugin_state, caplog: pytest.LogCaptureFixture
+) -> None:
+    reg = clean_plugin_state
+    with patch.object(reg, "_configured_provider_types", return_value=frozenset()):
+        reg._initialize_plugin(_Recorded(fail=True), object(), None, {})  # type: ignore[arg-type]
+    assert "settings class is broken" in caplog.text
+
+
+def test_plugin_initialization_failure_fails_startup_for_a_configured_type(
+    clean_plugin_state,
+) -> None:
+    reg = clean_plugin_state
+    with patch.object(
+        reg, "_configured_provider_types", return_value=frozenset({"recorded_plugin"})
+    ):
+        with pytest.raises(RuntimeError, match="recorded_plugin.*settings class is broken"):
+            reg._initialize_plugin(_Recorded(fail=True), object(), None, {})  # type: ignore[arg-type]

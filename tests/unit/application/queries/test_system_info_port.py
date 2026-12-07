@@ -18,10 +18,14 @@ from orb.application.queries.system import (
     GetSystemConfigQuery,
     GetSystemStatusQuery,
 )
-from orb.application.queries.system_handlers import (
-    GetProviderConfigHandler,
-    GetSystemConfigHandler,
-    GetSystemStatusHandler,
+from orb.application.queries.system_config_handler import GetSystemConfigHandler
+from orb.application.queries.system_handlers import GetProviderConfigHandler, GetSystemStatusHandler
+from orb.domain.base.ports import (
+    ConfigLifecyclePort,
+    ConfigPathsPort,
+    ConfigSectionsPort,
+    ConfigValuePort,
+    ProviderConfigPort,
 )
 
 # ---------------------------------------------------------------------------
@@ -130,11 +134,21 @@ class TestGetProviderConfigHandlerUsesSystemInfoPort:
         mock_cfg.get_provider_config.return_value = provider_config
         mock_cfg.get_configuration_sources.return_value = config_sources
 
-        container = _make_container({ConfigurationPort: mock_cfg})
+        container = _make_container(
+            {
+                ConfigurationPort: mock_cfg,
+                ProviderConfigPort: mock_cfg,
+                ConfigSectionsPort: mock_cfg,
+                ConfigPathsPort: mock_cfg,
+                ConfigValuePort: mock_cfg,
+                ConfigLifecyclePort: mock_cfg,
+            }
+        )
 
         return GetProviderConfigHandler(
             logger=_make_logger(),
             config_manager=container.get(ConfigurationPort),
+            config_value_port=container.get(ConfigurationPort),
             error_handler=_make_error_handler(),
             timestamp_service=_make_timestamp_service("2023-11-14T00:00:00Z"),
             system_info=system_info or FakeSystemInfo(),
@@ -199,7 +213,16 @@ class TestGetSystemStatusHandlerUsesSystemInfoPort:
         from orb.domain.base.ports import ConfigurationPort
 
         mock_cfg = MagicMock(spec=ConfigurationPort)
-        container = _make_container({ConfigurationPort: mock_cfg})
+        container = _make_container(
+            {
+                ConfigurationPort: mock_cfg,
+                ProviderConfigPort: mock_cfg,
+                ConfigSectionsPort: mock_cfg,
+                ConfigPathsPort: mock_cfg,
+                ConfigValuePort: mock_cfg,
+                ConfigLifecyclePort: mock_cfg,
+            }
+        )
 
         return GetSystemStatusHandler(
             logger=_make_logger(),
@@ -314,11 +337,24 @@ class TestGetSystemConfigHandlerUsesSystemInfoPort:
         mock_scheduler = MagicMock(spec=SchedulerPort)
         mock_scheduler.get_template_paths.return_value = template_paths or []
 
-        container = _make_container({ConfigurationPort: mock_cfg, SchedulerPort: mock_scheduler})
+        container = _make_container(
+            {
+                ConfigurationPort: mock_cfg,
+                ProviderConfigPort: mock_cfg,
+                ConfigSectionsPort: mock_cfg,
+                ConfigPathsPort: mock_cfg,
+                ConfigValuePort: mock_cfg,
+                ConfigLifecyclePort: mock_cfg,
+                SchedulerPort: mock_scheduler,
+            }
+        )
 
         return GetSystemConfigHandler(
             logger=_make_logger(),
             config_manager=container.get(ConfigurationPort),
+            config_paths_port=container.get(ConfigurationPort),
+            provider_config_port=container.get(ConfigurationPort),
+            config_sections_port=container.get(ConfigurationPort),
             scheduler=container.get(SchedulerPort),
             error_handler=_make_error_handler(),
             system_info=system_info or FakeSystemInfo(),

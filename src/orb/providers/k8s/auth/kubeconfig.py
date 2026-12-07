@@ -103,6 +103,7 @@ class _NonTtyStdoutProxy:
         return False
 
     def __getattr__(self, name: str) -> Any:
+        # getattr: name is data, the proxy forwards whichever attribute the caller asks for
         return getattr(object.__getattribute__(self, "_wrapped"), name)
 
 
@@ -175,6 +176,8 @@ def _install_non_interactive_refresh_hook(client_configuration: Any) -> None:
       those paths never consult ``isatty()``; or
     * the hook is already wrapped (idempotent across repeated loads).
     """
+    # getattr: kubernetes Configuration only gained refresh_api_key_hook in newer SDK releases,
+    # so older clients lack it; _ORB_HOOK_WRAPPED_ATTR is data, a marker set on hooks we wrapped
     hook = getattr(client_configuration, "refresh_api_key_hook", None)
     if hook is None or getattr(hook, _ORB_HOOK_WRAPPED_ATTR, False):
         return
@@ -207,7 +210,7 @@ def _install_non_interactive_refresh_hook_on(client_configuration: Optional[obje
     except ImportError:
         return
 
-    default = getattr(Configuration, "_default", None)
+    default = getattr(Configuration, "_default", None)  # getattr: _default is None until set
     if default is not None:
         _install_non_interactive_refresh_hook(default)
 

@@ -9,13 +9,13 @@ Reflex 0.9 constraints
 ----------------------
 
 **Column visibility at runtime:**
-``visible_columns`` is a ``rx.Var[str]`` (comma-joined keys, backed by
+``visible_columns`` is a ``rx.Var[str]`` (a JSON array of keys, backed by
 ``rx.LocalStorage``).  You CANNOT iterate a Var at compile time.  The
 pattern used here is:
 
 1.  At compile time (Python-level) iterate ``columns`` to emit one cell
     per column.
-2.  Wrap every cell in ``rx.cond(visible_columns.contains(col.key), cell,
+2.  Wrap every cell in ``rx.cond(visible_columns.contains(column_token(col.key)), cell,
     rx.fragment())`` so columns are shown or hidden at runtime without
     triggering a re-compile.
 
@@ -56,7 +56,9 @@ from typing import Any, Callable, Optional
 
 import reflex as rx
 
+from .column_layout import COLUMN_LAYOUT_JS, column_layout_state, commit_input, resize_handle
 from .sortable_header import sortable_header
+from .view_prefs import column_token
 
 # ---------------------------------------------------------------------------
 # ColumnDef
@@ -123,6 +125,23 @@ def _cell_content(col: ColumnDef, row: rx.Var) -> rx.Component:
 _ALIGN_TO_TEXT_ALIGN = {"start": "left", "center": "center", "end": "right"}
 
 
+def _col_attrs(col: ColumnDef) -> dict[str, str]:
+    """Attributes the column layout script finds a column's cells by."""
+    attrs = {"data-col-key": col.key}
+    if col.lockable:
+        attrs["data-col-locked"] = "1"
+    return attrs
+
+
+def _mark_header(cell: rx.Component, col: ColumnDef, resizable: bool) -> rx.Component:
+    """Mark a header cell for the column layout script and give it a resize handle."""
+    cell.custom_attrs = {**cell.custom_attrs, **_col_attrs(col)}
+    if resizable and not col.lockable:
+        cell.style["position"] = "relative"
+        cell.children.append(resize_handle())
+    return cell
+
+
 def _header_cell(
     col: ColumnDef,
     sort_key: rx.Var,
@@ -185,7 +204,10 @@ def _header_cell(
 
 def _data_cell(col: ColumnDef, row: rx.Var) -> rx.Component:
     """Build a table data cell for *col*."""
-    cell_kwargs: dict[str, Any] = {"vertical_align": "middle"}
+    cell_kwargs: dict[str, Any] = {
+        "vertical_align": "middle",
+        "custom_attrs": _col_attrs(col),
+    }
     if col.width:
         cell_kwargs["width"] = col.width
     # ``ColumnDef.align`` uses flex tokens ("start"/"center"/"end").
@@ -215,11 +237,12 @@ def _list_view(
     sort_dir: rx.Var,
     on_row_click,
     on_sort,
+    column_layout: Any = None,
 ) -> rx.Component:
     """Render the table (list) view.
 
     Every column is emitted at compile time.  Runtime visibility is
-    controlled by ``rx.cond(visible_columns.contains(col.key), cell,
+    controlled by ``rx.cond(visible_columns.contains(column_token(col.key)), cell,
     rx.fragment())``.  Lockable columns skip the ``rx.cond`` and are
     always rendered.
     """
@@ -231,12 +254,11 @@ def _list_view(
             if col.lockable:
                 cells.append(cell)
             else:
-                # Fenced search: ",key," avoids substring false-positives.
-                # e.g. "name" must not match "key_name" or "provider_name".
-                # visible_columns is stored as ",key1,key2,...,key_n,".
+                # The quoted key avoids substring false-positives: "name" must not
+                # match "key_name" or "provider_name".
                 cells.append(
                     rx.cond(
-                        visible_columns.contains("," + col.key + ","),  # type: ignore[attr-defined]  # Reflex Var methods such as contains exist at render time; the stubs type this as a plain value
+                        visible_columns.contains(column_token(col.key)),  # type: ignore[attr-defined]  # Reflex Var methods such as contains exist at render time; the stubs type this as a plain value
                         cell,
                         rx.fragment(),
                     )
@@ -252,14 +274,16 @@ def _list_view(
     # Build header cells compile-time
     header_cells = []
     for col in columns:
-        hcell = _header_cell(col, sort_key, sort_dir, on_sort)
+        hcell = _mark_header(
+            _header_cell(col, sort_key, sort_dir, on_sort), col, column_layout is not None
+        )
         if col.lockable:
             header_cells.append(hcell)
         else:
-            # Fenced search: ",key," avoids substring false-positives.
+            # The quoted key avoids substring false-positives.
             header_cells.append(
                 rx.cond(
-                    visible_columns.contains("," + col.key + ","),  # type: ignore[attr-defined]  # Reflex Var methods such as contains exist at render time; the stubs type this as a plain value
+                    visible_columns.contains(column_token(col.key)),  # type: ignore[attr-defined]  # Reflex Var methods such as contains exist at render time; the stubs type this as a plain value
                     hcell,
                     rx.fragment(),
                 )
@@ -267,7 +291,16 @@ def _list_view(
 
     # Wrap the table in a horizontally-scrollable box so narrow viewports
     # don't blow out the layout when many columns are visible.
+    table_attrs: dict[str, Any] = {}
+    layout_parts: list[rx.Component] = []
+    if column_layout is not None:
+        table_attrs["custom_attrs"] = {
+            "data-orb-page": column_layout.page,
+            "data-orb-layout": column_layout.layout,
+        }
+        layout_parts.append(commit_input(column_layout))
     return rx.box(
+        *layout_parts,
         rx.table.root(
             rx.table.header(
                 rx.table.row(*header_cells),
@@ -278,9 +311,11 @@ def _list_view(
             variant="surface",
             width="100%",
             style={"minWidth": "max-content"},
+            **table_attrs,
         ),
         width="100%",
         overflow_x="auto",
+        on_mount=rx.call_script(COLUMN_LAYOUT_JS) if column_layout is not None else None,
     )
 
 
@@ -317,6 +352,7 @@ def list_grid_view(
     card_renderer: Callable[[Any], rx.Component],
     on_row_click=None,
     on_sort=None,
+    column_layout: Optional[str] = None,
 ) -> rx.Component:
     """Switchable list/grid view component.
 
@@ -331,8 +367,8 @@ def list_grid_view(
                         iterated at compile time to emit static column
                         definitions.  Do NOT pass a Var here.
         view_mode:      ``rx.Var[str]`` — ``"list"`` or ``"grid"``.
-        visible_columns: ``rx.Var[str]`` — comma-separated list of visible
-                        column keys (e.g. ``"id,status,created_at"``).  The
+        visible_columns: ``rx.Var[str]`` — JSON array of visible column
+                        keys (e.g. ``'["id","status","created_at"]'``).  The
                         ``contains`` Var method is used to check membership
                         at runtime.  Lockable columns ignore this.
         sort_key:       ``rx.Var[str]`` — the currently sorted column key.
@@ -343,19 +379,22 @@ def list_grid_view(
                         a table row is clicked in list mode.
         on_sort:        Optional event handler ``(col_key: str)`` invoked
                         when a sortable column header is clicked.
+        column_layout:  Optional page name, for example ``"machines"``. When
+                        given, column headers can be resized and dragged into a
+                        new order, and the layout is stored under
+                        ``orb-<page>-column-layout``.
 
     Returns:
         An ``rx.cond`` that switches between the list and grid views at
         runtime.
 
     Notes:
-        - ``visible_columns`` must be stored as a **fenced** comma-separated
-          string: ``",key1,key2,...,keyN,"`` (leading **and** trailing comma).
-          The ``contains`` check uses ``",key,"`` substring matching to avoid
-          false positives where one column key is a prefix of another (e.g.
-          ``"name"`` vs ``"key_name"`` or ``"provider_name"``).
-          Use ``_fenced_cols(keys)`` / ``_unfenced_cols(s)`` helpers in your
-          State to encode/decode.
+        - ``visible_columns`` must be stored as a JSON array of keys:
+          ``'["key1","key2"]'``.  The ``contains`` check looks for the quoted
+          key, so a column key that is a prefix of another (e.g. ``"name"`` vs
+          ``"key_name"`` or ``"provider_name"``) never matches it.  Use
+          ``encode_columns(keys)`` / ``decode_columns(s)`` from ``view_prefs``
+          in your State to encode and decode.
         - Sort happens server-side; this component only fires ``on_sort``
           events.  The consuming State is responsible for producing
           ``sorted_rows``.
@@ -382,6 +421,7 @@ def list_grid_view(
         sort_dir=sort_dir,
         on_row_click=on_row_click,
         on_sort=on_sort,
+        column_layout=column_layout_state(column_layout) if column_layout else None,
     )
 
     grid_view = _grid_view(rows=rows, card_renderer=card_renderer)

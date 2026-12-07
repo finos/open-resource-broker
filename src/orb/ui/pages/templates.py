@@ -38,6 +38,7 @@ from ..components.refresh_control import refresh_control
 from ..components.request_modal import RequestModalState, request_modal, request_success_banner
 from ..components.template_drawer import delete_confirm_dialog, template_drawer
 from ..components.template_form import template_form
+from ..components.view_prefs import decode_columns, encode_columns, normalize_columns
 from ..components.view_toggle import view_toggle
 from ..state import AppState
 
@@ -290,11 +291,10 @@ TEMPLATE_COLUMNS: list[ColumnDef] = [
     ),
 ]
 
-# Default visible column keys (locked + 5 non-locked defaults).
-# Stored as a FENCED comma-separated string ",k1,k2,...,kN," so that
-# .contains(",key,") does exact-key matching (avoids "name" ⊂ "key_name").
-_DEFAULT_VISIBLE_COLS = (
-    ",is_active,template_id,provider_api,instance_type,max_instances,price_type,_actions,"
+# Default visible column keys (locked + 5 non-locked defaults), stored as a JSON array
+# so the quoted-key .contains() check is exact (avoids "name" in "key_name").
+_DEFAULT_VISIBLE_COLS = encode_columns(
+    "is_active template_id provider_api instance_type max_instances price_type _actions".split()
 )
 
 # ---------------------------------------------------------------------------
@@ -745,16 +745,8 @@ class TemplatesState(AppState):
     # ── Events ──────────────────────────────────────────────────────────────
 
     def _normalize_visible_columns(self) -> None:
-        """Ensure visible_columns uses the fenced format ,k1,k2,...,kN,.
-
-        Old localStorage values (from sessions before the fenced format was
-        introduced) arrive without the leading/trailing comma.  This method
-        migrates them in-place on first access.  Safe to call multiple times.
-        """
-        vc = self.visible_columns
-        if vc and not vc.startswith(","):
-            keys = [k for k in vc.split(",") if k]
-            self.visible_columns = "," + ",".join(keys) + "," if keys else ","
+        """Rewrite a stored comma-delimited value as the JSON array."""
+        self.visible_columns = normalize_columns(self.visible_columns)
 
     @rx.event
     async def load(self):
@@ -807,10 +799,8 @@ class TemplatesState(AppState):
 
     @rx.event
     def toggle_column(self, key: str, checked: bool):
-        # visible_columns is stored as ",k1,k2,...,kN," (fenced format).
-        # Split and strip empty strings; the fence commas yield "" entries.
         """Show or hide a column, keeping locked columns and the visible-column limit."""
-        keys = [k for k in self.visible_columns.split(",") if k]
+        keys = decode_columns(self.visible_columns)
         locked_keys = {c.key for c in TEMPLATE_COLUMNS if c.lockable}
         visible_non_locked = [k for k in keys if k not in locked_keys]
         if checked and key not in keys:
@@ -820,8 +810,7 @@ class TemplatesState(AppState):
             keys.append(key)
         elif not checked and key in keys:
             keys.remove(key)
-        # Re-encode with fence commas so ,key, matching stays exact
-        self.visible_columns = "," + ",".join(keys) + "," if keys else ","
+        self.visible_columns = encode_columns(keys)
 
     @rx.event
     def set_sort(self, key: str):
@@ -1699,9 +1688,8 @@ def templates_page() -> rx.Component:
                 sort_key=TemplatesState.sort_key,
                 sort_dir=TemplatesState.sort_dir,
                 card_renderer=_template_card,
-                # Row click disabled (matches machines/requests pages).
-                on_row_click=None,
                 on_sort=TemplatesState.set_sort,
+                column_layout="templates",
             ),
             next_cursor=TemplatesState.next_cursor,
             loading_more=TemplatesState.loading_more,

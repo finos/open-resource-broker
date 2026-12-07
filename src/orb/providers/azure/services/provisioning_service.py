@@ -30,12 +30,12 @@ class CreateOperationContext:
 
 def get_create_template_config(operation: ProviderOperation) -> dict[str, Any]:
     """Extract the template configuration from the provider operation."""
-    return dict(operation.parameters.get("template_config") or {})
+    return dict(operation.template_config or {})
 
 
 def get_create_count(operation: ProviderOperation) -> int:
     """Extract the instance count from the provider operation."""
-    return operation.parameters.get("count", 1)
+    return operation.count if operation.count is not None else 1
 
 
 def validate_create_template_config(
@@ -143,8 +143,8 @@ class AzureProvisioningService:
         """Build a request object for the create operation handler."""
         from orb.domain.request.value_objects import RequestType
 
-        request_metadata = dict(operation.parameters.get("request_metadata", {}) or {})
-        request_id = operation.parameters.get("request_id") or (
+        request_metadata = dict(operation.request_metadata or {})
+        request_id = operation.request_id or (
             operation.context.get("request_id") if operation.context else None
         )
         request = Request.create_new_request(

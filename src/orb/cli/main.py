@@ -99,12 +99,15 @@ def _start_update_check(args: Any) -> Any:
     try:
         from orb import _package
         from orb.cli.update_check import start
-        from orb.domain.base.ports.configuration_port import ConfigurationPort
+        from orb.domain.base.ports import ConfigLifecyclePort
         from orb.domain.base.ports.logging_port import LoggingPort
 
         container = get_container()
         return start(
-            args, container.get(ConfigurationPort), _package.__version__, container.get(LoggingPort)
+            args,
+            container.get(ConfigLifecyclePort),
+            _package.__version__,
+            container.get(LoggingPort),
         )
     except Exception as e:
         get_logger(__name__).debug("Update check skipped: %s", type(e).__name__)
@@ -197,13 +200,13 @@ async def main() -> None:
         scheduler_override_active = False
         if hasattr(args, "scheduler") and args.scheduler:
             try:
-                from orb.domain.base.ports.configuration_port import ConfigurationPort
-                from orb.interface.format_selection import invalidate_formats
+                from orb.domain.base.ports import ConfigLifecyclePort
+                from orb.interface.format_selection import FormatSelector
 
                 container = get_container()
-                config = container.get(ConfigurationPort)
+                config = container.get(ConfigLifecyclePort)
                 config.override_scheduler_strategy(args.scheduler)
-                invalidate_formats(container)
+                container.get(FormatSelector).invalidate()
                 scheduler_override_active = True
             except Exception as e:
                 logger.warning("Failed to override scheduler strategy: %s", e, exc_info=True)
@@ -213,18 +216,19 @@ async def main() -> None:
         # DTOs: interface handlers read args.provider_name / args.provider_type
         # and pass them into the DTO, orchestrators forward them into
         # select_active_provider(provider_name=..., provider_type=...).  This is
-        # the single, thread-safe conduit — see ConfigurationPort (no override
+        # the single, thread-safe conduit — see ConfigLifecyclePort (no override
         # methods) and the orchestration DTOs.
 
         # Skip application initialization for init command
         if args.resource == "init":
-            from orb.interface.init_command_handler import handle_init
+            from orb.cli.handler_wiring import register_init_handlers
+            from orb.cli.registry import bind
+            from orb.interface.init_command_handler import InitHandlers
 
-            # Attach container so handle_init (and any future early-dispatch
-            # handlers) can resolve DI ports via args._container, matching the
-            # contract set by execute_command / router.py.
-            if not hasattr(args, "_container") or args._container is None:
-                args._container = get_container()
+            handle_init = bind(InitHandlers, "handle", group=register_init_handlers)
+            # Build the container before dispatch so a container that cannot be built
+            # surfaces here, as it always did.
+            get_container()
             result = await handle_init(args)
             sys.exit(result)
 
@@ -243,6 +247,15 @@ async def main() -> None:
                 output_format = "json"
             print(format_output(response.data, output_format))
             sys.exit(response.exit_code)
+
+        # providers scaffold writes files only: no config file or Application bootstrap.
+        if args.resource in ("providers", "provider") and args.action == "scaffold":
+            from orb.cli.formatters import format_output
+            from orb.interface.provider_scaffold_handler import handle_provider_scaffold
+
+            result = await handle_provider_scaffold(args)
+            sys.stdout.write(format_output(result, "json") + "\n")
+            sys.exit(result.get("exit_code", 0))
 
         # k8s-legacy: bypass application init, delegate straight to legacy click groups.
         # handle_k8s_legacy() always calls sys.exit() and never returns.
@@ -353,10 +366,10 @@ async def main() -> None:
             await _drain_events()
             if scheduler_override_active:
                 try:
-                    from orb.domain.base.ports.configuration_port import ConfigurationPort
+                    from orb.domain.base.ports import ConfigLifecyclePort
 
                     container = get_container()
-                    config = container.get(ConfigurationPort)
+                    config = container.get(ConfigLifecyclePort)
                     config.restore_scheduler_strategy()
                 except Exception as e:
                     logger.warning("Failed to restore scheduler strategy: %s", e, exc_info=True)

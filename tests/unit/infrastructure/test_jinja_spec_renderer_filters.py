@@ -30,6 +30,7 @@ def _default_spec_context(**overrides):
         "request_id": "req-123",
         "template_id": "tmpl-1",
         "created_by": "orb",
+        "base_tags": [{"key": "orb:request-id", "value": "req-123"}],
     }
     context.update(overrides)
     return context

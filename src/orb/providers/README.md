@@ -545,7 +545,7 @@ class AzurePlugin(ProviderPlugin):
 azure = "orb.providers.azure.provider_plugin:AzurePlugin.register_plugin"
 ```
 
-That single line is the complete integration with ORB's bootstrap. At startup, `discover_provider_plugins()` invokes `AzurePlugin.register_plugin()`, which registers the strategy with `ProviderRegistry` and populates all satellite registries via `initialize_provider()`.
+That single line is the complete integration with ORB's bootstrap. At startup, `discover_provider_plugins()` invokes `AzurePlugin.register_plugin()`, which registers the strategy with `ProviderRegistry` and populates all satellite registries via `initialize_provider()`. A provider that ships no `orb.providers.<name>.registration` module gets its satellite registries, DI services and template class from the plugin instance at the bootstrap steps that already exist; a legacy zero-argument callable entry point does not.
 
 #### Startup completeness check
 

@@ -85,9 +85,9 @@ class TestFlagIsForwarded:
         orchestrator = AsyncMock(spec=ListMachinesOrchestrator)
         orchestrator.execute.return_value = ListMachinesOutput(machines=[])
         ns = argparse.Namespace(limit=5, offset=0, cursor="tok")
-        ns._container = _container(ListMachinesOrchestrator, orchestrator)
+        ns_container = _container(ListMachinesOrchestrator, orchestrator)
 
-        await handle_list_machines(ns)
+        await handle_list_machines(ns, ns_container)
 
         assert orchestrator.execute.call_args[0][0].cursor == "tok"
 
@@ -95,9 +95,9 @@ class TestFlagIsForwarded:
         orchestrator = AsyncMock(spec=ListRequestsOrchestrator)
         orchestrator.execute.return_value = ListRequestsOutput(requests=[])
         ns = argparse.Namespace(limit=5, offset=0, cursor="tok", status=None)
-        ns._container = _container(ListRequestsOrchestrator, orchestrator)
+        ns_container = _container(ListRequestsOrchestrator, orchestrator)
 
-        await handle_list_requests(ns)
+        await handle_list_requests(ns, ns_container)
 
         assert orchestrator.execute.call_args[0][0].cursor == "tok"
 
@@ -110,9 +110,9 @@ class TestCursorHint:
         orchestrator = AsyncMock(spec=ListMachinesOrchestrator)
         orchestrator.execute.return_value = ListMachinesOutput(machines=[], next_cursor="NEXT")
         ns = argparse.Namespace(limit=5, offset=0, format=fmt)
-        ns._container = _container(ListMachinesOrchestrator, orchestrator)
+        ns_container = _container(ListMachinesOrchestrator, orchestrator)
 
-        await handle_list_machines(ns)
+        await handle_list_machines(ns, ns_container)
 
         captured = capsys.readouterr()
         assert "next cursor: NEXT" in captured.err
@@ -123,9 +123,9 @@ class TestCursorHint:
         orchestrator = AsyncMock(spec=ListRequestsOrchestrator)
         orchestrator.execute.return_value = ListRequestsOutput(requests=[], next_cursor="NEXT")
         ns = argparse.Namespace(limit=5, offset=0, format=fmt, status=None)
-        ns._container = _container(ListRequestsOrchestrator, orchestrator)
+        ns_container = _container(ListRequestsOrchestrator, orchestrator)
 
-        await handle_list_requests(ns)
+        await handle_list_requests(ns, ns_container)
 
         assert "NEXT" not in capsys.readouterr().err
 
@@ -133,8 +133,8 @@ class TestCursorHint:
         orchestrator = AsyncMock(spec=ListRequestsOrchestrator)
         orchestrator.execute.return_value = ListRequestsOutput(requests=[], next_cursor=None)
         ns = argparse.Namespace(limit=5, offset=0, format="table", status=None)
-        ns._container = _container(ListRequestsOrchestrator, orchestrator)
+        ns_container = _container(ListRequestsOrchestrator, orchestrator)
 
-        await handle_list_requests(ns)
+        await handle_list_requests(ns, ns_container)
 
         assert capsys.readouterr().err == ""

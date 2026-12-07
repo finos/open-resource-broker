@@ -18,6 +18,7 @@ import pytest
 
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.infrastructure.handlers.ec2_fleet.handler import EC2FleetHandler
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from orb.providers.aws.utilities.aws_operations import AWSOperations
 from tests.providers.aws.mocked.conftest import (
     _make_config_port,
@@ -90,6 +91,7 @@ def _make_handler(_moto_vpc_resources: dict) -> EC2FleetHandler:
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
     # Force legacy config-builder path (no native spec service)
     handler.aws_native_spec_service = None
@@ -132,7 +134,7 @@ class TestAcquirePriceTypes:
         template = _ec2_fleet_template([subnet_id], sg_id, price_type="spot", fleet_type="instant")
         request = _make_request(request_id="req-spot-instant", requested_count=1)
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"] is True
         assert len(result["resource_ids"]) == 1
@@ -143,7 +145,7 @@ class TestAcquirePriceTypes:
         template = _ec2_fleet_template([subnet_id], sg_id, price_type="spot", fleet_type="request")
         request = _make_request(request_id="req-spot-request", requested_count=1)
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"] is True
         assert result["resource_ids"][0].startswith("fleet-")
@@ -153,7 +155,7 @@ class TestAcquirePriceTypes:
         template = _ec2_fleet_template([subnet_id], sg_id, price_type="spot", fleet_type="maintain")
         request = _make_request(request_id="req-spot-maintain", requested_count=1)
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"] is True
         assert result["resource_ids"][0].startswith("fleet-")
@@ -169,7 +171,7 @@ class TestAcquirePriceTypes:
         )
         request = _make_request(request_id="req-hetero-instant", requested_count=2)
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"] is True
         assert result["resource_ids"][0].startswith("fleet-")
@@ -185,7 +187,7 @@ class TestAcquirePriceTypes:
         )
         request = _make_request(request_id="req-hetero-maintain", requested_count=2)
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"] is True
         assert result["resource_ids"][0].startswith("fleet-")
@@ -201,7 +203,7 @@ class TestAcquirePriceTypes:
         )
         request = _make_request(request_id="req-hetero-request", requested_count=2)
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"] is True
         assert result["resource_ids"][0].startswith("fleet-")
@@ -223,7 +225,7 @@ class TestReleaseFleetTypes:
         )
         request = _make_request(request_id="req-maintain-release", requested_count=2)
 
-        acquire_result = handler.acquire_hosts(request, template)
+        acquire_result = handler_result_of(handler.acquire_hosts(request, template))
         assert acquire_result["success"] is True
         fleet_id = acquire_result["resource_ids"][0]
 
@@ -251,7 +253,7 @@ class TestReleaseFleetTypes:
         )
         request = _make_request(request_id="req-request-release", requested_count=1)
 
-        acquire_result = handler.acquire_hosts(request, template)
+        acquire_result = handler_result_of(handler.acquire_hosts(request, template))
         assert acquire_result["success"] is True
         fleet_id = acquire_result["resource_ids"][0]
 
@@ -274,7 +276,7 @@ class TestReleaseFleetTypes:
         )
         request = _make_request(request_id="req-instant-release", requested_count=1)
 
-        acquire_result = handler.acquire_hosts(request, template)
+        acquire_result = handler_result_of(handler.acquire_hosts(request, template))
         assert acquire_result["success"] is True
 
         # moto instant fleet may return no instance IDs — release with empty list is valid
@@ -308,7 +310,7 @@ class TestPartialReleaseMaintainFleet:
         )
         request = _make_request(request_id="req-partial-maintain", requested_count=2)
 
-        acquire_result = handler.acquire_hosts(request, template)
+        acquire_result = handler_result_of(handler.acquire_hosts(request, template))
         assert acquire_result["success"] is True
         fleet_id = acquire_result["resource_ids"][0]
 
@@ -361,7 +363,7 @@ class TestCheckStatusDeletedFleet:
         )
         request = _make_request(request_id="req-deleted-status", requested_count=1)
 
-        acquire_result = handler.acquire_hosts(request, template)
+        acquire_result = handler_result_of(handler.acquire_hosts(request, template))
         assert acquire_result["success"] is True
         fleet_id = acquire_result["resource_ids"][0]
 
@@ -372,7 +374,7 @@ class TestCheckStatusDeletedFleet:
             request_id="req-deleted-status",
             resource_ids=[fleet_id],
         )
-        result = handler.check_hosts_status(status_request)
+        result = handler_result_of(handler.check_hosts_status(status_request))
 
         assert result.instances == []
 
@@ -395,7 +397,7 @@ class TestMultiAZSubnets:
         )
         request = _make_request(request_id="req-multi-az", requested_count=1)
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"] is True
         fleet_id = result["resource_ids"][0]
@@ -431,7 +433,7 @@ class TestTagPropagation:
         )
         request = _make_request(request_id="req-tags", requested_count=1)
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"] is True
         fleet_id = result["resource_ids"][0]

@@ -37,6 +37,7 @@ from orb.providers.aws.infrastructure.aws_client import AWSClient
 from orb.providers.aws.infrastructure.aws_handler_factory import AWSHandlerFactory
 from orb.providers.aws.infrastructure.handlers.asg.handler import ASGHandler
 from orb.providers.aws.infrastructure.handlers.ec2_fleet.handler import EC2FleetHandler
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from orb.providers.aws.infrastructure.handlers.spot_fleet.handler import SpotFleetHandler
 from orb.providers.aws.infrastructure.launch_template.manager import (
     AWSLaunchTemplateManager,
@@ -160,7 +161,9 @@ def _make_factory(aws_client: AWSClient, logger: Any, config_port: Any) -> AWSHa
     lt_manager = _make_tagged_lt_manager(aws_client, logger)
     aws_ops = AWSOperations(aws_client, logger, config_port)
 
-    factory = AWSHandlerFactory(aws_client=aws_client, logger=logger, config=config_port)
+    factory = AWSHandlerFactory(
+        aws_client=aws_client, logger=logger, config=config_port, config_sections_port=config_port
+    )
 
     factory._handlers[ProviderApi.ASG.value] = ASGHandler(
         aws_client=aws_client,
@@ -168,6 +171,7 @@ def _make_factory(aws_client: AWSClient, logger: Any, config_port: Any) -> AWSHa
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
     factory._handlers[ProviderApi.EC2_FLEET.value] = EC2FleetHandler(
         aws_client=aws_client,
@@ -175,6 +179,7 @@ def _make_factory(aws_client: AWSClient, logger: Any, config_port: Any) -> AWSHa
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
     factory._handlers[ProviderApi.RUN_INSTANCES.value] = RunInstancesHandler(
         aws_client=aws_client,
@@ -182,6 +187,7 @@ def _make_factory(aws_client: AWSClient, logger: Any, config_port: Any) -> AWSHa
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
 
     spot_handler = SpotFleetHandler(
@@ -190,6 +196,7 @@ def _make_factory(aws_client: AWSClient, logger: Any, config_port: Any) -> AWSHa
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
     )
     # Strip instance TagSpecifications that moto rejects, and ensure AllocationStrategy present
     original_build = spot_handler._config_builder.build
@@ -330,7 +337,7 @@ def test_asg_cleanup_deletes_asg_and_lt(aws_client, subnet_id, sg_id, autoscalin
     request = _make_request(request_id=req_id, requested_count=1)
 
     # Acquire
-    result: dict = handler.acquire_hosts(request, template)  # type: ignore[assignment]
+    result: dict = handler_result_of(handler.acquire_hosts(request, template))  # type: ignore[assignment]
     assert result["success"] is True
     asg_name = result["resource_ids"][0]
 
@@ -345,7 +352,7 @@ def test_asg_cleanup_deletes_asg_and_lt(aws_client, subnet_id, sg_id, autoscalin
     assert len(lt_resp["LaunchTemplates"]) == 1
 
     # Cancel (deletes ASG + LT)
-    cancel_result = handler.cancel_resource(asg_name, req_id)
+    cancel_result = handler_result_of(handler.cancel_resource(asg_name, req_id))
     assert cancel_result["status"] == "success"
 
     # Assert ASG gone
@@ -373,7 +380,7 @@ def test_ec2_fleet_maintain_cleanup_deletes_fleet_and_lt(aws_client, subnet_id, 
     request = _make_request(request_id=req_id, requested_count=1)
 
     # Acquire
-    result: dict = handler.acquire_hosts(request, template)  # type: ignore[assignment]
+    result: dict = handler_result_of(handler.acquire_hosts(request, template))  # type: ignore[assignment]
     assert result["success"] is True
     fleet_id = result["resource_ids"][0]
 
@@ -389,7 +396,7 @@ def test_ec2_fleet_maintain_cleanup_deletes_fleet_and_lt(aws_client, subnet_id, 
     assert len(lt_resp["LaunchTemplates"]) == 1
 
     # Cancel (deletes fleet + LT via _maybe_cleanup_launch_template reading fleet Tags)
-    cancel_result = handler.cancel_resource(fleet_id, req_id)
+    cancel_result = handler_result_of(handler.cancel_resource(fleet_id, req_id))
     assert cancel_result["status"] == "success"
 
     # Assert fleet deleted
@@ -428,7 +435,7 @@ def test_ec2_fleet_request_cleanup_deletes_fleet_and_lt(
     request = _make_request(request_id=req_id, requested_count=requested_count)
 
     # Acquire
-    result: dict = handler.acquire_hosts(request, template)  # type: ignore[assignment]
+    result: dict = handler_result_of(handler.acquire_hosts(request, template))  # type: ignore[assignment]
     assert result["success"] is True
     fleet_id = result["resource_ids"][0]
 
@@ -446,7 +453,7 @@ def test_ec2_fleet_request_cleanup_deletes_fleet_and_lt(
     assert len(lt_resp["LaunchTemplates"]) == 1
 
     # Cancel
-    cancel_result = handler.cancel_resource(fleet_id, req_id)
+    cancel_result = handler_result_of(handler.cancel_resource(fleet_id, req_id))
     assert cancel_result["status"] == "success"
 
     # Assert fleet fully torn down: deleted state OR target capacity driven to 0
@@ -483,7 +490,7 @@ def test_ec2_fleet_instant_cleanup_deletes_lt(aws_client, subnet_id, sg_id, ec2)
     request = _make_request(request_id=req_id, requested_count=1)
 
     # Acquire
-    result: dict = handler.acquire_hosts(request, template)  # type: ignore[assignment]
+    result: dict = handler_result_of(handler.acquire_hosts(request, template))  # type: ignore[assignment]
     assert result["success"] is True
     fleet_id = result["resource_ids"][0]
 
@@ -495,7 +502,7 @@ def test_ec2_fleet_instant_cleanup_deletes_lt(aws_client, subnet_id, sg_id, ec2)
 
     # Cancel — for instant fleets the release_manager skips fleet deletion and
     # only cleans up the LT (fleet_details will be empty dict from cancel_resource)
-    cancel_result = handler.cancel_resource(fleet_id, req_id)
+    cancel_result = handler_result_of(handler.cancel_resource(fleet_id, req_id))
     assert cancel_result["status"] == "success"
 
     # Assert LT gone (primary assertion for instant fleet cleanup)
@@ -528,7 +535,7 @@ def test_spot_fleet_maintain_cleanup_cancels_fleet_and_deletes_lt(
     request = _make_request(request_id=req_id, requested_count=1)
 
     # Acquire
-    result: dict = handler.acquire_hosts(request, template)  # type: ignore[assignment]
+    result: dict = handler_result_of(handler.acquire_hosts(request, template))  # type: ignore[assignment]
     assert result["success"] is True
     fleet_id = result["resource_ids"][0]
     assert fleet_id.startswith("sfr-")
@@ -544,7 +551,7 @@ def test_spot_fleet_maintain_cleanup_cancels_fleet_and_deletes_lt(
     assert len(lt_resp["LaunchTemplates"]) == 1
 
     # Cancel fleet (moto tag-reading gap means LT cleanup is skipped inside cancel_resource)
-    cancel_result = handler.cancel_resource(fleet_id, req_id)
+    cancel_result = handler_result_of(handler.cancel_resource(fleet_id, req_id))
     assert cancel_result["status"] == "success"
 
     # Assert fleet cancelled
@@ -587,7 +594,7 @@ def test_spot_fleet_request_cleanup_cancels_fleet_and_deletes_lt(
     request = _make_request(request_id=req_id, requested_count=requested_count)
 
     # Acquire
-    result: dict = handler.acquire_hosts(request, template)  # type: ignore[assignment]
+    result: dict = handler_result_of(handler.acquire_hosts(request, template))  # type: ignore[assignment]
     assert result["success"] is True
     fleet_id = result["resource_ids"][0]
     assert fleet_id.startswith("sfr-")
@@ -607,7 +614,7 @@ def test_spot_fleet_request_cleanup_cancels_fleet_and_deletes_lt(
     assert len(lt_resp["LaunchTemplates"]) == 1
 
     # Cancel fleet
-    cancel_result = handler.cancel_resource(fleet_id, req_id)
+    cancel_result = handler_result_of(handler.cancel_resource(fleet_id, req_id))
     assert cancel_result["status"] == "success"
 
     # Assert fleet cancelled
@@ -798,6 +805,7 @@ def test_external_lt_not_deleted_on_cancel(aws_client, subnet_id, sg_id, ec2):
             aws_client=aws_client_obj,
             logger=logger,
             config_port=config_port,
+            config_sections_port=config_port,
         )
 
         from orb.providers.aws.infrastructure.handlers.run_instances.handler import (
@@ -812,13 +820,14 @@ def test_external_lt_not_deleted_on_cancel(aws_client, subnet_id, sg_id, ec2):
             aws_ops=aws_ops,
             launch_template_manager=real_lt_manager,
             config_port=config_port,
+            config_sections_port=config_port,
         )
 
         req_id = "cleanup-ext-lt-001"
         request = _make_request(request_id=req_id, requested_count=1)
 
         # Acquire — uses _use_existing_template_strategy, no orb tag written to ext LT
-        result: dict = handler.acquire_hosts(request, template)  # type: ignore[assignment]
+        result: dict = handler_result_of(handler.acquire_hosts(request, template))  # type: ignore[assignment]
         assert result["success"] is True
 
         # Verify external LT still has no orb:request-id tag
@@ -829,7 +838,9 @@ def test_external_lt_not_deleted_on_cancel(aws_client, subnet_id, sg_id, ec2):
         )
 
         # Cancel — _delete_orb_launch_template must not delete the external LT
-        cancel_result = handler.cancel_resource(result["resource_ids"][0], req_id)
+        cancel_result = handler_result_of(
+            handler.cancel_resource(result["resource_ids"][0], req_id)
+        )
         assert cancel_result["status"] == "success"
 
         # Assert external LT still exists

@@ -12,6 +12,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from tests.utilities.cli_handlers import handler_method
+
 
 def _ns(**kwargs) -> argparse.Namespace:
     ns = argparse.Namespace()
@@ -77,7 +79,9 @@ class TestHandleInfrastructureDiscover:
     @pytest.mark.asyncio
     async def test_single_provider_returns_success(self, tmp_path):
         # TODO: CQRS violation — reads config.json and uses service-locator get_container()
-        from orb.interface.infrastructure_command_handler import handle_infrastructure_discover
+        from orb.interface.infrastructure_command_handler import InfrastructureHandlers
+
+        handle_infrastructure_discover = handler_method(InfrastructureHandlers, "discover")
 
         _two_provider_config(tmp_path)
         mock_container = _mock_container_with_provider_port()
@@ -90,18 +94,17 @@ class TestHandleInfrastructureDiscover:
         ):
             args = _ns(provider_name="aws-a")
 
-            args._container = mock_container
-            result = await handle_infrastructure_discover(args)
+            result = await handle_infrastructure_discover(args, mock_container)
 
         assert result["status"] == "success"
         assert "providers" in result
 
     @pytest.mark.asyncio
     async def test_releases_provider_resources_afterwards(self, tmp_path):
-        from orb.interface.infrastructure_command_handler import (
-            handle_infrastructure_discover,
-            handle_infrastructure_validate,
-        )
+        from orb.interface.infrastructure_command_handler import InfrastructureHandlers
+
+        handle_infrastructure_discover = handler_method(InfrastructureHandlers, "discover")
+        handle_infrastructure_validate = handler_method(InfrastructureHandlers, "validate")
 
         _two_provider_config(tmp_path)
         mock_container = _mock_container_with_provider_port()
@@ -111,21 +114,27 @@ class TestHandleInfrastructureDiscover:
                 "orb.interface.infrastructure_command_handler.get_config_location",
                 return_value=tmp_path,
             ),
-            patch(
-                "orb.interface.infrastructure_command_handler.release_provider_init_resources"
-            ) as release,
         ):
-            args = _ns(provider_name=None, _container=mock_container)
-            await handle_infrastructure_discover(args)
-            await handle_infrastructure_validate(args)
+            releaser = MagicMock()
+            strategy = mock_container.get.return_value
+            from orb.interface.provider_resource_release import ProviderInitResourceReleaser
 
-        assert release.call_count == 2
-        release.assert_called_with(mock_container, {"aws"})
+            mock_container.get.side_effect = lambda port: (
+                releaser if port is ProviderInitResourceReleaser else strategy
+            )
+            args = _ns(provider_name=None)
+            await handle_infrastructure_discover(args, mock_container)
+            await handle_infrastructure_validate(args, mock_container)
+
+        assert releaser.release.call_count == 2
+        releaser.release.assert_called_with({"aws"})
 
     @pytest.mark.asyncio
     async def test_all_providers_returns_success(self, tmp_path):
         # TODO: CQRS violation — reads config.json and uses service-locator get_container()
-        from orb.interface.infrastructure_command_handler import handle_infrastructure_discover
+        from orb.interface.infrastructure_command_handler import InfrastructureHandlers
+
+        handle_infrastructure_discover = handler_method(InfrastructureHandlers, "discover")
 
         _two_provider_config(tmp_path)
         mock_container = _mock_container_with_provider_port()
@@ -138,8 +147,7 @@ class TestHandleInfrastructureDiscover:
         ):
             args = _ns(provider_name=None, all_providers=True)
 
-            args._container = mock_container
-            result = await handle_infrastructure_discover(args)
+            result = await handle_infrastructure_discover(args, mock_container)
 
         assert result["status"] == "success"
         assert len(result["providers"]) == 2
@@ -147,7 +155,9 @@ class TestHandleInfrastructureDiscover:
     @pytest.mark.asyncio
     async def test_unknown_provider_returns_error(self, tmp_path):
         # TODO: CQRS violation — reads config.json directly
-        from orb.interface.infrastructure_command_handler import handle_infrastructure_discover
+        from orb.interface.infrastructure_command_handler import InfrastructureHandlers
+
+        handle_infrastructure_discover = handler_method(InfrastructureHandlers, "discover")
 
         _two_provider_config(tmp_path)
         mock_container = _mock_container_with_provider_port()
@@ -157,8 +167,7 @@ class TestHandleInfrastructureDiscover:
             return_value=tmp_path,
         ):
             args = _ns(provider_name="nonexistent")
-            args._container = mock_container
-            result = await handle_infrastructure_discover(args)
+            result = await handle_infrastructure_discover(args, mock_container)
 
         assert result["status"] == "error"
 
@@ -173,7 +182,9 @@ class TestHandleInfrastructureShow:
     @pytest.mark.asyncio
     async def test_single_provider_returns_success(self, tmp_path):
         # TODO: CQRS violation — reads config.json directly and uses service-locator get_container()
-        from orb.interface.infrastructure_command_handler import handle_infrastructure_show
+        from orb.interface.infrastructure_command_handler import InfrastructureHandlers
+
+        handle_infrastructure_show = handler_method(InfrastructureHandlers, "show")
 
         _two_provider_config(tmp_path)
         mock_container = _mock_container_with_provider_port()
@@ -186,15 +197,16 @@ class TestHandleInfrastructureShow:
         ):
             args = _ns(provider_name="aws-a")
 
-            args._container = mock_container
-            result = await handle_infrastructure_show(args)
+            result = await handle_infrastructure_show(args, mock_container)
 
         assert result["status"] == "success"
 
     @pytest.mark.asyncio
     async def test_all_providers_returns_success(self, tmp_path):
         # TODO: CQRS violation — reads config.json directly and uses service-locator get_container()
-        from orb.interface.infrastructure_command_handler import handle_infrastructure_show
+        from orb.interface.infrastructure_command_handler import InfrastructureHandlers
+
+        handle_infrastructure_show = handler_method(InfrastructureHandlers, "show")
 
         _two_provider_config(tmp_path)
         mock_container = _mock_container_with_provider_port()
@@ -207,15 +219,16 @@ class TestHandleInfrastructureShow:
         ):
             args = _ns(provider_name=None, all_providers=True)
 
-            args._container = mock_container
-            result = await handle_infrastructure_show(args)
+            result = await handle_infrastructure_show(args, mock_container)
 
         assert result["status"] == "success"
 
     @pytest.mark.asyncio
     async def test_unknown_provider_returns_error(self, tmp_path):
         # TODO: CQRS violation — reads config.json directly
-        from orb.interface.infrastructure_command_handler import handle_infrastructure_show
+        from orb.interface.infrastructure_command_handler import InfrastructureHandlers
+
+        handle_infrastructure_show = handler_method(InfrastructureHandlers, "show")
 
         _two_provider_config(tmp_path)
         mock_container = _mock_container_with_provider_port()
@@ -225,8 +238,7 @@ class TestHandleInfrastructureShow:
             return_value=tmp_path,
         ):
             args = _ns(provider_name="nonexistent")
-            args._container = mock_container
-            result = await handle_infrastructure_show(args)
+            result = await handle_infrastructure_show(args, mock_container)
 
         assert result["status"] == "error"
 
@@ -241,7 +253,9 @@ class TestHandleInfrastructureValidate:
     @pytest.mark.asyncio
     async def test_single_provider_returns_success(self, tmp_path):
         # TODO: CQRS violation — reads config.json and uses service-locator get_container()
-        from orb.interface.infrastructure_command_handler import handle_infrastructure_validate
+        from orb.interface.infrastructure_command_handler import InfrastructureHandlers
+
+        handle_infrastructure_validate = handler_method(InfrastructureHandlers, "validate")
 
         _two_provider_config(tmp_path)
         mock_container = _mock_container_with_provider_port()
@@ -254,8 +268,7 @@ class TestHandleInfrastructureValidate:
         ):
             args = _ns(provider_name="aws-a")
 
-            args._container = mock_container
-            result = await handle_infrastructure_validate(args)
+            result = await handle_infrastructure_validate(args, mock_container)
 
         assert result["status"] == "success"
         assert "providers" in result
@@ -263,7 +276,9 @@ class TestHandleInfrastructureValidate:
     @pytest.mark.asyncio
     async def test_no_provider_specified_returns_success(self, tmp_path):
         # TODO: CQRS violation — reads config.json and uses service-locator get_container()
-        from orb.interface.infrastructure_command_handler import handle_infrastructure_validate
+        from orb.interface.infrastructure_command_handler import InfrastructureHandlers
+
+        handle_infrastructure_validate = handler_method(InfrastructureHandlers, "validate")
 
         _two_provider_config(tmp_path)
         mock_container = _mock_container_with_provider_port()
@@ -276,8 +291,7 @@ class TestHandleInfrastructureValidate:
         ):
             args = _ns(provider_name=None)
 
-            args._container = mock_container
-            result = await handle_infrastructure_validate(args)
+            result = await handle_infrastructure_validate(args, mock_container)
 
         assert result["status"] == "success"
         assert len(result["providers"]) == 2
@@ -285,7 +299,9 @@ class TestHandleInfrastructureValidate:
     @pytest.mark.asyncio
     async def test_unknown_provider_returns_error(self, tmp_path):
         # TODO: CQRS violation — reads config.json directly
-        from orb.interface.infrastructure_command_handler import handle_infrastructure_validate
+        from orb.interface.infrastructure_command_handler import InfrastructureHandlers
+
+        handle_infrastructure_validate = handler_method(InfrastructureHandlers, "validate")
 
         _two_provider_config(tmp_path)
         mock_container = _mock_container_with_provider_port()
@@ -295,8 +311,7 @@ class TestHandleInfrastructureValidate:
             return_value=tmp_path,
         ):
             args = _ns(provider_name="nonexistent")
-            args._container = mock_container
-            result = await handle_infrastructure_validate(args)
+            result = await handle_infrastructure_validate(args, mock_container)
 
         assert result["status"] == "error"
 
@@ -312,12 +327,12 @@ class TestGetActiveProvidersRegistryFallback:
         """When no config.json exists, use first registered type (not hardcoded 'aws')."""
         from unittest.mock import MagicMock, patch
 
-        from orb.interface.infrastructure_command_handler import _get_active_providers
+        from orb.interface.infrastructure_command_handler import InfrastructureHandlers
+        from tests.utilities.cli_handlers import make_handler
 
         mock_registry_service = MagicMock()
         mock_registry_service.get_registered_provider_types.return_value = ["gcp"]
-        mock_container = MagicMock()
-        mock_container.get.return_value = mock_registry_service
+        handler = make_handler(InfrastructureHandlers, registry_service=mock_registry_service)
 
         with (
             patch(
@@ -325,7 +340,7 @@ class TestGetActiveProvidersRegistryFallback:
                 return_value=tmp_path,
             ),
         ):
-            providers = _get_active_providers(mock_container)
+            providers = handler._get_active_providers()
 
         assert providers[0]["type"] == "gcp"
 
@@ -333,12 +348,12 @@ class TestGetActiveProvidersRegistryFallback:
         """When no config.json and no registered types, raise RuntimeError."""
         from unittest.mock import MagicMock, patch
 
-        from orb.interface.infrastructure_command_handler import _get_active_providers
+        from orb.interface.infrastructure_command_handler import InfrastructureHandlers
+        from tests.utilities.cli_handlers import make_handler
 
         mock_registry_service = MagicMock()
         mock_registry_service.get_registered_provider_types.return_value = []
-        mock_container = MagicMock()
-        mock_container.get.return_value = mock_registry_service
+        handler = make_handler(InfrastructureHandlers, registry_service=mock_registry_service)
 
         with (
             patch(
@@ -347,13 +362,14 @@ class TestGetActiveProvidersRegistryFallback:
             ),
         ):
             with pytest.raises(RuntimeError, match="No providers are registered"):
-                _get_active_providers(mock_container)
+                handler._get_active_providers()
 
     def test_all_providers_disabled_no_registered_types_raises(self, tmp_path):
         """When all providers disabled and no registered types, raise RuntimeError."""
         from unittest.mock import MagicMock, patch
 
-        from orb.interface.infrastructure_command_handler import _get_active_providers
+        from orb.interface.infrastructure_command_handler import InfrastructureHandlers
+        from tests.utilities.cli_handlers import make_handler
 
         _write_config(
             tmp_path,
@@ -372,8 +388,7 @@ class TestGetActiveProvidersRegistryFallback:
 
         mock_registry_service = MagicMock()
         mock_registry_service.get_registered_provider_types.return_value = []
-        mock_container = MagicMock()
-        mock_container.get.return_value = mock_registry_service
+        handler = make_handler(InfrastructureHandlers, registry_service=mock_registry_service)
 
         with (
             patch(
@@ -382,7 +397,7 @@ class TestGetActiveProvidersRegistryFallback:
             ),
         ):
             with pytest.raises(RuntimeError, match="No providers are registered"):
-                _get_active_providers(mock_container)
+                handler._get_active_providers()
 
 
 # ---------------------------------------------------------------------------
@@ -397,13 +412,13 @@ class TestShowProviderInfrastructure:
         from unittest.mock import MagicMock, patch
 
         from orb.infrastructure.registry.cli_spec_registry import CLISpecRegistry
-        from orb.interface.infrastructure_command_handler import _show_provider_infrastructure
+        from orb.interface.infrastructure_command_handler import InfrastructureHandlers
+        from tests.utilities.cli_handlers import make_handler
 
         mock_spec = MagicMock()
         mock_spec.format_display.return_value = [("Zone", "us-central1-a"), ("Project", "my-proj")]
         mock_console = MagicMock()
-        mock_container = MagicMock()
-        mock_container.get.return_value = mock_console
+        handler = make_handler(InfrastructureHandlers, console_provider=lambda: mock_console)
 
         provider = {
             "name": "gcp-main",
@@ -414,7 +429,7 @@ class TestShowProviderInfrastructure:
         with (
             patch.object(CLISpecRegistry, "get_or_none", return_value=mock_spec),
         ):
-            _show_provider_infrastructure(provider, mock_container)
+            handler._show_provider_infrastructure(provider)
 
         mock_spec.format_display.assert_called_once_with(provider["config"])
         # Ensure format_display output was written to console
@@ -427,11 +442,11 @@ class TestShowProviderInfrastructure:
         from unittest.mock import MagicMock, patch
 
         from orb.infrastructure.registry.cli_spec_registry import CLISpecRegistry
-        from orb.interface.infrastructure_command_handler import _show_provider_infrastructure
+        from orb.interface.infrastructure_command_handler import InfrastructureHandlers
+        from tests.utilities.cli_handlers import make_handler
 
         mock_console = MagicMock()
-        mock_container = MagicMock()
-        mock_container.get.return_value = mock_console
+        handler = make_handler(InfrastructureHandlers, console_provider=lambda: mock_console)
 
         provider = {
             "name": "unknown-1",
@@ -442,7 +457,37 @@ class TestShowProviderInfrastructure:
         with (
             patch.object(CLISpecRegistry, "get_or_none", return_value=None),
         ):
-            _show_provider_infrastructure(provider, mock_container)
+            handler._show_provider_infrastructure(provider)
 
         info_calls = [call.args[0] for call in mock_console.info.call_args_list]
         assert "Endpoint: https://example.com" in info_calls
+
+
+@pytest.mark.unit
+class TestUnresolvableCollaborators:
+    @pytest.mark.asyncio
+    async def test_discovery_port_failure_is_reported_for_that_provider(self, tmp_path):
+        from orb.interface.infrastructure_command_handler import InfrastructureHandlers
+        from tests.utilities.cli_handlers import make_handler
+
+        _two_provider_config(tmp_path)
+        console = MagicMock()
+
+        def broken():
+            raise RuntimeError("no discovery port")
+
+        handler = make_handler(
+            InfrastructureHandlers,
+            discovery_provider=broken,
+            console_provider=lambda: console,
+        )
+
+        with patch(
+            "orb.interface.infrastructure_command_handler.get_config_location",
+            return_value=tmp_path,
+        ):
+            result = await handler.discover(_ns(provider_name=None))
+
+        assert result["status"] == "success"
+        assert all("no discovery port" in p["error"] for p in result["providers"])
+        assert console.error.call_count == len(result["providers"])

@@ -22,6 +22,7 @@ import boto3
 import pytest
 
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from orb.providers.aws.infrastructure.handlers.spot_fleet.config_builder import (
     SpotFleetConfigBuilder,
 )
@@ -78,6 +79,7 @@ def _make_spot_fleet_handler(
         aws_ops=aws_ops,
         launch_template_manager=lt_manager,
         config_port=config_port,
+        config_sections_port=config_port,
         config_builder=config_builder,
     )
 
@@ -147,7 +149,7 @@ def _acquire_capturing_config(
         "request_spot_fleet",
         side_effect=_capturing,
     ):
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
 
     assert result["success"] is True
     fleet_id: str = result["resource_ids"][0]
@@ -299,10 +301,12 @@ class TestSpotFleetRelease:
         template = _base_template(subnet_id, sg_id, fleet_type="maintain")
         request = _make_request(request_id="spot-rel-maint", requested_count=2)
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
         fleet_id: str = result["resource_ids"][0]
 
-        cancel_result = handler.cancel_resource(fleet_id, request_id="spot-rel-maint")
+        cancel_result = handler_result_of(
+            handler.cancel_resource(fleet_id, request_id="spot-rel-maint")
+        )
 
         assert cancel_result["status"] == "success"
         # moto removes the fleet from describe after cancel
@@ -321,10 +325,12 @@ class TestSpotFleetRelease:
         template = _base_template(subnet_id, sg_id, fleet_type="request")
         request = _make_request(request_id="spot-rel-req", requested_count=1)
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
         fleet_id = result["resource_ids"][0]
 
-        cancel_result = handler.cancel_resource(fleet_id, request_id="spot-rel-req")
+        cancel_result = handler_result_of(
+            handler.cancel_resource(fleet_id, request_id="spot-rel-req")
+        )
 
         assert cancel_result["status"] == "success"
         resp = ec2_client.describe_spot_fleet_requests(SpotFleetRequestIds=[fleet_id])
@@ -342,7 +348,7 @@ class TestSpotFleetRelease:
         template = _base_template(subnet_id, sg_id, fleet_type="maintain")
         request = _make_request(request_id="spot-partial-rel", requested_count=2)
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
         fleet_id = result["resource_ids"][0]
 
         fleet = _describe_fleet(ec2_client, fleet_id)
@@ -375,7 +381,7 @@ class TestCheckStatus:
         template = _base_template(subnet_id, sg_id, fleet_type="request")
         request = _make_request(request_id="spot-status-cancel", requested_count=1)
 
-        result = handler.acquire_hosts(request, template)
+        result = handler_result_of(handler.acquire_hosts(request, template))
         fleet_id = result["resource_ids"][0]
 
         ec2_client.cancel_spot_fleet_requests(
@@ -383,7 +389,7 @@ class TestCheckStatus:
         )
 
         status_request = _make_request(request_id="spot-status-cancel", resource_ids=[fleet_id])
-        result = handler.check_hosts_status(status_request)
+        result = handler_result_of(handler.check_hosts_status(status_request))
 
         assert result.instances == []
 

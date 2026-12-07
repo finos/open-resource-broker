@@ -7,7 +7,10 @@ These are fast, pure-Python tests with no I/O.
 
 import pytest
 
-from orb.providers.aws.infrastructure.aws_client import _is_sensitive_key, _mask_config_dict
+from orb.providers.aws.infrastructure.aws_config_masking import (
+    _is_sensitive_key,
+    _mask_config_dict,
+)
 
 # ---------------------------------------------------------------------------
 # _is_sensitive_key

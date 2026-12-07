@@ -75,7 +75,7 @@ def _is_forbidden(exc: BaseException) -> bool:
         from kubernetes.client.exceptions import ApiException
     except ImportError:
         return False
-    return isinstance(exc, ApiException) and getattr(exc, "status", None) == 403
+    return isinstance(exc, ApiException) and exc.status == 403
 
 
 def _is_not_found(exc: BaseException) -> bool:
@@ -84,7 +84,7 @@ def _is_not_found(exc: BaseException) -> bool:
         from kubernetes.client.exceptions import ApiException
     except ImportError:
         return False
-    return isinstance(exc, ApiException) and getattr(exc, "status", None) == 404
+    return isinstance(exc, ApiException) and exc.status == 404
 
 
 class K8sInfrastructureDiscoveryService:
@@ -327,6 +327,8 @@ class K8sInfrastructureDiscoveryService:
         for ns in ns_list.items:
             meta = ns.metadata or {}
             status = (ns.status.phase or "Unknown") if ns.status else "Unknown"
+            # getattr: meta is {} (a dict) when metadata is None, so name, labels and
+            # creation_timestamp cannot be read as attributes
             name: str = getattr(meta, "name", "") or ""
             labels: dict[str, str] = dict(getattr(meta, "labels", None) or {})
             creation_ts = getattr(meta, "creation_timestamp", None)
@@ -398,6 +400,8 @@ class K8sInfrastructureDiscoveryService:
         result: list[ServiceAccountInfo] = []
         for sa in sa_list.items:
             meta = sa.metadata or {}
+            # getattr: meta is {} (a dict) when metadata is None, so name and annotations
+            # cannot be read as attributes
             name: str = getattr(meta, "name", "") or ""
             annotations: dict[str, str] = dict(getattr(meta, "annotations", None) or {})
             secrets_count: int = len(sa.secrets or [])
@@ -504,8 +508,8 @@ class K8sInfrastructureDiscoveryService:
             )
             try:
                 response = auth.create_self_subject_access_review(body)
-                resp_status = getattr(response, "status", None)
-                allowed: bool = bool(getattr(resp_status, "allowed", False))
+                resp_status = response.status
+                allowed: bool = bool(resp_status.allowed) if resp_status is not None else False
             except Exception as exc:
                 self._evict_on_unauthorized(exc)
                 raise K8sDiscoveryError(

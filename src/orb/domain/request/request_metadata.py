@@ -341,16 +341,16 @@ class RequestConfiguration(ValueObject):
         )
 
 
-class LaunchTemplateInfo(ValueObject):
+class TemplateReferenceInfo(ValueObject):
     """
-    Information about a launch template used in a request.
+    Information about a provider template reference used in a request.
 
-    This contains metadata about the launch template that was used
+    This contains metadata about the template reference that was used
     to provision machines, including version information and configuration.
 
     Attributes:
-        template_id: Launch template ID
-        template_name: Launch template name (optional)
+        template_id: Template reference ID
+        template_name: Template reference name (optional)
         version: Template version used
         configuration: Template configuration snapshot
     """

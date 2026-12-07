@@ -16,6 +16,7 @@ import pytest
 
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.infrastructure.handlers.ec2_fleet.handler import EC2FleetHandler
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from orb.providers.aws.infrastructure.launch_template.manager import AWSLaunchTemplateManager
 from orb.providers.aws.utilities.aws_operations import AWSOperations
 from tests.providers.aws.mocked.test_cleanup_e2e import (
@@ -49,8 +50,11 @@ def setup(moto_aws, moto_vpc_resources):
         aws_client=aws_client,
         logger=logger,
         aws_ops=AWSOperations(aws_client, logger, config_port),
-        launch_template_manager=AWSLaunchTemplateManager(aws_client, logger, config_port),
+        launch_template_manager=AWSLaunchTemplateManager(
+            aws_client, logger, config_port, config_sections_port=config_port
+        ),
         config_port=config_port,
+        config_sections_port=config_port,
     )
     template = AWSTemplate(
         template_id="tpl-user-lt",
@@ -69,7 +73,9 @@ def setup(moto_aws, moto_vpc_resources):
 
 
 def _acquire(handler, template, request_id) -> tuple[str, list[str]]:
-    result: Any = handler.acquire_hosts(_make_request(request_id=request_id), template)
+    result: Any = handler_result_of(
+        handler.acquire_hosts(_make_request(request_id=request_id), template)
+    )
     assert result["success"] is True
     ids = [i.get("instance_id") or i.get("InstanceId") for i in result["instances"]] or result.get(
         "instance_ids", []

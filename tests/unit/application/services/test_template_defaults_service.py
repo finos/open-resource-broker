@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
+import pytest
+
 from orb.application.services.template_defaults_service import TemplateDefaultsService
 
 # ---------------------------------------------------------------------------
@@ -34,6 +36,7 @@ def _make_service(
 
     return TemplateDefaultsService(
         config_manager=config_manager,
+        config_sections_port=config_manager,
         logger=logger,
         provider_registry=provider_registry,  # type: ignore[arg-type]
     )
@@ -218,6 +221,7 @@ def _make_service_with_layers(
 
     return TemplateDefaultsService(
         config_manager=config_manager,
+        config_sections_port=config_manager,
         logger=logger,
         template_factory=factory,  # type: ignore[arg-type]
     )
@@ -336,6 +340,17 @@ class TestExtensionLayerAliasAwareMerge:
     higher-priority instance value.
     """
 
+    @pytest.fixture(autouse=True)
+    def _isolate_extension_registry(self, monkeypatch):
+        # The helper below registers k8s globally; restore the registry after each test.
+        from orb.infrastructure.registry.template_extension_registry import (
+            TemplateExtensionRegistry,
+        )
+
+        monkeypatch.setattr(
+            TemplateExtensionRegistry, "_extensions", dict(TemplateExtensionRegistry._extensions)
+        )
+
     @staticmethod
     def _k8s_extension_registry() -> object:
         from orb.infrastructure.registry.template_extension_registry import (
@@ -369,6 +384,7 @@ class TestExtensionLayerAliasAwareMerge:
 
         return TemplateDefaultsService(
             config_manager=config_manager,
+            config_sections_port=config_manager,
             logger=logger,
             extension_registry=self._k8s_extension_registry(),  # type: ignore[arg-type]
         )
@@ -450,7 +466,9 @@ class TestTemplateDefaultsServiceInit:
             provider_defaults={}, providers=[]
         )
 
-        svc = TemplateDefaultsService(config_manager=config_manager, logger=logger)
+        svc = TemplateDefaultsService(
+            config_manager=config_manager, config_sections_port=config_manager, logger=logger
+        )
 
         assert svc.provider_registry is None
 

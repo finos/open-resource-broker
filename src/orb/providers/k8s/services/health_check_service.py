@@ -9,10 +9,11 @@ lifecycle management.
 
 from __future__ import annotations
 
-import time
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Optional
 
 from orb.domain.base.ports import LoggingPort
+from orb.providers.base.health import run_health_check
 from orb.providers.base.strategy import ProviderHealthStatus
 from orb.providers.k8s.configuration.config import K8sProviderConfig
 
@@ -23,6 +24,40 @@ if TYPE_CHECKING:
 # Client-side bound on the API-server probe so a hung server cannot hold the
 # probe's worker thread indefinitely.
 _PROBE_TIMEOUT_SECONDS = 5
+
+
+@dataclass(frozen=True)
+class _ProbeResult:
+    """What one successful API-server probe learned about the cluster."""
+
+    resource_count: int
+    cluster_endpoint: Optional[str]
+    server_version: Optional[str]
+    namespace: Optional[str]
+
+    def message_parts(self) -> list[str]:
+        """Return the summary fragments for the health message."""
+        parts = [f"Kubernetes API server reachable; {self.resource_count} core/v1 resources"]
+        for label, value in (
+            ("endpoint", self.cluster_endpoint),
+            ("version", self.server_version),
+            ("namespace", self.namespace),
+        ):
+            if value:
+                parts.append(f"{label}={value}")
+        return parts
+
+    def details(self, response_time_ms: float) -> dict[str, Any]:
+        """Return the health details, omitting values the probe could not read."""
+        details: dict[str, Any] = {"response_time_ms": response_time_ms}
+        for key, value in (
+            ("cluster_endpoint", self.cluster_endpoint),
+            ("server_version", self.server_version),
+            ("namespace", self.namespace),
+        ):
+            if value:
+                details[key] = value
+        return details
 
 
 class K8sHealthCheckService:
@@ -57,82 +92,62 @@ class K8sHealthCheckService:
         namespace so operators running against multiple clusters can
         identify which cluster the probe hit.  Each enrichment field is
         fetched defensively — a failure to retrieve the server version or
-        endpoint never causes the overall health check to fail.
+        endpoint never causes the overall health check to fail.  An
+        unreachable cluster reports the exception type only, never its text.
         """
-        start = time.time()
+        return run_health_check(
+            lambda: self._probe(kubernetes_client),
+            dry_run_message="Kubernetes health check skipped in dry-run mode",
+            healthy_message=lambda probe, _elapsed: "; ".join(probe.message_parts()),
+            healthy_details=lambda probe, elapsed: probe.details(elapsed),
+            failure_message="Kubernetes API server unreachable",
+            redact_error=True,
+            logger=self._logger,
+            log_label="Kubernetes health check",
+        )
+
+    def _probe(self, kubernetes_client: K8sClient) -> _ProbeResult:
+        resources = kubernetes_client.core_v1.get_api_resources(
+            _request_timeout=_PROBE_TIMEOUT_SECONDS
+        )
+        # getattr: V1APIResourceList.resources is None when the group version lists none
+        resource_count = len(getattr(resources, "resources", []) or [])
+
+        cluster_endpoint: Optional[str] = None
         try:
-            resources = kubernetes_client.core_v1.get_api_resources(
-                _request_timeout=_PROBE_TIMEOUT_SECONDS
-            )
-            response_time_ms = (time.time() - start) * 1000.0
-            resource_count = len(getattr(resources, "resources", []) or [])
-
-            cluster_endpoint: Optional[str] = None
-            try:
-                cluster_endpoint = getattr(
-                    kubernetes_client.api_client.configuration,  # type: ignore[union-attr]  # configuration is not declared on ApiClient; it exists on the runtime object
-                    "host",
-                    None,
-                )
-            except Exception as exc:
-                self._logger.debug("Could not read cluster endpoint from api_client: %s", exc)
-
-            server_version: Optional[str] = None
-            try:
-                from kubernetes.client import VersionApi
-
-                version_info = VersionApi(api_client=kubernetes_client.api_client).get_code(
-                    _request_timeout=_PROBE_TIMEOUT_SECONDS
-                )
-                server_version = getattr(version_info, "git_version", None)
-            except Exception as exc:
-                self._logger.debug("Could not read server version from VersionApi: %s", exc)
-
-            current_namespace: Optional[str] = self._config.namespace
-            if current_namespace is None and self._config.in_cluster:
-                try:
-                    from orb.providers.k8s.configuration.config import (
-                        _read_in_cluster_namespace,
-                    )
-
-                    current_namespace = _read_in_cluster_namespace()
-                except Exception as exc:
-                    self._logger.debug("Could not read in-cluster namespace: %s", exc)
-
-            parts: list[str] = [
-                f"Kubernetes API server reachable; {resource_count} core/v1 resources"
-            ]
-            if cluster_endpoint:
-                parts.append(f"endpoint={cluster_endpoint}")
-            if server_version:
-                parts.append(f"version={server_version}")
-            if current_namespace:
-                parts.append(f"namespace={current_namespace}")
-
-            details: dict[str, Any] = {"response_time_ms": response_time_ms}
-            if cluster_endpoint:
-                details["cluster_endpoint"] = cluster_endpoint
-            if server_version:
-                details["server_version"] = server_version
-            if current_namespace:
-                details["namespace"] = current_namespace
-
-            return ProviderHealthStatus(
-                is_healthy=True,
-                status_message="; ".join(parts),
-                response_time_ms=response_time_ms,
-                error_details=details,
+            # getattr: ApiClient.configuration.host is unset for a client built without a host
+            cluster_endpoint = getattr(
+                kubernetes_client.api_client.configuration,  # type: ignore[union-attr]  # configuration is not declared on ApiClient; it exists on the runtime object
+                "host",
+                None,
             )
         except Exception as exc:
-            response_time_ms = (time.time() - start) * 1000.0
-            self._logger.warning("Kubernetes health check failed: %s", exc, exc_info=True)
-            return ProviderHealthStatus.unhealthy(
-                message="Kubernetes API server unreachable",
-                error_details={
-                    "error_type": type(exc).__name__,
-                    "response_time_ms": response_time_ms,
-                },
+            self._logger.debug("Could not read cluster endpoint from api_client: %s", exc)
+
+        server_version: Optional[str] = None
+        try:
+            from kubernetes.client import VersionApi
+
+            version_info = VersionApi(api_client=kubernetes_client.api_client).get_code(
+                _request_timeout=_PROBE_TIMEOUT_SECONDS
             )
+            # getattr: V1VersionInfo.git_version is None when the server does not report it
+            server_version = getattr(version_info, "git_version", None)
+        except Exception as exc:
+            self._logger.debug("Could not read server version from VersionApi: %s", exc)
+
+        current_namespace: Optional[str] = self._config.namespace
+        if current_namespace is None and self._config.in_cluster:
+            try:
+                from orb.providers.k8s.configuration.config import (
+                    _read_in_cluster_namespace,
+                )
+
+                current_namespace = _read_in_cluster_namespace()
+            except Exception as exc:
+                self._logger.debug("Could not read in-cluster namespace: %s", exc)
+
+        return _ProbeResult(resource_count, cluster_endpoint, server_version, current_namespace)
 
     # ------------------------------------------------------------------
     # Health-check registration

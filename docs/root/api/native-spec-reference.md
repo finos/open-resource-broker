@@ -6,7 +6,7 @@ Native AWS Spec support allows you to specify AWS API configurations directly in
 
 ## Standardized Template Variables
 
-All handlers now provide consistent template variables through the BaseContextMixin pattern.
+The RunInstances, EC2 Fleet, Spot Fleet and Auto Scaling Group handlers each build their template variables in a `BaseConfigBuilder` subclass, so the same variables are available in every native spec.
 
 ### Standard Base Variables
 
@@ -37,9 +37,11 @@ All handlers now provide consistent template variables through the BaseContextMi
 
 | Variable | Type | Description | Example |
 |----------|------|-------------|---------|
-| `base_tags` | array | Standard system tags | `[{"key": "RequestId", "value": "req-123"}]` |
+| `base_tags` | array | Standard system tags | `[{"key": "orb:request-id", "value": "req-123"}]` |
 | `custom_tags` | array | User-defined tags | `[{"key": "Environment", "value": "prod"}]` |
 | `has_custom_tags` | boolean | Whether custom tags exist | `true` |
+
+`base_tags` carries the `orb:*` system tags on every path. The RunInstances and launch template default specs also keep the `RequestId`, `TemplateId`, `CreatedBy` and `CreatedAt` tags they have always written.
 
 ## Template Fields Reference
 

@@ -76,7 +76,9 @@ def _build(registry, instances):
     manager._registry = registry
     manager.config_manager = config_manager
     adapter = TemplateConfigurationAdapter(template_manager=manager, logger=MagicMock())
-    defaults = TemplateDefaultsService(config_manager, MagicMock())
+    defaults = TemplateDefaultsService(
+        config_manager, MagicMock(), config_sections_port=config_manager
+    )
     return adapter, defaults
 
 

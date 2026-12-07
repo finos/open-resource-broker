@@ -63,6 +63,7 @@ class TestHandleAWSClientOperation:
         with patch("orb.providers.aws.application.events.aws_handlers._logger") as mock_log:
             handle_aws_client_operation(event)
             mock_log.warning.assert_called_once()
+            mock_log.info.assert_not_called()
             message = mock_log.warning.call_args[0][0]
             assert "s3.PutObject" in message
 

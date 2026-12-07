@@ -21,12 +21,14 @@ from orb.providers.aws.infrastructure.handlers.ec2_fleet.handler import EC2Fleet
 from orb.providers.aws.infrastructure.handlers.ec2_fleet.release_manager import (
     EC2FleetReleaseManager,
 )
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from orb.providers.aws.infrastructure.handlers.spot_fleet.handler import SpotFleetHandler
 from orb.providers.aws.infrastructure.handlers.spot_fleet.release_manager import (
     SpotFleetReleaseManager,
 )
 from orb.providers.aws.services.capability_service import AWSCapabilityService
 from orb.providers.aws.services.instance_operation_service import AWSInstanceOperationService
+from tests.providers.aws.outcome_helpers import outcome_for_test
 
 pytestmark = pytest.mark.unit
 
@@ -56,8 +58,8 @@ class TestOutcomeMapping:
     def test_success_is_aborted_and_already_gone_is_reported(self):
         handler = MagicMock()
         handler.cancel_resource_with_members.side_effect = [
-            {"status": "success", "message": "m"},
-            {"status": "success", "already_gone": True, "message": "m"},
+            outcome_for_test({"status": "success", "message": "m"}),
+            outcome_for_test({"status": "success", "already_gone": True, "message": "m"}),
         ]
         outcomes = _adapter_for({"EC2Fleet": handler}).cancel_resources(
             "EC2Fleet", ["f-1", "f-2"], "req-1"
@@ -66,7 +68,9 @@ class TestOutcomeMapping:
 
     def test_handler_error_dict_becomes_failed(self):
         handler = MagicMock()
-        handler.cancel_resource_with_members.return_value = {"status": "error", "message": "denied"}
+        handler.cancel_resource_with_members.return_value = outcome_for_test(
+            {"status": "error", "message": "denied"}
+        )
         (outcome,) = _adapter_for({"ASG": handler}).cancel_resources("ASG", ["a-1"], "req-1")
         assert outcome == {"resource_id": "a-1", "outcome": "failed", "message": "denied"}
 
@@ -80,8 +84,8 @@ class TestOutcomeMapping:
     def test_a_failed_resource_does_not_stop_the_others_and_a_retry_finishes_the_rest(self):
         handler = MagicMock()
         handler.cancel_resource_with_members.side_effect = [
-            {"status": "success", "message": ""},
-            {"status": "error", "message": "throttled"},
+            outcome_for_test({"status": "success", "message": ""}),
+            outcome_for_test({"status": "error", "message": "throttled"}),
         ]
         adapter = _adapter_for({"EC2Fleet": handler})
         first = adapter.cancel_resources("EC2Fleet", ["f-a", "f-b"], "req-1")
@@ -89,8 +93,8 @@ class TestOutcomeMapping:
         assert handler.cancel_resource_with_members.call_count == 2
 
         handler.cancel_resource_with_members.side_effect = [
-            {"status": "success", "already_gone": True, "message": ""},
-            {"status": "success", "message": ""},
+            outcome_for_test({"status": "success", "already_gone": True, "message": ""}),
+            outcome_for_test({"status": "success", "message": ""}),
         ]
         second = adapter.cancel_resources("EC2Fleet", ["f-a", "f-b"], "req-1")
         assert [o["outcome"] for o in second] == ["already_gone", "aborted"]
@@ -195,7 +199,7 @@ class TestFaultInjectedAborts:
             {"SuccessfulFleetDeletions": [{"FleetId": "f-1"}], "UnsuccessfulFleetDeletions": []},
         ]
         with patch(SLEEP):
-            result = handler.cancel_resource("f-1", "req-1")
+            result = handler_result_of(handler.cancel_resource("f-1", "req-1"))
         assert result["status"] == "success"
         assert result["already_gone"] is False
         assert ec2.delete_fleets.call_count == 2
@@ -212,7 +216,7 @@ class TestFaultInjectedAborts:
                 {"FleetId": "f-1", "Error": {"Code": "unexpectedError", "Message": "x"}}
             ],
         }
-        assert handler.cancel_resource("f-1", "req-1")["status"] == "error"
+        assert handler_result_of(handler.cancel_resource("f-1", "req-1"))["status"] == "error"
 
     @pytest.mark.parametrize("confirmed_deleted, expected", [(True, "success"), (False, "error")])
     def test_not_in_deletable_state_counts_only_when_describe_confirms(
@@ -235,7 +239,7 @@ class TestFaultInjectedAborts:
                 {"FleetId": "f-1", "Error": {"Code": "fleetNotInDeletableState", "Message": ""}}
             ],
         }
-        assert handler.cancel_resource("f-1", "req-1")["status"] == expected
+        assert handler_result_of(handler.cancel_resource("f-1", "req-1"))["status"] == expected
 
     def test_spot_fleet_throttle_then_success_and_already_cancelled_fleet_is_a_noop(self):
         handler = _real_retry_handler(SpotFleetHandler)
@@ -251,7 +255,7 @@ class TestFaultInjectedAborts:
             {"SuccessfulFleetRequests": [{"SpotFleetRequestId": "sfr-1"}]},
         ]
         with patch(SLEEP):
-            first = handler.cancel_resource("sfr-1", "req-1")
+            first = handler_result_of(handler.cancel_resource("sfr-1", "req-1"))
         assert first["status"] == "success" and first["already_gone"] is False
 
         ec2.cancel_spot_fleet_requests.reset_mock()
@@ -260,7 +264,7 @@ class TestFaultInjectedAborts:
                 {"SpotFleetRequestId": "sfr-1", "SpotFleetRequestState": "cancelled_terminating"}
             ]
         }
-        again = handler.cancel_resource("sfr-1", "req-1")
+        again = handler_result_of(handler.cancel_resource("sfr-1", "req-1"))
         assert again["status"] == "success" and again["already_gone"] is True
         ec2.cancel_spot_fleet_requests.assert_not_called()
 
@@ -271,7 +275,7 @@ class TestFaultInjectedAborts:
         ec2.describe_fleet_instances.return_value = {"ActiveInstances": []}
         ec2.delete_fleets.side_effect = _error("OperationNotPermitted")
         with patch(SLEEP) as sleep:
-            result = handler.cancel_resource("f-1", "req-1")
+            result = handler_result_of(handler.cancel_resource("f-1", "req-1"))
         assert result["status"] == "error"
         assert "OperationNotPermitted" in result["message"]
         assert ec2.delete_fleets.call_count == 1
@@ -285,7 +289,7 @@ class TestFaultInjectedAborts:
         }
         asg.delete_auto_scaling_group.side_effect = [_error("ScalingActivityInProgress"), {}]
         with patch(SLEEP):
-            result = handler.cancel_resource("g-1", "req-1")
+            result = handler_result_of(handler.cancel_resource("g-1", "req-1"))
         assert result["status"] == "success"
         assert asg.delete_auto_scaling_group.call_count == 2
 
@@ -299,7 +303,7 @@ class TestFaultInjectedAborts:
         asg.update_auto_scaling_group.side_effect = lambda **kw: order.append(f"zero:{kw}") or {}
         asg.delete_auto_scaling_group.side_effect = lambda **kw: order.append("delete") or {}
 
-        assert handler.cancel_resource("g-1", "req-1")["status"] == "success"
+        assert handler_result_of(handler.cancel_resource("g-1", "req-1"))["status"] == "success"
 
         assert order[0] == "zero:" + str(
             {"AutoScalingGroupName": "g-1", "MinSize": 0, "DesiredCapacity": 0}
@@ -313,7 +317,7 @@ class TestFaultInjectedAborts:
             "AutoScalingGroups": [{"AutoScalingGroupName": "g-1", "Instances": []}]
         }
         asg.update_auto_scaling_group.side_effect = _error("ValidationError")
-        assert handler.cancel_resource("g-1", "req-1")["status"] == "success"
+        assert handler_result_of(handler.cancel_resource("g-1", "req-1"))["status"] == "success"
         asg.delete_auto_scaling_group.assert_called_once()
 
     def test_deleting_asg_is_already_gone_and_left_alone(self):
@@ -325,7 +329,7 @@ class TestFaultInjectedAborts:
             ]
         }
 
-        result = handler.cancel_resource("g-1", "req-1")
+        result = handler_result_of(handler.cancel_resource("g-1", "req-1"))
 
         assert result["status"] == "success" and result["already_gone"] is True
         asg.delete_auto_scaling_group.assert_not_called()
@@ -337,7 +341,7 @@ class TestFaultInjectedAborts:
         asg.describe_auto_scaling_groups.return_value = {"AutoScalingGroups": []}
         asg.delete_auto_scaling_group.side_effect = _error("ValidationError")
 
-        result = handler.cancel_resource("g-1", "req-1")
+        result = handler_result_of(handler.cancel_resource("g-1", "req-1"))
 
         assert result["status"] == "success" and result["already_gone"] is True
         asg.update_auto_scaling_group.assert_not_called()
@@ -349,7 +353,7 @@ class TestFaultInjectedAborts:
         asg.describe_auto_scaling_groups.side_effect = _error("ValidationError")
         asg.delete_auto_scaling_group.side_effect = _error("AccessDenied")
         with patch(SLEEP):
-            assert handler.cancel_resource("g-1", "req-1")["status"] == "error"
+            assert handler_result_of(handler.cancel_resource("g-1", "req-1"))["status"] == "error"
 
 
 def _direct_retry(fn, *args, operation_type="standard", operation_name=None, **kwargs):
@@ -636,7 +640,7 @@ class TestAsgMembersAreTerminatedByTheAbort:
     def test_listed_members_are_terminated_after_the_delete(self):
         handler = self._handler(["i-1", "i-2"])
 
-        assert handler.cancel_resource("g-1", "req-1")["status"] == "success"
+        assert handler_result_of(handler.cancel_resource("g-1", "req-1"))["status"] == "success"
 
         handler.aws_ops.terminate_instances_with_fallback.assert_called_once()
         assert handler.aws_ops.terminate_instances_with_fallback.call_args.args[0] == ["i-1", "i-2"]
@@ -650,7 +654,7 @@ class TestAsgMembersAreTerminatedByTheAbort:
         handler = self._handler(["i-1"])
         handler.aws_ops.terminate_instances_with_fallback.side_effect = RuntimeError("denied")
 
-        result = handler.cancel_resource("g-1", "req-1")
+        result = handler_result_of(handler.cancel_resource("g-1", "req-1"))
 
         assert result["status"] == "error"
         assert "may still be running" in result["message"]
@@ -660,6 +664,7 @@ class TestCleanupReadsTheConfigPortWhenUsed:
     def test_a_port_injected_after_the_handler_was_built_is_used(self):
         handler = _real_retry_handler(ASGHandler)
         handler.config_port = None
+        handler.config_sections_port = None
         handler._lt_cleanup._config_port_provider = lambda: handler.config_port
         calls = []
         handler._lt_cleanup.delete_orb_launch_template = lambda *a: calls.append(a)  # type: ignore[method-assign]
@@ -668,5 +673,7 @@ class TestCleanupReadsTheConfigPortWhenUsed:
         assert calls == []  # no port yet: cleanup stays off
 
         handler.config_port = MagicMock()
+
+        handler.config_sections_port = MagicMock()
         handler._cleanup_on_zero_capacity("asg", "req-1")
         assert len(calls) == 1

@@ -14,6 +14,7 @@ from unittest.mock import patch
 import boto3
 from botocore.exceptions import ReadTimeoutError
 
+from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from tests.providers.aws.conftest import _make_aws_client, _make_config_port, _make_logger
 from tests.providers.aws.mocked.test_ec2fleet_price_types import (
     _ec2_fleet_template,
@@ -78,6 +79,7 @@ class TestCreatingCallsReuseOneToken:
             aws_ops=AWSOperations(aws_client, logger, config_port),
             launch_template_manager=_make_launch_template_manager(aws_client),
             config_port=config_port,
+            config_sections_port=config_port,
         )
         template = _run_instances_template(
             moto_vpc_resources["subnet_ids"][0], moto_vpc_resources["sg_id"]
@@ -88,7 +90,7 @@ class TestCreatingCallsReuseOneToken:
             aws_client.ec2_client.run_instances, lambda kwargs: kwargs["ClientToken"]
         )
         with patch.object(aws_client.ec2_client, "run_instances", side_effect=fake), patch(SLEEP):
-            result = handler.acquire_hosts(request, template)
+            result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"] is True
         assert len(fake.tokens) == 2
@@ -107,7 +109,7 @@ class TestCreatingCallsReuseOneToken:
 
         fake = _LostResponseOnce(client.create_fleet, lambda kwargs: kwargs["ClientToken"])
         with patch.object(client, "create_fleet", side_effect=fake), patch(SLEEP):
-            result = handler.acquire_hosts(request, template)
+            result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"] is True
         assert fake.tokens[0] == fake.tokens[1]
@@ -129,7 +131,7 @@ class TestCreatingCallsReuseOneToken:
             lambda kwargs: kwargs["SpotFleetRequestConfig"]["ClientToken"],
         )
         with patch.object(client, "request_spot_fleet", side_effect=fake), patch(SLEEP):
-            result = handler.acquire_hosts(request, template)
+            result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"] is True
         assert fake.tokens[0] == fake.tokens[1]
