@@ -4135,10 +4135,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#limitations" class="md-nav__link">
+  <a href="#orphan-cleanup" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Limitations
+        Orphan cleanup
       
     </span>
   </a>
@@ -6385,10 +6385,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#limitations" class="md-nav__link">
+  <a href="#orphan-cleanup" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Limitations
+        Orphan cleanup
       
     </span>
   </a>
@@ -6575,7 +6575,9 @@ such as <code>resource_requests</code>, <code>volumes</code>, <code>tolerations<
 </table>
 <p>A sandbox whose command exits is <code>Completed</code>, which ORB reports as
 <code>terminated</code>, so a worker that should live until it is returned must keep
-running. <code>private_ip</code> is set only when the guest has a network-scope address;
+running. If every sandbox of a request exits before they are all running, the
+request reads <code>failed</code> ("sandbox(es) not running: terminated"); if only some
+do, it reads <code>partial</code>. <code>private_ip</code> is set only when the guest has a network-scope address;
 the default NAT address is private to the launcher pod and is never reported.</p>
 <p>A sandbox still starting after <code>pod_timeout_seconds</code> is reported <code>failed</code> but
 is not deleted by the provider (the Kubernetes provider's
@@ -6584,7 +6586,8 @@ returned.</p>
 <p>Return deletes the named sandboxes and completes once none of them is listed
 any more, whatever its phase. Cancel deletes a request's sandboxes.</p>
 <h2 id="rbac">RBAC<a class="headerlink" href="#rbac" title="Permanent link">&para;</a></h2>
-<p>The provider never reads pods. In each namespace it uses:</p>
+<p>The provider never reads pods. In each namespace it uses (<code>list</code> and <code>delete</code>
+also cover the orphan cleanup):</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">apiGroups</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">&quot;sandbox.kubeswift.io&quot;</span><span class="p p-Indicator">]</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">resources</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">&quot;swiftsandboxes&quot;</span><span class="p p-Indicator">]</span>
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span><span class="nt">verbs</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">&quot;get&quot;</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">&quot;list&quot;</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">&quot;create&quot;</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">&quot;delete&quot;</span><span class="p p-Indicator">]</span>
@@ -6592,13 +6595,30 @@ any more, whatever its phase. Cancel deletes a request's sandboxes.</p>
 <a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">  </span><span class="nt">resources</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">&quot;swiftsandboxpools&quot;</span><span class="p p-Indicator">]</span>
 <a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="w">  </span><span class="nt">verbs</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">&quot;get&quot;</span><span class="p p-Indicator">]</span>
 </code></pre></div>
-<h2 id="limitations">Limitations<a class="headerlink" href="#limitations" title="Permanent link">&para;</a></h2>
-<p>There is no orphan cleanup yet. If a create reaches the cluster after ORB gave
-up on the request (a client timeout, a lost response), that sandbox stays until
-someone deletes it. Set <code>ttl</code> on the template so KubeSwift deletes a sandbox
-once it has finished, and <code>timeout</code> to bound how long one may run; with both, an
-orphaned sandbox is removed at most <code>timeout</code> + <code>ttl</code> after it started. Orphan
-cleanup is a condition for this provider leaving experimental.</p>
+<h2 id="orphan-cleanup">Orphan cleanup<a class="headerlink" href="#orphan-cleanup" title="Permanent link">&para;</a></h2>
+<p>If a create reaches the cluster after ORB gave up on the request (a client
+timeout, a lost response), the sandbox belongs to no request ORB knows. The
+Kubernetes provider's orphan garbage collector finds these: with the provider
+config</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="p">{</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">&quot;orb_instance_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;orb-prod&quot;</span><span class="p">,</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">  </span><span class="nt">&quot;orphan_gc_enabled&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span><span class="nt">&quot;auto_cleanup_orphans&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="p">}</span>
+</code></pre></div>
+<p>it lists this installation's <code>SwiftSandbox</code> objects every
+<code>orphan_gc_interval_seconds</code> (default 300) and deletes those whose request is
+not in ORB's storage. It follows the Kubernetes provider's rules: only objects
+labelled with this <code>orb_instance_id</code>, nothing when the request lookup fails or
+returns nothing, nothing younger than <code>orphan_min_age_seconds</code> (default 300), a
+storage re-check before each delete, and a uid precondition so a sandbox
+recreated under the same name is kept. With <code>auto_cleanup_orphans</code> off, orphans
+are only logged. It never reads pods. While deletion is on, <code>orb cleanup</code>
+warns before it prunes request history: sandboxes of pruned requests would be
+deleted.</p>
+<p>Sandboxes created before <code>orb_instance_id</code> was set carry no instance label and
+are never deleted. As a backstop, set <code>ttl</code> on the template so KubeSwift deletes
+a sandbox once it has finished, and <code>timeout</code> to bound how long one may run.</p>
 
 
 
