@@ -360,11 +360,11 @@ See the [SDK documentation](docs/root/sdk/index.md) for per-language install and
 ORB provides a Model Context Protocol (MCP) server for AI assistant integration:
 
 ```bash
-# Start MCP server in stdio mode (for AI assistants)
-orb mcp serve --stdio
+# Start MCP server in stdio mode (default, for AI assistants)
+orb mcp serve
 
-# Start as TCP server (for development/testing)
-orb mcp serve --port 3000 --host localhost
+# Start as an HTTP server (for development/testing)
+orb mcp serve --transport http --host 127.0.0.1 --port 8000
 ```
 
 **Available MCP Tools:**
@@ -384,7 +384,7 @@ orb mcp serve --port 3000 --host localhost
   "mcpServers": {
     "open-resource-broker": {
       "command": "orb",
-      "args": ["mcp", "serve", "--stdio"]
+      "args": ["mcp", "serve", "--transport", "stdio"]
     }
   }
 }
