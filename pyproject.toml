@@ -67,7 +67,7 @@ dependencies = [
     # which already works today.  When the second provider lands these will
     # move to the [aws] extra and a major-version bump will signal the
     # breaking change for operators who installed without extras.
-    "boto3>=1.43.3",
+    "boto3>=1.44.18",
     "botocore>=1.43.3",
     "psutil>=5.9.0", # Required by the system health check (CPU/memory)
 ]
@@ -87,7 +87,7 @@ sql = [
 # to the bare install and future-proofs operator install commands for the day
 # AWS deps move out of core.
 aws = [
-    "boto3>=1.43.3",
+    "boto3>=1.44.18",
     "botocore>=1.43.3",
 ]
 
@@ -110,18 +110,18 @@ kubeswift = [
 #   pip install orb-py[azure]
 azure = [
     "azure-core>=1.38.2",
-    "azure-identity>=1.25.2",
+    "azure-identity>=1.27.1",
     "azure-mgmt-compute>=37.2.0",
-    "azure-mgmt-network>=30.2.0",
+    "azure-mgmt-network>=33.2.0",
     "azure-mgmt-resource>=25.0.0",
     "azure-mgmt-resource-subscriptions>=1.0.0",
-    "httpx>=0.27.0",
+    "httpx>=0.29.0",
 ]
 # GCP provider. Install with:
 #   pip install orb-py[gcp]
 gcp = [
     "google-cloud-compute>=1.14.0",
-    "google-auth>=2.23.0",
+    "google-auth>=2.63.2",
     # Imported directly for exception translation and retry predicates
     # (compute_client.py, exceptions.py, single_vm_handler.py), not just
     # pulled in transitively by google-cloud-compute.
@@ -141,7 +141,7 @@ all-providers = [
 # Install with: pip install orb-py[k8s-legacy]
 k8s-legacy = [
     "kubernetes>=36.0.0",
-    "boto3>=1.43.3",
+    "boto3>=1.44.18",
     "jinja2>=3.1.0",
     "typing-extensions>=4.0.0",
     "watchdog>=6.0.0",
@@ -191,7 +191,7 @@ mcp = [
 # OTel API only — for embedders that want instrumentation without the SDK weight.
 # Libraries should depend on [otel]; applications depend on [monitoring].
 otel = [
-    "opentelemetry-api>=1.20.0",
+    "opentelemetry-api>=1.45.3",
 ]
 
 # Monitoring & observability (provider-neutral — no boto3 instrumentation here)
@@ -241,7 +241,7 @@ test-aws = [
 # and model types, but the test group does not install unrelated runtime SDKs.
 test-azure = [
     "azure-core>=1.38.2",
-    "azure-identity>=1.25.2",
+    "azure-identity>=1.27.1",
     "azure-mgmt-compute>=37.2.0",
     "azure-mgmt-resource>=25.0.0",
     "azure-mgmt-resource-subscriptions>=1.0.0",
@@ -312,7 +312,7 @@ dev = [
     "pytest-html>=4.1.1,<5.0.0",
     "pytest-benchmark>=5.1.0,<6.0.0",
     "coverage>=7.3.2,<8.0.0",
-    "httpx>=0.27.0",
+    "httpx>=0.29.0",
     "httpx2>=2.13,<3",
     "moto[all]>=5.1.19,<6.0.0",
     "responses>=0.24.0,<1.0.0",
@@ -343,7 +343,7 @@ dev = [
     # --- inlined from dependency-groups.security ---
     "pip-audit>=2.6.1,<3.0.0",
     "cyclonedx-bom>=4.0.0,<9.0.0",
-    "lxml>=6.1.0",
+    "lxml>=6.2.0",
     # semgrep is intentionally excluded from this shim (as in the security group):
     # workflows pin and install their own version to avoid version drift.
     # --- inlined from dependency-groups.build ---
@@ -353,7 +353,7 @@ dev = [
     # --- dev-only tools (not in any CI group) ---
     # Security: Fix CVE-2024-53899 (command injection), CVE-2026-102925,
     # CVE-2026-102930, CVE-2026-102937, CVE-2026-102938
-    "virtualenv>=21.7.13",
+    "virtualenv>=21.15.14",
     "pre-commit>=3.5.0,<5.0.0",
     "bump2version>=1.0.1,<2.0.0",
     "python-semantic-release>=10.0.0,<11.0.0",
@@ -433,7 +433,7 @@ test = [
     "coverage>=7.3.2,<8.0.0",
     # Test dependencies for API and template tests
     "fastapi>=0.128.0",
-    "httpx>=0.27.0",  # Required by FastAPI TestClient
+    "httpx>=0.29.0",  # Required by FastAPI TestClient
     "jinja2>=3.1.0",
     # MCP server tests exercise the official SDK, so the test surface needs it.
     "mcp>=2.3,<3",
@@ -493,7 +493,7 @@ security = [
     "pip-audit>=2.6.1,<3.0.0",
     "cyclonedx-bom>=4.0.0,<9.0.0",
     # Security override for lxml (CVE-2026-41066) — transitive via cyclonedx-bom + pip-audit
-    "lxml>=6.1.0",
+    "lxml>=6.2.0",
     # semgrep is intentionally excluded: the workflow pins and installs its own
     # version via pip (semgrep==<pinned>) to avoid version drift with this group.
 ]
@@ -531,7 +531,7 @@ ci = [
 # Dev Dependencies: Additional dev tools (includes all CI deps)
 dev = [
     {include-group = "ci"},
-    "virtualenv>=21.7.13",  # Security: Fix CVE-2024-53899, CVE-2026-102925,
+    "virtualenv>=21.15.14",  # Security: Fix CVE-2024-53899, CVE-2026-102925,
     # CVE-2026-102930, CVE-2026-102937, CVE-2026-102938
     "pre-commit>=3.5.0,<5.0.0",
     "bump2version>=1.0.1,<2.0.0",
