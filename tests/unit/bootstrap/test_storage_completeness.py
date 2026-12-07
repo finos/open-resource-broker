@@ -20,7 +20,6 @@ from orb.bootstrap.storage_completeness import (
 )
 
 # Patch targets — imported inside the function body so patched at the definition site.
-_PATCH_CONFIG_MANAGER = "orb.config.managers.configuration_manager.ConfigurationManager"
 _PATCH_IS_AVAILABLE = "orb.infrastructure.storage.registration.is_storage_type_available"
 
 
@@ -32,31 +31,28 @@ class TestStorageCompletenessAssertionPasses:
         mock_config = _make_config("json")
 
         with (
-            patch(_PATCH_CONFIG_MANAGER, return_value=mock_config),
             patch(_PATCH_IS_AVAILABLE, return_value=True),
         ):
             # Must not raise
-            assert_storage_registration_complete()
+            assert_storage_registration_complete(_container(mock_config))
 
     def test_sql_strategy_registered_passes(self) -> None:
         """'sql' storage type that is registered passes silently."""
         mock_config = _make_config("sql")
 
         with (
-            patch(_PATCH_CONFIG_MANAGER, return_value=mock_config),
             patch(_PATCH_IS_AVAILABLE, return_value=True),
         ):
-            assert_storage_registration_complete()
+            assert_storage_registration_complete(_container(mock_config))
 
     def test_dynamodb_registered_passes(self) -> None:
         """'dynamodb' configured AND registered (AWS extra installed) passes silently."""
         mock_config = _make_config("dynamodb")
 
         with (
-            patch(_PATCH_CONFIG_MANAGER, return_value=mock_config),
             patch(_PATCH_IS_AVAILABLE, return_value=True),
         ):
-            assert_storage_registration_complete()
+            assert_storage_registration_complete(_container(mock_config))
 
 
 class TestStorageCompletenessAssertionFails:
@@ -67,11 +63,10 @@ class TestStorageCompletenessAssertionFails:
         mock_config = _make_config("dynamodb")
 
         with (
-            patch(_PATCH_CONFIG_MANAGER, return_value=mock_config),
             patch(_PATCH_IS_AVAILABLE, return_value=False),
         ):
             with pytest.raises(StorageCompletenessError) as exc_info:
-                assert_storage_registration_complete()
+                assert_storage_registration_complete(_container(mock_config))
 
         error_message = str(exc_info.value)
         assert "dynamodb" in error_message
@@ -81,11 +76,10 @@ class TestStorageCompletenessAssertionFails:
         mock_config = _make_config("aurora")
 
         with (
-            patch(_PATCH_CONFIG_MANAGER, return_value=mock_config),
             patch(_PATCH_IS_AVAILABLE, return_value=False),
         ):
             with pytest.raises(StorageCompletenessError) as exc_info:
-                assert_storage_registration_complete()
+                assert_storage_registration_complete(_container(mock_config))
 
         error_message = str(exc_info.value)
         assert "aurora" in error_message
@@ -95,11 +89,10 @@ class TestStorageCompletenessAssertionFails:
         mock_config = _make_config("bespoke-db")
 
         with (
-            patch(_PATCH_CONFIG_MANAGER, return_value=mock_config),
             patch(_PATCH_IS_AVAILABLE, return_value=False),
         ):
             with pytest.raises(StorageCompletenessError) as exc_info:
-                assert_storage_registration_complete()
+                assert_storage_registration_complete(_container(mock_config))
 
         error_message = str(exc_info.value)
         assert "bespoke-db" in error_message
@@ -109,11 +102,10 @@ class TestStorageCompletenessAssertionFails:
         mock_config = _make_config("dynamodb")
 
         with (
-            patch(_PATCH_CONFIG_MANAGER, return_value=mock_config),
             patch(_PATCH_IS_AVAILABLE, return_value=False),
         ):
             with pytest.raises(StorageCompletenessError) as exc_info:
-                assert_storage_registration_complete()
+                assert_storage_registration_complete(_container(mock_config))
 
         error_message = str(exc_info.value)
         assert "dynamodb" in error_message
@@ -125,11 +117,10 @@ class TestStorageCompletenessAssertionFails:
         mock_config = _make_config("dynamodb")
 
         with (
-            patch(_PATCH_CONFIG_MANAGER, return_value=mock_config),
             patch(_PATCH_IS_AVAILABLE, return_value=False),
         ):
             with pytest.raises(StorageCompletenessError) as exc_info:
-                assert_storage_registration_complete()
+                assert_storage_registration_complete(_container(mock_config))
 
         error_message = str(exc_info.value)
         # Either the key name or the type value must appear to aid debugging
@@ -139,6 +130,15 @@ class TestStorageCompletenessAssertionFails:
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+
+def _container(config):
+    """Return a container stub that serves ``config`` as the ConfigurationManager."""
+    from unittest.mock import MagicMock
+
+    container = MagicMock()
+    container.get.return_value = config
+    return container
 
 
 def _make_config(strategy: str):

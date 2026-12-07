@@ -17,7 +17,7 @@ from typing import Any
 from orb.cli.args import parse_args
 from orb.cli.console import print_error, print_success, print_warning
 from orb.cli.router import execute_command
-from orb.infrastructure.di.container import get_container
+from orb.infrastructure.di.container import get_container, is_container_ready
 from orb.infrastructure.logging.logger import get_logger
 
 __all__ = ["main", "parse_args", "execute_command"]
@@ -114,6 +114,15 @@ def _start_update_check(args: Any) -> Any:
         return None
 
 
+def _seed_config_manager(args: Any) -> Any:
+    """Make the run's ConfigurationManager the container's source (see bootstrap)."""
+    from orb.bootstrap import seed_config_manager
+
+    if args.resource == "init":
+        return seed_config_manager(empty=True)
+    return seed_config_manager(args.config) if getattr(args, "config", None) else None
+
+
 async def main() -> None:
     """Serve as main CLI entry point."""
     try:
@@ -145,6 +154,12 @@ async def main() -> None:
                             sys.exit(0)
                     sys.argv = original_argv
             raise
+
+        # One manager for the whole run: seeded into the container before it is
+        # built, handed to Application, and the one --scheduler overrides. `init`
+        # gets an empty in-memory one so building the container never reads a
+        # config file the command exists to replace.
+        config_manager = _seed_config_manager(args)
 
         # Setup environment after arg parse — skip for init (it calls get_config_location() directly)
         # and skip for k8s-legacy (handled entirely by the legacy package itself)
@@ -203,10 +218,20 @@ async def main() -> None:
                 from orb.domain.base.ports import ConfigLifecyclePort
                 from orb.interface.format_selection import FormatSelector
 
-                container = get_container()
-                config = container.get(ConfigLifecyclePort)
+                # With a seeded manager nothing is built yet, so a broken --config still
+                # fails validation before any container exists; a container that is
+                # already built needs its cached format selection dropped.
+                container = (
+                    get_container() if config_manager is None or is_container_ready() else None
+                )
+                config = (
+                    config_manager
+                    if config_manager is not None
+                    else container.get(ConfigLifecyclePort)  # type: ignore[union-attr]  # container is set whenever config_manager is None
+                )
                 config.override_scheduler_strategy(args.scheduler)
-                container.get(FormatSelector).invalidate()
+                if container is not None:
+                    container.get(FormatSelector).invalidate()
                 scheduler_override_active = True
             except Exception as e:
                 logger.warning("Failed to override scheduler strategy: %s", e, exc_info=True)
@@ -294,7 +319,7 @@ async def main() -> None:
         try:
             from orb.bootstrap import Application
 
-            app = Application(args.config, skip_validation=False)
+            app = Application(args.config, skip_validation=False, config_manager=config_manager)
             dry_run = getattr(args, "dry_run", False)
             if not await app.initialize(dry_run=dry_run):
                 raise RuntimeError("Failed to initialize application")
@@ -368,8 +393,11 @@ async def main() -> None:
                 try:
                     from orb.domain.base.ports import ConfigLifecyclePort
 
-                    container = get_container()
-                    config = container.get(ConfigLifecyclePort)
+                    config = (
+                        config_manager
+                        if config_manager is not None
+                        else get_container().get(ConfigLifecyclePort)
+                    )
                     config.restore_scheduler_strategy()
                 except Exception as e:
                     logger.warning("Failed to restore scheduler strategy: %s", e, exc_info=True)

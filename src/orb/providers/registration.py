@@ -160,7 +160,8 @@ def _configured_provider_types(container: DIContainer | None) -> frozenset[str] 
 
     Returns ``None`` when the configuration cannot be read; callers then treat
     every provider as optional so a configuration problem is reported by the
-    configuration layer rather than masked here. When there is no configuration
+    configuration layer rather than masked here. That includes having no container
+    to read the configuration from. When there is no configuration
     at all (no config file and no in-memory config) nothing is configured, so no
     provider is required: the built-in default provider block must not make a
     fresh install fail for a provider whose extra it never asked for.
@@ -168,11 +169,9 @@ def _configured_provider_types(container: DIContainer | None) -> frozenset[str] 
     try:
         from orb.config.managers.configuration_manager import ConfigurationManager
 
-        manager = (
-            container.get(ConfigurationManager)
-            if container is not None and container.has(ConfigurationManager)
-            else ConfigurationManager()
-        )
+        if container is None or not container.has(ConfigurationManager):
+            return None
+        manager = container.get(ConfigurationManager)
         if manager.get_source_config_file() is None and not manager.has_in_memory_config:
             return frozenset()
         provider_config = manager.get_provider_config()

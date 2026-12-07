@@ -80,18 +80,18 @@ class TestORBClientSchedulerOverride:
             {"scheduler": "hostfactory"}
         )
         mock_cm.override_scheduler_strategy.assert_called_once_with("hostfactory")
-        mock_container.register_instance.assert_called_once_with(mock_cm_cls, mock_cm)
+        mock_container.register_instance.assert_not_called()
 
     async def test_default_scheduler_calls_override(self):
         _, mock_cm, mock_container, mock_cm_cls = await self._init_client({"scheduler": "default"})
         mock_cm.override_scheduler_strategy.assert_called_once_with("default")
-        mock_container.register_instance.assert_called_once_with(mock_cm_cls, mock_cm)
+        mock_container.register_instance.assert_not_called()
 
     async def test_no_scheduler_does_not_call_override(self):
         _, mock_cm, mock_container, mock_cm_cls = await self._init_client({})
         mock_cm.override_scheduler_strategy.assert_not_called()
         mock_container.register_instance.assert_not_called()
-        mock_cm_cls.assert_not_called()
+        mock_cm_cls.assert_called_once_with(config_file=None, config_dict=None)
 
     async def test_scheduler_kwarg_calls_override(self):
         """Top-level scheduler= kwarg must reach override_scheduler_strategy."""
@@ -101,7 +101,7 @@ class TestORBClientSchedulerOverride:
             patch("orb.sdk.client.create_container", return_value=mock_container),
             patch("orb.sdk.client.Application", return_value=mock_app),
             patch("orb.sdk.client.SDKMethodDiscovery") as mock_discovery_cls,
-            patch("orb.sdk.client.ConfigurationManager", return_value=mock_cm) as mock_cm_cls,
+            patch("orb.sdk.client.ConfigurationManager", return_value=mock_cm),
         ):
             mock_discovery = MagicMock()
             mock_discovery.discover_cqrs_methods = AsyncMock(return_value={})
@@ -112,7 +112,7 @@ class TestORBClientSchedulerOverride:
             await sdk.initialize()
 
         mock_cm.override_scheduler_strategy.assert_called_once_with("hostfactory")
-        mock_container.register_instance.assert_called_once_with(mock_cm_cls, mock_cm)
+        mock_container.register_instance.assert_not_called()
 
 
 # ---------------------------------------------------------------------------

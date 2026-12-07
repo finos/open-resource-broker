@@ -212,23 +212,19 @@ class ORBClient:
                     f"Configuration file not found: {self._config.config_path}"
                 )
 
+            # Build the caller's configuration first and seed it into the isolated
+            # container as it is created, so nothing resolves a default-discovery
+            # manager before it (the scheduler override included: the scheduler
+            # strategy is read when the container's services first use it).
+            cm = ConfigurationManager(
+                config_file=self._config.config_path, config_dict=self._app_config
+            )
+            if self._config.scheduler:
+                cm.override_scheduler_strategy(self._config.scheduler)
+
             # Create an isolated container so multiple ORBClient instances in the
             # same process don't share state via the module-level singleton.
-            self._container = create_container()
-
-            # If a scheduler override is requested, pre-register a ConfigurationManager
-            # with the override already applied. This mirrors bootstrap._ensure_container()
-            # but must happen before Application is constructed so that when initialize()
-            # calls _ensure_container() it finds this instance and does not create a fresh
-            # one without the override. TemplateConfigurationManager is constructed lazily
-            # on first use and calls container.get(SchedulerPort) → config.get_scheduler_strategy()
-            # at that point — so the override must be in place then.
-            if self._config.scheduler:
-                cm = ConfigurationManager(
-                    config_file=self._config.config_path, config_dict=self._app_config
-                )
-                cm.override_scheduler_strategy(self._config.scheduler)
-                self._container.register_instance(ConfigurationManager, cm)
+            self._container = create_container(config_manager=cm)
 
             # skip_validation=True bypasses StartupValidator (sys.exit) in Application.__init__
             self._app = Application(
@@ -236,6 +232,7 @@ class ORBClient:
                 config_dict=self._app_config,
                 skip_validation=True,
                 container=self._container,
+                config_manager=cm,
             )
 
             if not await self._app.initialize(dry_run=self._config.dry_run):

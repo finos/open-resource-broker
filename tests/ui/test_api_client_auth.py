@@ -289,43 +289,53 @@ class TestAuthEnabled:
         self._write_config({"enabled": True, "strategy": "bearer_token"})
         assert self.mod._auth_enabled() is False
 
+    def _reload(self) -> None:
+        """Re-read the file: the container's manager caches what it loaded."""
+        from orb.config.managers.configuration_manager import ConfigurationManager
+        from orb.infrastructure.di.container import get_container
+
+        get_container().get(ConfigurationManager).reload()
+
     def test_config_is_resolved_once_within_ttl_and_again_after(self, monkeypatch):
-        from orb.config.managers import configuration_manager as cm
+        from orb.config.managers.configuration_manager import ConfigurationManager
 
         clock = [1000.0]
         monkeypatch.setattr(self.mod.time, "monotonic", lambda: clock[0])
         calls = []
-        real = cm.ConfigurationManager
+        real = ConfigurationManager.get_typed
 
-        def counting(*args, **kwargs):
-            calls.append(1)
-            return real(*args, **kwargs)
+        def counting(self_, config_type):
+            calls.append(config_type)
+            return real(self_, config_type)
 
-        monkeypatch.setattr(cm, "ConfigurationManager", counting)
+        monkeypatch.setattr(ConfigurationManager, "get_typed", counting)
         self._write_config({"enabled": False, "strategy": "none"})
 
         assert self.mod._auth_enabled() is False
         clock[0] += self.mod._AUTH_ENABLED_TTL_SECONDS - 1
         assert self.mod._auth_enabled() is False
-        assert len(calls) == 1
+        server_reads = [c for c in calls if c.__name__ == "ServerConfig"]
+        assert len(server_reads) == 1
 
         self._write_config({"enabled": True, "strategy": "bearer_token"})
+        self._reload()
         clock[0] += 2
         assert self.mod._auth_enabled() is True
-        assert len(calls) == 2
+        assert len([c for c in calls if c.__name__ == "ServerConfig"]) == 2
 
     def test_value_is_refreshed_after_ttl(self):
         self._write_config({"enabled": False, "strategy": "none"})
         assert self.mod._auth_enabled() is False
 
         self._write_config({"enabled": True, "strategy": "bearer_token"})
+        self._reload()
         self.mod._auth_enabled_cache.expiry = 0.0
         assert self.mod._auth_enabled() is True
 
     def test_resolution_failure_is_logged_and_fails_safe(self):
         with (
             patch(
-                "orb.config.managers.configuration_manager.ConfigurationManager",
+                "orb.infrastructure.di.container.get_container",
                 side_effect=RuntimeError("config boom"),
             ),
             patch("orb.infrastructure.logging.logger.get_logger") as get_logger,
@@ -338,7 +348,7 @@ class TestAuthEnabled:
 
     def test_resolution_failure_is_retried_and_recovers(self):
         with patch(
-            "orb.config.managers.configuration_manager.ConfigurationManager",
+            "orb.infrastructure.di.container.get_container",
             side_effect=RuntimeError("config boom"),
         ):
             assert self.mod._auth_enabled() is True

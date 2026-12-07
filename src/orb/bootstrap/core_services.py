@@ -65,16 +65,6 @@ def _register_event_log_recorder(c: DIContainer, bus: "EventBus") -> None:
 def register_core_services(container: DIContainer) -> None:
     """Register core application services."""
 
-    # ConfigurationManager is now registered earlier in lazy mode
-    # Only register it here if not already registered (eager mode)
-    if not container.has(ConfigurationManager):
-
-        def create_configuration_manager(c):
-            """Build the configuration manager."""
-            return ConfigurationManager()  # Uses default config discovery
-
-        container.register_singleton(ConfigurationManager, create_configuration_manager)
-
     # Register ProviderMetricsPort — OtelProviderMetrics when SDK available and
     # configured; NoOpProviderMetrics otherwise (safe default, no guards needed).
     def create_provider_metrics_port(c: DIContainer) -> ProviderMetricsPort:

@@ -306,7 +306,10 @@ def _reset_otel_globals() -> None:
 
 @pytest.fixture(autouse=True)
 def reset_singletons():
-    """Reset all singletons before each test."""
+    """Reset all singletons, including the pending configuration slot, before each test."""
+    from orb.infrastructure.di.container import reset_container
+
+    reset_container()
     reset_all_singletons()
     yield
     reset_all_singletons()
