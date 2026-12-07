@@ -72,19 +72,19 @@ dependencies {
     // AWS SDK v2 auth — provides the native SigV4 signer (AwsV4HttpSigner / Aws4Signer)
     // and the standard credential provider chain. No AWS service stubs are pulled in;
     // only the auth/signer module and its minimal transitive dependencies are included.
-    implementation("software.amazon.awssdk:auth:2.59.10")
-    implementation("software.amazon.awssdk:regions:2.59.10")
+    implementation("software.amazon.awssdk:auth:2.59.16")
+    implementation("software.amazon.awssdk:regions:2.59.16")
 
     // Test
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
-    testImplementation("io.mockk:mockk:1.14.12")
+    testImplementation("io.mockk:mockk:1.14.13")
 
     // JUnit versions come from the BOM, and junit-platform-launcher is declared
     // explicitly rather than left to Gradle's bundled copy: from JUnit 6 onwards
     // the engine will not load against the launcher Gradle injects by default,
     // which fails at test-discovery time ("TestEngine with ID 'junit-jupiter'
     // failed to discover tests"). Declaring it keeps a JUnit major bump buildable.
-    testImplementation(platform("org.junit:junit-bom:5.14.4"))
+    testImplementation(platform("org.junit:junit-bom:5.14.5"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.1")
     testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine")
