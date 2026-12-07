@@ -3946,6 +3946,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#spot-placement-scoring" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Spot placement scoring
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#related" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -6827,6 +6838,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#spot-placement-scoring" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Spot placement scoring
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#related" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -7322,6 +7344,18 @@
 <a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>orb<span class="w"> </span>machines<span class="w"> </span>request<span class="w"> </span>batch-spot-ec2fleet<span class="w"> </span><span class="m">1</span>
 </code></pre></div>
 <p>Existing Spot Fleet requests are unaffected by adding an EC2 Fleet template — the two can run side by side while you migrate.</p>
+<h2 id="spot-placement-scoring">Spot placement scoring<a class="headerlink" href="#spot-placement-scoring" title="Permanent link">&para;</a></h2>
+<p>ORB can rank a template's subnets by EC2 spot placement score before launching. It is off by default. Enable it for the AWS provider with <code>spot_placement_score_enabled: true</code> in the provider config, or <code>ORB_AWS_SPOT_PLACEMENT_SCORE_ENABLED=true</code>. The IAM actions it needs are listed in <a href="../../../deployment/iam-permissions/#spot-placement-scoring-optional">Spot placement scoring</a>.</p>
+<p>How it works:</p>
+<ul>
+<li>EC2 scores each availability zone for the whole set of instance types, not for each type. ORB keeps the template's subnets in the top-scoring zones, in their original order, and drops the rest.</li>
+<li>It applies to one-shot launches only: RunInstances, and EC2 Fleet or Spot Fleet with fleet type <code>instant</code> or <code>request</code>. Auto Scaling groups and <code>maintain</code> fleets keep replacing capacity in their zones for their whole lifetime, so a point-in-time score is not applied to them.</li>
+<li>The template needs at least two subnets and <code>price_type</code> of <code>spot</code> or <code>heterogeneous</code>. For <code>heterogeneous</code> the full machine count is scored, which overstates the spot share and favours zones with more capacity.</li>
+<li>The template needs at least three distinct instance types, because EC2 returns a low score for fewer. P, G, Trn and Inf families are exempt from that minimum.</li>
+<li>The exact requested count is sent as target capacity. AWS limits the target capacity to your recent Spot usage and can limit new request configurations within 24 hours; a rejected call falls back as below.</li>
+<li>If the top tier is a single zone, the whole request launches in that zone. Scores are a recommendation for the moment of the request, not a guarantee.</li>
+<li>Any failure (denied call, throttle, quota, timeout, no zone matching a subnet) logs a warning, at most once per failure type every 15 minutes, and launches with the template's own subnets. Scoring uses a single attempt per call and an 8 second overall budget.</li>
+</ul>
 <h2 id="related">Related<a class="headerlink" href="#related" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../ec2-fleet/">EC2 Fleet</a> — newer fleet API with instant provisioning and richer pricing mixes</li>

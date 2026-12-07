@@ -2475,6 +2475,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#unknown-provider-config-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unknown provider config keys
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -6518,6 +6529,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#unknown-provider-config-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unknown provider config keys
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -6697,6 +6719,12 @@ report the value the caller set (reading the property emits a
 <code>DeprecationWarning</code>); when it is not set they report <code>provider_type</code>.
 <code>get_stats()</code> also reports <code>provider_type</code> on its own.</p>
 <p>Removal: the next minor release.</p>
+<h3 id="unknown-provider-config-keys">Unknown provider config keys<a class="headerlink" href="#unknown-provider-config-keys" title="Permanent link">&para;</a></h3>
+<p>A key in an AWS or OCI provider config that the provider does not define is
+ignored and logs a warning naming the key and, when one is close, the intended
+key (for example <code>regoin</code> suggests <code>region</code>). Fix the key named in the warning.</p>
+<p>Removal: a future major release will reject unknown keys instead of ignoring
+them.</p>
 
 
 

@@ -1341,6 +1341,39 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#event-log" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Event Log
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#export-and-import" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Export and Import
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#backup-restore-wipe-and-compact" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Backup, Restore, Wipe and Compact
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#search-criteria-operators" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -7729,6 +7762,39 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#event-log" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Event Log
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#export-and-import" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Export and Import
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#backup-restore-wipe-and-compact" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Backup, Restore, Wipe and Compact
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#search-criteria-operators" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -8750,6 +8816,144 @@ in configuration dumps or logs.</p>
 <a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a>    <span class="n">expression_values</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;:expected_version&quot;</span><span class="p">:</span> <span class="n">current_version</span><span class="p">},</span>
 <a id="__codelineno-20-8" name="__codelineno-20-8" href="#__codelineno-20-8"></a><span class="p">)</span>
 </code></pre></div>
+<h2 id="event-log">Event Log<a class="headerlink" href="#event-log" title="Permanent link">&para;</a></h2>
+<p>The event log records what happened to each request and each machine: creation, every
+status change with its time and reason, and completion. It feeds
+<code>GET /api/v1/requests/{request_id}/timeline</code>, <code>GET /api/v1/machines/{machine_id}/history</code>
+and the history lists in the request and machine drawers of the web UI. A request with
+nothing recorded keeps the timeline built from its timestamps.</p>
+<p>The log is diagnostic and best effort. It is not an audit trail:</p>
+<ul>
+<li>An event the publisher drops because its backlog of undelivered events is full
+  (<code>max_pending</code>, 1000) is not logged.</li>
+<li>A failed write is logged as a warning and skipped; it never fails the operation that
+  raised the event.</li>
+</ul>
+<p>Settings, under <code>events</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>enabled</code></td>
+<td><code>true</code></td>
+<td>When <code>false</code> nothing is recorded.</td>
+</tr>
+<tr>
+<td><code>event_retention_days</code></td>
+<td><code>30</code></td>
+<td>Entries older than this are removed, including entries brought in by <code>orb storage import</code>: imported history older than this is removed by the next prune, within about a minute.</td>
+</tr>
+<tr>
+<td><code>max_events_per_request</code></td>
+<td><code>1000</code></td>
+<td>Newest entries kept per subject. It applies to each request id and, with the same value, to each machine id.</td>
+</tr>
+</tbody>
+</table>
+<p>Retention runs inside the process that appends, at most once a minute, and reads never
+return more than the per-subject cap.</p>
+<table>
+<thead>
+<tr>
+<th>Backend</th>
+<th>Where the log lives</th>
+<th>Cost to know about</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>JSON</td>
+<td><code>event_logs.json</code> next to the other JSON files, no backups</td>
+<td>Every append reads, changes and rewrites the whole file under a file lock. With 20000 entries in the file an append takes about 0.1 s. Use JSON for small installs only and SQL when the log grows. The file lock does not work on network file systems.</td>
+</tr>
+<tr>
+<td>SQL</td>
+<td><code>event_logs</code> table, created by <code>orb storage migrate up</code></td>
+<td>Indexed by subject and time.</td>
+</tr>
+<tr>
+<td>DynamoDB</td>
+<td>The generic table <code>&lt;prefix&gt;-generic</code></td>
+<td>Reading one subject is a filtered scan of that table, so its cost grows with the whole table and not with the subject. At the per-subject cap of 1000 entries the read still works. There is no index and no extra table.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="export-and-import">Export and Import<a class="headerlink" href="#export-and-import" title="Permanent link">&para;</a></h2>
+<p><code>orb storage export --output FILE</code> writes the requests, machines, templates and event
+log to one JSON document and <code>orb storage import FILE</code> reads it back, which also moves
+data between backends. See the <a href="../../cli/cli-reference/#storage-export">CLI reference</a>
+for the options. The export is not redacted and may contain template <code>user_data</code>, so
+the file is created readable by its owner only.</p>
+<h2 id="backup-restore-wipe-and-compact">Backup, Restore, Wipe and Compact<a class="headerlink" href="#backup-restore-wipe-and-compact" title="Permanent link">&para;</a></h2>
+<p>All four commands work on the configured backend. Only JSON and SQLite are tested.</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>orb storage backup --output FILE</code></td>
+<td>Writes the same envelope as <code>export</code> (format <code>orb-storage-export</code>, version 1) to a file, mode 0600. <code>--output</code> is required and <code>-</code> is refused. Warns on stderr when a template carries <code>user_data</code>.</td>
+</tr>
+<tr>
+<td><code>orb storage restore FILE [--yes]</code></td>
+<td>Replaces machines, requests, templates and the event log with the contents of the file.</td>
+</tr>
+<tr>
+<td><code>orb storage wipe [--yes]</code></td>
+<td>Deletes every machine, request and template. The event log is not deleted.</td>
+</tr>
+<tr>
+<td><code>orb storage compact</code></td>
+<td>Runs <code>VACUUM</code> on SQLite and PostgreSQL, over every table including <code>event_logs</code>, and reports <code>bytes_before</code> and <code>bytes_after</code>. JSON and other backends report <code>supported: false</code> with a reason and exit 0.</td>
+</tr>
+</tbody>
+</table>
+<p><code>wipe</code> and <code>restore</code> are destructive and follow the same rule as the admin API:
+they are refused unless <code>allow_destructive_admin</code> is <code>true</code> and <code>environment</code> is not
+<code>production</code>. A default install has <code>allow_destructive_admin: false</code>, so both are
+refused until the operator sets it. The check runs first, before the dry run, and a
+refusal exits 1. The CLI has no authenticated identity, so the authentication check
+of the HTTP endpoint does not apply. <code>--yes</code> (or <code>--force</code>) confirms; without it the
+command is a dry run.</p>
+<p><code>restore --yes</code> first writes the current store to <code>FILE.pre-restore-&lt;UTC time&gt;.json</code>
+(mode 0600; it can hold <code>user_data</code>, so keep it private) and prints that path. If it
+cannot be written nothing is deleted. Restore is not atomic: if it fails after the
+store was cleared, the error says the store may be partial and gives the command to
+re-run with the safety backup (<code>orb storage restore &lt;that file&gt; --yes</code>). Wipe followed
+by restore equals a full replace because restore also clears the event log.</p>
+<p>Dry-run exit codes:</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Exit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>import</code> (no <code>--yes</code>)</td>
+<td>2 when ids already exist, otherwise 0</td>
+</tr>
+<tr>
+<td><code>wipe</code>, <code>restore</code> (no <code>--yes</code>)</td>
+<td>always 0; they report counts and never detect conflicts</td>
+</tr>
+<tr>
+<td><code>wipe</code>, <code>restore</code> refused by the guard</td>
+<td>1</td>
+</tr>
+</tbody>
+</table>
 <h2 id="search-criteria-operators">Search Criteria Operators<a class="headerlink" href="#search-criteria-operators" title="Permanent link">&para;</a></h2>
 <p><code>find_by_criteria</code> takes a dict of field to value. A plain value, or a dict without
 <code>$</code> keys, is compared by equality. A dict with a single <code>$</code> key applies that

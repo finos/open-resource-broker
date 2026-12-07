@@ -1040,6 +1040,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#on-demand-and-spot-split-per-provider-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        On-demand and spot split per provider API
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -6922,6 +6933,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#on-demand-and-spot-split-per-provider-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        On-demand and spot split per provider API
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -7658,6 +7680,82 @@
 </tr>
 </tbody>
 </table>
+<h4 id="on-demand-and-spot-split-per-provider-api">On-demand and spot split per provider API<a class="headerlink" href="#on-demand-and-spot-split-per-provider-api" title="Permanent link">&para;</a></h4>
+<p><code>price_type</code> and <code>percent_on_demand</code> decide how the requested count is divided between on-demand and spot capacity. EC2 Fleet, Spot Fleet and Auto Scaling groups read them differently. Each difference is deliberate and unchanged for existing templates; for the same template, switching <code>provider_api</code> can change the split.</p>
+<table>
+<thead>
+<tr>
+<th><code>price_type</code></th>
+<th><code>percent_on_demand</code></th>
+<th>EC2 Fleet</th>
+<th>Spot Fleet</th>
+<th>Auto Scaling group</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ondemand</code></td>
+<td>unset</td>
+<td>all on-demand</td>
+<td>all on-demand</td>
+<td>all on-demand</td>
+</tr>
+<tr>
+<td><code>ondemand</code></td>
+<td><code>0</code></td>
+<td>all on-demand</td>
+<td>all on-demand</td>
+<td>all spot</td>
+</tr>
+<tr>
+<td><code>ondemand</code></td>
+<td><code>N</code> (1-100)</td>
+<td>all on-demand</td>
+<td>all on-demand</td>
+<td><code>floor(requested * N / 100)</code> on-demand, the rest spot</td>
+</tr>
+<tr>
+<td><code>spot</code></td>
+<td>unset or <code>0</code></td>
+<td>all spot</td>
+<td>all spot</td>
+<td>all spot</td>
+</tr>
+<tr>
+<td><code>spot</code></td>
+<td><code>N</code> (1-100)</td>
+<td>all spot, <code>N</code> ignored</td>
+<td><code>max(1, floor(requested * N / 100))</code> on-demand, the rest spot</td>
+<td><code>floor(requested * N / 100)</code> on-demand, the rest spot</td>
+</tr>
+<tr>
+<td><code>heterogeneous</code></td>
+<td>unset</td>
+<td>explicit targets: 0 on-demand, all spot</td>
+<td>all spot</td>
+<td>all on-demand with the default spec; the fallback builder used when no native spec service is present renders all spot</td>
+</tr>
+<tr>
+<td><code>heterogeneous</code></td>
+<td><code>0</code></td>
+<td>explicit targets: 0 on-demand, all spot</td>
+<td>all spot</td>
+<td>all spot</td>
+</tr>
+<tr>
+<td><code>heterogeneous</code></td>
+<td><code>N</code> (1-100)</td>
+<td><code>floor(requested * N / 100)</code> on-demand, the rest spot</td>
+<td><code>max(1, floor(requested * N / 100))</code> on-demand, the rest spot</td>
+<td><code>floor(requested * N / 100)</code> on-demand, the rest spot</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>EC2 Fleet only splits for <code>heterogeneous</code>; <code>spot</code> and <code>ondemand</code> fleets use <code>DefaultTargetCapacityType</code> alone and never read <code>percent_on_demand</code>.</li>
+<li>Spot Fleet keeps at least one on-demand instance whenever a percentage above zero applies, and ignores the percentage for <code>ondemand</code>.</li>
+<li>For Auto Scaling groups any set <code>percent_on_demand</code> wins over <code>price_type</code>; with no percentage, <code>spot</code> is all spot and the other price types are all on-demand. AWS applies <code>OnDemandPercentageAboveBaseCapacity</code> and rounds the real split itself, so the counts above are the ones ORB renders into the template context.</li>
+</ul>
 <h2 id="symphony-attributes">Symphony Attributes<a class="headerlink" href="#symphony-attributes" title="Permanent link">&para;</a></h2>
 <p>Symphony attributes define the resource characteristics visible to the scheduler:</p>
 <h3 id="standard-attributes">Standard Attributes<a class="headerlink" href="#standard-attributes" title="Permanent link">&para;</a></h3>

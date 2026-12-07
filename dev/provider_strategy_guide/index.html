@@ -6568,7 +6568,7 @@
 </tbody>
 </table>
 <h3 id="azure-operations">Azure operations<a class="headerlink" href="#azure-operations" title="Permanent link">&para;</a></h3>
-<p>The Azure strategy reports <code>CREATE_INSTANCES</code>, <code>TERMINATE_INSTANCES</code>, <code>GET_INSTANCE_STATUS</code>, <code>DESCRIBE_RESOURCE_INSTANCES</code>, <code>VALIDATE_TEMPLATE</code>, <code>HEALTH_CHECK</code>, <code>START_INSTANCES</code> and <code>STOP_INSTANCES</code>. <code>STOP_INSTANCES</code> deallocates machines by default; the operation parameter <code>deallocate</code> set to <code>false</code> requests a plain power-off. See <a href="../providers/azure/handlers/#capabilities-summary">Azure handlers</a>.</p>
+<p>The Azure strategy reports <code>CREATE_INSTANCES</code>, <code>TERMINATE_INSTANCES</code>, <code>GET_INSTANCE_STATUS</code>, <code>DESCRIBE_RESOURCE_INSTANCES</code>, <code>VALIDATE_TEMPLATE</code>, <code>HEALTH_CHECK</code>, <code>START_INSTANCES</code> and <code>STOP_INSTANCES</code>. <code>STOP_INSTANCES</code> deallocates machines by default; the operation parameter <code>deallocate</code> set to <code>false</code> requests a plain power-off. Per-machine resource cleanup (<code>CLEANUP_MACHINE_RESOURCES</code>) and per-machine health (<code>GET_MACHINE_HEALTH</code>) are not supported on Azure. See <a href="../providers/azure/handlers/#capabilities-summary">Azure handlers</a>.</p>
 <h3 id="aws">AWS<a class="headerlink" href="#aws" title="Permanent link">&para;</a></h3>
 <p>The AWS provider selects a handler with the template's <code>provider_api</code>:</p>
 <table>

@@ -4303,6 +4303,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Capabilities summary">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#not-supported-on-azure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Not supported on Azure
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -6426,6 +6443,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Capabilities summary">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#not-supported-on-azure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Not supported on Azure
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -6675,6 +6709,26 @@ without deallocating them.</p>
 <p>The provider strategy reports <code>CREATE_INSTANCES</code>, <code>TERMINATE_INSTANCES</code>,
 <code>GET_INSTANCE_STATUS</code>, <code>DESCRIBE_RESOURCE_INSTANCES</code>, <code>VALIDATE_TEMPLATE</code>,
 <code>HEALTH_CHECK</code>, <code>START_INSTANCES</code> and <code>STOP_INSTANCES</code> in its capabilities.</p>
+<h3 id="not-supported-on-azure">Not supported on Azure<a class="headerlink" href="#not-supported-on-azure" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>What happens on Azure</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CLEANUP_MACHINE_RESOURCES</code> (per-machine resource cleanup)</td>
+<td>The strategy returns <code>UNSUPPORTED_OPERATION</code>. The machine is left as it is and the request fails with <code>MACHINE_CLEANUP_FAILED</code>. With <code>force_cleanup</code>, ORB marks the machine terminated in its own records without touching any Azure resource.</td>
+</tr>
+<tr>
+<td><code>GET_MACHINE_HEALTH</code> (per-machine health check)</td>
+<td>The strategy returns <code>UNSUPPORTED_OPERATION</code>. A refreshed machine health query falls back to the last stored health snapshot.</td>
+</tr>
+</tbody>
+</table>
+<p>The provider-level <code>HEALTH_CHECK</code> is supported.</p>
 <h2 id="choosing-a-provider_api-at-template-generate-time">Choosing a <code>provider_api</code> at template-generate time<a class="headerlink" href="#choosing-a-provider_api-at-template-generate-time" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># VMSS (default)</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>orb<span class="w"> </span>templates<span class="w"> </span>generate<span class="w"> </span>--provider-type<span class="w"> </span>azure<span class="w"> </span>--provider-api<span class="w"> </span>VMSS

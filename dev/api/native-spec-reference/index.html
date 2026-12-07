@@ -7549,7 +7549,7 @@
 <h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
 <p>Native AWS Spec support allows you to specify AWS API configurations directly in your templates using Jinja2 templating. This provides full access to AWS API capabilities while maintaining template flexibility.</p>
 <h2 id="standardized-template-variables">Standardized Template Variables<a class="headerlink" href="#standardized-template-variables" title="Permanent link">&para;</a></h2>
-<p>All handlers now provide consistent template variables through the BaseContextMixin pattern.</p>
+<p>The RunInstances, EC2 Fleet, Spot Fleet and Auto Scaling Group handlers each build their template variables in a <code>BaseConfigBuilder</code> subclass, so the same variables are available in every native spec.</p>
 <h3 id="standard-base-variables">Standard Base Variables<a class="headerlink" href="#standard-base-variables" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -7681,7 +7681,7 @@
 <td><code>base_tags</code></td>
 <td>array</td>
 <td>Standard system tags</td>
-<td><code>[{"key": "RequestId", "value": "req-123"}]</code></td>
+<td><code>[{"key": "orb:request-id", "value": "req-123"}]</code></td>
 </tr>
 <tr>
 <td><code>custom_tags</code></td>
@@ -7697,6 +7697,7 @@
 </tr>
 </tbody>
 </table>
+<p><code>base_tags</code> carries the <code>orb:*</code> system tags on every path. The RunInstances and launch template default specs also keep the <code>RequestId</code>, <code>TemplateId</code>, <code>CreatedBy</code> and <code>CreatedAt</code> tags they have always written.</p>
 <h2 id="template-fields-reference">Template Fields Reference<a class="headerlink" href="#template-fields-reference" title="Permanent link">&para;</a></h2>
 <h3 id="core-native-spec-fields">Core Native Spec Fields<a class="headerlink" href="#core-native-spec-fields" title="Permanent link">&para;</a></h3>
 <h4 id="launch_template_spec"><code>launch_template_spec</code><a class="headerlink" href="#launch_template_spec" title="Permanent link">&para;</a></h4>

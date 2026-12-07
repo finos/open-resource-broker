@@ -6469,6 +6469,10 @@
 <a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="w">    </span><span class="nt">template_defaults</span><span class="p">:</span>
 <a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="w">      </span><span class="c1"># Default template settings</span>
 </code></pre></div>
+<p>A key under <code>config</code> that the provider does not define is ignored and logged as
+a warning that names the key, with a suggestion when one is close (<code>regoin</code>
+suggests <code>region</code>). A future major release will reject unknown keys, so fix any
+key named in a warning.</p>
 <h3 id="multi-provider-operations">Multi-Provider Operations<a class="headerlink" href="#multi-provider-operations" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># Generate templates for all active providers</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>orb<span class="w"> </span>templates<span class="w"> </span>generate<span class="w"> </span>--all-providers

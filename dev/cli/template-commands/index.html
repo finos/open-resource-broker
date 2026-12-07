@@ -7217,6 +7217,43 @@ of these belongs to the provider whose file it is in, such as
 <code>k8s_templates.json</code>. A template in the shared <code>templates.json</code> that states none
 of these, or an AWS template that names no provider, is not checked at load.</p>
 <p>Correct the template and run <code>orb templates validate</code> to confirm it.</p>
+<p>Before upgrading, run <code>orb templates validate</code> on each templates file. A
+template that breaks one of these rules is left out of <code>orb templates list</code>:</p>
+<ul>
+<li>AWS: an image that does not start with <code>ami-</code>, <code>/</code>, <code>ssm:</code> or <code>resolve:ssm:</code>
+  (MicroVM also accepts <code>arn:aws:</code>); a subnet ID that does not start with
+  <code>subnet-</code>; a security group ID that does not start with <code>sg-</code>; a <code>fleet_type</code>
+  that EC2Fleet or SpotFleet does not support; <code>percent_on_demand</code> outside 0 to
+  100.</li>
+<li>Azure: <code>location</code> and <code>region</code> set to different values; <code>provider_data</code> or
+  <code>allocation_strategy</code> set; <code>VMSSUniform</code> without Uniform orchestration;
+  <code>spot_percentage</code> on a template that is not VMSS-based, without Flexible
+  orchestration, or with Low priority; <code>eviction_policy</code> or
+  <code>billing_profile_max_price</code> on a template that is not Spot;
+  <code>zone_balance</code> without <code>zones</code>; <code>overprovision</code> without Uniform orchestration;
+  a capacity reservation group on a Spot template; no image source; no SSH key
+  on a template that is not CycleCloud; no <code>cluster_name</code> on a CycleCloud
+  template; <code>custom_data</code> that is not valid base64; repeated entries in
+  <code>vm_sizes</code> or <code>vm_size_preferences</code>, or a <code>vm_sizes</code> entry that repeats
+  <code>vm_size</code>; <code>vm_size_preferences</code> without the Prioritized allocation strategy.</li>
+<li>GCP: a <code>template_id</code> that is not an RFC 1035 label; <code>key_name</code> set; a zonal
+  MIG without exactly one zone; a regional MIG with only one zone; a SingleVM
+  template without <code>max_machines</code> of 1 and exactly one zone; no <code>source_image</code>
+  and no <code>source_image_family</code> with <code>source_image_project</code>; more than one
+  machine type, a machine type weight other than 1, or separate on-demand and
+  priority machine type pools.</li>
+<li>Kubernetes: <code>max_machines</code> below 1; a <code>provider_api</code> other than Pod,
+  Deployment, StatefulSet or Job; an empty <code>machine_image</code>; a <code>namespace</code> that
+  is not a DNS-1123 label; a <code>service_account</code> that is not a DNS-1123
+  subdomain; a CPU or memory quantity that cannot be parsed; a toleration that
+  is not valid; a <code>restart_policy</code> of <code>Always</code> on a Job, or <code>Never</code> or
+  <code>OnFailure</code> on a Deployment or StatefulSet.</li>
+<li>OCI: a <code>capacity_type</code> other than <code>ondemand</code> or <code>preemptible</code>; <code>ocpus</code>,
+  <code>memory_gbs</code> or <code>boot_volume_gbs</code> of 0 or less.</li>
+<li>Any template whose <code>provider_api</code> is VMSS, VMSSUniform, CycleCloud or MIG
+  while no provider of that type is enabled.</li>
+</ul>
+<p>A missing AWS image does not skip the template at load.</p>
 <p>A <code>fleet_type</code> on an AWS template that uses ASG, RunInstances or MicroVM does not
 skip the template. Those APIs do not read the field, so <code>orb templates validate</code>
 reports a warning and the template stays valid. EC2Fleet and SpotFleet templates

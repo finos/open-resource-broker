@@ -6715,6 +6715,12 @@
 <a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="c1"># Values: warn (default), fail</span>
 <a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="c1"># warn — logs a warning and provisioning continues; resources are created without orb: tags.</span>
 <a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="nv">ORB_AWS_TAGGING__ON_TAG_FAILURE</span><span class="o">=</span>warn
+<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a>
+<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="c1"># Rank a template&#39;s subnets by EC2 spot placement score before one-shot spot launches.</span>
+<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="c1"># Needs ec2:GetSpotPlacementScores and ec2:DescribeSubnets. On any failure ORB warns and</span>
+<a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="c1"># launches with the template&#39;s own subnets.</span>
+<a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="c1"># Values: false (default), true</span>
+<a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="nv">ORB_AWS_SPOT_PLACEMENT_SCORE_ENABLED</span><span class="o">=</span><span class="nb">false</span>
 </code></pre></div>
 <h2 id="hostfactory-integration-variables">HostFactory integration variables<a class="headerlink" href="#hostfactory-integration-variables" title="Permanent link">&para;</a></h2>
 <p>When running under IBM Spectrum LSF HostFactory, these variables are set by the scheduler and read by ORB's HostFactory adapter. They are not processed by the core config loader.</p>
