@@ -190,14 +190,23 @@ async def test_saved_repository_override_wins_flat_defaults(
     factory.register_provider_template_class("oci", OCITemplate)
     registry = ProviderRegistry()
     oci_plugin.register_provider(registry, logger)
+    adapter = ConfigurationAdapter(config, logger)
     defaults = TemplateDefaultsService(
-        ConfigurationAdapter(config, logger),
+        adapter,
         logger,
         template_factory=factory,
         extension_registry=extensions,
         provider_registry=registry,
+        config_sections_port=adapter,
     )
-    scheduler = DefaultSchedulerStrategy(defaults, config_port=config, logger=logger)
+    scheduler = DefaultSchedulerStrategy(
+        defaults,
+        config_port=config,
+        config_value_port=config,
+        provider_config_port=config,
+        config_paths_port=config,
+        logger=logger,
+    )
     manager = TemplateConfigurationManager(
         config,
         scheduler,
