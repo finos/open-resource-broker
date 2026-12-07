@@ -139,6 +139,29 @@ class TestContainerSeeding:
             "configure() called after the container was built" in r.message for r in caplog.records
         )
 
+    def test_failed_build_keeps_the_pending_manager_for_a_retry(self, k8s_file):
+        import orb.infrastructure.di.container as container_module
+
+        manager = ConfigurationManager(config_file=k8s_file)
+        configure(manager)
+        real_factory = container_module._container_factory
+        calls = {"n": 0}
+
+        def flaky(container):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise RuntimeError("boom")
+            real_factory(container)
+
+        container_module.set_container_factory(flaky)
+        try:
+            with pytest.raises(RuntimeError, match="boom"):
+                get_container()
+            assert not is_container_ready()
+            assert get_container().get(ConfigurationManager) is manager
+        finally:
+            container_module.set_container_factory(real_factory)
+
     def test_ui_auth_check_reads_the_configured_manager(self, constructed):
         from orb.ui import api_http
 
@@ -193,6 +216,17 @@ class TestApplicationSeeding:
 
         assert container.get(ConfigurationManager) is manager
         assert any("registering the supplied one late" in r.message for r in caplog.records)
+
+    def test_reseeding_the_pending_or_built_manager_does_not_warn(self, k8s_file, caplog):
+        manager = ConfigurationManager(config_file=k8s_file)
+        configure(manager)
+
+        with caplog.at_level("WARNING"):
+            Application(config_manager=manager, skip_validation=True)
+            get_container()
+            Application(config_manager=manager, skip_validation=True)
+
+        assert not any("configure() called after" in r.message for r in caplog.records)
 
     def test_broken_config_exits_before_any_container_is_built(self, broken_file, capsys):
         with pytest.raises(SystemExit) as exit_info:

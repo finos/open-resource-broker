@@ -340,6 +340,17 @@ def configure(config_manager: Any) -> None:
     container.register_instance(ConfigurationManager, config_manager)
 
 
+def is_seeded_with(config_manager: Any) -> bool:
+    """True if ``config_manager`` is already pending or is the built container's manager."""
+    from orb.config.managers.configuration_manager import ConfigurationManager
+
+    with _container_lock:
+        if _container_instance is None:
+            return _pending_config_manager is config_manager
+        container = _container_instance
+    return container.get(ConfigurationManager) is config_manager
+
+
 def set_container_factory(fn: Any) -> None:
     """Register the composition root factory.
 
@@ -357,8 +368,10 @@ def get_container() -> DIContainer:
 
     with _container_lock:
         if _container_instance is None:
-            pending, _pending_config_manager = _pending_config_manager, None
-            _container_instance = _create_configured_container(pending)
+            # Clear the pending slot only after a successful build, so a failed
+            # build can be retried with the same manager.
+            _container_instance = _create_configured_container(_pending_config_manager)
+            _pending_config_manager = None
             _container_ready.set()  # Signal that container is ready
         return _container_instance
 

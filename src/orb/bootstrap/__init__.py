@@ -56,7 +56,7 @@ class Application:
             validator = StartupValidator(config_path, console=RichConsoleAdapter())
             validator.validate_critical()
 
-        # Defer heavy initialization until first use
+        # Container and services are resolved lazily on first use
         self._container: Any = None
         self._config_manager: Any = None
         self._provider_config_port: Any = None
@@ -74,9 +74,11 @@ class Application:
                 config_file=config_path, config_dict=config_dict
             )
         if container is None and self._seeded_config_manager is not None:
-            from orb.infrastructure.di.container import configure
+            from orb.infrastructure.di.container import configure, is_seeded_with
 
-            configure(self._seeded_config_manager)
+            # The CLI may already have seeded this manager; re-seeding would only warn.
+            if not is_seeded_with(self._seeded_config_manager):
+                configure(self._seeded_config_manager)
 
         if validator is not None:
             from orb.application.ports.scheduler_port import SchedulerPort

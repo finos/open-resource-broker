@@ -224,11 +224,11 @@ async def main() -> None:
                 container = (
                     get_container() if config_manager is None or is_container_ready() else None
                 )
-                config = (
-                    config_manager
-                    if config_manager is not None
-                    else container.get(ConfigLifecyclePort)  # type: ignore[union-attr]  # container is set whenever config_manager is None
-                )
+                if config_manager is not None:
+                    config = config_manager
+                else:
+                    assert container is not None
+                    config = container.get(ConfigLifecyclePort)
                 config.override_scheduler_strategy(args.scheduler)
                 if container is not None:
                     container.get(FormatSelector).invalidate()
