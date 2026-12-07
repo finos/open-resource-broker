@@ -136,8 +136,8 @@ class KubeSwiftSandboxHandler(K8sHandlerBase):
         """Create one sandbox; a 409 on a sandbox of the same request counts as created.
 
         Names are deterministic, so a retry after a lost response finds its own
-        sandbox already there.  A 409 on a sandbox of another request (or one
-        that cannot be read) is a real conflict.
+        sandbox already there.  A 409 on a sandbox of another request, one that
+        is being deleted, or one that cannot be read is a real conflict.
         """
         operation = "create_swiftsandbox"
         try:
@@ -167,7 +167,7 @@ class KubeSwiftSandboxHandler(K8sHandlerBase):
             raise self._classify_and_record_api_exception(exc, operation=operation) from exc
 
     def _is_ours(self, namespace: str, name: str, labels: dict[str, str]) -> bool:
-        """Whether the existing sandbox *name* carries this request's request-id label."""
+        """Whether the existing sandbox *name* carries this request's label and is not going away."""
         key = f"{self._config.label_prefix}/request-id"
         try:
             existing = self.client.custom_objects_api.get_namespaced_custom_object(
@@ -176,7 +176,10 @@ class KubeSwiftSandboxHandler(K8sHandlerBase):
         except Exception as exc:
             self._record_api_exception(exc, operation="get_swiftsandbox")
             return False
-        found = ((existing or {}).get("metadata") or {}).get("labels") or {}
+        metadata = (existing or {}).get("metadata") or {}
+        if metadata.get("deletionTimestamp"):
+            return False
+        found = metadata.get("labels") or {}
         return bool(labels.get(key)) and found.get(key) == labels.get(key)
 
     async def acquire_hosts(self, request: Request, template: Template) -> dict[str, Any]:

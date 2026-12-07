@@ -84,7 +84,9 @@ such as `resource_requests`, `volumes`, `tolerations` or `service_account`.
 
 A sandbox whose command exits is `Completed`, which ORB reports as
 `terminated`, so a worker that should live until it is returned must keep
-running. `private_ip` is set only when the guest has a network-scope address;
+running. If every sandbox of a request exits before they are all running, the
+request reads `failed` ("sandbox(es) not running: terminated"); if only some
+do, it reads `partial`. `private_ip` is set only when the guest has a network-scope address;
 the default NAT address is private to the launcher pod and is never reported.
 
 A sandbox still starting after `pod_timeout_seconds` is reported `failed` but
@@ -97,7 +99,8 @@ any more, whatever its phase. Cancel deletes a request's sandboxes.
 
 ## RBAC
 
-The provider never reads pods. In each namespace it uses:
+The provider never reads pods. In each namespace it uses (`list` and `delete`
+also cover the orphan cleanup):
 
 ```yaml
 - apiGroups: ["sandbox.kubeswift.io"]
@@ -108,11 +111,32 @@ The provider never reads pods. In each namespace it uses:
   verbs: ["get"]
 ```
 
-## Limitations
+## Orphan cleanup
 
-There is no orphan cleanup yet. If a create reaches the cluster after ORB gave
-up on the request (a client timeout, a lost response), that sandbox stays until
-someone deletes it. Set `ttl` on the template so KubeSwift deletes a sandbox
-once it has finished, and `timeout` to bound how long one may run; with both, an
-orphaned sandbox is removed at most `timeout` + `ttl` after it started. Orphan
-cleanup is a condition for this provider leaving experimental.
+If a create reaches the cluster after ORB gave up on the request (a client
+timeout, a lost response), the sandbox belongs to no request ORB knows. The
+Kubernetes provider's orphan garbage collector finds these: with the provider
+config
+
+```json
+{
+  "orb_instance_id": "orb-prod",
+  "orphan_gc_enabled": true,
+  "auto_cleanup_orphans": true
+}
+```
+
+it lists this installation's `SwiftSandbox` objects every
+`orphan_gc_interval_seconds` (default 300) and deletes those whose request is
+not in ORB's storage. It follows the Kubernetes provider's rules: only objects
+labelled with this `orb_instance_id`, nothing when the request lookup fails or
+returns nothing, nothing younger than `orphan_min_age_seconds` (default 300), a
+storage re-check before each delete, and a uid precondition so a sandbox
+recreated under the same name is kept. With `auto_cleanup_orphans` off, orphans
+are only logged. It never reads pods. While deletion is on, `orb cleanup`
+warns before it prunes request history: sandboxes of pruned requests would be
+deleted.
+
+Sandboxes created before `orb_instance_id` was set carry no instance label and
+are never deleted. As a backstop, set `ttl` on the template so KubeSwift deletes
+a sandbox once it has finished, and `timeout` to bound how long one may run.
