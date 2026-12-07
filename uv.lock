@@ -3021,7 +3021,7 @@ wheels = [
 
 [[package]]
 name = "moto"
-version = "5.2.2"
+version = "5.2.6"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "boto3" },
@@ -3032,9 +3032,9 @@ dependencies = [
     { name = "werkzeug" },
     { name = "xmltodict" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/47/63/d944f387582cc53f53febbff2b3fa36a6d2ed7c1feef8990bf646cfa9cba/moto-5.2.2.tar.gz", hash = "sha256:aac8023a429e125e91c91f8f4730a67b54f518cda587352f7e67252fe3168f75", size = 8678761, upload-time = "2026-06-06T18:57:54.931Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/5d/3b/f78761d8d22f172159f5e306928e88d7d5058d4853d4963eaee41261117a/moto-5.2.6.tar.gz", hash = "sha256:247351594cfa4917ec74834a0be62915804d568ad3b667988194668ad39c44a7", size = 9903067, upload-time = "2026-11-23T10:33:14.484Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c1/45/13cff46f4f617a6e97e1d497d75abd913e250bb4c823a4985668c6e593e4/moto-5.2.2-py3-none-any.whl", hash = "sha256:3817f1e39721ca833579b921e53e3b68547ace6a34d848c9486fbb5905808de9", size = 6698689, upload-time = "2026-06-06T18:57:51.435Z" },
+    { url = "https://files.pythonhosted.org/packages/31/09/fe35cd5d4c2bc1307e9d8bdcdcac746e802214ea3521cc1ae6b391208a26/moto-5.2.6-py3-none-any.whl", hash = "sha256:1f0b99bceaead4543b743a961df0353d6fbc584fab658f9f84ef17df6ae6f24a", size = 7742803, upload-time = "2026-11-23T10:33:11.65Z" },
 ]
 
 [package.optional-dependencies]
@@ -3047,12 +3047,10 @@ all = [
     { name = "joserfc" },
     { name = "jsonpath-ng" },
     { name = "jsonschema" },
-    { name = "multipart" },
     { name = "openapi-spec-validator" },
     { name = "py-partiql-parser" },
     { name = "pyparsing" },
     { name = "pyyaml" },
-    { name = "setuptools" },
 ]
 dynamodb = [
     { name = "docker" },
@@ -3072,7 +3070,6 @@ server = [
     { name = "py-partiql-parser" },
     { name = "pyparsing" },
     { name = "pyyaml" },
-    { name = "setuptools" },
 ]
 ssm = [
     { name = "pyyaml" },
@@ -3390,15 +3387,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/02/8b/b2c2805c3eb6fa4cdf5512fb95ac6174dde71e34dd601c5be52f4df5dc82/multidict-6.9.1-cp315-cp315t-win_amd64.whl", hash = "sha256:e96ca64383efa107262ee3949f047af5ee4f1845ba09463466c04d35a83bd3ec", size = 64984, upload-time = "2026-09-21T17:58:59.446Z" },
     { url = "https://files.pythonhosted.org/packages/fd/34/03f1d204d698c408f4754c969882609b6b7a902c0e3d16a7033f219cdeda/multidict-6.9.1-cp315-cp315t-win_arm64.whl", hash = "sha256:501ed8b02a5990c67a91c732843609d43a6be1f7576fcdfc867331239f37fbd3", size = 58742, upload-time = "2026-09-21T17:59:01.726Z" },
     { url = "https://files.pythonhosted.org/packages/be/59/e26cb779be4c591d1a910f59d29aca9fba4de70349840a833beba2652371/multidict-6.9.1-py3-none-any.whl", hash = "sha256:7bf6478188f4e47bf5686e8a33da4ae28bf43b1b2528d9ee144d28492bfac60b", size = 19176, upload-time = "2026-09-21T17:59:03.501Z" },
-]
-
-[[package]]
-name = "multipart"
-version = "2.0.0"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/49/c4/f3f0c57ec3e845bae038d3849af0e2b9d3f62a046b2a09af3f697ad882d6/multipart-2.0.0.tar.gz", hash = "sha256:d6076567b489270271d9ec103d404745da1501ad5b70e3a7f1f07f5623d82850", size = 42606, upload-time = "2026-07-18T16:03:23.993Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/71/dd/feb9c23d5c5a382194a9f86b02e98b8724d745e1a1cf4ecb1a5c0f884aa1/multipart-2.0.0-py3-none-any.whl", hash = "sha256:b3d4d473c4b96bb43e0d54b76fcc3b89b904df28387daf54e08405eb2123a081", size = 16418, upload-time = "2026-07-18T16:03:22.599Z" },
 ]
 
 [[package]]
@@ -4288,7 +4276,7 @@ requires-dist = [
     { name = "mkdocs-section-index", marker = "extra == 'dev'", specifier = ">=0.3.0,<1.0.0" },
     { name = "mkdocstrings", marker = "extra == 'dev'", specifier = ">=0.22.0,<2.0.0" },
     { name = "mkdocstrings-python", marker = "extra == 'dev'", specifier = ">=1.1.0,<3.0.0" },
-    { name = "moto", extras = ["all"], marker = "extra == 'dev'", specifier = ">=5.1.19,<6.0.0" },
+    { name = "moto", extras = ["all"], marker = "extra == 'dev'", specifier = ">=5.2.6,<6.0.0" },
     { name = "moto", extras = ["ec2", "iam", "ec2instanceconnect", "autoscaling", "ssm", "dynamodb", "sts", "sqs", "sns"], marker = "extra == 'test-aws'", specifier = ">=5.1.19,<6.0.0" },
     { name = "opentelemetry-api", marker = "extra == 'otel'", specifier = ">=1.45.3" },
     { name = "opentelemetry-exporter-prometheus", marker = "extra == 'monitoring'", specifier = ">=0.64b0,<1.0" },
@@ -4411,7 +4399,7 @@ ci = [
     { name = "mkdocs-section-index", specifier = ">=0.3.0,<1.0.0" },
     { name = "mkdocstrings", specifier = ">=0.22.0,<2.0.0" },
     { name = "mkdocstrings-python", specifier = ">=1.1.0,<3.0.0" },
-    { name = "moto", extras = ["all", "server"], specifier = ">=5.1.19,<6.0.0" },
+    { name = "moto", extras = ["all", "server"], specifier = ">=5.2.6,<6.0.0" },
     { name = "opentelemetry-exporter-prometheus", specifier = ">=0.64b0,<1.0" },
     { name = "opentelemetry-instrumentation-botocore", specifier = ">=0.64b0,<1.0" },
     { name = "opentelemetry-instrumentation-click", specifier = ">=0.64b0,<1.0" },
@@ -4482,7 +4470,7 @@ dev = [
     { name = "mkdocs-section-index", specifier = ">=0.3.0,<1.0.0" },
     { name = "mkdocstrings", specifier = ">=0.22.0,<2.0.0" },
     { name = "mkdocstrings-python", specifier = ">=1.1.0,<3.0.0" },
-    { name = "moto", extras = ["all", "server"], specifier = ">=5.1.19,<6.0.0" },
+    { name = "moto", extras = ["all", "server"], specifier = ">=5.2.6,<6.0.0" },
     { name = "opentelemetry-exporter-prometheus", specifier = ">=0.64b0,<1.0" },
     { name = "opentelemetry-instrumentation-botocore", specifier = ">=0.64b0,<1.0" },
     { name = "opentelemetry-instrumentation-click", specifier = ">=0.64b0,<1.0" },
@@ -4562,7 +4550,7 @@ test = [
     { name = "kmock", specifier = ">=0.7" },
     { name = "kubernetes", specifier = ">=36.0.0" },
     { name = "mcp", specifier = ">=2.3,<3" },
-    { name = "moto", extras = ["all", "server"], specifier = ">=5.1.19,<6.0.0" },
+    { name = "moto", extras = ["all", "server"], specifier = ">=5.2.6,<6.0.0" },
     { name = "opentelemetry-exporter-prometheus", specifier = ">=0.64b0,<1.0" },
     { name = "opentelemetry-instrumentation-botocore", specifier = ">=0.64b0,<1.0" },
     { name = "opentelemetry-instrumentation-click", specifier = ">=0.64b0,<1.0" },
