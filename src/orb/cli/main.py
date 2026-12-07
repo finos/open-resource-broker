@@ -221,12 +221,15 @@ async def main() -> None:
                 # With a seeded manager nothing is built yet, so a broken --config still
                 # fails validation before any container exists; a container that is
                 # already built needs its cached format selection dropped.
+                container = (
+                    get_container() if config_manager is None or is_container_ready() else None
+                )
                 if config_manager is not None:
                     config = config_manager
-                    container = get_container() if is_container_ready() else None
-                else:
-                    container = get_container()
+                elif container is not None:
                     config = container.get(ConfigLifecyclePort)
+                else:
+                    raise RuntimeError("DI container unavailable for --scheduler override")
                 config.override_scheduler_strategy(args.scheduler)
                 if container is not None:
                     container.get(FormatSelector).invalidate()
