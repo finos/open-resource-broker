@@ -3515,16 +3515,16 @@ wheels = [
 
 [[package]]
 name = "opentelemetry-exporter-prometheus"
-version = "0.66b2"
+version = "0.66b3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "opentelemetry-api" },
     { name = "opentelemetry-sdk" },
     { name = "prometheus-client" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e8/c5/d49a08ebd180fb1471ae44ccaa265abf56e95cb5164ed5208e1663584b06/opentelemetry_exporter_prometheus-0.66b2.tar.gz", hash = "sha256:ada6b2507a31e10405f686e6a8498cb463a6931b5791337b04cfe14288db497f", size = 17337, upload-time = "2026-10-29T17:29:46.903Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e4/4b/35e589e0aa20b93adedbf4712eb143bda13f79030622c7d6070d0a1b89ea/opentelemetry_exporter_prometheus-0.66b3.tar.gz", hash = "sha256:89a70c3ac5a9695b101a5e1c663407ce260d867822772504bd1a9a0f37f298c4", size = 17340, upload-time = "2026-12-01T09:38:35.712Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b3/ec/91617f3e9bbe50487fd899a9efee4d111eabc3c61b66c2ef3ecf0aaba68e/opentelemetry_exporter_prometheus-0.66b2-py3-none-any.whl", hash = "sha256:b73998788aa30bec3bfe20fae312650878adb59f6563ed8bf37c188cb450a189", size = 13371, upload-time = "2026-10-29T17:29:21.28Z" },
+    { url = "https://files.pythonhosted.org/packages/31/df/a942e0b11e5e490d2a779c4a21b0cb3258d18027bc61fbd9dd55ab13ee3f/opentelemetry_exporter_prometheus-0.66b3-py3-none-any.whl", hash = "sha256:3399b35f22900fcb8a76294f48206184a783caee553d90d04b55cc7ba2138d37", size = 13370, upload-time = "2026-12-01T09:38:16.939Z" },
 ]
 
 [[package]]
@@ -4279,7 +4279,7 @@ requires-dist = [
     { name = "moto", extras = ["all"], marker = "extra == 'dev'", specifier = ">=5.2.6,<6.0.0" },
     { name = "moto", extras = ["ec2", "iam", "ec2instanceconnect", "autoscaling", "ssm", "dynamodb", "sts", "sqs", "sns"], marker = "extra == 'test-aws'", specifier = ">=5.1.19,<6.0.0" },
     { name = "opentelemetry-api", marker = "extra == 'otel'", specifier = ">=1.45.3" },
-    { name = "opentelemetry-exporter-prometheus", marker = "extra == 'monitoring'", specifier = ">=0.64b0,<1.0" },
+    { name = "opentelemetry-exporter-prometheus", marker = "extra == 'monitoring'", specifier = ">=0.66b3,<1.0" },
     { name = "opentelemetry-instrumentation-botocore", marker = "extra == 'monitoring-aws'", specifier = ">=0.64b0,<1.0" },
     { name = "opentelemetry-instrumentation-click", marker = "extra == 'monitoring'", specifier = ">=0.64b0,<1.0" },
     { name = "opentelemetry-instrumentation-fastapi", marker = "extra == 'monitoring'", specifier = ">=0.41b0,<1.0" },
@@ -4400,7 +4400,7 @@ ci = [
     { name = "mkdocstrings", specifier = ">=0.22.0,<2.0.0" },
     { name = "mkdocstrings-python", specifier = ">=1.1.0,<3.0.0" },
     { name = "moto", extras = ["all", "server"], specifier = ">=5.2.6,<6.0.0" },
-    { name = "opentelemetry-exporter-prometheus", specifier = ">=0.64b0,<1.0" },
+    { name = "opentelemetry-exporter-prometheus", specifier = ">=0.66b3,<1.0" },
     { name = "opentelemetry-instrumentation-botocore", specifier = ">=0.64b0,<1.0" },
     { name = "opentelemetry-instrumentation-click", specifier = ">=0.64b0,<1.0" },
     { name = "opentelemetry-instrumentation-fastapi", specifier = ">=0.41b0,<1.0" },
@@ -4471,7 +4471,7 @@ dev = [
     { name = "mkdocstrings", specifier = ">=0.22.0,<2.0.0" },
     { name = "mkdocstrings-python", specifier = ">=1.1.0,<3.0.0" },
     { name = "moto", extras = ["all", "server"], specifier = ">=5.2.6,<6.0.0" },
-    { name = "opentelemetry-exporter-prometheus", specifier = ">=0.64b0,<1.0" },
+    { name = "opentelemetry-exporter-prometheus", specifier = ">=0.66b3,<1.0" },
     { name = "opentelemetry-instrumentation-botocore", specifier = ">=0.64b0,<1.0" },
     { name = "opentelemetry-instrumentation-click", specifier = ">=0.64b0,<1.0" },
     { name = "opentelemetry-instrumentation-fastapi", specifier = ">=0.41b0,<1.0" },
@@ -4551,7 +4551,7 @@ test = [
     { name = "kubernetes", specifier = ">=36.0.0" },
     { name = "mcp", specifier = ">=2.3,<3" },
     { name = "moto", extras = ["all", "server"], specifier = ">=5.2.6,<6.0.0" },
-    { name = "opentelemetry-exporter-prometheus", specifier = ">=0.64b0,<1.0" },
+    { name = "opentelemetry-exporter-prometheus", specifier = ">=0.66b3,<1.0" },
     { name = "opentelemetry-instrumentation-botocore", specifier = ">=0.64b0,<1.0" },
     { name = "opentelemetry-instrumentation-click", specifier = ">=0.64b0,<1.0" },
     { name = "opentelemetry-instrumentation-fastapi", specifier = ">=0.41b0,<1.0" },
