@@ -12,7 +12,16 @@ from pathlib import Path
 
 import pytest
 
+from tests.utilities.cli_handlers import config_dir
+
 SRC = Path(__file__).parents[3] / "src" / "orb"
+
+
+def _config_dir(directory):
+    """Make the handler's configuration file ``<directory>/config.json``."""
+    from orb.interface.infrastructure_command_handler import InfrastructureHandlers
+
+    return config_dir(InfrastructureHandlers, directory)
 
 
 # ---------------------------------------------------------------------------
@@ -59,9 +68,8 @@ class TestInfrastructureCommandHandlerNoAWSLeaks:
         mock_registry = MagicMock()
         mock_registry.get_registered_providers.return_value = ["mock"]
         with (
-            patch(
-                "orb.interface.infrastructure_command_handler.get_config_location",
-                return_value=Path("/nonexistent_path_xyz"),
+            _config_dir(
+                Path("/nonexistent_path_xyz"),
             ),
             patch(
                 "orb.providers.registry.get_provider_registry",

@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import inspect
-from typing import Any, TypeVar
-from unittest.mock import MagicMock
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any, Iterator, TypeVar
+from unittest.mock import MagicMock, patch
 
 T = TypeVar("T")
 
@@ -73,3 +75,20 @@ def bind_container(handle: Any, container: Any) -> Any:
         return await handle(args, container)
 
     return call
+
+
+@contextmanager
+def config_dir(handler_cls: type, directory: Path) -> Iterator[None]:
+    """Make ``handler_cls`` read and write ``<directory>/config.json`` as its configuration file.
+
+    The handler sees no configuration file when that path does not exist, as it does
+    when the run loaded none.
+    """
+    target = Path(directory) / "config.json"
+    with patch.object(
+        handler_cls,
+        "_config_file",
+        autospec=True,
+        side_effect=lambda _self: target if target.exists() else None,
+    ):
+        yield

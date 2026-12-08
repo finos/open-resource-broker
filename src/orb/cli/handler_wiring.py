@@ -296,6 +296,7 @@ def _register_health_handler(container: Any) -> None:
 def _register_provider_config_handler(container: Any) -> None:
     """Register the ``providers add|remove|update|...`` handler class."""
     from orb.application.services.provider_registry_service import ProviderRegistryService
+    from orb.config.managers.configuration_manager import ConfigurationManager
     from orb.domain.base.ports import ProviderSelectionPort
     from orb.interface.provider_config_handler import ProviderConfigHandler
     from orb.interface.provider_resource_release import ProviderInitResourceReleaser
@@ -310,6 +311,7 @@ def _register_provider_config_handler(container: Any) -> None:
             formatter_provider=lambda: c.get(ResponseFormattingService),
             registry_provider=lambda: c.get(ProviderRegistryService),
             releaser=c.get(ProviderInitResourceReleaser),
+            config_manager_provider=lambda: c.get(ConfigurationManager),
         ),
     )
 
@@ -363,6 +365,7 @@ def register_system_handlers(container: Any) -> None:
 def register_infrastructure_handlers(container: Any) -> None:
     """Register the infrastructure handler class."""
     from orb.application.services.provider_registry_service import ProviderRegistryService
+    from orb.config.managers.configuration_manager import ConfigurationManager
     from orb.domain.base.ports.console_port import ConsolePort
     from orb.domain.base.ports.provider_discovery_port import ProviderDiscoveryPort
     from orb.interface.infrastructure_command_handler import InfrastructureHandlers
@@ -377,6 +380,7 @@ def register_infrastructure_handlers(container: Any) -> None:
             console_provider=lambda: c.get(ConsolePort),
             registry_service=c.get(ProviderRegistryService),
             releaser=c.get(ProviderInitResourceReleaser),
+            config_manager_provider=lambda: c.get(ConfigurationManager),
         ),
     )
 

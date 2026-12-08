@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Dict, List
 
-from orb.config.platform_dirs import get_config_location
 from orb.infrastructure.error.decorators import handle_interface_exceptions
 from orb.infrastructure.registry.cli_spec_registry import CLISpecRegistry
 
 if TYPE_CHECKING:
     from orb.application.services.provider_registry_service import ProviderRegistryService
+    from orb.config.managers.configuration_manager import ConfigurationManager
     from orb.domain.base.ports.console_port import ConsolePort
     from orb.domain.base.ports.provider_discovery_port import ProviderDiscoveryPort
     from orb.interface.provider_resource_release import ProviderInitResourceReleaser
@@ -29,11 +30,13 @@ class InfrastructureHandlers:
         console_provider: Callable[[], ConsolePort],
         registry_service: ProviderRegistryService,
         releaser: ProviderInitResourceReleaser,
+        config_manager_provider: Callable[[], ConfigurationManager],
     ) -> None:
         self._discovery_provider = discovery_provider
         self._console_provider = console_provider
         self._registry_service = registry_service
         self._releaser = releaser
+        self._config_manager_provider = config_manager_provider
 
     @handle_interface_exceptions(context="infrastructure_discover", interface_type="cli")
     async def discover(self, args) -> Dict[str, Any]:
@@ -198,12 +201,16 @@ class InfrastructureHandlers:
             )
             return {"provider": provider["name"], "error": str(e)}
 
+    def _config_file(self) -> Path | None:
+        """The configuration file this run loaded (``--config``, ``ORB_CONFIG_FILE`` or the default), if any."""
+        source = self._config_manager_provider().get_source_config_file()
+        return Path(source) if source else None
+
     def _get_active_providers(self) -> List[Dict[str, Any]]:
         """Get all active providers from configuration."""
-        config_dir = get_config_location()
-        config_file = config_dir / "config.json"
+        config_file = self._config_file()
 
-        if not config_file.exists():
+        if config_file is None:
             registry_service = self._registry_service
             registered_types = registry_service.get_registered_provider_types()
             if not registered_types:
