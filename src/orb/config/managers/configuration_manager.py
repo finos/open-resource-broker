@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
 import time
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, Optional, TypeVar
 
 # Import config classes for runtime use
@@ -42,6 +44,10 @@ class ConfigurationManager:
     It uses ConfigurationLoader to load configuration from multiple sources.
     """
 
+    # File types looked up next to a config file the user named (see ``explicit_config_dir``).
+    # ``config`` is not one of them: ``default_config.json`` stays with the package/platform.
+    _NEXT_TO_NAMED_CONFIG = frozenset({"template", "legacy"})
+
     def __init__(
         self,
         config_file: Optional[str] = None,
@@ -54,6 +60,11 @@ class ConfigurationManager:
             config_dict: In-memory config dict. If provided, file loading is skipped.
         """
         self._config_dict = config_dict
+        # The file the caller named (``--config`` / the SDK), made absolute now so a
+        # later change of working directory cannot move it.
+        self._named_config_file: Optional[str] = (
+            os.path.abspath(config_file) if config_file else None
+        )
 
         if config_dict is not None:
             # In-memory config — no file needed
@@ -102,6 +113,20 @@ class ConfigurationManager:
         in-memory dict without a backing file.
         """
         return self._config_file
+
+    def explicit_config_dir(self) -> Optional[str]:
+        """Absolute directory of a config file the user named, else None.
+
+        A file named with ``--config`` (or the SDK ``config_path``), or with
+        ``ORB_CONFIG_FILE`` when that file is the one in use. A config file found
+        by default discovery does not count.
+        """
+        if self._named_config_file:
+            return os.path.dirname(self._named_config_file)
+        env_file = os.environ.get("ORB_CONFIG_FILE")
+        if env_file and self._config_file and Path(self._config_file) == Path(env_file):
+            return os.path.dirname(os.path.abspath(env_file))
+        return None
 
     @property
     def has_in_memory_config(self) -> bool:
@@ -412,8 +437,6 @@ class ConfigurationManager:
         """
         if self._config_file is None:
             return None
-        from pathlib import Path
-
         return self._config_file if Path(self._config_file).exists() else None
 
     def get_provider_type(self) -> str:
@@ -443,8 +466,6 @@ class ConfigurationManager:
         if self._config_dict is not None:
             return copy.deepcopy(self._config_dict)
         if self._config_file:
-            from pathlib import Path
-
             path = Path(self._config_file)
             if path.exists():
                 with path.open() as f:
@@ -467,9 +488,7 @@ class ConfigurationManager:
         filesystem, so a reader never observes a half-written config and a
         crash mid-write leaves the original file intact.
         """
-        import os
         import tempfile
-        from pathlib import Path
 
         try:
             raw_config = self._load_original_user_config()
@@ -527,8 +546,6 @@ class ConfigurationManager:
         Returns:
             Resolved file path
         """
-        import os
-
         # 1. If explicit path provided and contains directory, use it directly
         if explicit_path and os.path.dirname(explicit_path):
             return explicit_path
@@ -536,6 +553,14 @@ class ConfigurationManager:
         # If explicit_path is just a filename, use it as the filename
         if explicit_path and not os.path.dirname(explicit_path):
             filename = explicit_path
+
+        # Template and legacy files sit next to a config file the user named; the
+        # platform directory stays as the fallback.
+        explicit_dir = (
+            self.explicit_config_dir() if file_type in self._NEXT_TO_NAMED_CONFIG else None
+        )
+        if explicit_dir and os.path.exists(os.path.join(explicit_dir, filename)):
+            return os.path.join(explicit_dir, filename)
 
         # 2. Try scheduler-provided directory + filename
         scheduler_dir: Optional[str] = None
@@ -550,6 +575,8 @@ class ConfigurationManager:
             logger.debug("Failed to resolve scheduler path from %s: %s", scheduler_dir, e)
 
         # 3. Fall back to default directory + filename
+        if default_dir is None and explicit_dir:
+            default_dir = explicit_dir
         if default_dir is None:
             # Map file types to path types for resolve_path
             path_type_mapping = {
@@ -618,8 +645,6 @@ class ConfigurationManager:
         Raises:
             FileNotFoundError: If no templates file found
         """
-        import os
-
         # For default scheduler, try templates.json first
         if provider_type == "default":
             candidates = [
@@ -645,7 +670,7 @@ class ConfigurationManager:
                 continue
 
         # No file found - fail with clear error
-        template_dir = self._get_scheduler_directory("template") or "config"
+        template_dir = self.explicit_config_dir() or self._get_scheduler_directory("template")
         raise FileNotFoundError(
             f"Templates file not found. Tried: {', '.join(candidates)}\n"
             f"In directory: {template_dir}\n"

@@ -34,6 +34,8 @@ ORB_CACHE_DIR=/opt/orb/.cache    # defaults to <work>/.cache
 
 When `ORB_CONFIG_DIR` is set and `ORB_ROOT_DIR` is not, the root is inferred as the parent of `ORB_CONFIG_DIR`.
 
+`ORB_CONFIG_FILE` (or `--config`) names the configuration file itself. `orb providers add|remove|update|...` and `orb infrastructure ...` read or write that file. Template files (`templates.json`, `<type>_templates.json`) and legacy template files are looked for in the same directory first, then in `ORB_CONFIG_DIR` or the platform configuration directory. A template file kept next to a configuration file named this way is used.
+
 Directory values resolved at `orb init` time are persisted to `config.json` so subsequent invocations use the same paths without requiring the environment variables to remain set.
 
 ## Config loader variables
