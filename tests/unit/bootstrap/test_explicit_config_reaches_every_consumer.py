@@ -140,7 +140,7 @@ class TestContainerSeeding:
         )
 
     def test_failed_build_keeps_the_pending_manager_for_a_retry(self, k8s_file):
-        import orb.infrastructure.di.container as container_module
+        from orb.infrastructure.di import container as container_module
 
         manager = ConfigurationManager(config_file=k8s_file)
         configure(manager)
