@@ -390,7 +390,7 @@ class TestServerStart:
         return container, handlers
 
     @staticmethod
-    def _child_env(handlers) -> dict:
+    def _child_env(handlers, chdir_before_run: Path | None = None) -> dict:
         """Run the embedded runtime that ``start`` awaits and return the child's env."""
         from argparse import Namespace
 
@@ -409,15 +409,18 @@ class TestServerStart:
 
         resolved = (ServerConfig(), UIConfig(enabled=True, mode="embedded"))
 
+        with patch.object(handlers, "_resolve_configs", return_value=resolved):
+            runtime, _, _ = handlers._build_runtime(Namespace())
+        if chdir_before_run is not None:
+            os.chdir(chdir_before_run)
+
         async def run() -> None:
             with (
-                patch.object(handlers, "_resolve_configs", return_value=resolved),
                 patch("shutil.which", return_value="/usr/bin/reflex"),
                 patch("asyncio.create_subprocess_exec", side_effect=fake_spawn),
                 patch("os.getpgid", side_effect=ProcessLookupError),
                 patch.object(asyncio.get_running_loop(), "add_signal_handler", MagicMock()),
             ):
-                runtime, _, _ = handlers._build_runtime(Namespace())
                 await runtime()
 
         asyncio.run(run())
@@ -429,6 +432,20 @@ class TestServerStart:
         _, handlers = self._handlers(ConfigurationManager(config_file=k8s_file))
 
         assert self._child_env(handlers)["ORB_CONFIG_FILE"] == k8s_file
+
+    def test_relative_config_flag_reaches_the_ui_child_as_an_absolute_path(
+        self, k8s_file, tmp_path, monkeypatch
+    ):
+        monkeypatch.delenv("ORB_CONFIG_FILE", raising=False)
+        monkeypatch.chdir(Path(k8s_file).parent)
+        _, handlers = self._handlers(ConfigurationManager(config_file="explicit.json"))
+        elsewhere = tmp_path / "elsewhere"
+        elsewhere.mkdir()
+
+        # The daemon chdir()s into its working directory before awaiting the runtime.
+        env = self._child_env(handlers, chdir_before_run=elsewhere)
+
+        assert env["ORB_CONFIG_FILE"] == k8s_file
 
     def test_config_dir_file_reaches_the_ui_child_over_a_stale_env_file(
         self, k8s_file, tmp_path, monkeypatch

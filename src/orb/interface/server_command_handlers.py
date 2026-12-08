@@ -11,6 +11,7 @@ logs     → tail the daemon's log file
 from __future__ import annotations
 
 import asyncio
+import os
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
@@ -240,6 +241,10 @@ class ServerHandlers:
         log_level = getattr(args, "server_log_level", None)
         scheduler = getattr(args, "scheduler", None)
         api_only = getattr(args, "api_only", False)
+        # Absolute and resolved now: the daemon chdir()s and the UI child runs in its
+        # own directory, so a relative --config would no longer find its file.
+        source_file = self._config_manager_provider().get_source_config_file()
+        config_file = os.path.abspath(source_file) if source_file else None
 
         async def runtime() -> dict[str, Any]:
             from orb.interface.server_runtime import (
@@ -273,7 +278,7 @@ class ServerHandlers:
                     ui_config,
                     server_config=server_config,
                     scheduler=scheduler,
-                    config_file=self._config_manager_provider().get_source_config_file(),
+                    config_file=config_file,
                 )
 
             return await run_api_foreground(
