@@ -278,9 +278,9 @@ class IAMAuthStrategy(AuthPort):
         # remains self-contained when the container is not yet initialised.
         try:
             from orb.domain.base.ports import LoggingPort
-            from orb.infrastructure.di.container import get_container
+            from orb.providers.registry import resolve_container
 
-            logger: LoggingPort = get_container().get(LoggingPort)
+            logger: LoggingPort = resolve_container().get(LoggingPort)
         except Exception:
             logger = LoggingAdapter()
 

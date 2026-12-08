@@ -8,7 +8,7 @@ Available for all commands:
 
 | Flag | Description | Example |
 |------|-------------|---------|
-| `--config` | Configuration file path | `--config /path/to/config.json` |
+| `--config` | Configuration file path (for `init`, the file to create) | `--config /path/to/config.json` |
 | `--log-level` | Set logging level (`DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`) | `--log-level DEBUG` |
 | `--format` | Output format (`json`, `yaml`, `table`, `list`) | `--format table` |
 | `--output` | Write output to file instead of stdout | `--output results.json` |
@@ -1325,7 +1325,7 @@ orb init [OPTIONS]
 | `--provider-type` | Provider type | `--provider-type aws` |
 | `--region` | AWS region | `--region us-west-2` |
 | `--profile` | AWS profile | `--profile production` |
-| `--config-dir` | Custom configuration directory | `--config-dir /custom/config` |
+| `--config-dir` | Custom configuration directory (cannot be combined with the global `--config`) | `--config-dir /custom/config` |
 | `--subnet-ids` | Comma-separated subnet IDs for `template_defaults` (non-interactive only) | `--subnet-ids subnet-aaa,subnet-bbb` |
 | `--security-group-ids` | Comma-separated security group IDs for `template_defaults` (non-interactive only) | `--security-group-ids sg-111,sg-222` |
 | `--fleet-role` | Spot Fleet IAM role ARN or name for `template_defaults` (non-interactive only) | `--fleet-role arn:aws:iam::123456789012:role/SpotFleetRole` |
@@ -1333,11 +1333,17 @@ orb init [OPTIONS]
 **Notes:**
 - `--subnet-ids`, `--security-group-ids`, and `--fleet-role` are only used with `--non-interactive`. In interactive mode, ORB discovers these values from your AWS account automatically.
 - These values are stored in `template_defaults` in `config.json` and applied at runtime when provisioning machines — they are not baked into template files.
+- `init` writes the configuration file named by the global `--config` option, or by `--config-dir` (as `config.json` in that directory), or by `ORB_CONFIG_FILE`, in that order of precedence. Without any of them it writes `config.json` in the platform configuration directory. `--config` with `--config-dir` is an error, and so is a path that is an existing directory.
+- `init` does not overwrite an existing configuration file unless you pass `--force`. This also applies to a file named by `ORB_CONFIG_FILE`: with that variable set to an existing file, `orb init` exits with status 1 until you pass `--force`.
+- With `--config` or `ORB_CONFIG_FILE`, only the configuration file moves; the work, logs and scripts directories keep their usual locations.
 
 **Examples:**
 ```bash
 # Interactive init (discovers infrastructure from AWS)
 orb init --scheduler hostfactory --provider-type aws --region us-east-1
+
+# Write the configuration to a specific file
+orb --config /etc/orb/site.json init --non-interactive --region us-east-1
 
 # Non-interactive init with pre-known infrastructure values
 orb init --non-interactive --region us-east-1 \

@@ -12,7 +12,14 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from tests.utilities.cli_handlers import handler_method
+from tests.utilities.cli_handlers import config_dir, handler_method
+
+
+def _config_dir(directory):
+    """Make the handler's configuration file ``<directory>/config.json``."""
+    from orb.interface.infrastructure_command_handler import InfrastructureHandlers
+
+    return config_dir(InfrastructureHandlers, directory)
 
 
 def _ns(**kwargs) -> argparse.Namespace:
@@ -87,10 +94,7 @@ class TestHandleInfrastructureDiscover:
         mock_container = _mock_container_with_provider_port()
 
         with (
-            patch(
-                "orb.interface.infrastructure_command_handler.get_config_location",
-                return_value=tmp_path,
-            ),
+            _config_dir(tmp_path),
         ):
             args = _ns(provider_name="aws-a")
 
@@ -110,10 +114,7 @@ class TestHandleInfrastructureDiscover:
         mock_container = _mock_container_with_provider_port()
 
         with (
-            patch(
-                "orb.interface.infrastructure_command_handler.get_config_location",
-                return_value=tmp_path,
-            ),
+            _config_dir(tmp_path),
         ):
             releaser = MagicMock()
             strategy = mock_container.get.return_value
@@ -140,10 +141,7 @@ class TestHandleInfrastructureDiscover:
         mock_container = _mock_container_with_provider_port()
 
         with (
-            patch(
-                "orb.interface.infrastructure_command_handler.get_config_location",
-                return_value=tmp_path,
-            ),
+            _config_dir(tmp_path),
         ):
             args = _ns(provider_name=None, all_providers=True)
 
@@ -162,10 +160,7 @@ class TestHandleInfrastructureDiscover:
         _two_provider_config(tmp_path)
         mock_container = _mock_container_with_provider_port()
 
-        with patch(
-            "orb.interface.infrastructure_command_handler.get_config_location",
-            return_value=tmp_path,
-        ):
+        with _config_dir(tmp_path):
             args = _ns(provider_name="nonexistent")
             result = await handle_infrastructure_discover(args, mock_container)
 
@@ -190,10 +185,7 @@ class TestHandleInfrastructureShow:
         mock_container = _mock_container_with_provider_port()
 
         with (
-            patch(
-                "orb.interface.infrastructure_command_handler.get_config_location",
-                return_value=tmp_path,
-            ),
+            _config_dir(tmp_path),
         ):
             args = _ns(provider_name="aws-a")
 
@@ -212,10 +204,7 @@ class TestHandleInfrastructureShow:
         mock_container = _mock_container_with_provider_port()
 
         with (
-            patch(
-                "orb.interface.infrastructure_command_handler.get_config_location",
-                return_value=tmp_path,
-            ),
+            _config_dir(tmp_path),
         ):
             args = _ns(provider_name=None, all_providers=True)
 
@@ -233,10 +222,7 @@ class TestHandleInfrastructureShow:
         _two_provider_config(tmp_path)
         mock_container = _mock_container_with_provider_port()
 
-        with patch(
-            "orb.interface.infrastructure_command_handler.get_config_location",
-            return_value=tmp_path,
-        ):
+        with _config_dir(tmp_path):
             args = _ns(provider_name="nonexistent")
             result = await handle_infrastructure_show(args, mock_container)
 
@@ -261,10 +247,7 @@ class TestHandleInfrastructureValidate:
         mock_container = _mock_container_with_provider_port()
 
         with (
-            patch(
-                "orb.interface.infrastructure_command_handler.get_config_location",
-                return_value=tmp_path,
-            ),
+            _config_dir(tmp_path),
         ):
             args = _ns(provider_name="aws-a")
 
@@ -284,10 +267,7 @@ class TestHandleInfrastructureValidate:
         mock_container = _mock_container_with_provider_port()
 
         with (
-            patch(
-                "orb.interface.infrastructure_command_handler.get_config_location",
-                return_value=tmp_path,
-            ),
+            _config_dir(tmp_path),
         ):
             args = _ns(provider_name=None)
 
@@ -306,10 +286,7 @@ class TestHandleInfrastructureValidate:
         _two_provider_config(tmp_path)
         mock_container = _mock_container_with_provider_port()
 
-        with patch(
-            "orb.interface.infrastructure_command_handler.get_config_location",
-            return_value=tmp_path,
-        ):
+        with _config_dir(tmp_path):
             args = _ns(provider_name="nonexistent")
             result = await handle_infrastructure_validate(args, mock_container)
 
@@ -325,7 +302,7 @@ class TestHandleInfrastructureValidate:
 class TestGetActiveProvidersRegistryFallback:
     def test_no_config_file_uses_registry_first_type(self, tmp_path):
         """When no config.json exists, use first registered type (not hardcoded 'aws')."""
-        from unittest.mock import MagicMock, patch
+        from unittest.mock import MagicMock
 
         from orb.interface.infrastructure_command_handler import InfrastructureHandlers
         from tests.utilities.cli_handlers import make_handler
@@ -335,10 +312,7 @@ class TestGetActiveProvidersRegistryFallback:
         handler = make_handler(InfrastructureHandlers, registry_service=mock_registry_service)
 
         with (
-            patch(
-                "orb.interface.infrastructure_command_handler.get_config_location",
-                return_value=tmp_path,
-            ),
+            _config_dir(tmp_path),
         ):
             providers = handler._get_active_providers()
 
@@ -346,7 +320,7 @@ class TestGetActiveProvidersRegistryFallback:
 
     def test_no_config_file_no_registered_types_raises(self, tmp_path):
         """When no config.json and no registered types, raise RuntimeError."""
-        from unittest.mock import MagicMock, patch
+        from unittest.mock import MagicMock
 
         from orb.interface.infrastructure_command_handler import InfrastructureHandlers
         from tests.utilities.cli_handlers import make_handler
@@ -356,17 +330,14 @@ class TestGetActiveProvidersRegistryFallback:
         handler = make_handler(InfrastructureHandlers, registry_service=mock_registry_service)
 
         with (
-            patch(
-                "orb.interface.infrastructure_command_handler.get_config_location",
-                return_value=tmp_path,
-            ),
+            _config_dir(tmp_path),
         ):
             with pytest.raises(RuntimeError, match="No providers are registered"):
                 handler._get_active_providers()
 
     def test_all_providers_disabled_no_registered_types_raises(self, tmp_path):
         """When all providers disabled and no registered types, raise RuntimeError."""
-        from unittest.mock import MagicMock, patch
+        from unittest.mock import MagicMock
 
         from orb.interface.infrastructure_command_handler import InfrastructureHandlers
         from tests.utilities.cli_handlers import make_handler
@@ -391,10 +362,7 @@ class TestGetActiveProvidersRegistryFallback:
         handler = make_handler(InfrastructureHandlers, registry_service=mock_registry_service)
 
         with (
-            patch(
-                "orb.interface.infrastructure_command_handler.get_config_location",
-                return_value=tmp_path,
-            ),
+            _config_dir(tmp_path),
         ):
             with pytest.raises(RuntimeError, match="No providers are registered"):
                 handler._get_active_providers()
@@ -409,7 +377,7 @@ class TestGetActiveProvidersRegistryFallback:
 class TestShowProviderInfrastructure:
     def test_known_provider_type_uses_spec_format_display(self):
         """Known provider types use CLISpecRegistry.format_display for display."""
-        from unittest.mock import MagicMock, patch
+        from unittest.mock import MagicMock
 
         from orb.infrastructure.registry.cli_spec_registry import CLISpecRegistry
         from orb.interface.infrastructure_command_handler import InfrastructureHandlers
@@ -439,7 +407,7 @@ class TestShowProviderInfrastructure:
 
     def test_unknown_provider_type_falls_back_to_raw_config(self):
         """Unknown provider types fall back to raw key/value display."""
-        from unittest.mock import MagicMock, patch
+        from unittest.mock import MagicMock
 
         from orb.infrastructure.registry.cli_spec_registry import CLISpecRegistry
         from orb.interface.infrastructure_command_handler import InfrastructureHandlers
@@ -482,10 +450,7 @@ class TestUnresolvableCollaborators:
             console_provider=lambda: console,
         )
 
-        with patch(
-            "orb.interface.infrastructure_command_handler.get_config_location",
-            return_value=tmp_path,
-        ):
+        with _config_dir(tmp_path):
             result = await handler.discover(_ns(provider_name=None))
 
         assert result["status"] == "success"

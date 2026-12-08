@@ -1,7 +1,7 @@
 """Unit tests for provider_config_handler.
 
 NOTE: All handlers in this module bypass CQRS — they read/write config.json directly
-via get_config_location() instead of dispatching through a command/query bus. Tests
+via the loaded configuration file instead of dispatching through a command/query bus. Tests
 reflect current behaviour and include TODO markers where the violation exists.
 """
 
@@ -13,7 +13,14 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from orb.application.dto.interface_response import InterfaceResponse
-from tests.utilities.cli_handlers import handler_method
+from tests.utilities.cli_handlers import config_dir, handler_method
+
+
+def _config_dir(directory):
+    """Make the handler's configuration file ``<directory>/config.json``."""
+    from orb.interface.provider_config_handler import ProviderConfigHandler
+
+    return config_dir(ProviderConfigHandler, directory)
 
 
 @pytest.fixture(autouse=True)
@@ -78,10 +85,7 @@ class TestHandleProviderAdd:
 
         handle_provider_add = handler_method(ProviderConfigHandler, "add")
 
-        with patch(
-            "orb.interface.provider_config_handler.get_config_location",
-            return_value=tmp_path,
-        ):
+        with _config_dir(tmp_path):
             args = _ns(
                 provider_type="aws",
                 aws_profile="default",
@@ -101,10 +105,7 @@ class TestHandleProviderAdd:
 
         _write_config(tmp_path, _base_config())
         with (
-            patch(
-                "orb.interface.provider_config_handler.get_config_location",
-                return_value=tmp_path,
-            ),
+            _config_dir(tmp_path),
             patch(
                 "orb.interface.provider_config_handler.ProviderConfigHandler._test_provider_credentials",
                 return_value=(False, "denied"),
@@ -137,10 +138,7 @@ class TestHandleProviderAdd:
         handle_provider_add = handler_method(ProviderConfigHandler, "add")
 
         _write_config(tmp_path, _base_config())
-        with patch(
-            "orb.interface.provider_config_handler.get_config_location",
-            return_value=tmp_path,
-        ):
+        with _config_dir(tmp_path):
             args = _ns(
                 provider_type="aws",
                 aws_profile=None,
@@ -160,10 +158,7 @@ class TestHandleProviderAdd:
         handle_provider_add = handler_method(ProviderConfigHandler, "add")
 
         _write_config(tmp_path, _base_config())
-        with patch(
-            "orb.interface.provider_config_handler.get_config_location",
-            return_value=tmp_path,
-        ):
+        with _config_dir(tmp_path):
             args = _ns(
                 provider_type="aws",
                 aws_profile="default",
@@ -184,10 +179,7 @@ class TestHandleProviderAdd:
 
         _write_config(tmp_path, _base_config())
         with (
-            patch(
-                "orb.interface.provider_config_handler.get_config_location",
-                return_value=tmp_path,
-            ),
+            _config_dir(tmp_path),
             patch(
                 "orb.interface.provider_config_handler.ProviderConfigHandler._test_provider_credentials",
                 return_value=(True, ""),
@@ -213,10 +205,7 @@ class TestHandleProviderAdd:
 
         _write_config(tmp_path, _base_config())
         with (
-            patch(
-                "orb.interface.provider_config_handler.get_config_location",
-                return_value=tmp_path,
-            ),
+            _config_dir(tmp_path),
             patch(
                 "orb.interface.provider_config_handler.ProviderConfigHandler._test_provider_credentials",
                 return_value=(True, ""),
@@ -248,10 +237,7 @@ class TestHandleProviderAdd:
 
         _write_config(tmp_path, _base_config())
         with (
-            patch(
-                "orb.interface.provider_config_handler.get_config_location",
-                return_value=tmp_path,
-            ),
+            _config_dir(tmp_path),
             patch(
                 "orb.interface.provider_config_handler.ProviderConfigHandler._test_provider_credentials",
                 return_value=(False, "No credentials"),
@@ -276,10 +262,7 @@ class TestHandleProviderAdd:
         handle_provider_add = handler_method(ProviderConfigHandler, "add")
 
         _write_config(tmp_path, _base_config())
-        with patch(
-            "orb.interface.provider_config_handler.get_config_location",
-            return_value=tmp_path,
-        ):
+        with _config_dir(tmp_path):
             # args has no provider_type attribute at all
             args = _ns(aws_profile="default", aws_region="us-east-1", name=None, discover=False)
             from unittest.mock import MagicMock as _MC
@@ -304,10 +287,7 @@ class TestHandleProviderRemove:
 
         handle_provider_remove = handler_method(ProviderConfigHandler, "remove")
 
-        with patch(
-            "orb.interface.provider_config_handler.get_config_location",
-            return_value=tmp_path,
-        ):
+        with _config_dir(tmp_path):
             result = await handle_provider_remove(_ns(provider_name="aws-default"), MagicMock())
 
         assert result.get("error") is True and result.get("exit_code") == 1
@@ -320,10 +300,7 @@ class TestHandleProviderRemove:
         handle_provider_remove = handler_method(ProviderConfigHandler, "remove")
 
         _write_config(tmp_path, _base_config())
-        with patch(
-            "orb.interface.provider_config_handler.get_config_location",
-            return_value=tmp_path,
-        ):
+        with _config_dir(tmp_path):
             result = await handle_provider_remove(_ns(provider_name="nonexistent"), MagicMock())
 
         assert result.get("error") is True and result.get("exit_code") == 1
@@ -336,10 +313,7 @@ class TestHandleProviderRemove:
         handle_provider_remove = handler_method(ProviderConfigHandler, "remove")
 
         _write_config(tmp_path, _base_config())
-        with patch(
-            "orb.interface.provider_config_handler.get_config_location",
-            return_value=tmp_path,
-        ):
+        with _config_dir(tmp_path):
             result = await handle_provider_remove(_ns(provider_name="aws-default"), MagicMock())
 
         assert result.get("error") is True and result.get("exit_code") == 1
@@ -368,10 +342,7 @@ class TestHandleProviderRemove:
             ]
         )
         _write_config(tmp_path, config)
-        with patch(
-            "orb.interface.provider_config_handler.get_config_location",
-            return_value=tmp_path,
-        ):
+        with _config_dir(tmp_path):
             result = await handle_provider_remove(_ns(provider_name="aws-a"), MagicMock())
 
         assert result.get("error") is not True
@@ -396,10 +367,7 @@ class TestHandleProviderUpdate:
         handle_provider_update = handler_method(ProviderConfigHandler, "update")
 
         _write_config(tmp_path, _base_config())
-        with patch(
-            "orb.interface.provider_config_handler.get_config_location",
-            return_value=tmp_path,
-        ):
+        with _config_dir(tmp_path):
             args = _ns(provider_name="aws-default", aws_region=None, aws_profile=None)
             from unittest.mock import MagicMock as _MC
 
@@ -416,10 +384,7 @@ class TestHandleProviderUpdate:
         handle_provider_update = handler_method(ProviderConfigHandler, "update")
 
         _write_config(tmp_path, _base_config())
-        with patch(
-            "orb.interface.provider_config_handler.get_config_location",
-            return_value=tmp_path,
-        ):
+        with _config_dir(tmp_path):
             args = _ns(provider_name="nonexistent", aws_region="eu-west-1", aws_profile=None)
             from unittest.mock import MagicMock as _MC
 
@@ -437,10 +402,7 @@ class TestHandleProviderUpdate:
 
         _write_config(tmp_path, _base_config())
         with (
-            patch(
-                "orb.interface.provider_config_handler.get_config_location",
-                return_value=tmp_path,
-            ),
+            _config_dir(tmp_path),
             patch(
                 "orb.interface.provider_config_handler.ProviderConfigHandler._test_provider_credentials",
                 return_value=(True, ""),
@@ -473,10 +435,7 @@ class TestHandleProviderSetDefault:
         handle_provider_set_default = handler_method(ProviderConfigHandler, "set_default")
 
         _write_config(tmp_path, _base_config())
-        with patch(
-            "orb.interface.provider_config_handler.get_config_location",
-            return_value=tmp_path,
-        ):
+        with _config_dir(tmp_path):
             result = await handle_provider_set_default(
                 _ns(provider_name="nonexistent"), MagicMock()
             )
@@ -491,10 +450,7 @@ class TestHandleProviderSetDefault:
         handle_provider_set_default = handler_method(ProviderConfigHandler, "set_default")
 
         _write_config(tmp_path, _base_config())
-        with patch(
-            "orb.interface.provider_config_handler.get_config_location",
-            return_value=tmp_path,
-        ):
+        with _config_dir(tmp_path):
             result = await handle_provider_set_default(
                 _ns(provider_name="aws-default"), MagicMock()
             )
@@ -521,10 +477,7 @@ class TestHandleProviderGetDefault:
         config = _base_config()
         config["provider"]["default_provider"] = "aws-default"
         _write_config(tmp_path, config)
-        with patch(
-            "orb.interface.provider_config_handler.get_config_location",
-            return_value=tmp_path,
-        ):
+        with _config_dir(tmp_path):
             result = await handle_provider_get_default(_ns(), MagicMock())
 
         assert result.get("error") is not True
@@ -537,10 +490,7 @@ class TestHandleProviderGetDefault:
         handle_provider_get_default = handler_method(ProviderConfigHandler, "get_default")
 
         _write_config(tmp_path, _base_config())
-        with patch(
-            "orb.interface.provider_config_handler.get_config_location",
-            return_value=tmp_path,
-        ):
+        with _config_dir(tmp_path):
             result = await handle_provider_get_default(_ns(), MagicMock())
 
         assert result.get("error") is not True
@@ -553,10 +503,7 @@ class TestHandleProviderGetDefault:
         handle_provider_get_default = handler_method(ProviderConfigHandler, "get_default")
 
         _write_config(tmp_path, _base_config(providers=[]))
-        with patch(
-            "orb.interface.provider_config_handler.get_config_location",
-            return_value=tmp_path,
-        ):
+        with _config_dir(tmp_path):
             result = await handle_provider_get_default(_ns(), MagicMock())
 
         assert result.get("error") is True and result.get("exit_code") == 1
@@ -594,10 +541,7 @@ class TestHandleProviderShow:
         handle_provider_show = handler_method(ProviderConfigHandler, "show")
 
         _write_config(tmp_path, _base_config())
-        with patch(
-            "orb.interface.provider_config_handler.get_config_location",
-            return_value=tmp_path,
-        ):
+        with _config_dir(tmp_path):
             _show_args = _ns(provider_name="aws-default")
             _show_args_container = _make_show_container()
             result = await handle_provider_show(_show_args, _show_args_container)
@@ -614,10 +558,7 @@ class TestHandleProviderShow:
         _write_config(tmp_path, _base_config())
         container = _make_show_container()
         formatter = container.get(ResponseFormattingService)
-        with patch(
-            "orb.interface.provider_config_handler.get_config_location",
-            return_value=tmp_path,
-        ):
+        with _config_dir(tmp_path):
             args = _ns(provider_name="aws-default")
             await handle_provider_show(args, container)
 
@@ -634,10 +575,7 @@ class TestHandleProviderShow:
         handle_provider_show = handler_method(ProviderConfigHandler, "show")
 
         _write_config(tmp_path, _base_config())
-        with patch(
-            "orb.interface.provider_config_handler.get_config_location",
-            return_value=tmp_path,
-        ):
+        with _config_dir(tmp_path):
             _show_args2 = _ns(provider_name="nonexistent")
             _show_args2_container = _make_show_container()
             result = await handle_provider_show(_show_args2, _show_args2_container)
@@ -654,10 +592,7 @@ class TestHandleProviderShow:
         config = _base_config()
         config["provider"]["default_provider"] = "aws-default"
         _write_config(tmp_path, config)
-        with patch(
-            "orb.interface.provider_config_handler.get_config_location",
-            return_value=tmp_path,
-        ):
+        with _config_dir(tmp_path):
             _show_args = _ns(provider_name=None)
             _show_args_container = _make_show_container()
             result = await handle_provider_show(_show_args, _show_args_container)
@@ -672,10 +607,7 @@ class TestHandleProviderShow:
         handle_provider_show = handler_method(ProviderConfigHandler, "show")
 
         _write_config(tmp_path, _base_config(providers=[]))
-        with patch(
-            "orb.interface.provider_config_handler.get_config_location",
-            return_value=tmp_path,
-        ):
+        with _config_dir(tmp_path):
             _show_args3 = _ns(provider_name=None)
             _show_args3_container = _make_show_container()
             result = await handle_provider_show(_show_args3, _show_args3_container)
@@ -712,9 +644,7 @@ class TestHandleProviderShowSupportedOperations:
         }.get(t, _MG())
 
         _write_config(tmp_path, _base_config())
-        with patch(
-            "orb.interface.provider_config_handler.get_config_location", return_value=tmp_path
-        ):
+        with _config_dir(tmp_path):
             args = _ns(provider_name="aws-default")
             result = await handle_provider_show(args, container)
 

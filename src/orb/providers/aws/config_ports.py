@@ -21,9 +21,9 @@ def resolve_aws_config_ports(logger: Any) -> AWSConfigPorts:
             ConfigValuePort,
             ProviderConfigPort,
         )
-        from orb.infrastructure.di.container import get_container
+        from orb.providers.registry import resolve_container
 
-        container = get_container()
+        container = resolve_container()
         return AWSConfigPorts(
             container.get(ProviderConfigPort),
             container.get(ConfigSectionsPort),

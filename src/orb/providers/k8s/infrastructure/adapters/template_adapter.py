@@ -284,9 +284,7 @@ def create_k8s_template_adapter(
 ) -> K8sTemplateAdapter:
     """Construct a :class:`K8sTemplateAdapter` with its template-config manager.
 
-    Mirrors :func:`orb.providers.aws.infrastructure.adapters.template_adapter.create_aws_template_adapter`
-    so the DI container registration in :mod:`registration` can use the same
-    callable shape.
+    Used by the DI container registration in :mod:`registration`.
     """
     template_config_manager = TemplateConfigurationManager(kubernetes_client, logger, config)  # type: ignore[arg-type]  # __init__ declares config_manager as ConfigurationManager; the value passed is K8sClient
     return K8sTemplateAdapter(template_config_manager, kubernetes_client, logger)

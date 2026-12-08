@@ -84,9 +84,9 @@ def _build_request_id_readers() -> tuple[
 
     def _repository() -> Any:
         from orb.domain.request.repository import RequestRepository
-        from orb.infrastructure.di.container import get_container
+        from orb.providers.registry import resolve_container
 
-        return get_container().get(RequestRepository)
+        return resolve_container().get(RequestRepository)
 
     def known_request_ids() -> set[str]:
         return {str(request.request_id) for request in _repository().find_all()}
@@ -103,9 +103,9 @@ def _build_request_id_readers() -> tuple[
 def _resolve_from_container(port: Any, label: str, logger: Any) -> Any:
     """Resolve *port* from the DI container; return None and log at debug on failure."""
     try:
-        from orb.infrastructure.di.container import get_container
+        from orb.providers.registry import resolve_container
 
-        return get_container().get(port)
+        return resolve_container().get(port)
     except Exception as exc:
         logger.debug("Could not get %s from DI container: %s", label, exc)
         return None
@@ -226,12 +226,12 @@ def create_k8s_strategy(
 
         with suppress(Exception):
             from orb.domain.base.ports.health_check_port import HealthCheckPort
-            from orb.infrastructure.di.container import get_container
             from orb.providers.health_scoping import (
                 connectivity_check_kind,
                 is_default_provider_instance,
             )
             from orb.providers.k8s.health import register_k8s_health_checks
+            from orb.providers.registry import resolve_container
 
             # Register the connectivity check only for the default/active
             # instance. A secondary k8s instance (e.g. one pointed at an
@@ -239,7 +239,7 @@ def create_k8s_strategy(
             # the overall status down.
             provider_cfg = config_port.get_provider_config() if config_port else None
             if is_default_provider_instance(provider_name, provider_cfg):
-                health_check = get_container().get(HealthCheckPort)
+                health_check = resolve_container().get(HealthCheckPort)
                 # When k8s is the sole enabled provider its connectivity gates
                 # readiness (kind="core"); with multiple providers it does not.
                 register_k8s_health_checks(

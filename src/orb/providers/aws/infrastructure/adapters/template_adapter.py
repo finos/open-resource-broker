@@ -9,7 +9,6 @@ Follows the Adapter/Port pattern established in the codebase.
 import re
 from typing import Any, Optional
 
-from orb.domain.base.ports import ProviderConfigPort
 from orb.domain.base.ports.logging_port import LoggingPort
 from orb.domain.base.ports.template_adapter_port import TemplateAdapterPort
 from orb.domain.template.template_aggregate import Template
@@ -74,7 +73,7 @@ class AWSTemplateAdapter(TemplateAdapterPort):
         template_config_manager: TemplateConfigurationManager,
         aws_client: AWSClient,
         logger: LoggingPort,
-        config_manager: Optional[Any] = None,
+        config_manager: Any,
     ) -> None:
         """
         Initialize the adapter.
@@ -83,9 +82,8 @@ class AWSTemplateAdapter(TemplateAdapterPort):
             template_config_manager: Template configuration manager
             aws_client: AWS client instance
             logger: Logger for logging messages
-            config_manager: Optional ConfigurationManager for provider-api
-                enumeration.  When supplied, ``get_supported_provider_apis``
-                uses it directly instead of resolving from the DI container.
+            config_manager: ConfigurationManager used by
+                ``get_supported_provider_apis`` for provider-api enumeration.
         """
         self._template_config_manager = template_config_manager
         self._aws_client = aws_client
@@ -258,15 +256,6 @@ class AWSTemplateAdapter(TemplateAdapterPort):
         """Get the list of provider APIs supported by this adapter."""
         try:
             config_manager = self._config_manager
-            if config_manager is None:
-                # Fallback: resolve lazily from the DI container only when no
-                # instance was supplied at construction time.  This path is
-                # kept for backwards compatibility with callers that construct
-                # AWSTemplateAdapter directly without a config_manager.
-                from orb.config.managers.configuration_manager import ConfigurationManager
-                from orb.infrastructure.di.container import get_container
-
-                config_manager = get_container().get(ConfigurationManager)
             raw_config = config_manager.get_raw_config()
 
             aws_handlers = (
@@ -494,38 +483,3 @@ class AWSTemplateAdapter(TemplateAdapterPort):
     def _is_valid_security_group_format(self, sg_id: str) -> bool:
         """Check if string matches security group ID format."""
         return bool(re.fullmatch(r"^sg-[0-9a-f]{8,17}$", sg_id))
-
-
-def create_aws_template_adapter(
-    aws_client: AWSClient,
-    logger: LoggingPort,
-    config: ProviderConfigPort,
-    config_manager: Optional[Any] = None,
-) -> AWSTemplateAdapter:
-    """
-    Create AWS template adapter.
-
-    Args:
-        aws_client: AWS client instance
-        logger: Logger instance
-        config: Configuration port instance (kept for API compatibility)
-        config_manager: Optional ConfigurationManager for provider-api
-            enumeration.  When supplied it is forwarded to AWSTemplateAdapter
-            so ``get_supported_provider_apis`` does not call get_container().
-
-    Returns:
-        AWS template adapter instance
-    """
-    from orb.application.ports.scheduler_port import SchedulerPort
-    from orb.config.managers.configuration_manager import ConfigurationManager
-    from orb.infrastructure.di.container import get_container
-    from orb.infrastructure.template.configuration_manager import TemplateConfigurationManager
-
-    container = get_container()
-    resolved_config_manager = config_manager or container.get(ConfigurationManager)
-    scheduler_strategy = container.get(SchedulerPort)
-
-    template_config_manager = TemplateConfigurationManager(
-        resolved_config_manager, scheduler_strategy, logger
-    )
-    return AWSTemplateAdapter(template_config_manager, aws_client, logger, config_manager)

@@ -3,16 +3,17 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Dict
 
 from orb.application.dto.interface_response import InterfaceResponse
-from orb.config.platform_dirs import get_config_location
 from orb.infrastructure.error.decorators import handle_interface_exceptions
 from orb.infrastructure.logging.logger import get_logger
 from orb.infrastructure.registry.cli_spec_registry import CLISpecRegistry
 
 if TYPE_CHECKING:
     from orb.application.services.provider_registry_service import ProviderRegistryService
+    from orb.config.managers.configuration_manager import ConfigurationManager
     from orb.domain.base.ports import ProviderSelectionPort
     from orb.interface.provider_resource_release import ProviderInitResourceReleaser
     from orb.interface.response_formatting_service import ResponseFormattingService
@@ -34,19 +35,26 @@ class ProviderConfigHandler:
         formatter_provider: Callable[[], ResponseFormattingService],
         registry_provider: Callable[[], ProviderRegistryService],
         releaser: ProviderInitResourceReleaser,
+        config_manager_provider: Callable[[], ConfigurationManager],
     ) -> None:
         self._selection_provider = selection_provider
         self._formatter_provider = formatter_provider
         self._registry_provider = registry_provider
         self._releaser = releaser
+        self._config_manager_provider = config_manager_provider
+
+    def _config_file(self) -> Path | None:
+        """The configuration file this run loaded (``--config``, ``ORB_CONFIG_FILE`` or the default), if any."""
+        source = self._config_manager_provider().get_source_config_file()
+        return Path(source) if source else None
 
     @handle_interface_exceptions(context="provider_add", interface_type="cli")
     async def add(self, args) -> dict[str, Any]:
         """Handle orb providers add command."""
         provider_type = None
         try:
-            config_file = get_config_location() / "config.json"
-            if not config_file.exists():
+            config_file = self._config_file()
+            if config_file is None:
                 return {
                     "error": True,
                     "message": "No configuration found. Run 'orb init' first.",
@@ -135,8 +143,8 @@ class ProviderConfigHandler:
     async def remove(self, args) -> dict[str, Any]:
         """Handle orb providers remove command."""
         try:
-            config_file = get_config_location() / "config.json"
-            if not config_file.exists():
+            config_file = self._config_file()
+            if config_file is None:
                 return {"error": True, "message": "No configuration found", "exit_code": 1}
 
             with open(config_file) as f:
@@ -171,8 +179,8 @@ class ProviderConfigHandler:
         """Handle orb providers update command."""
         provider_type = ""
         try:
-            config_file = get_config_location() / "config.json"
-            if not config_file.exists():
+            config_file = self._config_file()
+            if config_file is None:
                 return {"error": True, "message": "No configuration found", "exit_code": 1}
 
             with open(config_file) as f:
@@ -234,8 +242,8 @@ class ProviderConfigHandler:
     async def set_default(self, args) -> dict[str, Any]:
         """Handle orb providers set-default command."""
         try:
-            config_file = get_config_location() / "config.json"
-            if not config_file.exists():
+            config_file = self._config_file()
+            if config_file is None:
                 return {"error": True, "message": "No configuration found", "exit_code": 1}
 
             with open(config_file) as f:
@@ -268,8 +276,8 @@ class ProviderConfigHandler:
     async def get_default(self, args) -> dict[str, Any]:
         """Handle orb providers get-default command."""
         try:
-            config_file = get_config_location() / "config.json"
-            if not config_file.exists():
+            config_file = self._config_file()
+            if config_file is None:
                 return {"error": True, "message": "No configuration found", "exit_code": 1}
 
             with open(config_file) as f:
@@ -302,8 +310,8 @@ class ProviderConfigHandler:
             if not provider_name:
                 return {"error": True, "message": "Provider name is required", "exit_code": 1}
 
-            config_file = get_config_location() / "config.json"
-            if not config_file.exists():
+            config_file = self._config_file()
+            if config_file is None:
                 return {"error": True, "message": "No configuration found", "exit_code": 1}
 
             with open(config_file) as f:
@@ -348,8 +356,8 @@ class ProviderConfigHandler:
         """Handle orb providers show command."""
         try:
             formatter = self._formatter_provider()
-            config_file = get_config_location() / "config.json"
-            if not config_file.exists():
+            config_file = self._config_file()
+            if config_file is None:
                 return formatter.format_error("No configuration found")
 
             with open(config_file) as f:

@@ -103,9 +103,9 @@ class AWSHandlerFactory:
         # during DI bootstrap.
         try:
             from orb.domain.base.ports.native_spec_port import NativeSpecPort
-            from orb.infrastructure.di.container import get_container
+            from orb.providers.registry import resolve_container
 
-            container = get_container()
+            container = resolve_container()
             return AWSNativeSpecService(
                 native_spec_service=container.get(NativeSpecPort),
                 config_port=config_port,

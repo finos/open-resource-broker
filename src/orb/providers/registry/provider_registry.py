@@ -4,6 +4,7 @@ import importlib
 import inspect
 import re
 import threading
+import weakref
 from typing import TYPE_CHECKING, Any, Callable, List, Optional
 
 # Only allow simple snake_case identifiers as provider types to prevent
@@ -38,6 +39,10 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
         self._strategy_cache: dict[str, Any] = {}
         self._health_states: dict[str, dict] = {}
         self._config_port = config_port
+        # The DI container that wired this registry (weak, so a discarded container is
+        # not kept alive). Provider strategy factories receive only their config, so
+        # they reach their ports through this container.
+        self._container_ref: Optional["weakref.ReferenceType[Any]"] = None
         self._fallback_strategy: Optional[Any] = None
         # Injected selection service; wired by bootstrap after construction.
         self._selection_service: Optional["ProviderSelectionService"] = None
@@ -45,6 +50,16 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
         from orb.infrastructure.logging.logger import get_logger
 
         self._logger = get_logger(__name__)
+
+    @property
+    def container(self) -> Optional[Any]:
+        """The DI container that wired this registry, or None if it is gone or never wired."""
+        return self._container_ref() if self._container_ref is not None else None
+
+    @container.setter
+    def container(self, container: Any) -> None:
+        """Record the DI container that wired this registry."""
+        self._container_ref = weakref.ref(container)
 
     def register_fallback_strategy(self, strategy: Any) -> None:
         """Register a fallback strategy used when no provider matches.
@@ -802,3 +817,18 @@ def get_provider_registry() -> ProviderRegistry:
     if _provider_registry_instance is None:
         raise RuntimeError("Provider registry not initialized")
     return _provider_registry_instance
+
+
+def resolve_container() -> Any:
+    """Return the DI container the provider registry was wired with.
+
+    The last container to wire the registry wins. If the registry was never wired,
+    or that last-wired container has been cleared, falls back to the default
+    singleton container, not to an earlier client's container.
+    """
+    wired = get_provider_registry().container
+    if wired is not None and wired.is_live:
+        return wired
+    from orb.infrastructure.di.container import get_container
+
+    return get_container()

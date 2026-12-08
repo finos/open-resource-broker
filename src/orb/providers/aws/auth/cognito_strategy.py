@@ -392,9 +392,9 @@ class CognitoAuthStrategy(AuthPort):
         # remains self-contained when the container is not yet initialised.
         try:
             from orb.domain.base.ports import LoggingPort
-            from orb.infrastructure.di.container import get_container
+            from orb.providers.registry import resolve_container
 
-            _container = get_container()
+            _container = resolve_container()
             logger: LoggingPort = _container.get(LoggingPort)
         except Exception:
             logger = LoggingAdapter()

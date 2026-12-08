@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import platform
 import shutil
 from collections.abc import Mapping
@@ -363,6 +364,25 @@ def _copy_scripts(scripts_dir: Path):
         logger.warning(f"Failed to copy scripts: {e}", exc_info=True)
 
 
+def _named_config_file(args) -> Optional[Path]:
+    """The configuration file ``init`` is told to write.
+
+    Precedence: ``--config``, then ``--config-dir`` (which has no named file), then
+    ``ORB_CONFIG_FILE``. ``None`` means the platform location.
+    """
+    cli_file = getattr(args, "config", None)
+    cli_file = cli_file if isinstance(cli_file, str) and cli_file else None
+    if cli_file and args.config_dir:
+        raise InvalidInitInputError("Use either --config or --config-dir, not both")
+    named = cli_file or (None if args.config_dir else os.environ.get("ORB_CONFIG_FILE"))
+    if not named:
+        return None
+    path = Path(named).expanduser().absolute()
+    if path.is_dir():
+        raise InvalidInitInputError(f"{path} is a directory; name the configuration file")
+    return path
+
+
 class InitHandlers:
     """CLI handler for ``orb init``.
 
@@ -389,29 +409,24 @@ class InitHandlers:
         console = self._console
         used_provider_types: set[str] = set()
         try:
-            # Determine config directory
-            if args.config_dir:
-                config_dir = Path(args.config_dir)
-                run_dir = config_dir.parent
-                work_dir = run_dir / "work"
-                logs_dir = run_dir / "logs"
-                if getattr(args, "scripts_dir", None):
-                    scripts_dir = Path(args.scripts_dir)
-                else:
-                    scripts_dir = run_dir / "scripts"
+            named_file = _named_config_file(args)
+            if named_file:
+                config_dir = named_file.parent
             else:
-                config_dir = get_config_location()
-                work_dir = get_work_location()
-                logs_dir = get_logs_location()
-                if getattr(args, "scripts_dir", None):
-                    scripts_dir = Path(args.scripts_dir)
-                else:
-                    scripts_dir = get_scripts_location()
+                config_dir = Path(args.config_dir) if args.config_dir else get_config_location()
+            # --config-dir puts work, logs and scripts beside the config directory
+            run_dir = config_dir.parent if args.config_dir and not named_file else None
+            work_dir = run_dir / "work" if run_dir else get_work_location()
+            logs_dir = run_dir / "logs" if run_dir else get_logs_location()
+            if getattr(args, "scripts_dir", None):
+                scripts_dir = Path(args.scripts_dir)
+            else:
+                scripts_dir = run_dir / "scripts" if run_dir else get_scripts_location()
+            config_file = named_file or config_dir / "config.json"
 
             # Check if already initialized
-            config_file = config_dir / "config.json"
             if config_file.exists() and not args.force:
-                console.error(f"Configuration already exists at {config_dir}")
+                console.error(f"Configuration already exists at {config_file}")
                 console.info("  Use --force to reinitialize")
                 console.info("")
                 console.info("To view current config:")
@@ -459,7 +474,7 @@ class InitHandlers:
             console.separator(char="━", color="green")
             console.info("")  # Empty line
             console.info("Created:")
-            console.info(f"  Config:  {config_dir}")
+            console.info(f"  Config:  {config_file}")
             console.info(f"  Work:    {work_dir}")
             console.info(f"  Logs:    {logs_dir}")
             console.info(f"  Scripts: {scripts_dir}")

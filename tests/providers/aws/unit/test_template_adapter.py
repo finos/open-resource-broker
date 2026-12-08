@@ -6,14 +6,14 @@ _determine_provider_api, get_supported_provider_apis, and error paths.
 All AWS/SSM client calls are replaced with MagicMock.
 """
 
-from unittest.mock import MagicMock, patch
+import inspect
+from unittest.mock import MagicMock
 
 import pytest
 
 from orb.providers.aws.exceptions.aws_exceptions import AWSValidationError
 from orb.providers.aws.infrastructure.adapters.template_adapter import (
     AWSTemplateAdapter,
-    create_aws_template_adapter,
 )
 
 # ---------------------------------------------------------------------------
@@ -24,7 +24,7 @@ from orb.providers.aws.infrastructure.adapters.template_adapter import (
 _SENTINEL = object()
 
 
-def _make_adapter(config_manager=None):
+def _make_adapter(config_manager=_SENTINEL):
     """Build AWSTemplateAdapter with all dependencies mocked."""
     template_config_manager = MagicMock()
     aws_client = MagicMock()
@@ -33,7 +33,7 @@ def _make_adapter(config_manager=None):
         template_config_manager=template_config_manager,
         aws_client=aws_client,
         logger=logger,
-        config_manager=config_manager,
+        config_manager=MagicMock() if config_manager is _SENTINEL else config_manager,
     )
 
 
@@ -413,19 +413,9 @@ class TestGetSupportedProviderApis:
         apis = adapter.get_supported_provider_apis()
         assert apis == []
 
-    def test_falls_back_to_di_container_when_no_config_manager(self):
-        adapter = _make_adapter(config_manager=None)
-        mock_container = MagicMock()
-        mock_config_mgr = MagicMock()
-        mock_config_mgr.get_raw_config.return_value = {
-            "provider": {
-                "provider_defaults": {"aws": {"handlers": {"EC2Fleet": {}, "RunInstances": {}}}}
-            }
-        }
-        mock_container.get.return_value = mock_config_mgr
-        with patch("orb.infrastructure.di.container.get_container", return_value=mock_container):
-            apis = adapter.get_supported_provider_apis()
-        assert "EC2Fleet" in apis
+    def test_config_manager_is_required(self):
+        param = inspect.signature(AWSTemplateAdapter.__init__).parameters["config_manager"]
+        assert param.default is inspect.Parameter.empty
 
 
 # ---------------------------------------------------------------------------
@@ -518,21 +508,3 @@ class TestResolveTemplateReferences:
         # should not raise
         result = adapter.resolve_template_references(tmpl)
         assert result is not None
-
-
-# ---------------------------------------------------------------------------
-# create_aws_template_adapter factory
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.unit
-class TestCreateAwsTemplateAdapterFactory:
-    def test_returns_aws_template_adapter_instance(self):
-        aws_client = MagicMock()
-        logger = MagicMock()
-        config = MagicMock()
-        with patch(
-            "orb.infrastructure.template.configuration_manager.TemplateConfigurationManager"
-        ):
-            adapter = create_aws_template_adapter(aws_client, logger, config)
-        assert isinstance(adapter, AWSTemplateAdapter)
