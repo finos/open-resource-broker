@@ -58,6 +58,7 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
 
     @container.setter
     def container(self, container: Any) -> None:
+        """Record the DI container that wired this registry."""
         self._container_ref = weakref.ref(container)
 
     def register_fallback_strategy(self, strategy: Any) -> None:
@@ -821,9 +822,9 @@ def get_provider_registry() -> ProviderRegistry:
 def resolve_container() -> Any:
     """Return the DI container the provider registry was wired with.
 
-    Falls back to the singleton container only when the registry was never wired
-    or its container has been cleared. With several SDK clients in one process the
-    last container to wire the registry wins.
+    The last container to wire the registry wins. If the registry was never wired,
+    or that last-wired container has been cleared, falls back to the default
+    singleton container, not to an earlier client's container.
     """
     wired = get_provider_registry().container
     if wired is not None and wired.is_live:

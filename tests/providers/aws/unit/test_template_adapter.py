@@ -6,6 +6,7 @@ _determine_provider_api, get_supported_provider_apis, and error paths.
 All AWS/SSM client calls are replaced with MagicMock.
 """
 
+import inspect
 from unittest.mock import MagicMock
 
 import pytest
@@ -413,10 +414,8 @@ class TestGetSupportedProviderApis:
         assert apis == []
 
     def test_config_manager_is_required(self):
-        with pytest.raises(TypeError):
-            AWSTemplateAdapter(  # type: ignore[call-arg]
-                template_config_manager=MagicMock(), aws_client=MagicMock(), logger=MagicMock()
-            )
+        param = inspect.signature(AWSTemplateAdapter.__init__).parameters["config_manager"]
+        assert param.default is inspect.Parameter.empty
 
 
 # ---------------------------------------------------------------------------
