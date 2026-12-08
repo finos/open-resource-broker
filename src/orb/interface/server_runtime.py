@@ -195,10 +195,31 @@ def _orb_ui_dir() -> str:
     return os.path.abspath(os.path.join(here, "..", "ui"))
 
 
+def _child_env(
+    scheduler: str | None, config_file: str | None, extra: dict[str, str] | None = None
+) -> dict[str, str]:
+    """Environment for a UI or API child process.
+
+    ``config_file`` makes the child load the file this process loaded; when it is
+    None the child inherits the parent's environment and runs the same discovery.
+    ``ORB_SCHEDULER_OVERRIDE`` is read only by the embedded Reflex backend
+    (``orb.ui.app``); dev and split children get it on purpose but do not use it.
+    """
+    env = os.environ.copy()
+    if extra:
+        env.update(extra)
+    if scheduler:
+        env["ORB_SCHEDULER_OVERRIDE"] = str(scheduler)
+    if config_file:
+        env["ORB_CONFIG_FILE"] = str(config_file)
+    return env
+
+
 async def run_embedded_foreground(
     ui_config: Any,
     server_config: Any = None,
     scheduler: str | None = None,
+    config_file: str | None = None,
 ) -> dict[str, Any]:
     """Run the UI server according to ``ui_config.mode``.
 
@@ -256,7 +277,7 @@ async def run_embedded_foreground(
     if mode == "split":
         if server_config is None:
             raise ValueError("server_config is required for split mode")
-        return await _run_split_mode(ui_config, server_config, scheduler, logger)
+        return await _run_split_mode(ui_config, server_config, scheduler, logger, config_file)
 
     # ------------------------------------------------------------------
     # mode = "embedded" — Reflex production backend (api_transformer active)
@@ -274,8 +295,7 @@ async def run_embedded_foreground(
             getattr(server_config, "host", "0.0.0.0") if server_config is not None else "0.0.0.0"  # noqa: S104 - embedded mode listens on all interfaces by design
         )
 
-        env = os.environ.copy()
-        env["ORB_MODE"] = "embedded"
+        env = _child_env(scheduler, config_file, {"ORB_MODE": "embedded"})
         env["ORB_UI_BACKEND_PORT"] = str(backend_port)
         # Reflex 0.9.x rejects a user-supplied frontend_port when running
         # backend-only; omit ORB_UI_FRONTEND_PORT so rxconfig.py does too.
@@ -283,8 +303,6 @@ async def run_embedded_foreground(
         # mounts /assets, /sitemap.xml and a SPA-fallback route directly on
         # the Reflex backend — see orb/ui/app.py:_orb_api_transformer.
         env.pop("ORB_UI_FRONTEND_PORT", None)
-        if scheduler:
-            env["ORB_SCHEDULER_OVERRIDE"] = str(scheduler)
 
         orb_ui = _orb_ui_dir()
 
@@ -359,12 +377,9 @@ async def run_embedded_foreground(
 
         orb_ui = _orb_ui_dir()
 
-        env = os.environ.copy()
-        env["ORB_MODE"] = "dev"
+        env = _child_env(scheduler, config_file, {"ORB_MODE": "dev"})
         env["ORB_UI_BACKEND_PORT"] = str(ui_config.backend_port)
         env["ORB_UI_FRONTEND_PORT"] = str(ui_config.frontend_port)
-        if scheduler:
-            env["ORB_SCHEDULER_OVERRIDE"] = str(scheduler)
 
         logger.info(
             "Starting ORB with Reflex dev UI: frontend :%s, backend+API :%s",
@@ -443,6 +458,7 @@ async def _run_split_mode(
     server_config: Any,
     scheduler: str | None,
     logger: Any,
+    config_file: str | None = None,
 ) -> dict[str, Any]:
     """Implement ``mode=split``: manage API uvicorn + Reflex backend together.
 
@@ -470,9 +486,7 @@ async def _run_split_mode(
     reflex_port = ui_config.backend_port
 
     # --- Process A: ORB FastAPI (API-only, no ui) ---
-    api_env = os.environ.copy()
-    if scheduler:
-        api_env["ORB_SCHEDULER_OVERRIDE"] = str(scheduler)
+    api_env = _child_env(scheduler, config_file)
 
     logger.info("split mode: starting API process on %s:%s", api_host, api_port)
 
@@ -495,8 +509,7 @@ async def _run_split_mode(
     )
 
     # --- Process B: Reflex production backend (no api_transformer) ---
-    reflex_env = os.environ.copy()
-    reflex_env["ORB_MODE"] = "remote"
+    reflex_env = _child_env(scheduler, config_file, {"ORB_MODE": "remote"})
     reflex_env["ORB_UI_BACKEND_PORT"] = str(reflex_port)
     # Reflex 0.9.x rejects a user-supplied frontend_port when running
     # backend-only; omit ORB_UI_FRONTEND_PORT so rxconfig.py does too.
@@ -505,8 +518,6 @@ async def _run_split_mode(
     # only needs two processes (uvicorn API + Reflex backend) rather than
     # three (add a static frontend server).
     reflex_env["REFLEX_MOUNT_FRONTEND_COMPILED_APP"] = "1"
-    if scheduler:
-        reflex_env["ORB_SCHEDULER_OVERRIDE"] = str(scheduler)
 
     logger.info("split mode: starting Reflex backend on :%s", reflex_port)
 

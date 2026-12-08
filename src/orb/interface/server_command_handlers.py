@@ -90,7 +90,7 @@ class ServerHandlers:
         format_selector_provider: Callable[[], FormatSelector],
         recovery_provider: Callable[[], ProvisioningOrchestrationService],
         release_provider: Callable[[], DeadlineReleaseService | None],
-        application_factory: Callable[[str | None], Any],
+        application_factory: Callable[[], Any],
     ) -> None:
         self._config_manager_provider = config_manager_provider
         self._config_provider = config_provider
@@ -175,8 +175,7 @@ class ServerHandlers:
         readiness. See ``_run_startup_recovery``.
         """
         logger = get_logger(__name__)
-        config_manager = self._config_provider()
-        orb_app = self._application_factory(getattr(config_manager, "_config_file", None))
+        orb_app = self._application_factory()
         if not await orb_app.initialize():
             logger.error("Failed to initialize application; providers may not be available")
             return
@@ -274,6 +273,7 @@ class ServerHandlers:
                     ui_config,
                     server_config=server_config,
                     scheduler=scheduler,
+                    config_file=self._config_manager_provider().get_source_config_file(),
                 )
 
             return await run_api_foreground(

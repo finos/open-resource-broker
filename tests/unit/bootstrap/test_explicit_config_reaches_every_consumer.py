@@ -11,7 +11,7 @@ import json
 import os
 import sys
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -371,3 +371,149 @@ class TestCliSeeding:
         assert (tmp_path / "cfg" / "config.json").exists()
         assert constructed
         assert all(c["config_dict"] == {} and c["config_file"] is None for c in constructed)
+
+
+class TestServerStart:
+    """``orb server start`` hands the loaded configuration to its UI child and reuses one manager."""
+
+    @staticmethod
+    def _handlers(manager):
+        from orb.cli.handler_wiring import register_server_handlers
+        from orb.interface.server_command_handlers import ServerHandlers
+
+        configure(manager)
+        container = get_container()
+        register_server_handlers(container)
+        handlers = container.get(ServerHandlers)
+        handlers._initialize_application = AsyncMock()
+        handlers._schedule_startup_recovery = MagicMock()
+        return container, handlers
+
+    @staticmethod
+    def _child_env(handlers) -> dict:
+        """Run the embedded runtime that ``start`` awaits and return the child's env."""
+        from argparse import Namespace
+
+        from orb.config.schemas.server_schema import ServerConfig
+        from orb.config.schemas.ui_schema import UIConfig
+
+        envs: list[dict] = []
+        proc = AsyncMock()
+        proc.pid = 1
+        proc.returncode = 0
+        proc.wait = AsyncMock(return_value=0)
+
+        async def fake_spawn(*args, **kwargs):
+            envs.append(kwargs["env"])
+            return proc
+
+        resolved = (ServerConfig(), UIConfig(enabled=True, mode="embedded"))
+
+        async def run() -> None:
+            with (
+                patch.object(handlers, "_resolve_configs", return_value=resolved),
+                patch("shutil.which", return_value="/usr/bin/reflex"),
+                patch("asyncio.create_subprocess_exec", side_effect=fake_spawn),
+                patch("os.getpgid", side_effect=ProcessLookupError),
+                patch.object(asyncio.get_running_loop(), "add_signal_handler", MagicMock()),
+            ):
+                runtime, _, _ = handlers._build_runtime(Namespace())
+                await runtime()
+
+        asyncio.run(run())
+        assert envs, "the UI child was not started"
+        return envs[0]
+
+    def test_config_flag_reaches_the_ui_child(self, k8s_file, monkeypatch):
+        monkeypatch.delenv("ORB_CONFIG_FILE", raising=False)
+        _, handlers = self._handlers(ConfigurationManager(config_file=k8s_file))
+
+        assert self._child_env(handlers)["ORB_CONFIG_FILE"] == k8s_file
+
+    def test_config_dir_file_reaches_the_ui_child_over_a_stale_env_file(
+        self, k8s_file, tmp_path, monkeypatch
+    ):
+        config_dir = tmp_path / "cfg"
+        config_dir.mkdir()
+        (config_dir / "config.json").write_text(json.dumps(_K8S))
+        monkeypatch.setenv("ORB_CONFIG_FILE", str(tmp_path / "missing.json"))
+        monkeypatch.setenv("ORB_CONFIG_DIR", str(config_dir))
+        _, handlers = self._handlers(ConfigurationManager())
+
+        assert self._child_env(handlers)["ORB_CONFIG_FILE"] == str(config_dir / "config.json")
+
+    def test_env_file_reaches_the_ui_child(self, k8s_file, monkeypatch):
+        monkeypatch.setenv("ORB_CONFIG_FILE", k8s_file)
+        _, handlers = self._handlers(ConfigurationManager())
+
+        assert self._child_env(handlers)["ORB_CONFIG_FILE"] == k8s_file
+
+    @pytest.mark.parametrize("source", ["config-dict", "missing-flag", "missing-env-file"])
+    def test_no_backing_file_leaves_the_environment_untouched(self, tmp_path, monkeypatch, source):
+        missing = str(tmp_path / "missing.json")
+        monkeypatch.delenv("ORB_CONFIG_FILE", raising=False)
+        monkeypatch.setenv("ORB_CONFIG_DIR", str(tmp_path / "no-such-dir"))
+        if source == "config-dict":
+            manager = ConfigurationManager(config_dict=_K8S)
+        elif source == "missing-flag":
+            manager = ConfigurationManager(config_file=missing)
+        else:
+            monkeypatch.setenv("ORB_CONFIG_FILE", missing)
+            manager = ConfigurationManager()
+        _, handlers = self._handlers(manager)
+
+        env = self._child_env(handlers)
+
+        # Nothing is synthesised: the child inherits exactly what the parent had.
+        assert env.get("ORB_CONFIG_FILE") == (missing if source == "missing-env-file" else None)
+
+    def test_application_factory_builds_no_second_manager(self, k8s_file, constructed):
+        manager = ConfigurationManager(config_file=k8s_file)
+        container, handlers = self._handlers(manager)
+        constructed.clear()
+
+        app = handlers._application_factory()
+        app._ensure_container()
+
+        assert constructed == []
+        assert app._seeded_config_manager is manager
+        _assert_port_uses(container, manager)
+
+    def test_sighup_reloads_the_manager_the_ports_hold(self, k8s_file):
+        from orb.interface.server_runtime import _reload_config_from_signal
+
+        manager = ConfigurationManager(config_file=k8s_file)
+        container, handlers = self._handlers(manager)
+        held = handlers._config_manager_provider()
+        assert held is manager is container.get(ConfigurationPort)._config_manager
+        assert _provider_names(container) == ["k8s-explicit"]
+
+        renamed = json.loads(json.dumps(_K8S))
+        renamed["provider"]["providers"][0]["name"] = "k8s-reloaded"
+        Path(k8s_file).write_text(json.dumps(renamed))
+        _reload_config_from_signal(MagicMock(), held)
+
+        assert _provider_names(container) == ["k8s-reloaded"]
+
+
+class TestEnvConfigFile:
+    """With no ``--config``, ``ORB_CONFIG_FILE`` reaches the handlers' port."""
+
+    def test_application_without_arguments_reads_it(self, k8s_file, monkeypatch):
+        monkeypatch.setenv("ORB_CONFIG_FILE", k8s_file)
+
+        app = Application(skip_validation=True)
+        app._ensure_container()
+
+        manager = app._container.get(ConfigurationManager)
+        assert manager.get_source_config_file() == k8s_file
+        assert _provider_names(app._container) == ["k8s-explicit"]
+
+    def test_providers_list_reads_it(self, k8s_file, monkeypatch, capsys):
+        monkeypatch.setenv("ORB_CONFIG_FILE", k8s_file)
+
+        _run_cli(["providers", "list"])
+
+        out = capsys.readouterr().out
+        assert "k8s-explicit" in out
+        assert "aws-default" not in out

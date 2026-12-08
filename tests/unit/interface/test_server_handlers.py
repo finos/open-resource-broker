@@ -205,10 +205,10 @@ def test_application_closure_uses_the_handlers_container() -> None:
     handlers = server_handlers(container)
 
     with patch("orb.bootstrap.Application") as app_cls:
-        handlers._application_factory("/tmp/x.json")
+        handlers._application_factory()
 
     app_cls.assert_called_once_with(
-        config_path="/tmp/x.json", skip_validation=True, container=container
+        config_manager=container.cm, skip_validation=True, container=container
     )
 
 
