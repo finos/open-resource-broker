@@ -11,6 +11,7 @@ logs     → tail the daemon's log file
 from __future__ import annotations
 
 import asyncio
+import os
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
@@ -90,7 +91,7 @@ class ServerHandlers:
         format_selector_provider: Callable[[], FormatSelector],
         recovery_provider: Callable[[], ProvisioningOrchestrationService],
         release_provider: Callable[[], DeadlineReleaseService | None],
-        application_factory: Callable[[str | None], Any],
+        application_factory: Callable[[], Any],
     ) -> None:
         self._config_manager_provider = config_manager_provider
         self._config_provider = config_provider
@@ -175,8 +176,7 @@ class ServerHandlers:
         readiness. See ``_run_startup_recovery``.
         """
         logger = get_logger(__name__)
-        config_manager = self._config_provider()
-        orb_app = self._application_factory(getattr(config_manager, "_config_file", None))
+        orb_app = self._application_factory()
         if not await orb_app.initialize():
             logger.error("Failed to initialize application; providers may not be available")
             return
@@ -241,6 +241,10 @@ class ServerHandlers:
         log_level = getattr(args, "server_log_level", None)
         scheduler = getattr(args, "scheduler", None)
         api_only = getattr(args, "api_only", False)
+        # Absolute and resolved now: the daemon chdir()s and the UI child runs in its
+        # own directory, so a relative --config would no longer find its file.
+        source_file = self._config_manager_provider().get_source_config_file()
+        config_file = os.path.abspath(source_file) if source_file else None
 
         async def runtime() -> dict[str, Any]:
             from orb.interface.server_runtime import (
@@ -274,6 +278,7 @@ class ServerHandlers:
                     ui_config,
                     server_config=server_config,
                     scheduler=scheduler,
+                    config_file=config_file,
                 )
 
             return await run_api_foreground(

@@ -32,13 +32,13 @@ def _make_app_config() -> AppConfig:
 
 
 # ---------------------------------------------------------------------------
-# validate_startup — SystemExit paths
+# validate_critical / validate_important — SystemExit paths
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.unit
-def test_validate_startup_exits_when_no_config_file(tmp_path: Path, monkeypatch) -> None:
-    """validate_startup calls sys.exit(1) when config file is not found."""
+def test_validate_critical_exits_when_no_config_file(tmp_path: Path, monkeypatch) -> None:
+    """validate_critical calls sys.exit(1) when config file is not found."""
     monkeypatch.delenv("ORB_CONFIG_FILE", raising=False)
     monkeypatch.delenv("ORB_CONFIG_DIR", raising=False)
     with patch(
@@ -50,36 +50,36 @@ def test_validate_startup_exits_when_no_config_file(tmp_path: Path, monkeypatch)
                 console=_make_console(),
             )
             with pytest.raises(SystemExit) as exc_info:
-                validator.validate_startup()
+                validator.validate_critical()
     assert exc_info.value.code == 1
 
 
 @pytest.mark.unit
-def test_validate_startup_exits_on_invalid_json(tmp_path: Path) -> None:
-    """validate_startup calls sys.exit(1) when config file contains invalid JSON."""
+def test_validate_critical_exits_on_invalid_json(tmp_path: Path) -> None:
+    """validate_critical calls sys.exit(1) when config file contains invalid JSON."""
     bad_json = tmp_path / "config.json"
     bad_json.write_text("{not valid json}")
     validator = StartupValidator(config_path=str(bad_json), console=_make_console())
     with pytest.raises(SystemExit) as exc_info:
-        validator.validate_startup()
+        validator.validate_critical()
     assert exc_info.value.code == 1
 
 
 @pytest.mark.unit
-def test_validate_startup_exits_on_pydantic_validation_error(tmp_path: Path) -> None:
-    """validate_startup calls sys.exit(1) when config fails Pydantic validation."""
+def test_validate_critical_exits_on_pydantic_validation_error(tmp_path: Path) -> None:
+    """validate_critical calls sys.exit(1) when config fails Pydantic validation."""
     # Write JSON that parses but doesn't satisfy AppConfig schema (missing required 'provider')
     bad_config = tmp_path / "config.json"
     bad_config.write_text(json.dumps({"logging": {"invalid_key": "bad_value"}}))
     validator = StartupValidator(config_path=str(bad_config), console=_make_console())
     with pytest.raises(SystemExit) as exc_info:
-        validator.validate_startup()
+        validator.validate_critical()
     assert exc_info.value.code == 1
 
 
 @pytest.mark.unit
-def test_validate_startup_reraises_systemexit(tmp_path: Path) -> None:
-    """validate_startup re-raises SystemExit rather than catching it."""
+def test_validate_important_reraises_systemexit(tmp_path: Path) -> None:
+    """validate_important re-raises SystemExit rather than catching it."""
     # Config that passes Pydantic validation
     from orb.config.schemas.provider_strategy_schema import ProviderConfig, ProviderInstanceConfig
 
@@ -91,19 +91,19 @@ def test_validate_startup_reraises_systemexit(tmp_path: Path) -> None:
     # Intercept _validate_important to raise SystemExit
     with patch.object(validator, "_validate_important", side_effect=SystemExit(42)):
         with pytest.raises(SystemExit) as exc_info:
-            validator.validate_startup()
+            validator.validate_important()
         assert exc_info.value.code == 42
 
 
 @pytest.mark.unit
-def test_validate_startup_unexpected_exception_exits(tmp_path: Path) -> None:
-    """validate_startup wraps unexpected exceptions and exits 1."""
+def test_validate_important_unexpected_exception_exits(tmp_path: Path) -> None:
+    """validate_important wraps unexpected exceptions and exits 1."""
     valid_config = tmp_path / "config.json"
     valid_config.write_text(json.dumps({}))
     validator = StartupValidator(config_path=str(valid_config), console=_make_console())
     with patch.object(validator, "_validate_important", side_effect=RuntimeError("boom")):
         with pytest.raises(SystemExit) as exc_info:
-            validator.validate_startup()
+            validator.validate_important()
         assert exc_info.value.code == 1
 
 
@@ -238,12 +238,9 @@ def test_check_templates_file_uses_injected_scheduler_port(tmp_path: Path) -> No
     template_file.write_text("{}")
     mock_scheduler = MagicMock()
     mock_scheduler.get_template_paths.return_value = [str(template_file)]
-    validator = StartupValidator(
-        console=_make_console(),
-        scheduler_port=mock_scheduler,
-    )
+    validator = StartupValidator(console=_make_console())
     validator.app_config = _make_app_config()
-    assert validator._check_templates_file() is True
+    assert validator._check_templates_file(mock_scheduler) is True
 
 
 @pytest.mark.unit
@@ -251,43 +248,19 @@ def test_check_templates_file_returns_false_when_paths_missing(tmp_path: Path) -
     """_check_templates_file returns False when all template paths are missing."""
     mock_scheduler = MagicMock()
     mock_scheduler.get_template_paths.return_value = [str(tmp_path / "nope.json")]
-    validator = StartupValidator(
-        console=_make_console(),
-        scheduler_port=mock_scheduler,
-    )
+    validator = StartupValidator(console=_make_console())
     validator.app_config = _make_app_config()
-    assert validator._check_templates_file() is False
+    assert validator._check_templates_file(mock_scheduler) is False
 
 
 @pytest.mark.unit
-def test_check_templates_file_falls_back_to_container_on_no_scheduler(tmp_path: Path) -> None:
-    """_check_templates_file falls back to DI container when no scheduler injected."""
-    template_file = tmp_path / "templates.json"
-    template_file.write_text("{}")
-    mock_scheduler = MagicMock()
-    mock_scheduler.get_template_paths.return_value = [str(template_file)]
-
+def test_check_templates_file_never_reaches_for_the_container() -> None:
+    """With no scheduler passed in, _check_templates_file is False and builds no container."""
     validator = StartupValidator(console=_make_console())
     validator.app_config = _make_app_config()
-
     with patch("orb.infrastructure.di.container.get_container") as mock_get_container:
-        mock_container = MagicMock()
-        mock_container.get.return_value = mock_scheduler
-        mock_get_container.return_value = mock_container
-        result = validator._check_templates_file()
-
-    assert result is True
-
-
-@pytest.mark.unit
-def test_check_templates_file_returns_false_on_container_exception() -> None:
-    """_check_templates_file returns False when DI container raises."""
-    validator = StartupValidator(console=_make_console())
-    validator.app_config = _make_app_config()
-    with patch(
-        "orb.infrastructure.di.container.get_container", side_effect=Exception("DI not ready")
-    ):
         assert validator._check_templates_file() is False
+    mock_get_container.assert_not_called()
 
 
 # ---------------------------------------------------------------------------
@@ -438,8 +411,8 @@ def test_warn_delegates_to_console() -> None:
 
 
 @pytest.mark.unit
-def test_validate_startup_succeeds_with_valid_config(tmp_path: Path) -> None:
-    """validate_startup completes without exit when config is valid and checks pass."""
+def test_validate_critical_succeeds_with_valid_config(tmp_path: Path) -> None:
+    """validate_critical completes without exit when config is valid."""
     from orb.config.schemas.provider_strategy_schema import ProviderConfig, ProviderInstanceConfig
 
     p = ProviderInstanceConfig(name="p1", type="aws")  # type: ignore[call-arg]
@@ -449,7 +422,6 @@ def test_validate_startup_succeeds_with_valid_config(tmp_path: Path) -> None:
     console = _make_console()
     validator = StartupValidator(config_path=str(config_file), console=console)
 
-    with patch.object(validator, "_validate_important"):
-        validator.validate_startup()  # should not raise
+    validator.validate_critical()  # should not raise
 
     assert validator.app_config is not None

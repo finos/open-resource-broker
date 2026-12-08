@@ -215,7 +215,7 @@ class TestStartupValidatorPath:
         console, validator = _validate(builder(tmp_path, f"{SECRET}-${{{UNSET}}}"))
 
         with pytest.raises(SystemExit) as exit_info:
-            validator.validate_startup()
+            validator.validate_critical()
 
         assert exit_info.value.code == 1
         assert setting in console.text and UNSET in console.text

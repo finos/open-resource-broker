@@ -15,6 +15,11 @@ immediately, at startup, with an actionable message.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from orb.infrastructure.di.container import DIContainer
+
 
 class StorageCompletenessError(RuntimeError):
     """Raised when the configured storage backend is not registered.
@@ -25,7 +30,7 @@ class StorageCompletenessError(RuntimeError):
     """
 
 
-def assert_storage_registration_complete() -> None:
+def assert_storage_registration_complete(container: DIContainer) -> None:
     """Assert that the configured storage backend is registered in the StorageRegistry.
 
     Reads ``storage.strategy`` from the application configuration and verifies
@@ -37,6 +42,9 @@ def assert_storage_registration_complete() -> None:
     produce a false-positive for provider-backed backends like ``dynamodb`` or
     ``aurora`` that are only registered during provider initialisation.
 
+    Args:
+        container: Container holding the ``ConfigurationManager`` the application uses.
+
     Raises:
         StorageCompletenessError: when the configured storage type is not
             present in the registry.  The error message names the storage type
@@ -45,7 +53,7 @@ def assert_storage_registration_complete() -> None:
     from orb.config.managers.configuration_manager import ConfigurationManager
     from orb.infrastructure.storage.registration import is_storage_type_available
 
-    config = ConfigurationManager()
+    config = container.get(ConfigurationManager)
     storage_type = config.get_storage_strategy()
 
     if not is_storage_type_available(storage_type):

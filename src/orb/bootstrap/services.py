@@ -24,6 +24,18 @@ from orb.bootstrap.storage_services import register_storage_services
 from orb.bootstrap.telemetry import configure_telemetry
 
 
+def _ensure_config_manager(container: "DIContainer") -> None:
+    """Register default-discovery configuration unless the caller seeded a manager.
+
+    Must run before anything that reads configuration, including provider
+    registration.
+    """
+    from orb.config.managers.configuration_manager import ConfigurationManager
+
+    if not container.has(ConfigurationManager):
+        container.register_singleton(ConfigurationManager, lambda c: ConfigurationManager())
+
+
 def register_all_services(container: "DIContainer") -> "DIContainer":
     """Register all services in the dependency injection container.
 
@@ -108,14 +120,12 @@ def _register_services_lazy(container: "DIContainer") -> "DIContainer":
     from orb.infrastructure.storage.registration import register_all_storage_types
     from orb.providers.registration import register_all_provider_types
 
+    # 1. ConfigurationManager FIRST: provider registration and port adapters read it
+    _ensure_config_manager(container)
+
     register_all_scheduler_types()
     register_all_storage_types()
     register_all_provider_types(container)
-
-    # 1. Register ConfigurationManager FIRST (port adapters depend on it)
-    from orb.config.managers.configuration_manager import ConfigurationManager
-
-    container.register_singleton(ConfigurationManager, lambda c: ConfigurationManager())
 
     # 2. Register port adapters (now ConfigurationManager is available)
     from orb.bootstrap.port_registrations import register_port_adapters
@@ -165,7 +175,7 @@ def _register_services_lazy(container: "DIContainer") -> "DIContainer":
         raise
 
     try:
-        assert_storage_registration_complete()
+        assert_storage_registration_complete(container)
         _bc_logger.debug("Storage completeness assertion passed")
     except StorageCompletenessError as _sce:
         _bc_logger.error("Storage completeness check failed: %s", _sce)
@@ -203,6 +213,8 @@ def _register_services_eager(container: "DIContainer") -> "DIContainer":
     from orb.infrastructure.storage.registration import register_all_storage_types
     from orb.providers.registration import register_all_provider_types
 
+    _ensure_config_manager(container)
+
     register_all_scheduler_types()
     register_all_storage_types()
     register_all_provider_types(container)
@@ -235,7 +247,7 @@ def _register_services_eager(container: "DIContainer") -> "DIContainer":
         raise
 
     try:
-        assert_storage_registration_complete()
+        assert_storage_registration_complete(container)
         _eager_logger.debug("Storage completeness assertion passed")
     except StorageCompletenessError as _sce_eager:
         _eager_logger.error("Storage completeness check failed: %s", _sce_eager)

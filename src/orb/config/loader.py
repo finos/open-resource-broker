@@ -72,7 +72,8 @@ class ConfigurationLoader:
 
         Precedence order (highest to lowest):
         1. Environment variables (highest precedence)
-        2. Explicit config file (if config_path provided)
+        2. Explicit config file (if config_path provided, else ORB_CONFIG_FILE,
+           ORB_CONFIG_DIR, the platform directory, then ~/.orb)
         3. Scheduler-provided config directory/config.json
         4. config/config.json (fallback)
         5. Legacy configuration (awsprov_config.json, awsprov_templates.json)
@@ -87,6 +88,12 @@ class ConfigurationLoader:
         Raises:
             ConfigurationError: If configuration loading fails
         """
+        if config_path is None:
+            from orb.config.platform_dirs import resolve_config_file
+
+            resolved = resolve_config_file("config.json")
+            config_path = str(resolved) if resolved is not None else None
+
         # Start with default configuration (lowest precedence)
         config = cls._load_default_config()
 

@@ -304,9 +304,46 @@ def _reset_otel_globals() -> None:
         pass
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _isolate_config_dir_env():
+    """Start the session without the developer's ORB_CONFIG_DIR.
+
+    Session scope, so fixtures that set it for a module or a test still apply.
+    """
+    mp = pytest.MonkeyPatch()
+    mp.delenv("ORB_CONFIG_DIR", raising=False)
+    yield
+    mp.undo()
+
+
+@pytest.fixture(autouse=True)
+def _isolate_config_discovery(monkeypatch, tmp_path_factory):
+    """Keep config discovery off the developer's machine.
+
+    ``~/.orb/config`` and ``ORB_CONFIG_FILE`` are now honoured by every
+    configuration consumer, so a real file there would change test results.
+    """
+    # Redirect Path.home rather than HOME: subprocesses (make, uv, mise shims) must
+    # keep the real HOME or they stall bootstrapping their own state in an empty one.
+    # A test that sets HOME itself still gets the normal behaviour.
+    home = tmp_path_factory.mktemp("home")
+    real_home = os.environ.get("HOME")
+    original_home = Path.home
+
+    def isolated_home():
+        return home if os.environ.get("HOME") == real_home else original_home()
+
+    monkeypatch.setattr(Path, "home", staticmethod(isolated_home))
+    monkeypatch.delenv("ORB_CONFIG_FILE", raising=False)
+    yield
+
+
 @pytest.fixture(autouse=True)
 def reset_singletons():
-    """Reset all singletons before each test."""
+    """Reset all singletons, including the pending configuration slot, before each test."""
+    from orb.infrastructure.di.container import reset_container
+
+    reset_container()
     reset_all_singletons()
     yield
     reset_all_singletons()

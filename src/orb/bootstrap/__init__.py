@@ -34,22 +34,29 @@ class Application:
         config_dict: Optional[dict[str, Any]] = None,
         skip_validation: bool = False,
         container: Optional[Any] = None,
+        config_manager: Optional[Any] = None,
     ) -> None:
-        """Initialize the instance."""
+        """Initialize the instance.
+
+        Order matters: critical validation reads only the file, so a broken
+        config exits before any container is built. The configuration manager
+        is then seeded into the container, and only then is the container built,
+        so every consumer sees the caller's configuration.
+        """
         self.config_path = config_path
         self.config_dict = config_dict
         self._initialized = False
         self._external_container = container
 
-        # Skip validation for commands that don't need it (templates, init, help)
+        validator = None
         if not skip_validation:
             from orb.infrastructure.adapters.console_adapter import RichConsoleAdapter
             from orb.infrastructure.validation.startup_validator import StartupValidator
 
             validator = StartupValidator(config_path, console=RichConsoleAdapter())
-            validator.validate_startup()
+            validator.validate_critical()
 
-        # Defer heavy initialization until first use
+        # Container and services are resolved lazily on first use
         self._container: Any = None
         self._config_manager: Any = None
         self._provider_config_port: Any = None
@@ -59,24 +66,56 @@ class Application:
         # Only create logger immediately (lightweight)
         self.logger = get_logger(__name__)
 
+        self._seeded_config_manager = config_manager
+        if config_manager is None and (config_dict is not None or config_path is not None):
+            from orb.config.managers.configuration_manager import ConfigurationManager
+
+            self._seeded_config_manager = ConfigurationManager(
+                config_file=config_path, config_dict=config_dict
+            )
+        if container is None and self._seeded_config_manager is not None:
+            from orb.infrastructure.di.container import configure, is_seeded_with
+
+            # The CLI may already have seeded this manager; re-seeding would only warn.
+            if not is_seeded_with(self._seeded_config_manager):
+                configure(self._seeded_config_manager)
+
+        if validator is not None:
+            from orb.application.ports.scheduler_port import SchedulerPort
+
+            validator.validate_important(self._ensure_container_and_get(SchedulerPort))
+
+    def _ensure_container_and_get(self, port: Any) -> Any:
+        """Build the container if needed and resolve ``port``; None if unavailable."""
+        try:
+            self._ensure_container()
+            return self._container.get(port)
+        except Exception as e:
+            self.logger.debug("Could not resolve %s: %s", getattr(port, "__name__", port), e)
+            return None
+
     def _ensure_container(self) -> None:
         """Ensure DI container is created (lazy initialization)."""
-        if self._container is None:
-            if self._external_container is not None:
-                self._container = self._external_container
-            else:
-                from orb.infrastructure.di.container import get_container
+        if self._container is not None:
+            return
+        if self._external_container is not None:
+            self._container = self._external_container
+        else:
+            from orb.infrastructure.di.container import get_container
 
-                self._container = get_container()
+            self._container = get_container()
 
-            # Pre-register ConfigurationManager when an explicit config_path or
-            # config_dict is supplied, so DI uses the caller's source instead of
-            # falling back to platform-dirs / cwd discovery.
-            if self.config_dict is not None or self.config_path is not None:
-                from orb.config.managers.configuration_manager import ConfigurationManager
+        # The seeded manager is normally already in the container (configure()
+        # ran before it was built). If another manager got there first, replace it
+        # late: services that already resolved their configuration keep the old one.
+        cm = self._seeded_config_manager
+        if cm is not None:
+            from orb.config.managers.configuration_manager import ConfigurationManager
 
-                cm = ConfigurationManager(
-                    config_file=self.config_path, config_dict=self.config_dict
+            if self._container.get(ConfigurationManager) is not cm:
+                self.logger.warning(
+                    "Container was built with a different ConfigurationManager; "
+                    "registering the supplied one late"
                 )
                 self._container.register_instance(ConfigurationManager, cm)
 
@@ -451,6 +490,24 @@ class Application:
     async def __aexit__(self, exc_type, exc_val, exc_tb) -> None:
         """Async context manager exit."""
         self.shutdown()
+
+
+def seed_config_manager(config_file: Optional[str] = None, empty: bool = False) -> Any:
+    """Build a ConfigurationManager and make it the singleton container's source.
+
+    ``empty`` gives an in-memory manager with no file behind it, for commands
+    (``orb init``) that must not read an existing configuration file.
+    """
+    from orb.config.managers.configuration_manager import ConfigurationManager
+    from orb.infrastructure.di.container import configure
+
+    config_manager = (
+        ConfigurationManager(config_dict={})
+        if empty
+        else ConfigurationManager(config_file=config_file)
+    )
+    configure(config_manager)
+    return config_manager
 
 
 async def create_application(config_path: Optional[str] = None) -> Application:

@@ -411,11 +411,13 @@ def register_server_handlers(container: Any) -> None:
     from orb.interface.server_command_handlers import ServerHandlers
 
     def _build(c: Any) -> ServerHandlers:
-        def application_factory(config_path: str | None) -> Any:
-            """Build an Application for the given config path."""
+        def application_factory() -> Any:
+            """Build an Application over the container's own configuration manager."""
             from orb.bootstrap import Application
 
-            return Application(config_path=config_path, skip_validation=True, container=c)
+            return Application(
+                config_manager=c.get(ConfigurationManager), skip_validation=True, container=c
+            )
 
         return ServerHandlers(
             config_manager_provider=lambda: c.get(ConfigurationManager),

@@ -43,6 +43,7 @@ EXPECTED_PROVIDERS: set[tuple[str, str, str]] = {
     ("run_api_foreground", "config_manager_provider", "ConfigurationManager"),
     ("run_api_foreground", "format_selector_provider", "FormatSelector"),
     ("SystemHandlers", "registry_provider", "ProviderRegistryService"),
+    ("ServerHandlers", "application_factory", "Any"),
     ("ServerHandlers", "config_manager_provider", "ConfigurationManager"),
     ("ServerHandlers", "config_provider", "ConfigLifecyclePort"),
     ("ServerHandlers", "format_selector_provider", "FormatSelector"),

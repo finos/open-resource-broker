@@ -18,7 +18,6 @@ import os
 
 import reflex as rx
 
-from orb.domain.base.ports import ConfigPathsPort
 from orb.ui.api_http import warn_if_dashboard_unauthenticated
 from orb.ui.pages.config import config_page
 from orb.ui.pages.dashboard import dashboard_page
@@ -50,6 +49,22 @@ def _resolve_mode() -> str:
 ORB_MODE = _resolve_mode()
 
 
+def _apply_scheduler_override(container) -> None:
+    """Apply ``orb server start --scheduler``, handed over as ORB_SCHEDULER_OVERRIDE.
+
+    Runs before anything resolves the FormatSelector, which happens when
+    ``_orb_api_transformer`` builds the FastAPI app.
+    """
+    scheduler = os.environ.get("ORB_SCHEDULER_OVERRIDE")
+    if not scheduler:
+        return
+    from orb.domain.base.ports import ConfigLifecyclePort
+    from orb.interface.format_selection import FormatSelector
+
+    container.get(ConfigLifecyclePort).override_scheduler_strategy(scheduler)
+    container.get(FormatSelector).invalidate()
+
+
 def _initialize_orb_application_sync() -> bool:
     """Bootstrap ORB providers in the current process at import time.
 
@@ -69,15 +84,16 @@ def _initialize_orb_application_sync() -> bool:
     import asyncio
 
     from orb.bootstrap import Application
+    from orb.config.managers.configuration_manager import ConfigurationManager
     from orb.infrastructure.di.container import get_container
     from orb.infrastructure.logging.logger import get_logger
 
     logger = get_logger(__name__)
     try:
         container = get_container()
-        config_manager = container.get(ConfigPathsPort)
+        _apply_scheduler_override(container)
         app_instance = Application(
-            config_path=getattr(config_manager, "config_file", None),
+            config_manager=container.get(ConfigurationManager),
             skip_validation=True,
             container=container,
         )

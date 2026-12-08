@@ -50,9 +50,12 @@ class TestApplicationInitValidation:
             mock_validator = MagicMock()
             mock_validator_cls.return_value = mock_validator
 
-            Application(skip_validation=False)
+            container = MagicMock()
+            with patch("orb.infrastructure.di.container.get_container", return_value=container):
+                Application(skip_validation=False)
 
-        mock_validator.validate_startup.assert_called_once()
+        mock_validator.validate_critical.assert_called_once()
+        mock_validator.validate_important.assert_called_once_with(container.get.return_value)
 
 
 # ---------------------------------------------------------------------------

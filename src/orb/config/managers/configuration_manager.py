@@ -59,9 +59,13 @@ class ConfigurationManager:
             # In-memory config — no file needed
             self._config_file = config_file  # May be None, that's fine
         elif config_file is None:
-            from orb.config.platform_dirs import get_config_location
+            from orb.config.platform_dirs import get_config_location, resolve_config_file
 
-            config_file = str(get_config_location() / "config.json")
+            # --config is handled by the caller; here ORB_CONFIG_FILE, ORB_CONFIG_DIR,
+            # the platform dir and the ~/.orb fallback apply, in that order. When no
+            # file exists the platform path stays the target for a later save.
+            resolved = resolve_config_file("config.json")
+            config_file = str(resolved or get_config_location() / "config.json")
             self._config_file = config_file
         else:
             self._config_file = config_file

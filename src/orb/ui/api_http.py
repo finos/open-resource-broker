@@ -120,12 +120,8 @@ def _loopback_token() -> str | None:
 def _auth_enabled() -> bool:
     """Return the configured ``server.auth.enabled`` value.
 
-    Resolved directly through ``ConfigurationManager`` (the same default
-    config discovery the server itself uses, see
-    ``orb.bootstrap.core_services.register_core_services``) rather than the
-    DI container, so this check never triggers full provider/service
-    registration in a UI-only process (split mode's Reflex backend never
-    otherwise builds that container).
+    Resolved through the container's ``ConfigurationManager``, the same object
+    the server reads, so ``--config`` and ``ORB_CONFIG_FILE`` apply here too.
 
     With no ``server.auth`` section the value is ``ServerConfig``'s own
     default (auth off), exactly what the server enforces in that case.
@@ -140,8 +136,10 @@ def _auth_enabled() -> bool:
     try:
         from orb.config.managers.configuration_manager import ConfigurationManager
         from orb.config.schemas.server_schema import ServerConfig
+        from orb.infrastructure.di.container import get_container
 
-        enabled = bool(ConfigurationManager().get_typed(ServerConfig).auth.enabled)
+        manager = get_container().get(ConfigurationManager)
+        enabled = bool(manager.get_typed(ServerConfig).auth.enabled)
         ttl = _AUTH_ENABLED_TTL_SECONDS
     except Exception as exc:
         from orb.infrastructure.logging.logger import get_logger

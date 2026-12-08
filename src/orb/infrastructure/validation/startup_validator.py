@@ -24,20 +24,27 @@ class StartupValidator:
         config_path: Optional[str] = None,
         credentials_checker: Optional[Callable[[list], bool]] = None,
         console: Optional[ConsolePort] = None,
-        scheduler_port: Optional[Any] = None,
     ):
         self.config_path = config_path
         self.config_data: Optional[dict] = None
         self.app_config: Optional[AppConfig] = None
         self._credentials_checker = credentials_checker
         self._console = console or NullConsoleAdapter()
-        self._scheduler_port = scheduler_port
 
-    def validate_startup(self) -> None:
-        """Validate startup requirements. Exit on critical failures."""
+    def validate_critical(self) -> None:
+        """Validate what must hold to start. Exit 1 on failure."""
         try:
             self._validate_critical()
-            self._validate_important()
+        except SystemExit:
+            raise
+        except Exception as e:
+            self._error(f"Unexpected validation error: {e}")
+            sys.exit(1)
+
+    def validate_important(self, scheduler_port: Optional[Any] = None) -> None:
+        """Validate what only warrants a warning. Exit 1 on an unexpected error."""
+        try:
+            self._validate_important(scheduler_port)
         except SystemExit:
             raise
         except Exception as e:
@@ -92,7 +99,7 @@ class StartupValidator:
             self._console.command("  2. Or reinitialize: orb init --force")
             sys.exit(1)
 
-    def _validate_important(self) -> None:
+    def _validate_important(self, scheduler_port: Optional[Any] = None) -> None:
         """Important validation - warn but continue."""
         # 1. Default config template exists
         if not self._check_default_config():
@@ -100,7 +107,7 @@ class StartupValidator:
             self._console.command("  Run: orb init")
 
         # 2. Templates file exists
-        if not self._check_templates_file():
+        if not self._check_templates_file(scheduler_port):
             self._console.info("Templates file not found")
             self._console.command("  Run: orb templates generate")
 
@@ -125,25 +132,14 @@ class StartupValidator:
             return True
         return False
 
-    def _check_templates_file(self) -> bool:
+    def _check_templates_file(self, scheduler_port: Optional[Any] = None) -> bool:
         """Check if any template files exist in the hierarchy."""
         if not self.app_config:
             return False
 
-        scheduler = self._scheduler_port
+        scheduler = scheduler_port
         if scheduler is None:
-            # Resolve from the DI container only when no scheduler was
-            # supplied at construction time.  The container factory is
-            # registered on `orb.bootstrap` import so this is safe, but
-            # callers that already hold a container should prefer passing
-            # it in to avoid the service-locator access here.
-            try:
-                from orb.application.ports.scheduler_port import SchedulerPort
-                from orb.infrastructure.di.container import get_container
-
-                scheduler = get_container().get(SchedulerPort)
-            except Exception:
-                return False
+            return False
 
         template_paths = cast(Any, scheduler).get_template_paths()
         return any(Path(path).exists() for path in template_paths)

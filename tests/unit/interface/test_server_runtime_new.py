@@ -381,3 +381,36 @@ class TestRunEmbeddedForegroundSplitMode:
 
         mock_split.assert_awaited_once()
         assert "Split mode stopped" in result["message"]
+
+
+class TestConfigFileForChildren:
+    """``config_file`` reaches the Reflex child as ORB_CONFIG_FILE in embedded and dev modes."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("mode", ["embedded", "dev"])
+    @pytest.mark.parametrize("config_file", ["/x/c.json", None])
+    async def test_config_file_env(self, mode, config_file, monkeypatch):
+        monkeypatch.delenv("ORB_CONFIG_FILE", raising=False)
+        ui_cfg = _make_ui_config(mode=mode)
+        mock_proc = AsyncMock()
+        mock_proc.pid = 9999
+        mock_proc.returncode = 0
+        mock_proc.wait = AsyncMock(return_value=0)
+        captured_env: dict = {}
+
+        async def fake_create_subprocess(*args, **kwargs):
+            captured_env.update(kwargs.get("env", {}))
+            return mock_proc
+
+        with patch("shutil.which", return_value="/usr/bin/reflex"):
+            with patch("asyncio.create_subprocess_exec", side_effect=fake_create_subprocess):
+                with patch("os.getpgid", side_effect=ProcessLookupError):
+                    loop = asyncio.get_event_loop()
+                    with patch.object(loop, "add_signal_handler", MagicMock()):
+                        from orb.interface.server_runtime import run_embedded_foreground
+
+                        await run_embedded_foreground(
+                            ui_cfg, server_config=_make_server_config(), config_file=config_file
+                        )
+
+        assert captured_env.get("ORB_CONFIG_FILE") == config_file

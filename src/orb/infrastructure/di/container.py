@@ -312,6 +312,44 @@ _container_ready = threading.Event()
 # Composition root factory hook — set by orb.bootstrap at import time
 _container_factory: Optional[Any] = None
 
+# ConfigurationManager supplied by the caller (e.g. ``orb --config``) before the
+# singleton container is built. It is consumed once, as the container is created,
+# so every configuration consumer sees the same manager from the start.
+_pending_config_manager: Optional[Any] = None
+
+
+def configure(config_manager: Any) -> None:
+    """Make ``config_manager`` the configuration source of the singleton container.
+
+    Call before the first ``get_container()``. If the container is already built
+    the manager is registered late: services that already resolved the previous
+    manager (``ConfigurationPort`` and friends) keep it, so this logs a warning.
+    """
+    global _pending_config_manager
+    with _container_lock:
+        if _container_instance is None:
+            _pending_config_manager = config_manager
+            return
+        container = _container_instance
+    from orb.config.managers.configuration_manager import ConfigurationManager
+
+    logger.warning(
+        "configure() called after the container was built; services that already "
+        "resolved their configuration keep the previous manager"
+    )
+    container.register_instance(ConfigurationManager, config_manager)
+
+
+def is_seeded_with(config_manager: Any) -> bool:
+    """True if ``config_manager`` is already pending or is the built container's manager."""
+    from orb.config.managers.configuration_manager import ConfigurationManager
+
+    with _container_lock:
+        if _container_instance is None:
+            return _pending_config_manager is config_manager
+        container = _container_instance
+    return container.get(ConfigurationManager) is config_manager
+
 
 def set_container_factory(fn: Any) -> None:
     """Register the composition root factory.
@@ -326,11 +364,14 @@ def set_container_factory(fn: Any) -> None:
 
 def get_container() -> DIContainer:
     """Get the singleton DI container instance."""
-    global _container_instance
+    global _container_instance, _pending_config_manager
 
     with _container_lock:
         if _container_instance is None:
-            _container_instance = _create_configured_container()
+            # Clear the pending slot only after a successful build, so a failed
+            # build can be retried with the same manager.
+            _container_instance = _create_configured_container(_pending_config_manager)
+            _pending_config_manager = None
             _container_ready.set()  # Signal that container is ready
         return _container_instance
 
@@ -347,9 +388,17 @@ def _load_default_container_factory() -> None:
     importlib.import_module("orb.bootstrap")
 
 
-def _create_configured_container() -> DIContainer:
-    """Create and configure the DI container."""
+def _create_configured_container(config_manager: Optional[Any] = None) -> DIContainer:
+    """Create and configure the DI container.
+
+    A supplied ``config_manager`` is registered before any service is, so nothing
+    can resolve a default-discovery manager first.
+    """
     container = DIContainer()
+    if config_manager is not None:
+        from orb.config.managers.configuration_manager import ConfigurationManager
+
+        container.register_instance(ConfigurationManager, config_manager)
 
     if _container_factory is None:
         _load_default_container_factory()
@@ -375,18 +424,22 @@ def _create_configured_container() -> DIContainer:
     return container
 
 
-def create_container() -> DIContainer:
-    """Create a new isolated DI container instance (not the singleton)."""
-    return _create_configured_container()
+def create_container(config_manager: Optional[Any] = None) -> DIContainer:
+    """Create a new isolated DI container instance (not the singleton).
+
+    The pending ``configure()`` slot belongs to the singleton and is not used here.
+    """
+    return _create_configured_container(config_manager)
 
 
 def reset_container() -> None:
     """Reset the global container instance."""
-    global _container_instance
+    global _container_instance, _pending_config_manager
     with _container_lock:
         if _container_instance:
             _container_instance.clear()
         _container_instance = None
+        _pending_config_manager = None
         _container_ready.clear()
         # Reset OTel idempotency flag so the next bootstrap call can
         # re-initialise the SDK (matches _container_ready.clear() intent).
@@ -402,6 +455,7 @@ def reset_container() -> None:
 
 __all__: list[str] = [
     "DIContainer",
+    "configure",
     "create_container",
     "get_container",
     "reset_container",
