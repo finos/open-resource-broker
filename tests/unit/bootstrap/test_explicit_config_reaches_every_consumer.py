@@ -356,19 +356,24 @@ class TestCliSeeding:
         broken = tmp_path / "broken.json"
         broken.write_text("{not valid json")
         argv = ["init", "--force", "--non-interactive", "--provider", "aws"]
-        argv += ["--config-dir", str(tmp_path / "cfg"), "--scripts-dir", str(tmp_path / "scr")]
+        argv += ["--scripts-dir", str(tmp_path / "scr")]
+        written = tmp_path / "cfg" / "config.json"
         if source == "flag":
+            # --config names the file init replaces, so it is the target, not --config-dir.
+            written = broken
             argv = ["--config", str(broken), *argv]
-        elif source == "env-file":
-            monkeypatch.setenv("ORB_CONFIG_FILE", str(broken))
         else:
+            argv += ["--config-dir", str(tmp_path / "cfg")]
+        if source == "env-file":
+            monkeypatch.setenv("ORB_CONFIG_FILE", str(broken))
+        elif source == "home":
             home_file = Path.home() / ".orb" / "config" / "config.json"
             home_file.parent.mkdir(parents=True)
             home_file.write_text("{not valid json")
 
         _run_cli(argv)
 
-        assert (tmp_path / "cfg" / "config.json").exists()
+        assert written.exists() and "{not valid json" not in written.read_text()
         assert constructed
         assert all(c["config_dict"] == {} and c["config_file"] is None for c in constructed)
 

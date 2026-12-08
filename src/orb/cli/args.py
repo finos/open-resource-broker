@@ -125,7 +125,10 @@ For more information, visit: {DOCS_URL}
         ),
     )
 
-    parser.add_argument("--config", help="Configuration file path")
+    parser.add_argument(
+        "--config",
+        help="Configuration file path (for init, the file to create)",
+    )
     parser.add_argument(
         "--log-level",
         choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],

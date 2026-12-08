@@ -26,7 +26,10 @@ def add_init_parser(subparsers) -> None:
         default="aws",
         extra_help="Provider type to initialise.",
     )
-    init_parser.add_argument("--config-dir", help="Custom configuration directory")
+    init_parser.add_argument(
+        "--config-dir",
+        help="Custom configuration directory (cannot be combined with --config)",
+    )
     init_parser.add_argument(
         "--scripts-dir",
         dest="scripts_dir",
