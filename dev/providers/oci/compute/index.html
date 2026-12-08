@@ -3521,6 +3521,39 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#instance-metadata-service" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Instance metadata service
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#public-ip-assignment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Public-IP assignment
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#boot-volume-performance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Boot-volume performance
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#preemptible-capacity" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3533,6 +3566,17 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#optional-launch-preflight" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Optional launch preflight
+      
+    </span>
+  </a>
   
 </li>
       
@@ -6531,6 +6575,39 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#instance-metadata-service" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Instance metadata service
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#public-ip-assignment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Public-IP assignment
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#boot-volume-performance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Boot-volume performance
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#preemptible-capacity" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -6543,6 +6620,17 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#optional-launch-preflight" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Optional launch preflight
+      
+    </span>
+  </a>
   
 </li>
       
@@ -6771,6 +6859,12 @@ with several providers, set <code>provider_name</code> to the intended configure
 <td>OCI NSG OCIDs attached to the worker VNIC.</td>
 </tr>
 <tr>
+<td><code>public_ip_assignment</code></td>
+<td>No</td>
+<td>boolean or null</td>
+<td>Whether to assign a public IPv4 address to the primary VNIC. Omitted or null leaves OCI's subnet-based default in effect when no provider default is configured.</td>
+</tr>
+<tr>
 <td><code>shape_config</code></td>
 <td>Explicit in shipped VM examples</td>
 <td>object</td>
@@ -6805,6 +6899,12 @@ with several providers, set <code>provider_name</code> to the intended configure
 <td>No</td>
 <td>number</td>
 <td>Boot disk size in GB, independent of DenseIO local NVMe.</td>
+</tr>
+<tr>
+<td><code>boot_volume_vpus_per_gb</code></td>
+<td>No</td>
+<td>integer</td>
+<td>Optional boot disk performance: <code>10</code>, <code>20</code>, or <code>30</code>–<code>120</code> VPUs/GB. Independent of boot disk size; also accepts <code>bootVolumeVpusPerGB</code>.</td>
 </tr>
 <tr>
 <td><code>max_machines</code></td>
@@ -6843,6 +6943,12 @@ with several providers, set <code>provider_name</code> to the intended configure
 <td>OCI agent configuration, including HPC plugin settings.</td>
 </tr>
 <tr>
+<td><code>instance_options</code></td>
+<td>No</td>
+<td>object</td>
+<td>OCI instance metadata options; set <code>areLegacyImdsEndpointsDisabled</code> to <code>true</code> to require IMDSv2.</td>
+</tr>
+<tr>
 <td><code>pricing</code></td>
 <td>No</td>
 <td>object</td>
@@ -6855,30 +6961,146 @@ fields persist through <code>provider_config</code>; explicit saved fields take 
 over defaults. Shape aliases include <code>shape</code>, <code>machine_type</code>, and <code>instance_type</code>.
 The complete shipped shape matrix and architecture requirements are in the
 <a href="../templates/">template guide</a>.</p>
+<p>Explicit saved IMDS booleans and <code>capacity_type</code> choices retain precedence over
+provider template defaults after reloading. An absent or null <code>instance_options</code>,
+<code>{}</code>, or a null nested IMDS option remains unset and inherits the configured
+default; these values do not clear it. Review saved <code>capacity_type</code> values before
+upgrading: a persisted <code>preemptible</code> choice previously masked by a lower
+<code>ondemand</code> default will now request preemptible capacity.</p>
+<h3 id="instance-metadata-service">Instance metadata service<a class="headerlink" href="#instance-metadata-service" title="Permanent link">&para;</a></h3>
+<p>To disable legacy IMDSv1 endpoints for new workers, add this entry to the
+template's <code>provider_config</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="p">{</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span><span class="nt">&quot;provider_config&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">    </span><span class="nt">&quot;instance_options&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">      </span><span class="nt">&quot;areLegacyImdsEndpointsDisabled&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="p">}</span>
+</code></pre></div>
+<p>The option is omitted by default, preserving the existing OCI launch behavior.
+An explicit <code>false</code> is passed through unchanged, but tenancy policy can reject
+launches that permit IMDSv1. Before setting <code>true</code>, verify that the selected image,
+cloud-init, agents, and workload bootstrap support IMDSv2. Applications must use
+the <code>/opc/v2</code> metadata endpoints with the required authorization header; legacy
+metadata requests stop working. See Oracle's
+<a href="https://docs.oracle.com/en-us/iaas/Content/Compute/Tasks/gettingmetadata.htm">instance metadata guide</a>.</p>
+<p>An IAM-denied launch can surface as <code>404 NotAuthorizedOrNotFound</code>; this error also
+has other causes. Check the stored OCI error and applicable policies. A tenancy
+may deny instance creation unless legacy metadata endpoints are disabled, and
+Deny takes precedence over Allow. Members of the default administrator group in
+the default domain are exempt from Deny policies, so an operator's successful
+launch does not establish that the broker's instance principal has the same
+access. See Oracle's <a href="https://docs.oracle.com/en-us/iaas/Content/Identity/policysyntax/denypolicies.htm">Deny policy documentation</a>.</p>
+<h3 id="public-ip-assignment">Public-IP assignment<a class="headerlink" href="#public-ip-assignment" title="Permanent link">&para;</a></h3>
+<p>Before upgrading, check existing templates and provider defaults for
+<code>public_ip_assignment</code>. Earlier releases ignored this setting. An existing
+<code>true</code> now requests a public IPv4 address for each new worker.</p>
+<p>Set <code>"public_ip_assignment": false</code> on a template to request a worker without a public
+IPv4 address, including in a public subnet. Set it to <code>true</code> only when the chosen
+subnet permits public addresses. The value must be a JSON boolean; strings such
+as <code>"false"</code> and numbers are rejected before launch. The choice is preserved
+during an on-demand capacity fallback and does not change the subnet or NSGs.</p>
+<p>If no value is supplied through the template or provider defaults, ORB omits
+<code>createVnicDetails.assignPublicIp</code>. OCI then assigns a public address in a public
+subnet and none in a private subnet. OCI rejects <code>true</code> when the subnet's
+<code>prohibitPublicIpOnVnic</code> setting is enabled. With launch preflight enabled, ORB checks this policy
+during its existing subnet read and rejects the request before launching any
+workers. If the policy cannot be read, preflight reports it as unavailable.
+See Oracle's <a href="https://docs.oracle.com/en-us/iaas/tools/python/latest/api/core/models/oci.core.models.CreateVnicDetails.html#oci.core.models.CreateVnicDetails.assign_public_ip">CreateVnicDetails reference</a>.</p>
+<p>This uses ORB's existing top-level <code>public_ip_assignment</code> field. It can also be
+set in provider <code>template_defaults</code>; an explicit template value, including
+<code>false</code>, overrides that default and survives saving and reloading the template.</p>
+<h3 id="boot-volume-performance">Boot-volume performance<a class="headerlink" href="#boot-volume-performance" title="Permanent link">&para;</a></h3>
+<p>To select boot disk performance independently of its capacity, add an optional
+integer to the template or its provider template defaults:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="p">{</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span><span class="nt">&quot;provider_config&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">    </span><span class="nt">&quot;boot_volume_gbs&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">200</span><span class="p">,</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">    </span><span class="nt">&quot;boot_volume_vpus_per_gb&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">20</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="p">}</span>
+</code></pre></div>
+<p><code>10</code> selects Balanced, <code>20</code> Higher Performance, and integers from <code>30</code> through
+<code>120</code> Ultra High Performance, following Oracle's
+<a href="https://docs.oracle.com/en-us/iaas/tools/python/latest/api/core/models/oci.core.models.InstanceSourceViaImageDetails.html">image-source API contract</a>.
+Use a JSON integer: booleans, quoted numbers and floating-point values are
+rejected before launch. <code>0</code> (Lower Cost) is not supported for boot volumes.
+The option maps to <code>sourceDetails.bootVolumeVpusPerGB</code>; omitting it leaves the
+existing launch request unchanged and uses OCI's Balanced default. It does not
+set or resize the boot disk, change the image, configure performance autotuning,
+or affect the shape's DenseIO local NVMe disks. An on-demand fallback retains
+the same boot disk settings.</p>
+<p>Check the selected shape, image and attachment support before choosing Ultra
+High Performance. Oracle documents this boot-volume level for VM instances
+with paravirtualized attachments; achieved performance also depends on boot
+disk capacity and instance resources. See
+<a href="https://docs.oracle.com/en-us/iaas/Content/Block/Concepts/blockvolumeultrahighperformance.htm#Boot_Volumes_and_Ultra_High_Performance">Boot Volumes and Ultra High Performance</a>.
+ORB's static price estimate includes its configured capacity rate and does not
+add a VPU performance premium. Verify current storage and performance charges
+with OCI pricing for your deployment. Live acceptance must independently read
+the boot volume's <code>vpus-per-gb</code> and verify boot-volume cleanup after worker
+return; instance status alone does not establish either result.</p>
 <h3 id="preemptible-capacity">Preemptible capacity<a class="headerlink" href="#preemptible-capacity" title="Permanent link">&para;</a></h3>
 <p>Use <code>capacity_type: "preemptible"</code>; the AWS <code>price_type: "spot"</code> field does not
 select OCI preemptible capacity. With <code>fallback_to_ondemand: true</code>, a failed
 preemptible launch triggers an on-demand attempt. This is a retry after a launch
 error, not a replacement service for workers that are preempted later.
 Fallback never changes the shape, image, or architecture.</p>
+<h2 id="optional-launch-preflight">Optional launch preflight<a class="headerlink" href="#optional-launch-preflight" title="Permanent link">&para;</a></h2>
+<p>Set <code>launch_preflight</code> to <code>true</code> in an OCI provider instance's <code>config</code> to check
+live compatibility before each acquisition batch:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="p">{</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">  </span><span class="nt">&quot;region&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;us-phoenix-1&quot;</span><span class="p">,</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">  </span><span class="nt">&quot;credential_source&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;instance_principal&quot;</span><span class="p">,</span>
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="w">  </span><span class="nt">&quot;launch_preflight&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="p">}</span>
+</code></pre></div>
+<p>The default is <code>false</code>. Enabling it adds OCI reads using the same configured
+region and credentials as the launch. Preflight checks that the image and
+subnet are <code>AVAILABLE</code>, that an AD-specific subnet matches the selected AD, and
+that OCI lists the shape for the compartment, image and AD. It checks OCPU,
+total memory and memory-per-OCPU limits, including any stricter image limits.
+Regional subnets are supported; without an explicit AD, the existing first-AD
+selection is used. Checks run once per batch, with fresh reads on the next
+request. Dry runs and template registration/validation remain offline.</p>
+<p>For Flex templates, specify both OCPUs and memory, for example
+<code>"shape_config": {"ocpus": 4, "memoryInGBs": 32}</code>. If both are omitted for a
+<code>Flex</code> shape, preflight checks the launcher's existing 1 OCPU / 16 GB defaults.
+Partial sizing requires both values to be made explicit so preflight can check
+the actual requested size without guessing OCI's server-side defaults.</p>
+<p>Known incompatible settings return <code>OCI_PREFLIGHT_REJECTED</code> without submitting
+a launch. Missing read access, a 404, transient failures, incomplete responses
+or unresolved partial sizing return <code>OCI_PREFLIGHT_UNAVAILABLE</code>, also without
+launching. Correct the settings or restore access and retry. Raw CLI error
+responses and private bootstrap data are excluded from these errors.</p>
+<p>The principal needs access to <code>GetImage</code>, <code>GetSubnet</code>, <code>ListShapes</code> and
+<code>GetImageShapeCompatibilityEntry</code>, plus <code>ListAvailabilityDomains</code> when an AD
+must be selected. Existing operation-conditioned launch policies may need
+additional read permissions. See Oracle's
+<a href="https://docs.oracle.com/en-us/iaas/Content/Identity/policyreference/corepolicyreference_topic-Permissions_Required_for_Each_API_Operation.htm">API permission reference</a>.</p>
+<p>These checks do not reserve resources or establish live host capacity, quota
+availability, pricing, all launch permissions, or scheduler readiness. OCI still
+validates each launch, and the existing retry, reconciliation, capacity fallback
+and rollback behavior applies after preflight succeeds.</p>
 <h2 id="machine-data">Machine data<a class="headerlink" href="#machine-data" title="Permanent link">&para;</a></h2>
 <p>The handler reports flat instance records. A running worker includes:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="p">{</span>
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span><span class="nt">&quot;instance_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;&lt;instance-ocid&gt;&quot;</span><span class="p">,</span>
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">  </span><span class="nt">&quot;resource_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;&lt;instance-ocid&gt;&quot;</span><span class="p">,</span>
-<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">  </span><span class="nt">&quot;status&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;running&quot;</span><span class="p">,</span>
-<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">  </span><span class="nt">&quot;instance_type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;VM.Standard.E5.Flex&quot;</span><span class="p">,</span>
-<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">  </span><span class="nt">&quot;private_ip&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;10.0.0.10&quot;</span><span class="p">,</span>
-<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">  </span><span class="nt">&quot;public_ip&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
-<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">  </span><span class="nt">&quot;subnet_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;&lt;subnet-ocid&gt;&quot;</span><span class="p">,</span>
-<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">  </span><span class="nt">&quot;security_group_ids&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;&lt;nsg-ocid&gt;&quot;</span><span class="p">],</span>
-<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">  </span><span class="nt">&quot;provider_type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;oci&quot;</span><span class="p">,</span>
-<a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="w">  </span><span class="nt">&quot;provider_api&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;OCICompute&quot;</span><span class="p">,</span>
-<a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="w">  </span><span class="nt">&quot;provider_data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-<a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="w">    </span><span class="nt">&quot;lifecycle_state&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;RUNNING&quot;</span><span class="p">,</span>
-<a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a><span class="w">    </span><span class="nt">&quot;compute_cluster_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
-<a id="__codelineno-6-15" name="__codelineno-6-15" href="#__codelineno-6-15"></a><span class="w">  </span><span class="p">}</span>
-<a id="__codelineno-6-16" name="__codelineno-6-16" href="#__codelineno-6-16"></a><span class="p">}</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="p">{</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="w">  </span><span class="nt">&quot;instance_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;&lt;instance-ocid&gt;&quot;</span><span class="p">,</span>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="w">  </span><span class="nt">&quot;resource_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;&lt;instance-ocid&gt;&quot;</span><span class="p">,</span>
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="w">  </span><span class="nt">&quot;status&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;running&quot;</span><span class="p">,</span>
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="w">  </span><span class="nt">&quot;instance_type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;VM.Standard.E5.Flex&quot;</span><span class="p">,</span>
+<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="w">  </span><span class="nt">&quot;private_ip&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;10.0.0.10&quot;</span><span class="p">,</span>
+<a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="w">  </span><span class="nt">&quot;public_ip&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="w">  </span><span class="nt">&quot;subnet_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;&lt;subnet-ocid&gt;&quot;</span><span class="p">,</span>
+<a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a><span class="w">  </span><span class="nt">&quot;security_group_ids&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;&lt;nsg-ocid&gt;&quot;</span><span class="p">],</span>
+<a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a><span class="w">  </span><span class="nt">&quot;provider_type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;oci&quot;</span><span class="p">,</span>
+<a id="__codelineno-9-11" name="__codelineno-9-11" href="#__codelineno-9-11"></a><span class="w">  </span><span class="nt">&quot;provider_api&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;OCICompute&quot;</span><span class="p">,</span>
+<a id="__codelineno-9-12" name="__codelineno-9-12" href="#__codelineno-9-12"></a><span class="w">  </span><span class="nt">&quot;provider_data&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-9-13" name="__codelineno-9-13" href="#__codelineno-9-13"></a><span class="w">    </span><span class="nt">&quot;lifecycle_state&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;RUNNING&quot;</span><span class="p">,</span>
+<a id="__codelineno-9-14" name="__codelineno-9-14" href="#__codelineno-9-14"></a><span class="w">    </span><span class="nt">&quot;compute_cluster_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
+<a id="__codelineno-9-15" name="__codelineno-9-15" href="#__codelineno-9-15"></a><span class="w">  </span><span class="p">}</span>
+<a id="__codelineno-9-16" name="__codelineno-9-16" href="#__codelineno-9-16"></a><span class="p">}</span>
 </code></pre></div>
 <p>The public CLI presents the instance OCID as <code>machine_id</code>. OCI uses the same
 instance OCID for <code>resource_id</code>; there is no fleet or instance-pool resource ID.
@@ -6967,8 +7189,8 @@ scope is fixed.</p>
 <h3 id="confirm-termination">Confirm termination<a class="headerlink" href="#confirm-termination" title="Permanent link">&para;</a></h3>
 <p>Once you have verified in OCI that the instances are gone, record that on the
 return request:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>orb<span class="w"> </span>requests<span class="w"> </span>confirm-terminated<span class="w"> </span>RETURN_REQUEST_ID<span class="w"> </span><span class="se">\</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span>--machine-id<span class="w"> </span>ocid1.instance.oc1...<span class="w"> </span>--reason<span class="w"> </span><span class="s2">&quot;verified deleted in console&quot;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>orb<span class="w"> </span>requests<span class="w"> </span>confirm-terminated<span class="w"> </span>RETURN_REQUEST_ID<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">  </span>--machine-id<span class="w"> </span>ocid1.instance.oc1...<span class="w"> </span>--reason<span class="w"> </span><span class="s2">&quot;verified deleted in console&quot;</span>
 </code></pre></div>
 <p>or <code>POST /api/v1/requests/{id}/confirm-terminated</code> with
 <code>{"machine_ids": [...], "reason": "...", "force": false}</code>. The next status poll treats exactly
@@ -7021,7 +7243,8 @@ permissions. Cluster placement additionally needs <code>use compute-clusters</co
 <li>Pricing estimates are static and may be unknown for a shape.</li>
 <li>HostFactory field mapping and CLI workflows are tested offline; actual Symphony
   registration remains unvalidated.</li>
-<li>Availability and image compatibility must be validated for each selected shape.</li>
+<li>Each selected shape needs deployment validation; optional launch preflight
+  checks current image/network compatibility and sizing without reserving capacity.</li>
 <li>Launch and status calls are sequential; large batches incur per-instance CLI overhead.</li>
 </ul>
 <h2 id="related">Related<a class="headerlink" href="#related" title="Permanent link">&para;</a></h2>
