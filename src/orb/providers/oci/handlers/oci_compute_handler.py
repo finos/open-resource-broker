@@ -23,6 +23,7 @@ from orb.providers.oci.configuration.realms import is_allowed_realm_domain
 from orb.providers.oci.handlers.oci_template_row import template_row
 from orb.providers.oci.mapping import OCITemplateMapper
 from orb.providers.oci.services import OCIPricingService
+from orb.providers.oci.services.launch_preflight import OCILaunchPreflight, OCIPreflightError
 
 _CAPACITY_CODES = {"OutOfHostCapacity", "OutOfCapacity", "InsufficientCapacity"}
 # The confirm-time probe batches IDs into one search per chunk and stops after
@@ -233,26 +234,10 @@ class OCIComputeHandler:
             "createVnicDetails": {"subnetId": str(subnet_id)},
             "sourceDetails": {"sourceType": "image", "imageId": str(image_id)},
         }
-        nsg_ids = vnic.get("nsg_ids")
-        if nsg_ids:
-            body["createVnicDetails"]["nsgIds"] = nsg_ids
         shape_config = launch_payload.get("shape_config")
         if not isinstance(shape_config, dict) and "Flex" in str(shape):
             shape_config = {"ocpus": 1, "memoryInGBs": 16}
-        if isinstance(shape_config, dict) and shape_config:
-            body["shapeConfig"] = shape_config
-        boot_volume_gbs = launch_payload.get("boot_volume_gbs")
-        if boot_volume_gbs is not None:
-            body["sourceDetails"]["bootVolumeSizeInGBs"] = int(float(boot_volume_gbs))
-        for field, target in {
-            "compute_cluster_id": "computeClusterId",
-            "display_name": "displayName",
-            "metadata": "metadata",
-            "agent_config": "agentConfig",
-            "freeform_tags": "freeformTags",
-        }.items():
-            if launch_payload.get(field):
-                body[target] = launch_payload[field]
+        OCITemplateMapper.apply_launch_options(body, launch_payload, shape_config)
         if launch_payload.get("capacity_type") == "preemptible" and not force_ondemand:
             body["preemptibleInstanceConfig"] = launch_payload.get(
                 "preemptible_instance_config"
@@ -406,6 +391,21 @@ class OCIComputeHandler:
                     "OCI_REGION_VALIDATION_FAILED",
                     {"provider_region": self._region},
                 )
+            if self._auth_config.get("launch_preflight") is True:
+                try:
+                    resolved_ad = OCILaunchPreflight(self._run_oci).validate(launch_requests[0])
+                except OCIPreflightError as exc:
+                    return ProviderResult.error_result(
+                        str(exc),
+                        exc.error_code,
+                        {
+                            "operation": "create_instances",
+                            "provider": "oci",
+                            "region": self._region,
+                        },
+                    )
+                for launch_request in launch_requests:
+                    launch_request["availability_domain"] = resolved_ad
             try:
                 self._validate_compute_cluster(launch_requests[0])
             except Exception as exc:
