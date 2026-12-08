@@ -176,7 +176,10 @@ def test_resolve_provider_api_prefers_request_metadata_then_field():
 
 def test_microvm_checks_apply_to_base_template_provider_api():
     adapter = AWSTemplateAdapter(
-        template_config_manager=MagicMock(), aws_client=MagicMock(), logger=MagicMock()
+        template_config_manager=MagicMock(),
+        aws_client=MagicMock(),
+        logger=MagicMock(),
+        config_manager=MagicMock(),
     )
     microvm = Template(
         template_id="mv",

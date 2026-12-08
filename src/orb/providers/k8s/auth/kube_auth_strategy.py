@@ -236,9 +236,9 @@ class KubeAuthStrategy(AuthPort):
         # threading a logger argument through.
         try:
             from orb.domain.base.ports import LoggingPort
-            from orb.infrastructure.di.container import get_container
+            from orb.providers.registry import resolve_container
 
-            logger: LoggingPort = get_container().get(LoggingPort)
+            logger: LoggingPort = resolve_container().get(LoggingPort)
         except Exception:
             logger = LoggingAdapter()
 
@@ -247,10 +247,10 @@ class KubeAuthStrategy(AuthPort):
         # client on first use.
         kubernetes_client = None
         try:
-            from orb.infrastructure.di.container import get_container
             from orb.providers.k8s.infrastructure.k8s_client import K8sClient
+            from orb.providers.registry import resolve_container
 
-            kubernetes_client = get_container().get(K8sClient)
+            kubernetes_client = resolve_container().get(K8sClient)
         except Exception as exc:
             # Falls back to None; the strategy constructs an in-cluster client on first use.
             logger.debug("K8sClient not available from DI container: %s", exc)

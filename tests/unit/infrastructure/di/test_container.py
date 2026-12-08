@@ -340,6 +340,20 @@ class TestDIContainer:
         assert stats["service_registry"]["total_registrations"] == 0
         assert stats["cqrs_registry"]["command_handlers"] == 0
 
+    def test_is_live_follows_the_registrations(self):
+        """A container is live while it holds registrations, including after a refill."""
+
+        class Service1:
+            pass
+
+        assert not self.container.is_live
+        self.container.register_singleton(Service1)
+        assert self.container.is_live
+        self.container.clear()
+        assert not self.container.is_live
+        self.container.register_singleton(Service1)
+        assert self.container.is_live
+
     def test_error_handling(self):
         """Test error handling in the container."""
 

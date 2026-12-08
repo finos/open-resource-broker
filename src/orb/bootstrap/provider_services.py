@@ -35,6 +35,7 @@ def _register_application_services(container: DIContainer) -> None:
         registry = get_provider_registry()
         config_port = c.get(ProviderConfigPort)
         registry._config_port = config_port
+        registry.container = c
         # Wire the selection service so the registry delegates to it rather than
         # constructing a bare instance lazily (ensures the same config_port is used).
         registry._selection_service = ProviderSelectionService(

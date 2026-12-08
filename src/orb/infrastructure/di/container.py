@@ -278,6 +278,12 @@ class DIContainer(DIContainerPort, CQRSHandlerRegistrationPort):
             self._dependency_resolver.clear_cache()
             logger.info("DI Container cleared")
 
+    @property
+    def is_live(self) -> bool:
+        """True while the container holds registrations (False once cleared, until refilled)."""
+        with self._lock:
+            return self._service_registry.get_stats()["total_registrations"] > 0
+
     def get_stats(self) -> dict[str, Any]:
         """Get container statistics."""
         with self._lock:

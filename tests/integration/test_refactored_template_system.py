@@ -290,6 +290,7 @@ class TestRefactoredTemplateSystem:
             template_config_manager=config_manager,
             aws_client=mock_aws_client,
             logger=mock_logger,
+            config_manager=Mock(),
         )
 
         # Test adapter port interface methods

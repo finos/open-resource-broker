@@ -94,9 +94,9 @@ def create_aws_strategy(provider_config: Any) -> Any:
         console_port = None
         try:
             from orb.domain.base.ports.console_port import ConsolePort
-            from orb.infrastructure.di.container import get_container
+            from orb.providers.registry import resolve_container
 
-            console_port = get_container().get(ConsolePort)
+            console_port = resolve_container().get(ConsolePort)
         except Exception as e:
             logger.debug("Could not get console port from DI container: %s", e)
 
@@ -119,7 +119,6 @@ def create_aws_strategy(provider_config: Any) -> Any:
 
         with suppress(Exception):
             from orb.domain.base.ports.health_check_port import HealthCheckPort
-            from orb.infrastructure.di.container import get_container
             from orb.providers.aws.health import (
                 lazy_aws_client_getter,
                 register_aws_health_checks,
@@ -128,6 +127,7 @@ def create_aws_strategy(provider_config: Any) -> Any:
                 connectivity_check_kind,
                 is_default_provider_instance,
             )
+            from orb.providers.registry import resolve_container
 
             # Register connectivity checks only for the default/active instance
             # so a secondary AWS instance cannot drag the overall status down.
@@ -135,7 +135,7 @@ def create_aws_strategy(provider_config: Any) -> Any:
             if config_port is not None and is_default_provider_instance(
                 provider_name, provider_cfg
             ):
-                health_check = get_container().get(HealthCheckPort)
+                health_check = resolve_container().get(HealthCheckPort)
                 try:
                     _storage_strategy = config_ports.sections.get_storage_strategy()
                 except Exception:
@@ -325,9 +325,6 @@ def register_aws_provider(
         # Register AWS template store
         # _register_aws_template_store(logger)
 
-        # Register AWS template adapter (following adapter/port pattern)
-        # _register_aws_template_adapter(logger)
-
         if logger:
             logger.info("AWS provider registered successfully")
 
@@ -346,44 +343,6 @@ def _register_aws_template_store(logger: "Optional[LoggingPort]" = None) -> None
     if logger:
         logger.debug("AWS template store registration skipped - using integrated template system")
     # No-op: Template system has been consolidated
-
-
-def _register_aws_template_adapter(logger: "Optional[LoggingPort]" = None) -> None:
-    """Register AWS template adapter with the DI container."""
-    try:
-        from orb.domain.base.ports.template_adapter_port import TemplateAdapterPort
-        from orb.infrastructure.di.container import get_container
-        from orb.providers.aws.infrastructure.adapters.template_adapter import (
-            AWSTemplateAdapter,
-            create_aws_template_adapter,
-        )
-
-        container = get_container()
-
-        # Register AWS template adapter factory
-        def aws_template_adapter_factory(container_instance):
-            """Create AWS template adapter."""
-            from orb.config.managers.configuration_manager import ConfigurationManager
-            from orb.domain.base.ports import LoggingPort, ProviderConfigPort
-            from orb.providers.aws.infrastructure.aws_client import AWSClient
-
-            aws_client = container_instance.get(AWSClient)
-            logger_port = container_instance.get(LoggingPort)
-            config_port = container_instance.get(ProviderConfigPort)
-            config_mgr = container_instance.get(ConfigurationManager)
-
-            return create_aws_template_adapter(aws_client, logger_port, config_port, config_mgr)
-
-        # Register the adapter with DI container
-        container.register_singleton(AWSTemplateAdapter, aws_template_adapter_factory)
-        container.register_singleton(TemplateAdapterPort, aws_template_adapter_factory)
-
-        if logger:
-            logger.info("AWS template adapter registered successfully")
-
-    except Exception as e:
-        if logger:
-            logger.warning("Failed to register AWS template adapter: %s", e, exc_info=True)
 
 
 def register_aws_provider_instance(provider_instance, logger=None) -> bool:
@@ -687,6 +646,7 @@ def register_aws_services_with_di(container) -> None:
         from orb.providers.aws.infrastructure.adapters.template_adapter import AWSTemplateAdapter
 
         def create_aws_template_adapter(c):
+            from orb.config.managers.configuration_manager import ConfigurationManager
             from orb.infrastructure.template.configuration_manager import (
                 TemplateConfigurationManager,
             )
@@ -696,7 +656,12 @@ def register_aws_services_with_di(container) -> None:
             aws_client = c.get(AWSClient)
             logger_port = c.get(LoggingPort)
 
-            return AWSTemplateAdapter(template_config_manager, aws_client, logger_port)
+            return AWSTemplateAdapter(
+                template_config_manager,
+                aws_client,
+                logger_port,
+                c.get(ConfigurationManager),
+            )
 
         container.register_singleton(TemplateAdapterPort, create_aws_template_adapter)
         logger.debug("AWS Template Adapter registered with DI container")

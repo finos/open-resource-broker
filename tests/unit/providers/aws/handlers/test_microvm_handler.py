@@ -707,6 +707,7 @@ class TestAWSTemplateAdapterMicroVMValidation:
             template_config_manager=MagicMock(),
             aws_client=MagicMock(),
             logger=MagicMock(),
+            config_manager=MagicMock(),
         )
 
     def _microvm_template(self):
