@@ -33,7 +33,7 @@
 
 **Open Resource Broker (ORB)** is a unified API for orchestrating and provisioning compute capacity programmatically. Define what you need in a template, request it, track it, return it — through a CLI, REST API, MCP server, or native SDKs for Python, Go, TypeScript, Java, Kotlin, and .NET.
 
-ORB includes provider backends for AWS, Azure, Google Cloud, and Kubernetes, plus an extensible provider system for adding new backends.
+ORB includes provider backends for AWS, Azure, Google Cloud, Kubernetes, and Oracle Cloud Infrastructure (OCI), plus an extensible provider system for adding new backends.
 
 **Provider support:**
 - **AWS** — EC2 RunInstances, EC2Fleet, SpotFleet, Auto Scaling Groups, Lambda MicroVMs (built in; see [AWS Provider Setup](#setup) below)
@@ -41,7 +41,7 @@ ORB includes provider backends for AWS, Azure, Google Cloud, and Kubernetes, plu
 - **Google Cloud** — Managed Instance Groups, single Compute Engine VMs (`pip install "orb-py[gcp]"`; see [Google Cloud Provider Guide](docs/root/providers/gcp/index.md))
 - **Kubernetes** — Pod, Deployment, StatefulSet, Job (`pip install "orb-py[k8s]"`; see [Kubernetes provider docs](docs/root/providers/k8s/index.md))
 - **KubeSwift** (experimental) — SwiftSandbox microVMs on Kubernetes, cold or from a warm pool (`pip install "orb-py[kubeswift]"`; see [KubeSwift provider docs](docs/root/providers/kubeswift/index.md))
-- **OCI** - Compute instances, Flex and bare-metal shapes, preemptible capacity, and instance-principal authentication ([setup guide](docs/root/deployment/oci-integration.md))
+- **OCI** — Flex VMs and bare-metal instances, preemptible capacity on supported shapes, and instance-principal authentication ([setup guide](docs/root/deployment/oci-integration.md))
 - **Custom** — extensible via [provider registry](docs/root/developer_guide/architecture.md) and the [`orb.providers` entry-point group](docs/root/providers/k8s/plugin-authoring.md)
 
 **Scheduler support:**
