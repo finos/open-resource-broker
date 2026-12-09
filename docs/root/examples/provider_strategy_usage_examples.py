@@ -6,9 +6,12 @@ for various scenarios including new provider creation, runtime switching, load b
 and production deployment patterns.
 """
 
+import asyncio
+import inspect
 import json
 import logging
 import time
+from types import SimpleNamespace
 
 # Configure logging
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
@@ -43,7 +46,6 @@ from orb.providers.base.strategy import (
     ProviderOperationType,
     ProviderResult,
     ProviderStrategy,
-    create_provider_context,
 )
 
 # =============================================================================
@@ -74,7 +76,7 @@ class Provider1Strategy(ProviderStrategy):
 
         super().__init__(BaseProviderConfig(provider_type="provider1"))
         self._config = config
-        self._logger = logger
+        self._logger = logger or LoggingAdapter("provider1")
         self._client = None
 
     @property
@@ -93,6 +95,24 @@ class Provider1Strategy(ProviderStrategy):
         except Exception as e:
             self._logger.error(f"Provider1 initialization failed: {e}")
             return False
+
+    def cleanup(self) -> None:
+        """Release the Provider1 client."""
+        self._client = None
+        self._initialized = False
+
+    @classmethod
+    def generate_provider_name(cls, config: dict) -> str:
+        """Build a provider name from its components."""
+        return f"provider1_{config.get('region', 'us-east-1')}"
+
+    def parse_provider_name(self, provider_name: str) -> dict:
+        """Split a provider name back into its components."""
+        return {"type": "provider1", "region": provider_name.removeprefix("provider1_")}
+
+    def get_provider_name_pattern(self) -> str:
+        """Return the naming pattern for Provider1 providers."""
+        return "provider1_{region}"
 
     def _create_provider1_client(self):
         """Create Provider1 API client (simulated)."""
@@ -294,6 +314,54 @@ class Provider1Strategy(ProviderStrategy):
             )
 
 
+class ProviderContext:
+    """Minimal holder for named strategies, used by the switching and monitoring examples."""
+
+    def __init__(self):
+        self._strategies = {}
+        self._stats = {}
+        self.current_strategy_type = None
+
+    @property
+    def available_strategies(self):
+        return list(self._strategies)
+
+    def register_strategy(self, strategy):
+        self._strategies[strategy.provider_type] = strategy
+        self._stats[strategy.provider_type] = {"ops": 0, "ok": 0, "ms": 0.0}
+
+    def initialize(self):
+        for strategy in self._strategies.values():
+            strategy.initialize()
+        self.current_strategy_type = next(iter(self._strategies), None)
+
+    def set_strategy(self, strategy_type):
+        self.current_strategy_type = strategy_type
+
+    def execute_operation(self, operation):
+        stats = self._stats[self.current_strategy_type]
+        start = time.time()
+        result = self._strategies[self.current_strategy_type].execute_operation(operation)
+        if inspect.isawaitable(result):
+            result = asyncio.run(result)
+        stats["ops"] += 1
+        stats["ok"] += 1 if result.success else 0
+        stats["ms"] += (time.time() - start) * 1000
+        return result
+
+    def check_strategy_health(self, strategy_type):
+        return self._strategies[strategy_type].check_health()
+
+    def get_strategy_metrics(self, strategy_type):
+        stats = self._stats[strategy_type]
+        ops = stats["ops"]
+        return SimpleNamespace(
+            total_operations=ops,
+            success_rate=100.0 * stats["ok"] / ops if ops else 0.0,
+            average_response_time_ms=stats["ms"] / ops if ops else 0.0,
+        )
+
+
 # =============================================================================
 # EXAMPLE 2: RUNTIME PROVIDER SWITCHING
 # =============================================================================
@@ -305,7 +373,7 @@ def example_runtime_switching():
     logger.info("-" * 40)
 
     # Create provider context
-    context = create_provider_context()
+    context = ProviderContext()
 
     # Create multiple providers
     from orb.providers.aws.configuration.config import AWSProviderConfig
@@ -388,7 +456,10 @@ def example_load_balancing():
 
     # Create load balancer
     load_balancer = LoadBalancingProviderStrategy(
-        strategies=[aws_strategy, provider1_strategy], weights=weights, config=lb_config
+        logger=LoggingAdapter("examples"),
+        strategies=[aws_strategy, provider1_strategy],
+        weights=weights,
+        config=lb_config,
     )
 
     # Initialize
@@ -449,6 +520,7 @@ def example_fallback_resilience():
 
     # Create fallback strategy
     fallback_strategy = FallbackProviderStrategy(
+        logger=LoggingAdapter("examples"),
         primary_strategy=primary_strategy,
         fallback_strategies=[fallback1_strategy],
         config=fallback_config,
@@ -512,7 +584,9 @@ def example_multi_provider_composition():
 
     # Create composite strategy
     composite_strategy = CompositeProviderStrategy(
-        strategies=[aws_strategy, provider1_strategy], config=composition_config
+        logger=LoggingAdapter("examples"),
+        strategies=[aws_strategy, provider1_strategy],
+        config=composition_config,
     )
 
     # Initialize
@@ -558,7 +632,7 @@ def example_production_monitoring():
     logger.info("-" * 40)
 
     # Create provider context with multiple strategies
-    context = create_provider_context()
+    context = ProviderContext()
 
     aws_config = AWSProviderConfig(region="us-east-1", profile="default")
     aws_strategy = AWSProviderStrategy(aws_config, LoggingAdapter("examples"))
@@ -699,7 +773,10 @@ def example_configuration_driven_setup():
         weights = config["provider"]["load_balancing"]["weights"]
 
         load_balancer = LoadBalancingProviderStrategy(
-            strategies=strategies, weights=weights, config=lb_config
+            logger=LoggingAdapter("examples"),
+            strategies=strategies,
+            weights=weights,
+            config=lb_config,
         )
 
         load_balancer.initialize()
