@@ -486,9 +486,10 @@ vulnerabilities:
   # resolves it to 4.1.0, the newest release that supports it; every fix is in
   # 4.2.1 or later (4.3.0 for the most recent batch), which requires Python
   # >= 3.11. Python 3.11 and later resolve filelock 4.4.x, so these entries are
-  # scoped to the exact 4.1.0 purl and do not apply there. The advisories concern ReadWriteLock, SoftFileLock,
-  # StrictSoftFileLock, UnixFileLock and WindowsFileLock and need a local user
-  # with write access to the lock directory.
+  # scoped to the exact 4.1.0 purl and do not apply there. The advisories
+  # concern ReadWriteLock, SoftFileLock, StrictSoftFileLock, UnixFileLock and
+  # WindowsFileLock and need a local user with write access to the lock
+  # directory.
 
   - id: CVE-2026-112940
     purls:
