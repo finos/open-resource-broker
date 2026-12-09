@@ -11,6 +11,7 @@ Covers the real-world template shape from customer deployments:
 """
 
 import json
+from functools import partial
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
@@ -21,6 +22,7 @@ import pytest
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
 from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from tests.providers.aws.conftest import _make_config_port, _make_logger
+from tests.providers.aws.mocked.conftest import make_request
 
 REGION = "eu-west-2"
 
@@ -343,16 +345,10 @@ class TestEC2FleetSpotWithLaunchTemplateId:
         lt_manager.create_or_update_launch_template.side_effect = _create_or_update
         return lt_manager
 
-    def _make_request(self, request_id: str = "req-lt-001", count: int = 2) -> Any:
-        req = MagicMock()
-        req.request_id = request_id
-        req.requested_count = count
-        req.template_id = "tpl-lt-only"
-        req.metadata = {}
-        req.resource_ids = []
-        req.provider_data = {}
-        req.provider_api = None
-        return req
+    # staticmethod: a bare functools.partial becomes a method descriptor in newer Pythons
+    _make_request = staticmethod(
+        partial(make_request, request_id="req-lt-001", requested_count=2, template_id="tpl-lt-only")
+    )
 
     def test_ec2fleet_spot_acquire_with_launch_template_id(
         self, aws_client, ec2_client, moto_vpc_resources
@@ -394,7 +390,7 @@ class TestEC2FleetSpotWithLaunchTemplateId:
             tags={"Environment": "test"},
         )
 
-        request = self._make_request(request_id="req-lt-spot-001", count=2)
+        request = self._make_request(request_id="req-lt-spot-001", requested_count=2)
         result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["success"] is True
@@ -440,7 +436,7 @@ class TestEC2FleetSpotWithLaunchTemplateId:
             security_group_ids=[sg_id],
         )
 
-        request = self._make_request(request_id="req-lt-pd-001", count=1)
+        request = self._make_request(request_id="req-lt-pd-001", requested_count=1)
         result = handler_result_of(handler.acquire_hosts(request, template))
 
         assert result["provider_data"]["resource_type"] == "ec2_fleet"

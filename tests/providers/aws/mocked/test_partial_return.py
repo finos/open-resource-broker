@@ -8,6 +8,7 @@ TestPartialReturnCapacityReduction covers capacity decrement behaviour for
 ASG, EC2Fleet (maintain), and SpotFleet (maintain) handlers.
 """
 
+from functools import partial
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -30,6 +31,7 @@ from orb.providers.aws.infrastructure.launch_template.manager import (
 )
 from orb.providers.aws.utilities.aws_operations import AWSOperations
 from tests.providers.aws.conftest import _make_aws_client, _make_config_port, _make_logger
+from tests.providers.aws.mocked.conftest import make_request
 
 REGION = "eu-west-2"
 
@@ -80,21 +82,9 @@ def _make_launch_template_manager(aws_client: AWSClient) -> AWSLaunchTemplateMan
     return lt_manager
 
 
-def _make_request(
-    request_id: str = "req-partial-001",
-    requested_count: int = 3,
-    resource_ids: list[str] | None = None,
-    provider_data: dict | None = None,
-) -> Any:
-    req = MagicMock()
-    req.request_id = request_id
-    req.requested_count = requested_count
-    req.template_id = "tpl-partial"
-    req.metadata = {}
-    req.resource_ids = resource_ids or []
-    req.provider_data = provider_data or {}
-    req.provider_api = None
-    return req
+_make_request = partial(
+    make_request, request_id="req-partial-001", requested_count=3, template_id="tpl-partial"
+)
 
 
 def _run_instances_template(subnet_id: str, sg_id: str) -> AWSTemplate:

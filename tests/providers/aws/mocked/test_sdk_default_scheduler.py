@@ -20,7 +20,7 @@ import boto3
 import pytest
 from moto import mock_aws
 
-from tests.providers.aws.conftest import _make_logger
+from tests.providers.aws.mocked.conftest import _make_logger, _make_moto_aws_client
 
 REGION = "eu-west-2"
 REQUEST_ID_RE = re.compile(r"^req-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
@@ -253,17 +253,6 @@ def _get_template_field(tpl, *keys: str):
         if val is not None:
             return val
     return None
-
-
-def _make_moto_aws_client():
-    from orb.providers.aws.infrastructure.aws_client import AWSClient
-
-    aws_client = MagicMock(spec=AWSClient)
-    aws_client.ec2_client = boto3.client("ec2", region_name=REGION)
-    aws_client.autoscaling_client = boto3.client("autoscaling", region_name=REGION)
-    aws_client.sts_client = boto3.client("sts", region_name=REGION)
-    aws_client.ssm_client = boto3.client("ssm", region_name=REGION)
-    return aws_client
 
 
 def _inject_moto_factory(aws_client, logger) -> None:

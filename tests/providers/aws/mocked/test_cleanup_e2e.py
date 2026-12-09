@@ -26,6 +26,7 @@ Moto limitations accounted for:
   _delete_orb_launch_template can find and verify ownership before deleting.
 """
 
+from functools import partial
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -44,7 +45,8 @@ from orb.providers.aws.infrastructure.launch_template.manager import (
     LaunchTemplateResult,
 )
 from orb.providers.aws.utilities.aws_operations import AWSOperations
-from tests.providers.aws.conftest import _make_aws_client, _make_logger
+from tests.providers.aws.conftest import _make_aws_client, _make_config_port, _make_logger
+from tests.providers.aws.mocked.conftest import make_request
 
 pytestmark = [pytest.mark.moto]
 
@@ -60,41 +62,9 @@ SPOT_FLEET_ROLE = (
 # ---------------------------------------------------------------------------
 
 
-def _make_cleanup_config_port(prefix: str = "") -> Any:
-    """Config port with cleanup fully enabled — distinct from the disabled default."""
-    from orb.config.schemas.cleanup_schema import CleanupConfig
-    from orb.config.schemas.provider_strategy_schema import ProviderDefaults
-
-    config_port = MagicMock()
-    config_port.get_resource_prefix.return_value = prefix
-    provider_defaults = ProviderDefaults(
-        cleanup=CleanupConfig(
-            enabled=True,
-            delete_launch_template=True,
-            dry_run=False,
-        ).model_dump()
-    )
-    provider_config = MagicMock()
-    provider_config.provider_defaults = {"aws": provider_defaults}
-    config_port.get_provider_config.return_value = provider_config
-    return config_port
-
-
-def _make_request(
-    request_id: str = "req-cleanup-001",
-    requested_count: int = 1,
-    resource_ids: list[str] | None = None,
-    provider_data: dict | None = None,
-) -> Any:
-    req = MagicMock()
-    req.request_id = request_id
-    req.requested_count = requested_count
-    req.template_id = "tpl-cleanup"
-    req.metadata = {}
-    req.resource_ids = resource_ids or []
-    req.provider_data = provider_data or {}
-    req.provider_api = None
-    return req
+_make_request = partial(
+    make_request, request_id="req-cleanup-001", requested_count=1, template_id="tpl-cleanup"
+)
 
 
 def _make_tagged_lt_manager(aws_client: AWSClient, logger: Any) -> AWSLaunchTemplateManager:
@@ -329,7 +299,7 @@ def test_asg_cleanup_deletes_asg_and_lt(aws_client, subnet_id, sg_id, autoscalin
     """acquire + cancel_resource deletes the ASG and its launch template."""
     req_id = "cleanup-asg-001"
     logger = _make_logger()
-    config_port = _make_cleanup_config_port()
+    config_port = _make_config_port()
     factory = _make_factory(aws_client, logger, config_port)
 
     handler = factory.create_handler("ASG")
@@ -372,7 +342,7 @@ def test_ec2_fleet_maintain_cleanup_deletes_fleet_and_lt(aws_client, subnet_id, 
     """acquire + cancel_resource deletes a maintain-type EC2 Fleet and its LT."""
     req_id = "cleanup-fleet-maintain-001"
     logger = _make_logger()
-    config_port = _make_cleanup_config_port()
+    config_port = _make_config_port()
     factory = _make_factory(aws_client, logger, config_port)
 
     handler = factory.create_handler("EC2Fleet")
@@ -427,7 +397,7 @@ def test_ec2_fleet_request_cleanup_deletes_fleet_and_lt(
     """
     req_id = f"cleanup-fleet-request-{requested_count:03d}"
     logger = _make_logger()
-    config_port = _make_cleanup_config_port()
+    config_port = _make_config_port()
     factory = _make_factory(aws_client, logger, config_port)
 
     handler = factory.create_handler("EC2Fleet")
@@ -482,7 +452,7 @@ def test_ec2_fleet_instant_cleanup_deletes_lt(aws_client, subnet_id, sg_id, ec2)
     """
     req_id = "cleanup-fleet-instant-001"
     logger = _make_logger()
-    config_port = _make_cleanup_config_port()
+    config_port = _make_config_port()
     factory = _make_factory(aws_client, logger, config_port)
 
     handler = factory.create_handler("EC2Fleet")
@@ -527,7 +497,7 @@ def test_spot_fleet_maintain_cleanup_cancels_fleet_and_deletes_lt(
     """
     req_id = "cleanup-spot-maintain-001"
     logger = _make_logger()
-    config_port = _make_cleanup_config_port()
+    config_port = _make_config_port()
     factory = _make_factory(aws_client, logger, config_port)
 
     handler = factory.create_handler("SpotFleet")
@@ -586,7 +556,7 @@ def test_spot_fleet_request_cleanup_cancels_fleet_and_deletes_lt(
     """
     req_id = f"cleanup-spot-request-{requested_count:03d}"
     logger = _make_logger()
-    config_port = _make_cleanup_config_port()
+    config_port = _make_config_port()
     factory = _make_factory(aws_client, logger, config_port)
 
     handler = factory.create_handler("SpotFleet")
@@ -798,7 +768,7 @@ def test_external_lt_not_deleted_on_cancel(aws_client, subnet_id, sg_id, ec2):
         aws_client_obj.sts_client = sts_client
 
         logger = _make_logger()
-        config_port = _make_cleanup_config_port()
+        config_port = _make_config_port()
 
         # Use the REAL AWSLaunchTemplateManager — not the tagged mock
         real_lt_manager = AWSLaunchTemplateManager(

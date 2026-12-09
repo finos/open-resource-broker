@@ -11,6 +11,7 @@ Covers:
 - Image resolution skipped when launch_template_id is set
 """
 
+from functools import partial
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -22,6 +23,7 @@ from orb.providers.aws.infrastructure.launch_template.manager import (
     AWSLaunchTemplateManager,
 )
 from tests.providers.aws.conftest import _make_config_port, _make_logger, _make_moto_aws_client
+from tests.providers.aws.mocked.conftest import make_request
 
 REGION = "eu-west-2"
 FAKE_LT_ID = "lt-0123456789abcdef0"
@@ -32,16 +34,9 @@ FAKE_LT_ID = "lt-0123456789abcdef0"
 # ---------------------------------------------------------------------------
 
 
-def _make_request(request_id: str = "req-lt-test-001") -> Any:
-    req = MagicMock()
-    req.request_id = request_id
-    req.requested_count = 1
-    req.template_id = "tpl-lt-test"
-    req.metadata = {}
-    req.resource_ids = []
-    req.provider_data = {}
-    req.provider_api = None
-    return req
+_make_request = partial(
+    make_request, request_id="req-lt-test-001", requested_count=1, template_id="tpl-lt-test"
+)
 
 
 def _make_lt_template(
@@ -600,7 +595,7 @@ class TestTagFailureResilience:
         # Make create_tags raise
         aws_client.ec2_client.create_tags = MagicMock(side_effect=Exception("tags denied"))
 
-        request = _make_request("req-tag-fail-001")
+        request = _make_request(request_id="req-tag-fail-001")
         with patch("orb.infrastructure.resilience.retry_decorator.time.sleep"):
             result = manager.create_or_update_launch_template(template, request)
 
@@ -666,7 +661,7 @@ class TestLTInDeletingState:
             config_sections_port=config_port,
         )
 
-        request = _make_request("req-reuse-001")
+        request = _make_request(request_id="req-reuse-001")
 
         # First call creates the LT
         result1 = manager.create_or_update_launch_template(template, request)
@@ -1032,7 +1027,9 @@ class TestFailureModeConfig:
             config_sections_port=_make_config_port(cleanup_enabled=False),
         )
 
-        result = manager.create_or_update_launch_template(template, _make_request("req-orb-lt-1"))
+        result = manager.create_or_update_launch_template(
+            template, _make_request(request_id="req-orb-lt-1")
+        )
 
         described = aws_client.ec2_client.describe_launch_templates(
             LaunchTemplateIds=[result.template_id]
@@ -1077,7 +1074,7 @@ class TestFailureModeConfig:
         )
 
         result = manager.create_or_update_launch_template(
-            self._new_lt_template(moto_vpc_resources), _make_request("req-orb-lt-2")
+            self._new_lt_template(moto_vpc_resources), _make_request(request_id="req-orb-lt-2")
         )
 
         tags = self._lt_tags(aws_client, result.template_id)
@@ -1098,7 +1095,7 @@ class TestFailureModeConfig:
         )
 
         result = manager.create_or_update_launch_template(
-            self._new_lt_template(moto_vpc_resources), _make_request("req-orb-lt-3")
+            self._new_lt_template(moto_vpc_resources), _make_request(request_id="req-orb-lt-3")
         )
 
         kwargs = aws_client.ec2_client.create_launch_template.call_args.kwargs
@@ -1124,7 +1121,7 @@ class TestFailureModeConfig:
 
         with patch("orb.infrastructure.resilience.retry_decorator.time.sleep"):
             result = manager.create_or_update_launch_template(
-                self._new_lt_template(moto_vpc_resources), _make_request("req-orb-lt-4")
+                self._new_lt_template(moto_vpc_resources), _make_request(request_id="req-orb-lt-4")
             )
 
         tags = self._lt_tags(aws_client, result.template_id)

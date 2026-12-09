@@ -6,6 +6,7 @@ Covers:
 - Idempotency: calling acquire_hosts twice with the same request_id
 """
 
+from functools import partial
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -17,6 +18,7 @@ from orb.providers.aws.infrastructure.aws_client import AWSClient
 from orb.providers.aws.infrastructure.aws_handler_factory import AWSHandlerFactory
 from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from tests.providers.aws.conftest import _make_aws_client, _make_config_port, _make_logger
+from tests.providers.aws.mocked.conftest import make_request
 
 REGION = "eu-west-2"
 
@@ -26,21 +28,9 @@ REGION = "eu-west-2"
 # ---------------------------------------------------------------------------
 
 
-def _make_request(
-    request_id: str = "req-cc-001",
-    requested_count: int = 1,
-    resource_ids: list[str] | None = None,
-    provider_data: dict[str, Any] | None = None,
-) -> Any:
-    req = MagicMock()
-    req.request_id = request_id
-    req.requested_count = requested_count
-    req.template_id = "tpl-cc"
-    req.metadata = {}
-    req.resource_ids = resource_ids or []
-    req.provider_data = provider_data or {}
-    req.provider_api = None
-    return req
+_make_request = partial(
+    make_request, request_id="req-cc-001", requested_count=1, template_id="tpl-cc"
+)
 
 
 def _make_launch_template_manager_mock(aws_client: AWSClient, logger: Any) -> Any:

@@ -97,9 +97,11 @@ class TestBotocoreMetrics:
         assert not handler.enabled
 
         session = Mock()
+        original_client = session.client
         handler.register_events(session)
-        # session.client should not be replaced
-        session.client = Mock()  # noop check — register_events exited early
+
+        assert session.client is original_client
+        logger.info.assert_not_called()
         logger.debug.assert_called()
 
     # ------------------------------------------------------------------ #

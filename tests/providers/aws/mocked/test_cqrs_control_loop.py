@@ -26,6 +26,7 @@ SPOT_FLEET_ROLE = (
     "spotfleet.amazonaws.com/AWSServiceRoleForEC2SpotFleet"
 )
 
+from tests.providers.aws.conftest import _make_moto_aws_client
 from tests.shared.constants import REQUEST_ID_RE
 
 VALID_HF_STATUSES = {"running", "complete", "complete_with_error"}
@@ -82,22 +83,6 @@ def patch_moto_compat():
         patch.object(AWSProvisioningAdapter, "_provision_via_handlers", _patched_provision),
     ):
         yield
-
-
-def _make_moto_aws_client(region: str = REGION) -> Any:
-    """Build a moto-backed AWSClient (same pattern as test_provision_lifecycle.py)."""
-    from unittest.mock import MagicMock
-
-    import boto3
-
-    from orb.providers.aws.infrastructure.aws_client import AWSClient
-
-    aws_client = MagicMock(spec=AWSClient)
-    aws_client.ec2_client = boto3.client("ec2", region_name=region)
-    aws_client.autoscaling_client = boto3.client("autoscaling", region_name=region)
-    aws_client.sts_client = boto3.client("sts", region_name=region)
-    aws_client.ssm_client = boto3.client("ssm", region_name=region)
-    return aws_client
 
 
 def _make_moto_lt_manager(aws_client: Any, logger: Any) -> Any:

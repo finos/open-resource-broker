@@ -15,8 +15,9 @@ Moto limitations accounted for:
 """
 
 from datetime import datetime, timezone
+from functools import partial
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import boto3
 import pytest
@@ -34,6 +35,7 @@ from tests.providers.aws.mocked.conftest import (
     _make_launch_template_manager,
     _make_logger,
     _make_moto_aws_client,
+    make_request,
 )
 
 SPOT_FLEET_ROLE = (
@@ -84,21 +86,9 @@ def _make_spot_fleet_handler(
     )
 
 
-def _make_request(
-    request_id: str = "req-spot-001",
-    requested_count: int = 1,
-    resource_ids: list[str] | None = None,
-    provider_data: dict[str, Any] | None = None,
-) -> Any:
-    req = MagicMock()
-    req.request_id = request_id
-    req.requested_count = requested_count
-    req.template_id = "tpl-spot-gaps"
-    req.metadata = {}
-    req.resource_ids = resource_ids or []
-    req.provider_data = provider_data or {}
-    req.provider_api = None
-    return req
+_make_request = partial(
+    make_request, request_id="req-spot-001", requested_count=1, template_id="tpl-spot-gaps"
+)
 
 
 def _base_template(subnet_id: str, sg_id: str, **overrides: Any) -> AWSTemplate:
