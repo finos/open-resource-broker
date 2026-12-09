@@ -26,7 +26,7 @@ SPOT_FLEET_ROLE = (
     "spotfleet.amazonaws.com/AWSServiceRoleForEC2SpotFleet"
 )
 
-from tests.providers.aws.mocked.conftest import _make_moto_aws_client
+from tests.providers.aws.conftest import _make_moto_aws_client
 from tests.shared.constants import REQUEST_ID_RE
 
 VALID_HF_STATUSES = {"running", "complete", "complete_with_error"}
