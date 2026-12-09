@@ -171,7 +171,7 @@ async def test_delete_failures_are_counted_but_do_not_raise() -> None:
 
     assert gc.stats.delete_failures == 1
     assert gc.stats.total_orphans_deleted == 0
-    assert gc.stats.last_error is not None
+    assert gc.stats.last_error == "delete pod orph: boom"
 
 
 # ---------------------------------------------------------------------------
