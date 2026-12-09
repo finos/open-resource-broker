@@ -16,10 +16,12 @@ logger = logging.getLogger(__name__)
 
 # Import AWS provider components
 try:
+    from orb.infrastructure.adapters.logging_adapter import LoggingAdapter
     from orb.providers.aws.configuration.config import AWSProviderConfig
     from orb.providers.aws.strategy.aws_provider_strategy import AWSProviderStrategy
 except ImportError:
     # Fallback for documentation examples
+    LoggingAdapter = None
     AWSProviderConfig = None
     AWSProviderStrategy = None
 
@@ -310,7 +312,7 @@ def example_runtime_switching():
     from orb.providers.aws.strategy.aws_provider_strategy import AWSProviderStrategy
 
     aws_config = AWSProviderConfig(region="us-east-1", profile="default")
-    aws_strategy = AWSProviderStrategy(aws_config)
+    aws_strategy = AWSProviderStrategy(aws_config, LoggingAdapter("examples"))
 
     provider1_config = Provider1Config(
         api_endpoint="https://api.provider1.com",
@@ -367,7 +369,7 @@ def example_load_balancing():
 
     # Create multiple provider strategies
     aws_config = AWSProviderConfig(region="us-east-1", profile="default")
-    aws_strategy = AWSProviderStrategy(aws_config)
+    aws_strategy = AWSProviderStrategy(aws_config, LoggingAdapter("examples"))
 
     provider1_config = Provider1Config(
         api_endpoint="https://api.provider1.com", api_key="test-key-123"
@@ -429,7 +431,7 @@ def example_fallback_resilience():
 
     # Create primary and fallback strategies
     aws_config = AWSProviderConfig(region="us-east-1", profile="default")
-    primary_strategy = AWSProviderStrategy(aws_config)
+    primary_strategy = AWSProviderStrategy(aws_config, LoggingAdapter("examples"))
 
     provider1_config = Provider1Config(
         api_endpoint="https://api.provider1.com", api_key="test-key-123"
@@ -492,7 +494,7 @@ def example_multi_provider_composition():
 
     # Create multiple strategies
     aws_config = AWSProviderConfig(region="us-east-1", profile="default")
-    aws_strategy = AWSProviderStrategy(aws_config)
+    aws_strategy = AWSProviderStrategy(aws_config, LoggingAdapter("examples"))
 
     provider1_config = Provider1Config(
         api_endpoint="https://api.provider1.com", api_key="test-key-123"
@@ -559,7 +561,7 @@ def example_production_monitoring():
     context = create_provider_context()
 
     aws_config = AWSProviderConfig(region="us-east-1", profile="default")
-    aws_strategy = AWSProviderStrategy(aws_config)
+    aws_strategy = AWSProviderStrategy(aws_config, LoggingAdapter("examples"))
 
     provider1_config = Provider1Config(
         api_endpoint="https://api.provider1.com", api_key="test-key-123"
@@ -674,7 +676,7 @@ def example_configuration_driven_setup():
             region=config["provider"]["providers"]["aws"]["region"],
             profile=config["provider"]["providers"]["aws"]["profile"],
         )
-        aws_strategy = AWSProviderStrategy(aws_config)
+        aws_strategy = AWSProviderStrategy(aws_config, LoggingAdapter("examples"))
         strategies.append(aws_strategy)
         logger.info("PASS AWS provider configured")
 
