@@ -134,6 +134,12 @@ def test_kinds_are_required_and_typed() -> None:
         )
 
 
+def test_an_empty_kind_list_is_refused() -> None:
+    config = K8sProviderConfig(orb_instance_id="orb-a", namespace="orb")
+    with pytest.raises(ValueError, match="at least one kind"):
+        OrphanGarbageCollector(MagicMock(), config, MagicMock(), known_request_ids=list, kinds=())
+
+
 def test_kinds_are_deduplicated_and_reported() -> None:
     gc, _, _ = _make_gc(kinds=(PODS, _SANDBOXES, _SANDBOXES))
     assert gc.stats.kinds_checked == ["pods", "sandboxes.sandbox.example.io/v1alpha1"]
@@ -265,6 +271,40 @@ async def test_no_instance_id_lists_nothing() -> None:
     custom.list_namespaced_custom_object.assert_not_called()
 
 
+@pytest.mark.parametrize("status", [404, 403])
+@pytest.mark.asyncio
+async def test_a_new_outage_after_a_good_list_warns_again(status: int) -> None:
+    gc, custom, logger = _make_gc()
+    outcomes: list[Any] = [ApiException(status=status), {"items": []}, ApiException(status=status)]
+
+    def _list(**_: Any) -> dict[str, Any]:
+        outcome = outcomes.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    custom.list_namespaced_custom_object.side_effect = _list
+    for _ in range(3):
+        await gc.run_once()
+    text = "not served by the cluster" if status == 404 else "may not be listed"
+    assert len([c for c in logger.warning.call_args_list if text in str(c)]) == 2
+
+
+@pytest.mark.asyncio
+async def test_forbidden_in_one_namespace_warns_once_while_another_lists() -> None:
+    gc, custom, logger = _make_gc(namespaces=["a", "b"])
+
+    def _list(namespace: str, **_: Any) -> dict[str, Any]:
+        if namespace == "a":
+            raise ApiException(status=403)
+        return {"items": []}
+
+    custom.list_namespaced_custom_object.side_effect = _list
+    for _ in range(3):
+        await gc.run_once()
+    assert len([c for c in logger.warning.call_args_list if "may not be listed" in str(c)]) == 1
+
+
 @pytest.mark.parametrize(
     ("status", "text"), [(404, "not served by the cluster"), (403, "may not be listed")]
 )
@@ -316,6 +356,35 @@ async def test_auto_cleanup_deletes_the_listed_object_by_uid() -> None:
         body=V1DeleteOptions(preconditions=V1Preconditions(uid="uid-9")),
     )
     assert gc.stats.total_orphans_deleted == 1
+
+
+@pytest.mark.asyncio
+async def test_an_object_listed_without_a_uid_is_never_deleted() -> None:
+    gc, custom, logger = _make_gc(
+        objects=[_obj(name="sb", request_id="req-gone", uid=None)],
+        auto_cleanup_orphans=True,
+    )
+    await gc.run_once()
+    custom.delete_namespaced_custom_object.assert_not_called()
+    assert gc.stats.total_orphans_deleted == 0
+    assert gc.stats.delete_failures == 0
+    assert any("without a uid" in str(c) for c in logger.warning.call_args_list)
+
+
+@pytest.mark.asyncio
+async def test_an_object_without_a_uid_is_warned_once_then_logged_at_debug() -> None:
+    gc, _, logger = _make_gc(
+        objects=[_obj(name="sb", request_id="req-gone", uid=None)],
+        auto_cleanup_orphans=True,
+    )
+
+    def uid_lines(calls: Any) -> int:
+        return sum("without a uid" in str(c) for c in calls)
+
+    for _ in range(3):
+        await gc.run_once()
+    assert uid_lines(logger.warning.call_args_list) == 1
+    assert uid_lines(logger.debug.call_args_list) == 2
 
 
 @pytest.mark.asyncio
@@ -380,6 +449,8 @@ async def test_delete_failure_is_counted() -> None:
     await gc.run_once()
     assert gc.stats.delete_failures == 1
     assert gc.stats.total_orphans_deleted == 0
+    assert gc.stats.last_error is not None
+    assert gc.stats.last_error.startswith("delete sandboxes.sandbox.example.io/v1alpha1 orb/sb")
 
 
 # ---------------------------------------------------------------------------
