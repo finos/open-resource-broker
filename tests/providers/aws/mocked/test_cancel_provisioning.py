@@ -19,12 +19,12 @@ from orb.providers.aws.infrastructure.adapters.aws_provisioning_adapter import (
 )
 from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from orb.providers.aws.services.instance_operation_service import AWSInstanceOperationService
+from tests.providers.aws.mocked.conftest import _make_config_port
 from tests.providers.aws.mocked.test_cleanup_e2e import (
     _asg_template,
     _assert_no_lt_for_request,
     _ec2_fleet_template,
     _make_aws_client,
-    _make_cleanup_config_port,
     _make_factory,
     _make_logger,
     _make_request,
@@ -55,7 +55,7 @@ def autoscaling(moto_aws):
 @pytest.fixture
 def harness(aws_client, moto_vpc_resources):
     logger = _make_logger()
-    factory = _make_factory(aws_client, logger, _make_cleanup_config_port())
+    factory = _make_factory(aws_client, logger, _make_config_port())
     strategy = MagicMock()
     strategy.get_handler.side_effect = lambda api: factory._handlers[api]
     adapter = AWSProvisioningAdapter(aws_client, logger, strategy)

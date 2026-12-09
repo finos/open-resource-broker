@@ -19,9 +19,9 @@ from orb.providers.aws.infrastructure.handlers.ec2_fleet.handler import EC2Fleet
 from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from orb.providers.aws.infrastructure.launch_template.manager import AWSLaunchTemplateManager
 from orb.providers.aws.utilities.aws_operations import AWSOperations
+from tests.providers.aws.mocked.conftest import _make_config_port
 from tests.providers.aws.mocked.test_cleanup_e2e import (
     _make_aws_client,
-    _make_cleanup_config_port,
     _make_logger,
     _make_request,
 )
@@ -45,7 +45,7 @@ def setup(moto_aws, moto_vpc_resources):
     )
     aws_client.ec2_client = recorded
     logger = _make_logger()
-    config_port = _make_cleanup_config_port()
+    config_port = _make_config_port()
     handler = EC2FleetHandler(
         aws_client=aws_client,
         logger=logger,

@@ -8,14 +8,17 @@ import ast
 from pathlib import Path
 
 MOCKED = Path(__file__).resolve().parent
-PREFIXES = ("_make_logger", "_make_config_port", "_make_aws_client")
+PREFIXES = (
+    "_make_logger",
+    "_make_config_port",
+    "_make_aws_client",
+    "_make_moto_aws_client",
+    "_make_cleanup_config_port",
+)
 
 
 def _defs(tree: ast.Module):
-    for node in tree.body:
-        yield node
-        if isinstance(node, ast.ClassDef):
-            yield from node.body
+    return ast.walk(tree)
 
 
 def test_mocked_tests_do_not_redefine_shared_helpers():
@@ -27,6 +30,7 @@ def test_mocked_tests_do_not_redefine_shared_helpers():
         offenders.extend(
             f"{path.name}:{n.lineno} {n.name}"
             for n in _defs(tree)
-            if isinstance(n, ast.FunctionDef) and n.name.startswith(PREFIXES)
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and n.name.startswith(PREFIXES)
         )
     assert not offenders, f"use the helpers in tests/providers/aws/conftest.py: {offenders}"

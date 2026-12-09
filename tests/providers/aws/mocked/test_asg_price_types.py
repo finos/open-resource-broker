@@ -13,7 +13,6 @@ Tests cover:
 from typing import Any
 from unittest.mock import MagicMock
 
-import boto3
 import pytest
 
 from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
@@ -21,7 +20,11 @@ from orb.providers.aws.infrastructure.aws_client import AWSClient
 from orb.providers.aws.infrastructure.handlers.asg.handler import ASGHandler
 from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import handler_result_of
 from orb.providers.aws.utilities.aws_operations import AWSOperations
-from tests.providers.aws.conftest import _make_config_port, _make_logger
+from tests.providers.aws.mocked.conftest import (
+    _make_config_port,
+    _make_logger,
+    _make_moto_aws_client,
+)
 
 REGION = "eu-west-2"
 
@@ -29,15 +32,6 @@ REGION = "eu-west-2"
 # ---------------------------------------------------------------------------
 # Local helpers (mirror conftest pattern exactly)
 # ---------------------------------------------------------------------------
-
-
-def _make_moto_aws_client(region: str = REGION) -> AWSClient:
-    aws_client = MagicMock(spec=AWSClient)
-    aws_client.ec2_client = boto3.client("ec2", region_name=region)
-    aws_client.autoscaling_client = boto3.client("autoscaling", region_name=region)
-    aws_client.sts_client = boto3.client("sts", region_name=region)
-    aws_client.ssm_client = boto3.client("ssm", region_name=region)
-    return aws_client
 
 
 def _make_launch_template_manager(aws_client: AWSClient, logger: Any) -> Any:

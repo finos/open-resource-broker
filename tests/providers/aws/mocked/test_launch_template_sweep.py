@@ -12,9 +12,9 @@ from orb.providers.aws.services.launch_template_sweep_service import (
     AWSLaunchTemplateSweepService,
     SweepAborted,
 )
+from tests.providers.aws.mocked.conftest import _make_config_port
 from tests.providers.aws.mocked.test_cleanup_e2e import (
     _make_aws_client,
-    _make_cleanup_config_port,
     _make_logger,
 )
 
@@ -50,8 +50,8 @@ def _service(aws_client) -> AWSLaunchTemplateSweepService:
     return AWSLaunchTemplateSweepService(
         aws_client,
         _make_logger(),
-        _make_cleanup_config_port(PREFIX),
-        provider_config_port=_make_cleanup_config_port(PREFIX),
+        _make_config_port(PREFIX),
+        provider_config_port=_make_config_port(PREFIX),
     )
 
 
@@ -155,7 +155,7 @@ def test_a_disabled_cleanup_configuration_deletes_nothing(ec2, aws_client):
     from orb.config.schemas.provider_strategy_schema import ProviderDefaults
 
     orphan = _template(ec2, "orphan", "req-orphan")
-    config_port = _make_cleanup_config_port(PREFIX)
+    config_port = _make_config_port(PREFIX)
     config_port.get_provider_config.return_value.provider_defaults = {
         "aws": ProviderDefaults(cleanup=CleanupConfig(enabled=False).model_dump())
     }
@@ -335,8 +335,8 @@ def test_an_empty_resource_prefix_still_matches_the_exact_generated_name(ec2, aw
     service = AWSLaunchTemplateSweepService(
         aws_client,
         _make_logger(),
-        _make_cleanup_config_port(""),
-        provider_config_port=_make_cleanup_config_port(""),
+        _make_config_port(""),
+        provider_config_port=_make_config_port(""),
     )
 
     report = service.sweep(dry_run=False, min_age=timedelta(0))
@@ -451,7 +451,7 @@ async def test_disabled_cleanup_is_not_reported_as_success(ec2, aws_client):
     from orb.config.schemas.provider_strategy_schema import ProviderDefaults
     from orb.domain.base.operations import Operation, OperationType
 
-    config_port = _make_cleanup_config_port(PREFIX)
+    config_port = _make_config_port(PREFIX)
     config_port.get_provider_config.return_value.provider_defaults = {
         "aws": ProviderDefaults(cleanup=CleanupConfig(enabled=False).model_dump())
     }

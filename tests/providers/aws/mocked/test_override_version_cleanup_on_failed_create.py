@@ -31,9 +31,9 @@ from orb.providers.aws.infrastructure.handlers.shared.handler_outcomes import ha
 from orb.providers.aws.infrastructure.handlers.spot_fleet.handler import SpotFleetHandler
 from orb.providers.aws.infrastructure.launch_template.manager import AWSLaunchTemplateManager
 from orb.providers.aws.utilities.aws_operations import AWSOperations
+from tests.providers.aws.mocked.conftest import _make_config_port
 from tests.providers.aws.mocked.test_cleanup_e2e import (
     _make_aws_client,
-    _make_cleanup_config_port,
     _make_logger,
     _make_request,
 )
@@ -76,7 +76,7 @@ class _Setup:
         aws_client.autoscaling_client = self.autoscaling
         self.aws_client = aws_client
         logger = _make_logger()
-        config_port = _make_cleanup_config_port()
+        config_port = _make_config_port()
         handler_cls, self.client_attr, self.create_method = _HANDLERS[provider_api]
         self.handler = handler_cls(
             aws_client=aws_client,

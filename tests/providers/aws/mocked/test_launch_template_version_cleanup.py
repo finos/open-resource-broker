@@ -14,7 +14,8 @@ import pytest
 from orb.providers.aws.infrastructure.handlers.launch_template_cleanup import (
     LaunchTemplateCleanupService,
 )
-from tests.providers.aws.mocked.test_cleanup_e2e import _make_cleanup_config_port, _make_logger
+from tests.providers.aws.mocked.conftest import _make_config_port
+from tests.providers.aws.mocked.test_cleanup_e2e import _make_logger
 
 REGION = "eu-west-2"
 
@@ -57,9 +58,9 @@ def test_the_orb_version_is_found_from_the_released_instance_and_the_users_is_ke
     )
     service = LaunchTemplateCleanupService(
         aws_client,
-        _make_cleanup_config_port(),
+        _make_config_port(),
         _make_logger(),
-        config_sections_port=_make_cleanup_config_port(),
+        config_sections_port=_make_config_port(),
     )
 
     service.cleanup_on_zero_capacity("ec2_fleet", "req-moto-1", [instance])
