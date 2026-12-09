@@ -7375,12 +7375,16 @@ with this installation's <code>orb-instance</code> are listed; nothing is classi
 nothing; an orphan is deleted only with <code>auto_cleanup_orphans</code>, past
 <code>orphan_min_age_seconds</code>, after a storage re-check, and with a uid
 precondition so an object recreated under the same name is kept. Objects
-without a request-id label or already being deleted are never deleted.</p>
+without a request-id label or a uid, or already being deleted, are never
+deleted; an orphan without a uid is warned about once, then logged at debug.
+The GC refuses an empty <code>_ORPHAN_GC_KINDS</code>.</p>
 <p>Only namespaced kinds are supported: an object without a namespace is never
 an orphan. Built-in API groups (core, <code>apps</code>, <code>batch</code>, <code>autoscaling</code>,
 <code>policy</code>, <code>extensions</code> and <code>*.k8s.io</code>) are refused. A kind whose CRD is not
 installed, or that the provider's role may not list, is skipped with one
-warning. The role needs <code>list</code> and <code>delete</code> on each kind.</p>
+warning: once per kind for a missing CRD, once per kind and namespace for a
+missing permission. It warns again if the kind lists and then fails again.
+The role needs <code>list</code> and <code>delete</code> on each kind.</p>
 <h2 id="failure-semantics">Failure semantics<a class="headerlink" href="#failure-semantics" title="Permanent link">&para;</a></h2>
 <ul>
 <li>If a plugin's entry-point callable raises, ORB logs the exception at
