@@ -131,6 +131,7 @@ class TestAssertNeverExhaustiveness:
     """Exhaustive match over OperationOutcome must not raise and cover all branches."""
 
     def _classify(self, outcome: OperationOutcome) -> str:
+        label = ""
         match outcome:
             case Accepted():
                 label = "accepted"
