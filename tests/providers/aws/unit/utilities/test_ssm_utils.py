@@ -76,6 +76,16 @@ class TestExtractSSMParameterPath:
         assert result == "/a/b/c/d/e"
 
 
+def _ssm_client_with_mapping(mapping: dict) -> MagicMock:
+    aws_client = MagicMock()
+
+    def _get_param(Name, WithDecryption):  # noqa: N803
+        return {"Parameter": {"Value": mapping[Name]}}
+
+    aws_client.ssm_client.get_parameter.side_effect = _get_param
+    return aws_client
+
+
 # ---------------------------------------------------------------------------
 # resolve_ssm_parameter
 # ---------------------------------------------------------------------------
@@ -125,33 +135,24 @@ class TestResolveSSMParameter:
 
 @pytest.mark.unit
 class TestResolveSSMParametersInDict:
-    def _make_aws_client(self, mapping: dict) -> MagicMock:
-        aws_client = MagicMock()
-
-        def _get_param(Name, WithDecryption):  # noqa: N803
-            return {"Parameter": {"Value": mapping[Name]}}
-
-        aws_client.ssm_client.get_parameter.side_effect = _get_param
-        return aws_client
-
     def test_non_ssm_value_unchanged(self):
         result = resolve_ssm_parameters_in_dict({"key": "plain-value"}, aws_client=MagicMock())
         assert result["key"] == "plain-value"
 
     def test_ssm_value_resolved(self):
-        aws_client = self._make_aws_client({"/my/ami": "ami-resolved"})
+        aws_client = _ssm_client_with_mapping({"/my/ami": "ami-resolved"})
         result = resolve_ssm_parameters_in_dict({"image_id": "ssm:/my/ami"}, aws_client=aws_client)
         assert result["image_id"] == "ami-resolved"
 
     def test_nested_dict_resolved_recursively(self):
-        aws_client = self._make_aws_client({"/nested/param": "nested-value"})
+        aws_client = _ssm_client_with_mapping({"/nested/param": "nested-value"})
         result = resolve_ssm_parameters_in_dict(
             {"inner": {"param": "ssm:/nested/param"}}, aws_client=aws_client
         )
         assert result["inner"]["param"] == "nested-value"
 
     def test_list_value_resolved_recursively(self):
-        aws_client = self._make_aws_client({"/list/param": "list-value"})
+        aws_client = _ssm_client_with_mapping({"/list/param": "list-value"})
         result = resolve_ssm_parameters_in_dict(
             {"items": ["ssm:/list/param", "plain"]}, aws_client=aws_client
         )
@@ -159,7 +160,7 @@ class TestResolveSSMParametersInDict:
         assert result["items"][1] == "plain"
 
     def test_mixed_dict_partial_resolution(self):
-        aws_client = self._make_aws_client({"/secret": "secret-value"})
+        aws_client = _ssm_client_with_mapping({"/secret": "secret-value"})
         result = resolve_ssm_parameters_in_dict(
             {"id": "ssm:/secret", "count": 5}, aws_client=aws_client
         )
@@ -174,31 +175,22 @@ class TestResolveSSMParametersInDict:
 
 @pytest.mark.unit
 class TestResolveSSMParametersInList:
-    def _make_aws_client(self, mapping: dict) -> MagicMock:
-        aws_client = MagicMock()
-
-        def _get_param(Name, WithDecryption):  # noqa: N803
-            return {"Parameter": {"Value": mapping[Name]}}
-
-        aws_client.ssm_client.get_parameter.side_effect = _get_param
-        return aws_client
-
     def test_plain_strings_unchanged(self):
         result = resolve_ssm_parameters_in_list(["a", "b"], aws_client=MagicMock())
         assert result == ["a", "b"]
 
     def test_ssm_string_in_list_resolved(self):
-        aws_client = self._make_aws_client({"/k": "resolved"})
+        aws_client = _ssm_client_with_mapping({"/k": "resolved"})
         result = resolve_ssm_parameters_in_list(["ssm:/k"], aws_client=aws_client)
         assert result == ["resolved"]
 
     def test_nested_list_resolved_recursively(self):
-        aws_client = self._make_aws_client({"/inner": "v"})
+        aws_client = _ssm_client_with_mapping({"/inner": "v"})
         result = resolve_ssm_parameters_in_list([["ssm:/inner", "plain"]], aws_client=aws_client)
         assert result[0] == ["v", "plain"]
 
     def test_dict_inside_list_resolved(self):
-        aws_client = self._make_aws_client({"/d": "dict-val"})
+        aws_client = _ssm_client_with_mapping({"/d": "dict-val"})
         result = resolve_ssm_parameters_in_list([{"key": "ssm:/d"}], aws_client=aws_client)
         assert result[0]["key"] == "dict-val"
 
