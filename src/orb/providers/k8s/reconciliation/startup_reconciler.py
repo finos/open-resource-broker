@@ -65,6 +65,7 @@ class OrphanPod:
     namespace: str
     request_id: Optional[str]
     creation_timestamp: Optional[str]
+    uid: Optional[str] = None
 
 
 @dataclass

@@ -191,7 +191,7 @@ async def test_orphan_gc_swallows_404_during_delete() -> None:
         items=[_orphan_pod(name="orb-vanish")]
     )
 
-    def _delete(*, name: str, namespace: str) -> None:
+    def _delete(*, name: str, namespace: str, body: object = None) -> None:
         raise ApiException(status=404, reason="Not Found")
 
     core_v1.delete_namespaced_pod.side_effect = _delete

@@ -51,6 +51,7 @@ def _preload_pod(
         "metadata": {
             "name": name,
             "namespace": namespace,
+            "uid": f"uid-{name}",
             "labels": {
                 "orb.io/managed": "true",
                 "orb.io/request-id": request_id,

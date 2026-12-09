@@ -53,6 +53,7 @@ from orb.providers.k8s.reconciliation.custom_resources import (
     K8sCustomResource,
     OrphanCustomResource,
     OrphanKind,
+    _status,
 )
 from orb.providers.k8s.reconciliation.startup_reconciler import OrphanPod
 from orb.providers.k8s.utilities.labels import (
@@ -454,6 +455,7 @@ class OrphanGarbageCollector:
         pod_namespace = getattr(metadata, "namespace", None) or namespace or ""
         # getattr: V1ObjectMeta.creation_timestamp is Optional and None when the API server omits it
         creation_timestamp = getattr(metadata, "creation_timestamp", None)
+        uid = getattr(metadata, "uid", None)  # getattr: V1ObjectMeta.uid is Optional
         return OrphanPod(
             pod_name=pod_name,
             namespace=str(pod_namespace),
@@ -461,6 +463,7 @@ class OrphanGarbageCollector:
             creation_timestamp=(
                 str(creation_timestamp) if creation_timestamp is not None else None
             ),
+            uid=str(uid) if uid else None,
         )
 
     async def _delete_orphans_concurrently(self, orphans: list[Orphan]) -> None:
@@ -524,13 +527,31 @@ class OrphanGarbageCollector:
         return True
 
     def _delete_orphan(self, orphan: OrphanPod) -> None:
-        """Best-effort delete of an orphan pod; swallow 404 (already gone)."""
+        """Best-effort delete of an orphan pod; 404 and a changed uid are not failures.
+
+        A pod listed without a uid is kept: its delete could not be pinned to it.
+        That is warned once per pod, then logged at debug on later sweeps.
+        """
+        label = f"pod {orphan.namespace}/{orphan.pod_name}"
+        if not orphan.uid:
+            key = f"nouid:{label}"
+            with self._stats_lock:
+                first = key not in self._warned
+                self._warned.add(key)
+            log = self._logger.warning if first else self._logger.debug
+            log("Keeping %s: it was listed without a uid", label)
+            return
         if not self._may_delete(orphan.pod_name, orphan.request_id, orphan.creation_timestamp):
             return
+        from kubernetes.client import V1DeleteOptions, V1Preconditions
+
+        # Delete only the pod that was listed, not one recreated under its name.
+        body = V1DeleteOptions(preconditions=V1Preconditions(uid=orphan.uid))
         try:
             self._client.core_v1.delete_namespaced_pod(
                 name=orphan.pod_name,
                 namespace=orphan.namespace,
+                body=body,
             )
             with self._stats_lock:
                 self.stats.total_orphans_deleted += 1
@@ -546,6 +567,9 @@ class OrphanGarbageCollector:
                 with self._stats_lock:
                     self.stats.total_orphans_deleted += 1
                 self._logger.debug("Orphan pod %s already gone (404)", orphan.pod_name)
+                return
+            if _status(exc) == 409:
+                self._logger.info("Keeping %s: it was recreated after the sweep listed it", label)
                 return
             with self._stats_lock:
                 self.stats.delete_failures += 1
