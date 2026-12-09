@@ -7,11 +7,9 @@ and production deployment patterns.
 """
 
 import asyncio
-import inspect
 import json
 import logging
 import time
-from types import SimpleNamespace
 
 # Configure logging
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
@@ -70,19 +68,20 @@ class Provider1Strategy(ProviderStrategy):
     with the strategy pattern system.
     """
 
-    def __init__(self, config: Provider1Config, logger=None):
-        """Initialize Provider1Strategy with configuration and logger."""
+    def __init__(self, config: Provider1Config, logger=None, name: str = "provider1"):
+        """Initialize Provider1Strategy with configuration, logger and instance name."""
         from orb.config.schemas.provider_base import BaseProviderConfig
 
         super().__init__(BaseProviderConfig(provider_type="provider1"))
         self._config = config
-        self._logger = logger or LoggingAdapter("provider1")
+        self._name = name
+        self._logger = logger or LoggingAdapter(name)
         self._client = None
 
     @property
     def provider_type(self) -> str:
         """Return the provider type identifier."""
-        return "provider1"
+        return self._name
 
     def initialize(self) -> bool:
         """Initialize Provider1 client and connections."""
@@ -124,7 +123,7 @@ class Provider1Strategy(ProviderStrategy):
             "connected": True,
         }
 
-    def execute_operation(self, operation: ProviderOperation) -> ProviderResult:
+    async def execute_operation(self, operation: ProviderOperation) -> ProviderResult:
         """Execute operations using Provider1 API."""
         if not self._initialized:
             return ProviderResult.error_result("Provider1 not initialized", "NOT_INITIALIZED")
@@ -253,7 +252,7 @@ class Provider1Strategy(ProviderStrategy):
     def get_capabilities(self) -> ProviderCapabilities:
         """Get Provider1 capabilities."""
         return ProviderCapabilities(
-            provider_type="provider1",
+            provider_type=self._name,
             supported_operations=[
                 ProviderOperationType.CREATE_INSTANCES,
                 ProviderOperationType.TERMINATE_INSTANCES,
@@ -314,52 +313,22 @@ class Provider1Strategy(ProviderStrategy):
             )
 
 
-class ProviderContext:
-    """Minimal holder for named strategies, used by the switching and monitoring examples."""
+def aws_credentials_available(profile: str) -> bool:
+    """Return True when boto3 can resolve credentials for the profile.
 
-    def __init__(self):
-        self._strategies = {}
-        self._stats = {}
-        self.current_strategy_type = None
+    The AWS strategy is always constructed, but it only initializes and executes
+    operations when credentials exist, so the examples never reach AWS without them.
+    """
+    try:
+        import boto3
+        from botocore.exceptions import BotoCoreError
 
-    @property
-    def available_strategies(self):
-        return list(self._strategies)
-
-    def register_strategy(self, strategy):
-        self._strategies[strategy.provider_type] = strategy
-        self._stats[strategy.provider_type] = {"ops": 0, "ok": 0, "ms": 0.0}
-
-    def initialize(self):
-        for strategy in self._strategies.values():
-            strategy.initialize()
-        self.current_strategy_type = next(iter(self._strategies), None)
-
-    def set_strategy(self, strategy_type):
-        self.current_strategy_type = strategy_type
-
-    def execute_operation(self, operation):
-        stats = self._stats[self.current_strategy_type]
-        start = time.time()
-        result = self._strategies[self.current_strategy_type].execute_operation(operation)
-        if inspect.isawaitable(result):
-            result = asyncio.run(result)
-        stats["ops"] += 1
-        stats["ok"] += 1 if result.success else 0
-        stats["ms"] += (time.time() - start) * 1000
-        return result
-
-    def check_strategy_health(self, strategy_type):
-        return self._strategies[strategy_type].check_health()
-
-    def get_strategy_metrics(self, strategy_type):
-        stats = self._stats[strategy_type]
-        ops = stats["ops"]
-        return SimpleNamespace(
-            total_operations=ops,
-            success_rate=100.0 * stats["ok"] / ops if ops else 0.0,
-            average_response_time_ms=stats["ms"] / ops if ops else 0.0,
-        )
+        try:
+            return boto3.Session(profile_name=profile).get_credentials() is not None
+        except BotoCoreError:
+            return False
+    except ImportError:
+        return False
 
 
 # =============================================================================
@@ -367,17 +336,10 @@ class ProviderContext:
 # =============================================================================
 
 
-def example_runtime_switching():
+async def example_runtime_switching():
     """Demonstrate runtime provider switching."""
     logger.info("Runtime Example: Runtime Provider Switching")
     logger.info("-" * 40)
-
-    # Create provider context
-    context = ProviderContext()
-
-    # Create multiple providers
-    from orb.providers.aws.configuration.config import AWSProviderConfig
-    from orb.providers.aws.strategy.aws_provider_strategy import AWSProviderStrategy
 
     aws_config = AWSProviderConfig(region="us-east-1", profile="default")
     aws_strategy = AWSProviderStrategy(aws_config, LoggingAdapter("examples"))
@@ -388,41 +350,37 @@ def example_runtime_switching():
         region="us-east-1",
     )
     provider1_strategy = Provider1Strategy(provider1_config)
+    provider2_strategy = Provider1Strategy(provider1_config, name="provider2")
 
-    # Register providers
-    context.register_strategy(aws_strategy)
-    context.register_strategy(provider1_strategy)
+    # Strategies are plain objects: switching providers is choosing a different one
+    strategies = {
+        provider1_strategy.provider_type: provider1_strategy,
+        provider2_strategy.provider_type: provider2_strategy,
+    }
+    if aws_credentials_available(aws_config.profile):
+        strategies[aws_strategy.provider_type] = aws_strategy
+    else:
+        logger.info("SKIP AWS execution: no AWS credentials configured")
 
-    # Initialize context
-    context.initialize()
+    for strategy in strategies.values():
+        strategy.initialize()
 
-    logger.info(f"Available providers: {context.available_strategies}")
-    logger.info(f"Current provider: {context.current_strategy_type}")
+    logger.info(f"Available providers: {list(strategies)}")
 
-    # Create test operation
     operation = ProviderOperation(
         operation_type=ProviderOperationType.GET_AVAILABLE_TEMPLATES, parameters={}
     )
 
-    # Execute with AWS
-    logger.info("\n* Executing with AWS:")
-    context.set_strategy("aws")
-    result = context.execute_operation(operation)
-    logger.info(f"Result: {result.success}, Templates: {len(result.data.get('templates', []))}")
+    for provider_type, strategy in strategies.items():
+        logger.info(f"\n* Executing with {provider_type}:")
+        result = await strategy.execute_operation(operation)
+        count = len(result.data.get("templates", [])) if result.data else 0
+        logger.info(f"Result: {result.success}, Templates: {count}")
 
-    # Switch to Provider1
-    logger.info("\n* Switching to Provider1:")
-    context.set_strategy("provider1")
-    result = context.execute_operation(operation)
-    logger.info(f"Result: {result.success}, Templates: {len(result.data.get('templates', []))}")
-
-    # Show metrics
-    logger.info("\nMetrics Metrics:")
-    for strategy_type in context.available_strategies:
-        metrics = context.get_strategy_metrics(strategy_type)
-        logger.info(
-            f"  {strategy_type}: {metrics.total_operations} ops, {metrics.success_rate:.1f}% success"
-        )
+    logger.info("\nHealth:")
+    for provider_type, strategy in strategies.items():
+        health = strategy.check_health()
+        logger.info(f"  {provider_type}: {'PASS' if health.is_healthy else 'FAIL'}")
 
 
 # =============================================================================
@@ -430,59 +388,55 @@ def example_runtime_switching():
 # =============================================================================
 
 
-def example_load_balancing():
+async def example_load_balancing():
     """Demonstrate load balancing across multiple providers."""
     logger.info("\nLoad Balancing Example: Load Balancing")
     logger.info("-" * 40)
 
-    # Create multiple provider strategies
     aws_config = AWSProviderConfig(region="us-east-1", profile="default")
     aws_strategy = AWSProviderStrategy(aws_config, LoggingAdapter("examples"))
 
     provider1_config = Provider1Config(
         api_endpoint="https://api.provider1.com", api_key="test-key-123"
     )
-    provider1_strategy = Provider1Strategy(provider1_config)
+    strategies = [
+        Provider1Strategy(provider1_config),
+        Provider1Strategy(provider1_config, name="provider2"),
+    ]
+    if aws_credentials_available(aws_config.profile):
+        strategies.insert(0, aws_strategy)
+    else:
+        logger.info("SKIP AWS execution: no AWS credentials configured")
 
-    # Create load balancing configuration
     lb_config = LoadBalancingConfig(
         algorithm=LoadBalancingAlgorithm.WEIGHTED_ROUND_ROBIN,
         health_check_mode=HealthCheckMode.HYBRID,
         max_connections_per_strategy=10,
     )
 
-    # Set up weights (AWS gets 70%, Provider1 gets 30%)
-    weights = {"aws": 0.7, "provider1": 0.3}
+    # Weights are keyed by provider type; unlisted providers default to 1.0
+    weights = {"aws": 0.5, "provider1": 0.3, "provider2": 0.2}
 
-    # Create load balancer
     load_balancer = LoadBalancingProviderStrategy(
         logger=LoggingAdapter("examples"),
-        strategies=[aws_strategy, provider1_strategy],
+        strategies=strategies,
         weights=weights,
         config=lb_config,
     )
-
-    # Initialize
     load_balancer.initialize()
 
     logger.info(f"Load balancer created with algorithm: {lb_config.algorithm.value}")
     logger.info(f"Weights: {weights}")
 
-    # Execute multiple operations
     operation = ProviderOperation(operation_type=ProviderOperationType.HEALTH_CHECK, parameters={})
 
     logger.info("\n* Executing 10 operations:")
     for i in range(10):
-        result = load_balancer.execute_operation(operation)
-        selected_provider = result.metadata.get("selected_strategy", "unknown")
-        logger.info(
-            f"  Operation {i + 1}: {selected_provider} ({'PASS' if result.success else 'FAIL'})"
-        )
+        result = await load_balancer.execute_operation(operation)
+        logger.info(f"  Operation {i + 1}: {'PASS' if result.success else 'FAIL'}")
 
-    # Show statistics
     logger.info("\nMetrics Load Balancer Statistics:")
-    stats = load_balancer.strategy_stats
-    for strategy_type, metrics in stats.items():
+    for strategy_type, metrics in load_balancer.get_stats().items():
         logger.info(f"  {strategy_type}:")
         logger.info(f"    Requests: {metrics['total_requests']}")
         logger.info(f"    Success Rate: {metrics['success_rate']:.1f}%")
@@ -495,21 +449,27 @@ def example_load_balancing():
 # =============================================================================
 
 
-def example_fallback_resilience():
+async def example_fallback_resilience():
     """Demonstrate fallback and resilience patterns."""
     logger.info("\nResilience Example: Fallback and Resilience")
     logger.info("-" * 40)
 
-    # Create primary and fallback strategies
     aws_config = AWSProviderConfig(region="us-east-1", profile="default")
-    primary_strategy = AWSProviderStrategy(aws_config, LoggingAdapter("examples"))
+    aws_strategy = AWSProviderStrategy(aws_config, LoggingAdapter("examples"))
 
     provider1_config = Provider1Config(
         api_endpoint="https://api.provider1.com", api_key="test-key-123"
     )
-    fallback1_strategy = Provider1Strategy(provider1_config)
+    provider1_strategy = Provider1Strategy(provider1_config)
+    provider2_strategy = Provider1Strategy(provider1_config, name="provider2")
 
-    # Create fallback configuration with circuit breaker
+    # AWS is the primary when credentials exist; otherwise Provider1 takes that role
+    if aws_credentials_available(aws_config.profile):
+        primary_strategy, fallbacks = aws_strategy, [provider1_strategy]
+    else:
+        logger.info("SKIP AWS execution: no AWS credentials configured")
+        primary_strategy, fallbacks = provider1_strategy, [provider2_strategy]
+
     fallback_config = FallbackConfig(
         mode=FallbackMode.CIRCUIT_BREAKER,
         max_retries=2,
@@ -518,15 +478,12 @@ def example_fallback_resilience():
         enable_graceful_degradation=True,
     )
 
-    # Create fallback strategy
     fallback_strategy = FallbackProviderStrategy(
         logger=LoggingAdapter("examples"),
         primary_strategy=primary_strategy,
-        fallback_strategies=[fallback1_strategy],
+        fallback_strategies=fallbacks,
         config=fallback_config,
     )
-
-    # Initialize
     fallback_strategy.initialize()
 
     logger.info("Fallback strategy created:")
@@ -534,23 +491,21 @@ def example_fallback_resilience():
     logger.info(f"  Primary: {primary_strategy.provider_type}")
     logger.info(f"  Fallbacks: {[s.provider_type for s in fallback_strategy.fallback_strategies]}")
 
-    # Execute operations
     operation = ProviderOperation(operation_type=ProviderOperationType.HEALTH_CHECK, parameters={})
 
     logger.info("\n* Executing operations with fallback:")
     for i in range(5):
-        result = fallback_strategy.execute_operation(operation)
+        result = await fallback_strategy.execute_operation(operation)
         current_provider = fallback_strategy.current_strategy.provider_type
         logger.info(
             f"  Operation {i + 1}: {current_provider} ({'PASS' if result.success else 'FAIL'})"
         )
 
-    # Show circuit breaker metrics
     logger.info("\nMetrics Circuit Breaker Metrics:")
     metrics = fallback_strategy.circuit_metrics
     logger.info(f"  State: {metrics['state']}")
     logger.info(f"  Total Requests: {metrics['total_requests']}")
-    logger.info(f"  Success Rate: {metrics['failure_rate']:.1f}%")
+    logger.info(f"  Failure Rate: {metrics['failure_rate']:.1f}%")
     logger.info(f"  Failure Count: {metrics['failure_count']}")
 
 
@@ -559,21 +514,26 @@ def example_fallback_resilience():
 # =============================================================================
 
 
-def example_multi_provider_composition():
+async def example_multi_provider_composition():
     """Demonstrate multi-provider composition for complex scenarios."""
     logger.info("\nRuntime Example: Multi-Provider Composition")
     logger.info("-" * 40)
 
-    # Create multiple strategies
     aws_config = AWSProviderConfig(region="us-east-1", profile="default")
     aws_strategy = AWSProviderStrategy(aws_config, LoggingAdapter("examples"))
 
     provider1_config = Provider1Config(
         api_endpoint="https://api.provider1.com", api_key="test-key-123"
     )
-    provider1_strategy = Provider1Strategy(provider1_config)
+    strategies = [
+        Provider1Strategy(provider1_config),
+        Provider1Strategy(provider1_config, name="provider2"),
+    ]
+    if aws_credentials_available(aws_config.profile):
+        strategies.insert(0, aws_strategy)
+    else:
+        logger.info("SKIP AWS execution: no AWS credentials configured")
 
-    # Create composition configuration for parallel execution
     composition_config = CompositionConfig(
         mode=CompositionMode.PARALLEL,
         aggregation_policy=AggregationPolicy.MERGE_ALL,
@@ -582,14 +542,11 @@ def example_multi_provider_composition():
         min_success_count=1,
     )
 
-    # Create composite strategy
     composite_strategy = CompositeProviderStrategy(
         logger=LoggingAdapter("examples"),
-        strategies=[aws_strategy, provider1_strategy],
+        strategies=strategies,
         config=composition_config,
     )
-
-    # Initialize
     composite_strategy.initialize()
 
     logger.info("Composite strategy created:")
@@ -597,28 +554,21 @@ def example_multi_provider_composition():
     logger.info(f"  Aggregation: {composition_config.aggregation_policy.value}")
     logger.info(f"  Providers: {list(composite_strategy.composed_strategies.keys())}")
 
-    # Execute operation that will run on all providers
     operation = ProviderOperation(
         operation_type=ProviderOperationType.GET_AVAILABLE_TEMPLATES, parameters={}
     )
 
     logger.info("\n* Executing parallel operation:")
     start_time = time.time()
-    result = composite_strategy.execute_operation(operation)
-    end_time = time.time()
+    result = await composite_strategy.execute_operation(operation)
+    elapsed_ms = (time.time() - start_time) * 1000
 
     logger.info(f"  Result: {'PASS' if result.success else 'FAIL'}")
-    logger.info(f"  Execution time: {(end_time - start_time) * 1000:.1f}ms")
-    logger.info(f"  Strategies executed: {result.metadata.get('strategies_executed', 0)}")
-    logger.info(f"  Successful strategies: {result.metadata.get('successful_strategies', 0)}")
+    logger.info(f"  Execution time: {elapsed_ms:.1f}ms")
+    logger.info(f"  Contributing: {(result.metadata or {}).get('contributing_strategies', [])}")
 
-    # Show merged results
     if result.success and isinstance(result.data, dict):
-        total_templates = 0
-        for _key, value in result.data.items():
-            if isinstance(value, list):
-                total_templates += len(value)
-        logger.info(f"  Total templates from all providers: {total_templates}")
+        logger.info(f"  Merged templates: {len(result.data.get('templates', []))}")
 
 
 # =============================================================================
@@ -626,13 +576,10 @@ def example_multi_provider_composition():
 # =============================================================================
 
 
-def example_production_monitoring():
+async def example_production_monitoring():
     """Demonstrate production monitoring and alerting setup."""
     logger.info("\nMetrics Example: Production Monitoring")
     logger.info("-" * 40)
-
-    # Create provider context with multiple strategies
-    context = ProviderContext()
 
     aws_config = AWSProviderConfig(region="us-east-1", profile="default")
     aws_strategy = AWSProviderStrategy(aws_config, LoggingAdapter("examples"))
@@ -640,52 +587,56 @@ def example_production_monitoring():
     provider1_config = Provider1Config(
         api_endpoint="https://api.provider1.com", api_key="test-key-123"
     )
-    provider1_strategy = Provider1Strategy(provider1_config)
+    strategies = [
+        Provider1Strategy(provider1_config),
+        Provider1Strategy(provider1_config, name="provider2"),
+    ]
+    if aws_credentials_available(aws_config.profile):
+        strategies.insert(0, aws_strategy)
+    else:
+        logger.info("SKIP AWS execution: no AWS credentials configured")
 
-    context.register_strategy(aws_strategy)
-    context.register_strategy(provider1_strategy)
-    context.initialize()
+    # The load balancer records per-provider request statistics as it routes
+    load_balancer = LoadBalancingProviderStrategy(
+        logger=LoggingAdapter("examples"),
+        strategies=strategies,
+        config=LoadBalancingConfig(algorithm=LoadBalancingAlgorithm.ROUND_ROBIN),
+    )
+    load_balancer.initialize()
 
-    # Simulate some operations to generate metrics
     operation = ProviderOperation(operation_type=ProviderOperationType.HEALTH_CHECK, parameters={})
 
     logger.info("* Generating sample metrics...")
-    for i in range(10):
-        # Alternate between providers
-        provider = "aws" if i % 2 == 0 else "provider1"
-        context.set_strategy(provider)
-        context.execute_operation(operation)
+    for _ in range(10):
+        await load_balancer.execute_operation(operation)
 
-    # Display monitoring dashboard
     logger.info("\nMetrics Provider Monitoring Dashboard:")
     logger.info(f"{'Provider':<12} {'Health':<8} {'Ops':<6} {'Success':<8} {'Avg RT':<8}")
     logger.info("-" * 50)
 
-    for strategy_type in context.available_strategies:
-        # Get health status
-        health = context.check_strategy_health(strategy_type)
-        health_icon = "PASS" if health.is_healthy else "FAIL"
-
-        # Get metrics
-        metrics = context.get_strategy_metrics(strategy_type)
-
+    stats = load_balancer.get_stats()
+    for strategy in strategies:
+        strategy_type = strategy.provider_type
+        health = strategy.check_health()
+        metrics = stats[strategy_type]
         logger.info(
-            f"{strategy_type:<12} {health_icon:<8} {metrics.total_operations:<6} "
-            f"{metrics.success_rate:<7.1f}% {metrics.average_response_time_ms:<7.1f}ms"
+            f"{strategy_type:<12} {'PASS' if health.is_healthy else 'FAIL':<8} "
+            f"{metrics['total_requests']:<6} {metrics['success_rate']:<7.1f}% "
+            f"{metrics['average_response_time']:<7.1f}ms"
         )
 
-    # Show alerting conditions
     logger.info("\nAlert Alerting Conditions:")
-    for strategy_type in context.available_strategies:
-        health = context.check_strategy_health(strategy_type)
-        metrics = context.get_strategy_metrics(strategy_type)
+    for strategy in strategies:
+        strategy_type = strategy.provider_type
+        health = strategy.check_health()
+        metrics = stats[strategy_type]
 
         alerts = []
         if not health.is_healthy:
             alerts.append("UNHEALTHY")
-        if metrics.success_rate < 95.0:
+        if metrics["success_rate"] < 95.0:
             alerts.append("LOW_SUCCESS_RATE")
-        if metrics.average_response_time_ms > 1000:
+        if metrics["average_response_time"] > 1000:
             alerts.append("HIGH_RESPONSE_TIME")
 
         if alerts:
@@ -699,7 +650,7 @@ def example_production_monitoring():
 # =============================================================================
 
 
-def example_configuration_driven_setup():
+async def example_configuration_driven_setup():
     """Demonstrate configuration-driven provider setup."""
     logger.info("\nConfiguration Example: Configuration-Driven Setup")
     logger.info("-" * 40)
@@ -707,15 +658,6 @@ def example_configuration_driven_setup():
     # Example configuration (would typically be loaded from file)
     config = {
         "provider": {
-            "strategy": {
-                "selection_policy": "performance_based",
-                "health_check_interval_seconds": 30,
-                "selection_criteria": {
-                    "min_success_rate": 95.0,
-                    "max_response_time_ms": 2000,
-                    "require_healthy": True,
-                },
-            },
             "providers": {
                 "aws": {"region": "us-east-1", "profile": "default", "enabled": True},
                 "provider1": {
@@ -724,17 +666,17 @@ def example_configuration_driven_setup():
                     "region": "us-east-1",
                     "enabled": True,
                 },
+                "provider2": {
+                    "api_endpoint": "https://api.provider2.com",
+                    "api_key": "test-key-456",
+                    "region": "eu-west-1",
+                    "enabled": True,
+                },
             },
             "load_balancing": {
                 "enabled": True,
                 "algorithm": "weighted_round_robin",
-                "weights": {"aws": 0.7, "provider1": 0.3},
-            },
-            "fallback": {
-                "enabled": True,
-                "mode": "circuit_breaker",
-                "primary": "aws",
-                "fallbacks": ["provider1"],
+                "weights": {"aws": 0.5, "provider1": 0.3, "provider2": 0.2},
             },
         }
     }
@@ -742,52 +684,48 @@ def example_configuration_driven_setup():
     logger.info("Config Configuration loaded:")
     logger.info(json.dumps(config["provider"], indent=2))
 
-    # Create providers based on configuration
+    providers = config["provider"]["providers"]
     strategies = []
 
-    if config["provider"]["providers"]["aws"]["enabled"]:
+    if providers["aws"]["enabled"]:
         aws_config = AWSProviderConfig(
-            region=config["provider"]["providers"]["aws"]["region"],
-            profile=config["provider"]["providers"]["aws"]["profile"],
+            region=providers["aws"]["region"], profile=providers["aws"]["profile"]
         )
         aws_strategy = AWSProviderStrategy(aws_config, LoggingAdapter("examples"))
-        strategies.append(aws_strategy)
-        logger.info("PASS AWS provider configured")
+        if aws_credentials_available(aws_config.profile):
+            strategies.append(aws_strategy)
+            logger.info("PASS AWS provider configured")
+        else:
+            logger.info("SKIP AWS execution: no AWS credentials configured")
 
-    if config["provider"]["providers"]["provider1"]["enabled"]:
-        provider1_config = Provider1Config(
-            api_endpoint=config["provider"]["providers"]["provider1"]["api_endpoint"],
-            api_key=config["provider"]["providers"]["provider1"]["api_key"],
-            region=config["provider"]["providers"]["provider1"]["region"],
-        )
-        provider1_strategy = Provider1Strategy(provider1_config)
-        strategies.append(provider1_strategy)
-        logger.info("PASS Provider1 configured")
+    for name in ("provider1", "provider2"):
+        if providers[name]["enabled"]:
+            provider_config = Provider1Config(
+                api_endpoint=providers[name]["api_endpoint"],
+                api_key=providers[name]["api_key"],
+                region=providers[name]["region"],
+            )
+            strategies.append(Provider1Strategy(provider_config, name=name))
+            logger.info(f"PASS {name} configured")
 
-    # Set up load balancing if enabled
     if config["provider"]["load_balancing"]["enabled"]:
         lb_config = LoadBalancingConfig(
             algorithm=LoadBalancingAlgorithm(config["provider"]["load_balancing"]["algorithm"])
         )
 
-        weights = config["provider"]["load_balancing"]["weights"]
-
         load_balancer = LoadBalancingProviderStrategy(
             logger=LoggingAdapter("examples"),
             strategies=strategies,
-            weights=weights,
+            weights=config["provider"]["load_balancing"]["weights"],
             config=lb_config,
         )
-
         load_balancer.initialize()
         logger.info(f"PASS Load balancing configured with {lb_config.algorithm.value}")
 
-        # Test the configured system
         operation = ProviderOperation(
             operation_type=ProviderOperationType.HEALTH_CHECK, parameters={}
         )
-
-        result = load_balancer.execute_operation(operation)
+        result = await load_balancer.execute_operation(operation)
         logger.info(f"PASS System test: {'PASS' if result.success else 'FAIL'}")
 
 
@@ -795,18 +733,23 @@ def example_configuration_driven_setup():
 # MAIN EXECUTION
 # =============================================================================
 
+
+async def main():
+    """Run every example in order."""
+    await example_runtime_switching()
+    await example_load_balancing()
+    await example_fallback_resilience()
+    await example_multi_provider_composition()
+    await example_production_monitoring()
+    await example_configuration_driven_setup()
+
+
 if __name__ == "__main__":
     logger.info("Provider Strategy Provider Strategy Pattern - Usage Examples")
     logger.info("=" * 60)
 
     try:
-        # Run all examples
-        example_runtime_switching()
-        example_load_balancing()
-        example_fallback_resilience()
-        example_multi_provider_composition()
-        example_production_monitoring()
-        example_configuration_driven_setup()
+        asyncio.run(main())
 
         logger.info("\nSuccess All examples completed successfully!")
         logger.info("\nSummary Key Takeaways:")
