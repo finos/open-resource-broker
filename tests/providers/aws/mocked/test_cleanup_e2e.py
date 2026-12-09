@@ -26,6 +26,7 @@ Moto limitations accounted for:
   _delete_orb_launch_template can find and verify ownership before deleting.
 """
 
+from functools import partial
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -45,6 +46,7 @@ from orb.providers.aws.infrastructure.launch_template.manager import (
 )
 from orb.providers.aws.utilities.aws_operations import AWSOperations
 from tests.providers.aws.conftest import _make_aws_client, _make_config_port, _make_logger
+from tests.providers.aws.mocked.conftest import make_request
 
 pytestmark = [pytest.mark.moto]
 
@@ -60,21 +62,9 @@ SPOT_FLEET_ROLE = (
 # ---------------------------------------------------------------------------
 
 
-def _make_request(
-    request_id: str = "req-cleanup-001",
-    requested_count: int = 1,
-    resource_ids: list[str] | None = None,
-    provider_data: dict | None = None,
-) -> Any:
-    req = MagicMock()
-    req.request_id = request_id
-    req.requested_count = requested_count
-    req.template_id = "tpl-cleanup"
-    req.metadata = {}
-    req.resource_ids = resource_ids or []
-    req.provider_data = provider_data or {}
-    req.provider_api = None
-    return req
+_make_request = partial(
+    make_request, request_id="req-cleanup-001", requested_count=1, template_id="tpl-cleanup"
+)
 
 
 def _make_tagged_lt_manager(aws_client: AWSClient, logger: Any) -> AWSLaunchTemplateManager:

@@ -7,6 +7,7 @@ RunInstances moto data is used for status tests that require real machine entrie
 All other tests are pure unit tests with no AWS calls.
 """
 
+from functools import partial
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
@@ -24,6 +25,7 @@ from tests.providers.aws.live.plugin_io_schemas import (
     expected_request_status_schema_default,
     expected_request_status_schema_hostfactory,
 )
+from tests.providers.aws.mocked.conftest import make_request
 
 REGION = "eu-west-2"
 
@@ -108,21 +110,9 @@ def _make_run_instances_handler(aws_client: Any, logger: Any, config_port: Any) 
     )
 
 
-def _make_request(
-    request_id: str = "req-contract-001",
-    requested_count: int = 1,
-    resource_ids: list | None = None,
-    provider_data: dict | None = None,
-) -> Any:
-    req = MagicMock()
-    req.request_id = request_id
-    req.requested_count = requested_count
-    req.template_id = "tpl-contract"
-    req.metadata = {}
-    req.resource_ids = resource_ids or []
-    req.provider_data = provider_data or {}
-    req.provider_api = None
-    return req
+_make_request = partial(
+    make_request, request_id="req-contract-001", requested_count=1, template_id="tpl-contract"
+)
 
 
 def _run_instances_template(subnet_id: str, sg_id: str) -> Any:

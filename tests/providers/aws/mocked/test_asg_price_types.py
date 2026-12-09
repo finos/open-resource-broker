@@ -10,6 +10,7 @@ Tests cover:
 - min/max/desired capacity on acquire
 """
 
+from functools import partial
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -24,6 +25,7 @@ from tests.providers.aws.mocked.conftest import (
     _make_config_port,
     _make_logger,
     _make_moto_aws_client,
+    make_request,
 )
 
 REGION = "eu-west-2"
@@ -93,21 +95,9 @@ def _make_asg_handler(aws_client: AWSClient, logger: Any, config_port: Any) -> A
     )
 
 
-def _make_request(
-    request_id: str = "req-asg-pt-001",
-    requested_count: int = 2,
-    resource_ids: list[str] | None = None,
-    provider_data: dict[str, Any] | None = None,
-) -> Any:
-    req = MagicMock()
-    req.request_id = request_id
-    req.requested_count = requested_count
-    req.template_id = "tpl-asg-pt"
-    req.metadata = {}
-    req.resource_ids = resource_ids or []
-    req.provider_data = provider_data or {}
-    req.provider_api = None
-    return req
+_make_request = partial(
+    make_request, request_id="req-asg-pt-001", requested_count=2, template_id="tpl-asg-pt"
+)
 
 
 def _make_vpc_resources(ec2_client: Any) -> dict[str, Any]:

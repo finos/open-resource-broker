@@ -1,4 +1,4 @@
-"""The AWS mocked tests share one logger, config port and client builder.
+"""The AWS mocked tests share one logger, config port, client builder and request builder.
 
 Local copies drift from tests/providers/aws/conftest.py, so a fix to the shared
 helper silently misses them.
@@ -14,6 +14,7 @@ PREFIXES = (
     "_make_aws_client",
     "_make_moto_aws_client",
     "_make_cleanup_config_port",
+    "_make_request",
 )
 
 
