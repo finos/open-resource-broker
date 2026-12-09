@@ -22,12 +22,16 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
+from kubernetes.client import V1DeleteOptions, V1Preconditions
+from kubernetes.client.exceptions import ApiException
 
 from orb.providers.k8s.configuration.config import K8sProviderConfig
 from orb.providers.k8s.reconciliation.custom_resources import PODS
 from orb.providers.k8s.reconciliation.orphan_gc import (
     OrphanGarbageCollector,
 )
+
+_DEFAULT_UID = "<default>"  # the pod's uid is its name unless a test says otherwise
 
 
 def _pod(
@@ -36,6 +40,7 @@ def _pod(
     request_id: str | None,
     namespace: str = "orb",
     creation_timestamp: str = "2026-06-19T11:00:00Z",
+    uid: str | None = _DEFAULT_UID,
 ) -> SimpleNamespace:
     labels: dict[str, str] = {"orb.io/managed": "true", "orb.io/orb-instance": "orb-a"}
     if request_id is not None:
@@ -45,6 +50,7 @@ def _pod(
         namespace=namespace,
         labels=labels,
         creation_timestamp=creation_timestamp,
+        uid=name if uid == _DEFAULT_UID else uid,
     )
     return SimpleNamespace(metadata=metadata)
 
@@ -535,3 +541,82 @@ async def test_run_once_fans_out_namespaces_in_parallel() -> None:
     # have reached this line.  Explicit assertion is redundant but
     # documents the invariant this test protects.
     assert True
+
+
+# ---------------------------------------------------------------------------
+# Delete pinned to the listed pod's uid
+# ---------------------------------------------------------------------------
+
+_AUTO = K8sProviderConfig(  # type: ignore[call-arg]
+    orb_instance_id="orb-a", namespace="orb", auto_cleanup_orphans=True
+)
+
+
+def _logger(gc: OrphanGarbageCollector) -> MagicMock:
+    return gc._logger  # type: ignore[return-value]  # _make_gc injects a MagicMock
+
+
+@pytest.mark.asyncio
+async def test_auto_cleanup_deletes_the_listed_pod_by_uid() -> None:
+    gc, core_v1 = _make_gc(
+        pods=[_pod(name="orph", request_id="r-stranger", uid="uid-9")], config=_AUTO, known=["r1"]
+    )
+
+    await gc.run_once()
+
+    core_v1.delete_namespaced_pod.assert_called_once_with(
+        name="orph",
+        namespace="orb",
+        body=V1DeleteOptions(preconditions=V1Preconditions(uid="uid-9")),
+    )
+    assert gc.stats.total_orphans_deleted == 1
+
+
+@pytest.mark.asyncio
+async def test_a_pod_recreated_under_the_same_name_is_kept() -> None:
+    # The uid precondition fails with 409 Conflict when the name now belongs to a new pod.
+    gc, core_v1 = _make_gc(
+        pods=[_pod(name="orph", request_id="r-stranger", uid="old-uid")],
+        config=_AUTO,
+        known=["r1"],
+        delete_raises=ApiException(status=409),
+    )
+
+    await gc.run_once()
+
+    body = core_v1.delete_namespaced_pod.call_args.kwargs["body"]
+    assert body.preconditions.uid == "old-uid"
+    assert gc.stats.delete_failures == 0
+    assert gc.stats.total_orphans_deleted == 0
+    assert gc.stats.last_error is None
+    assert not _logger(gc).warning.called
+
+
+@pytest.mark.asyncio
+async def test_a_pod_listed_without_a_uid_is_never_deleted() -> None:
+    gc, core_v1 = _make_gc(
+        pods=[_pod(name="orph", request_id="r-stranger", uid=None)], config=_AUTO, known=["r1"]
+    )
+
+    await gc.run_once()
+
+    core_v1.delete_namespaced_pod.assert_not_called()
+    assert gc.stats.total_orphans_deleted == 0
+    assert gc.stats.delete_failures == 0
+    assert any("without a uid" in str(c) for c in _logger(gc).warning.call_args_list)
+
+
+@pytest.mark.asyncio
+async def test_a_pod_without_a_uid_is_warned_once_then_logged_at_debug() -> None:
+    gc, _ = _make_gc(
+        pods=[_pod(name="orph", request_id="r-stranger", uid=None)], config=_AUTO, known=["r1"]
+    )
+
+    for _ in range(3):
+        await gc.run_once()
+
+    def uid_lines(calls: Any) -> int:
+        return sum("without a uid" in str(c) for c in calls)
+
+    assert uid_lines(_logger(gc).warning.call_args_list) == 1
+    assert uid_lines(_logger(gc).debug.call_args_list) == 2

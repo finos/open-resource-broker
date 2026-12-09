@@ -144,6 +144,7 @@ def make_pod_object(
     container_reason: Optional[str] = None,
     condition_reason: Optional[str] = None,
     creation_timestamp: Optional[str] = None,
+    uid: Optional[str] = None,
 ) -> SimpleNamespace:
     """Construct a fake ``V1Pod`` that matches what the kubernetes SDK returns."""
     labels: dict[str, str] = {
@@ -186,6 +187,7 @@ def make_pod_object(
             namespace=namespace,
             labels=labels,
             creation_timestamp=creation_timestamp,
+            uid=uid or name,
         ),
         spec=SimpleNamespace(node_name=f"node-{name[-1]}" if name else "node-a"),
         status=SimpleNamespace(

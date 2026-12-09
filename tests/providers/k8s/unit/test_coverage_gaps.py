@@ -546,6 +546,7 @@ async def test_orphan_gc_404_on_delete_counts_as_deleted_not_failure() -> None:
                 namespace="orb",
                 labels=labels,
                 creation_timestamp="2026-01-01T00:00:00Z",
+                uid=name,
             )
         )
 
