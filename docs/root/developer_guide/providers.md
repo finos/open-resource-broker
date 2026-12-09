@@ -1,6 +1,6 @@
 # Provider System
 
-ORB's provider system lets AWS, Azure, Google Cloud, and Kubernetes plug into
+ORB's provider system lets AWS, Azure, Google Cloud, Kubernetes, and OCI plug into
 the same core (CLI, REST API, scheduler integration, DI container) without
 that core importing any provider-specific code. Each provider is a
 self-contained package under `src/orb/providers/<name>/` that registers its
@@ -41,8 +41,8 @@ src/orb/providers/<name>/
 ```
 
 AWS and Kubernetes additionally expose a `<name>_template_dto_config.py` under
-`domain/template/`; Azure and Google Cloud expose the equivalent extension model as
-`TemplateExtensionConfig` in `configuration/template_extension.py`. Either
+`domain/template/`. Azure, Google Cloud, and OCI define their extension models
+in `configuration/template_extension.py`. Either
 shape is returned from the plugin's `template_dto_config()` accessor and
 registered with `TemplateExtensionRegistry` so `TemplateDTO` can parse
 provider-specific template fields.
@@ -63,7 +63,7 @@ provider-specific template fields.
   auth strategies and DynamoDB/Aurora storage backends from here).
 - **`strategy/<name>_provider_strategy.py`** — the `ProviderStrategy`
   implementation (`AWSProviderStrategy`, `AzureProviderStrategy`,
-  `GCPProviderStrategy`, `K8sProviderStrategy`). All provisioning,
+  `GCPProviderStrategy`, `K8sProviderStrategy`, `OCIProviderStrategy`). All provisioning,
   termination, status, validation, and health-check operations are dispatched
   through its `execute_operation(ProviderOperation) -> ProviderResult` method.
   It is registered with the global `ProviderRegistry` (type-level) or as a
@@ -139,6 +139,12 @@ Structurally the most distinct provider: in addition to the standard
 collection) packages supporting its reconciler-based operating model, plus a
 `native_spec_resolver.py` for resolving native Kubernetes manifests from
 templates. Install with `pip install orb-py[k8s]`.
+
+### OCI (`src/orb/providers/oci/`)
+
+`OCIProviderStrategy` delegates instance operations to `OCIComputeHandler`.
+The handler uses the OCI CLI, which must be on the broker's `PATH`.
+See the [OCI Compute guide](../providers/oci/compute.md) for setup and template examples.
 
 ## Where to go next
 

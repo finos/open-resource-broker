@@ -464,7 +464,7 @@ Symphony Host Factory
 
 ### Planned Enhancements
 
-- **Additional Providers**: AWS, Azure, Google Cloud, and Kubernetes providers are available; further backends can be added through the provider plugin interface
+- **Additional Providers**: ORB includes providers for AWS, Azure, Google Cloud, Kubernetes, and OCI. Further backends can be added through the provider plugin interface.
 - **REST API Mode**: Optional web service mode
 - **Advanced Monitoring**: Metrics collection and alerting
 - **Multi-Region Support**: Cross-region deployments

@@ -56,6 +56,7 @@ Welcome to the Open Resource Broker documentation. ORB lets you define what comp
 - **[Azure](providers/azure/index.md)** — Virtual Machine Scale Sets, single VMs, and CycleCloud cluster nodes
 - **[Google Cloud](providers/gcp/index.md)** — Managed Instance Groups and single Compute Engine VMs
 - **[Kubernetes](providers/k8s/index.md)** — Pods, Deployments, StatefulSets, and Jobs
+- **[OCI](providers/oci/compute.md)** — Flex VMs and bare-metal instances, preemptible capacity on supported shapes, and instance-principal authentication
 
 ### Schedulers
 
