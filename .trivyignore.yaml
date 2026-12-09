@@ -376,16 +376,6 @@ vulnerabilities:
       2026-11-06).
     expired_at: 2027-02-06
 
-  - id: CVE-2026-84243
-    purls:
-      - pkg:deb/debian/libc-bin
-      - pkg:deb/debian/libc6
-    statement: >-
-      glibc: Arbitrary code execution via directory traversal in the LANGUAGE environment variable.
-      Debian security tracker lists no fixed version for trixie (source package glibc, trixie
-      2.41-12+deb13u4: vulnerable, no-dsa; checked 2026-11-06).
-    expired_at: 2027-02-06
-
   - id: CVE-2026-82560
     purls:
       - pkg:deb/debian/perl-base
@@ -407,47 +397,6 @@ vulnerabilities:
       vulnerable; checked 2026-11-26).
     expired_at: 2027-01-27
 
-  - id: CVE-2026-115819
-    purls:
-      - pkg:deb/debian/libc-bin
-      - pkg:deb/debian/libc6
-    statement: >-
-      glibc: The wide scanf family writes one extra null byte past the end of the destination
-      array for %s or %[ conversions without the l modifier. Debian security tracker lists no
-      fixed version for trixie (source package glibc, trixie 2.41-12+deb13u5: vulnerable; checked
-      2026-11-26).
-    expired_at: 2027-01-27
-
-  - id: CVE-2026-121757
-    purls:
-      - pkg:deb/debian/libc-bin
-      - pkg:deb/debian/libc6
-    statement: >-
-      glibc: Converting crafted CP949 input to UTF-8 with //IGNORE can make iconv read past the
-      end of the input buffer. Debian security tracker lists no fixed version for trixie (source
-      package glibc, trixie 2.41-12+deb13u5: vulnerable; checked 2026-11-26).
-    expired_at: 2027-01-27
-
-  - id: CVE-2026-124024
-    purls:
-      - pkg:deb/debian/libc-bin
-      - pkg:deb/debian/libc6
-    statement: >-
-      glibc: Converting crafted UCS-4 input to IBM1390 or IBM1399 can make iconv read past the end
-      of the input buffer. Debian security tracker lists no fixed version for trixie (source
-      package glibc, trixie 2.41-12+deb13u5: vulnerable, no-dsa minor issue; checked 2026-12-02).
-    expired_at: 2027-01-27
-
-  - id: CVE-2026-121758
-    purls:
-      - pkg:deb/debian/libc-bin
-      - pkg:deb/debian/libc6
-    statement: >-
-      glibc: Converting crafted ISO-2022-CN-EXT input can make iconv read past the end of the input
-      buffer. Debian security tracker lists no fixed version for trixie (source package glibc,
-      trixie 2.41-12+deb13u5: vulnerable, no-dsa minor issue; checked 2026-12-02).
-    expired_at: 2027-01-27
-
   - id: CVE-2026-125709
     purls:
       - pkg:deb/debian/gcc-14-base
@@ -459,17 +408,37 @@ vulnerabilities:
       for trixie (source package gcc-14, trixie 14.2.0-19: vulnerable; checked 2026-11-26).
     expired_at: 2027-01-27
 
+  - id: CVE-2026-40558
+    purls:
+      - pkg:deb/debian/perl-base
+    statement: >-
+      Net::FTP (perl): passive data channel connects to the address named in the server's PASV
+      reply (CVE-2026-40558). OSV (Debian:13, source package perl) lists no fixed version for
+      trixie (trixie 5.40.1-6+deb13u1: vulnerable; checked 2026-12-09).
+    expired_at: 2027-01-27
+
+  - id: CVE-2026-91094
+    purls:
+      - pkg:deb/debian/dpkg
+    statement: >-
+      dpkg: directory traversal when unpacking 3.0 (quilt) source packages with a crafted .pc
+      directory (CVE-2026-91094). OSV (Debian:13, source package dpkg) lists no fixed version for
+      trixie; the fix exists only in forky, dpkg 1.23.12 (trixie 1.22.22: vulnerable; checked
+      2026-12-09).
+    expired_at: 2027-01-27
+
   # ── filelock on Python 3.10 ────────────────────────────────────────────────
   #
   # filelock is not a runtime dependency of orb-py. It is pulled in only by dev
   # and test tooling (the live k8s test helpers use the plain FileLock, and
   # several lint and test tools depend on it transitively). Python 3.10
   # resolves it to 4.1.0, the newest release that supports it; every fix is in
-  # 4.2.1, which requires Python >= 3.11. Python 3.11 and later resolve
-  # filelock 4.2.4, so these entries are scoped to the exact 4.1.0 purl and do
-  # not apply there. The advisories concern ReadWriteLock, SoftFileLock,
-  # StrictSoftFileLock, UnixFileLock and WindowsFileLock and need a local user
-  # with write access to the lock directory.
+  # 4.2.1 or later (4.3.0 for the most recent batch), which requires Python
+  # >= 3.11. Python 3.11 and later resolve filelock 4.4.x, so these entries are
+  # scoped to the exact 4.1.0 purl and do not apply there. The advisories
+  # concern ReadWriteLock, SoftFileLock, StrictSoftFileLock, UnixFileLock and
+  # WindowsFileLock and need a local user with write access to the lock
+  # directory.
 
   - id: CVE-2026-112940
     purls:
@@ -623,6 +592,239 @@ vulnerabilities:
       filelock (GHSA-wfhq-q4j2-c37m): SoftReadWriteLock follows a lock tree swapped in after its
       first acquire and writes lock records into directories of the user running the lock. Fixed
       only in filelock >= 4.2.1, which requires Python >= 3.11; Python 3.10 resolves 4.1.0.
+    expired_at: 2027-01-27
+
+  - id: CVE-2026-144339
+    purls:
+      - pkg:pypi/filelock@4.1.0
+    statement: >-
+      filelock (GHSA-57mc-wxv7-332q): Read-handle oplock stalls unrelated async tasks on Windows.
+      Fixed in filelock >= 4.3.0, which requires Python >= 3.11; Python 3.10 resolves 4.1.0.
+    expired_at: 2027-01-27
+
+  - id: CVE-2026-144340
+    purls:
+      - pkg:pypi/filelock@4.1.0
+    statement: >-
+      filelock (GHSA-c7vg-7rqj-fjhq): Untrusted lock waits can stall release of private async
+      locks. Fixed in filelock >= 4.3.0, which requires Python >= 3.11; Python 3.10 resolves
+      4.1.0.
+    expired_at: 2027-01-27
+
+  - id: CVE-2026-144333
+    purls:
+      - pkg:pypi/filelock@4.1.0
+    statement: >-
+      filelock (GHSA-f65c-c2qh-wf3m): Planted claims delay bounded StrictSoftFileLock acquires.
+      Fixed in filelock >= 4.3.0, which requires Python >= 3.11; Python 3.10 resolves 4.1.0.
+    expired_at: 2027-01-27
+
+  - id: CVE-2026-144335
+    purls:
+      - pkg:pypi/filelock@4.1.0
+    statement: >-
+      filelock (GHSA-cx2x-xp53-fq3w): Failed async lock construction disables fork resets for
+      other locks. Fixed in filelock >= 4.3.0, which requires Python >= 3.11; Python 3.10 resolves
+      4.1.0.
+    expired_at: 2027-01-27
+
+  - id: CVE-2026-144336
+    purls:
+      - pkg:pypi/filelock@4.1.0
+    statement: >-
+      filelock (GHSA-qg3h-xpfc-449f): Crafted lock database delays free ReadWriteLock acquisition.
+      Fixed in filelock >= 4.3.0, which requires Python >= 3.11; Python 3.10 resolves 4.1.0.
+    expired_at: 2027-01-27
+
+  - id: CVE-2026-144405
+    purls:
+      - pkg:pypi/filelock@4.1.0
+    statement: >-
+      filelock (GHSA-386w-3w6q-9c53): FileLock on Unix lets two processes hold one lock after
+      another user removes the lock file. Fixed in filelock >= 4.2.12, which requires Python >=
+      3.11; Python 3.10 resolves 4.1.0.
+    expired_at: 2027-01-27
+
+  - id: CVE-2026-144404
+    purls:
+      - pkg:pypi/filelock@4.1.0
+    statement: >-
+      filelock (GHSA-qhq2-c99f-cqjv): Read-only handles can strand strict lock claims on Windows.
+      Fixed in filelock >= 4.3.0, which requires Python >= 3.11; Python 3.10 resolves 4.1.0.
+    expired_at: 2027-01-27
+
+  - id: CVE-2026-144395
+    purls:
+      - pkg:pypi/filelock@4.1.0
+    statement: >-
+      filelock (GHSA-22wc-j8c9-7gxg): ReadWriteLock can overwrite victim-owned files through a
+      directory swap. Fixed in filelock >= 4.3.0, which requires Python >= 3.11; Python 3.10
+      resolves 4.1.0.
+    expired_at: 2027-01-27
+
+  - id: CVE-2026-144394
+    purls:
+      - pkg:pypi/filelock@4.1.0
+    statement: >-
+      filelock (GHSA-fff3-xpx8-wvvv): SoftReadWriteLock admits overlapping writers after directory
+      inode reuse. Fixed in filelock >= 4.3.0, which requires Python >= 3.11; Python 3.10 resolves
+      4.1.0.
+    expired_at: 2027-01-27
+
+  - id: CVE-2026-144403
+    purls:
+      - pkg:pypi/filelock@4.1.0
+    statement: >-
+      filelock (GHSA-6w8w-m5rc-xhvp): Mixed strict and soft locks can overlap after foreign
+      sentinel removal. Fixed in filelock >= 4.3.0, which requires Python >= 3.11; Python 3.10
+      resolves 4.1.0.
+    expired_at: 2027-01-27
+
+  - id: CVE-2026-144393
+    purls:
+      - pkg:pypi/filelock@4.1.0
+    statement: >-
+      filelock (GHSA-jw9g-h6rh-jp8v): SoftReadWriteLock admits overlapping writers through a moved
+      writable tree. Fixed in filelock >= 4.3.0, which requires Python >= 3.11; Python 3.10
+      resolves 4.1.0.
+    expired_at: 2027-01-27
+
+  - id: CVE-2026-144383
+    purls:
+      - pkg:pypi/filelock@4.1.0
+    statement: >-
+      filelock (GHSA-8gxc-gmm5-cjc4): Failed async release can unlock under a later holder. Fixed
+      in filelock >= 4.3.0, which requires Python >= 3.11; Python 3.10 resolves 4.1.0.
+    expired_at: 2027-01-27
+
+  - id: CVE-2026-144391
+    purls:
+      - pkg:pypi/filelock@4.1.0
+    statement: >-
+      filelock (GHSA-q5j8-xrw5-8mhf): Writable strict sentinel can admit a soft lock beside its
+      holder. Fixed in filelock >= 4.3.0, which requires Python >= 3.11; Python 3.10 resolves
+      4.1.0.
+    expired_at: 2027-01-27
+
+  - id: CVE-2026-144392
+    purls:
+      - pkg:pypi/filelock@4.1.0
+    statement: >-
+      filelock (GHSA-f37p-fqrx-f498): Read-only oplock can hold strict lock acquisition past its
+      timeout. Fixed in filelock >= 4.3.0, which requires Python >= 3.11; Python 3.10 resolves
+      4.1.0.
+    expired_at: 2027-01-27
+
+  - id: CVE-2026-144388
+    purls:
+      - pkg:pypi/filelock@4.1.0
+    statement: >-
+      filelock (GHSA-8f2v-28m2-26xx): Temporary-directory exhaustion can expose files through
+      strict lock publication. Fixed in filelock >= 4.3.0, which requires Python >= 3.11; Python
+      3.10 resolves 4.1.0.
+    expired_at: 2027-01-27
+
+  - id: CVE-2026-144389
+    purls:
+      - pkg:pypi/filelock@4.1.0
+    statement: >-
+      filelock (GHSA-6hxh-7x44-pwfg): Windows read-handle oplock holds stale soft-lock recovery
+      past timeout. Fixed in filelock >= 4.3.0, which requires Python >= 3.11; Python 3.10
+      resolves 4.1.0.
+    expired_at: 2027-01-27
+
+  - id: CVE-2026-144384
+    purls:
+      - pkg:pypi/filelock@4.1.0
+    statement: >-
+      filelock (GHSA-h4mc-mqxc-5vrm): Soft locks admit overlapping holders with a foreign procfs
+      mount. Fixed in filelock >= 4.3.0, which requires Python >= 3.11; Python 3.10 resolves
+      4.1.0.
+    expired_at: 2027-01-27
+
+  - id: CVE-2026-144352
+    purls:
+      - pkg:pypi/filelock@4.1.0
+    statement: >-
+      filelock (GHSA-v72p-9mx4-gh3c): ReadWriteLock write holds overlap on read-only SQLite
+      header. Fixed in filelock >= 4.3.0, which requires Python >= 3.11; Python 3.10 resolves
+      4.1.0.
+    expired_at: 2027-01-27
+
+  - id: CVE-2026-144387
+    purls:
+      - pkg:pypi/filelock@4.1.0
+    statement: >-
+      filelock (GHSA-j77v-qg7h-37qr): SoftReadWriteLock timeout overrun on growing generation log.
+      Fixed in filelock >= 4.3.0, which requires Python >= 3.11; Python 3.10 resolves 4.1.0.
+    expired_at: 2027-01-27
+
+  - id: CVE-2026-144385
+    purls:
+      - pkg:pypi/filelock@4.1.0
+    statement: >-
+      filelock (GHSA-vggp-mrgc-7g8j): ReadWriteLock write holds overlap after WAL header race.
+      Fixed in filelock >= 4.3.0, which requires Python >= 3.11; Python 3.10 resolves 4.1.0.
+    expired_at: 2027-01-27
+
+  - id: CVE-2026-144386
+    purls:
+      - pkg:pypi/filelock@4.1.0
+    statement: >-
+      filelock (GHSA-x3f4-g3q6-f985): SoftReadWriteLock heartbeat overwrites victim-owned files
+      after inode reuse. Fixed in filelock >= 4.3.0, which requires Python >= 3.11; Python 3.10
+      resolves 4.1.0.
+    expired_at: 2027-01-27
+
+  - id: CVE-2026-144353
+    purls:
+      - pkg:pypi/filelock@4.1.0
+    statement: >-
+      filelock (GHSA-hjx8-83j4-9x3q): ReadWriteLock can delete a private file from a leftover
+      SQLite journal. Fixed in filelock >= 4.3.0, which requires Python >= 3.11; Python 3.10
+      resolves 4.1.0.
+    expired_at: 2027-01-27
+
+  - id: CVE-2026-144381
+    purls:
+      - pkg:pypi/filelock@4.1.0
+    statement: >-
+      filelock (GHSA-gqj6-5294-r46r): Strict soft lock can chmod unrelated directory. Fixed in
+      filelock >= 4.3.0, which requires Python >= 3.11; Python 3.10 resolves 4.1.0.
+    expired_at: 2027-01-27
+
+  - id: CVE-2026-144382
+    purls:
+      - pkg:pypi/filelock@4.1.0
+    statement: >-
+      filelock (GHSA-7mx6-8qvh-pvc4): Linux overflow UID can admit attacker-owned lock trees.
+      Fixed in filelock >= 4.3.0, which requires Python >= 3.11; Python 3.10 resolves 4.1.0.
+    expired_at: 2027-01-27
+
+  - id: CVE-2026-144334
+    purls:
+      - pkg:pypi/filelock@4.1.0
+    statement: >-
+      filelock (GHSA-fmp2-7mgr-gp5h): Planted Windows path prevents private soft-lock recovery.
+      Fixed in filelock >= 4.3.0, which requires Python >= 3.11; Python 3.10 resolves 4.1.0.
+    expired_at: 2027-01-27
+
+  - id: CVE-2026-144338
+    purls:
+      - pkg:pypi/filelock@4.1.0
+    statement: >-
+      filelock (GHSA-5qxg-3g64-7g62): Shared-directory entries delay read-write locks beyond
+      timeout. Fixed in filelock >= 4.3.0, which requires Python >= 3.11; Python 3.10 resolves
+      4.1.0.
+    expired_at: 2027-01-27
+
+  - id: CVE-2026-144342
+    purls:
+      - pkg:pypi/filelock@4.1.0
+    statement: >-
+      filelock (GHSA-jcqr-c9r9-vgjh): Read-only local account can stall strict lock acquisition on
+      Windows. Fixed in filelock >= 4.3.0, which requires Python >= 3.11; Python 3.10 resolves
+      4.1.0.
     expired_at: 2027-01-27
 
 secrets:

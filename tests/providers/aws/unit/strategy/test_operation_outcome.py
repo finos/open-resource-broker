@@ -131,18 +131,19 @@ class TestAssertNeverExhaustiveness:
     """Exhaustive match over OperationOutcome must not raise and cover all branches."""
 
     def _classify(self, outcome: OperationOutcome) -> str:
+        label = ""
         match outcome:
             case Accepted():
-                return "accepted"
+                label = "accepted"
             case Completed():
-                return "completed"
+                label = "completed"
             case RequiresFollowUp():
-                return "requires_follow_up"
+                label = "requires_follow_up"
             case Failed():
-                return "failed"
+                label = "failed"
             case _:
-                assert_never(outcome)
-                raise AssertionError("unreachable: unhandled OperationOutcome")
+                label = assert_never(outcome)
+        return label
 
     def test_accepted_classified(self):
         assert self._classify(Accepted(request_id="r")) == "accepted"

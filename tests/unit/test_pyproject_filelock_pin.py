@@ -37,7 +37,8 @@ def test_filelock_present():
 def test_filelock_floor_on_python_311_plus_is_fixed_release():
     for req in _filelock_requirements():
         if _applies(req, "3.11"):
-            assert req.specifier.contains("4.2.1")
+            assert req.specifier.contains("4.3.0")
+            assert not req.specifier.contains("4.2.12"), f"vulnerable floor: {req}"
             assert not req.specifier.contains("4.1.0"), f"vulnerable floor: {req}"
 
 

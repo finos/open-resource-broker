@@ -261,7 +261,7 @@ test-gcp = [
 test-k8s = [
     "orb-py[k8s]",
     "kmock>=0.7",
-    "filelock>=4.2.1; python_version >= '3.11'",  # cross-worker lock in live Kubernetes tests
+    "filelock>=4.3.0; python_version >= '3.11'",  # cross-worker lock in live Kubernetes tests
     "filelock>=4.1.0,<4.2; python_version < '3.11'",  # no fixed release supports 3.10, see #664
 ]
 
@@ -328,7 +328,7 @@ dev = [
     "tenacity>=9.0.0",
     "pg8000>=1.31.0",
     "kmock>=0.7",
-    "filelock>=4.2.1; python_version >= '3.11'",  # cross-worker lock in live Kubernetes tests
+    "filelock>=4.3.0; python_version >= '3.11'",  # cross-worker lock in live Kubernetes tests
     "filelock>=4.1.0,<4.2; python_version < '3.11'",  # no fixed release supports 3.10, see #664
     "defusedxml>=0.7.1,<1.0.0",  # SDK license gate parses registry XML
     # --- toolchain from dependency-groups.docs ---
@@ -473,7 +473,7 @@ test = [
     "opentelemetry-instrumentation-logging>=0.64b0,<1.0",
     # k8s HTTP-level mock server (test-only, not shipped with the package)
     "kmock>=0.7",
-    "filelock>=4.2.1; python_version >= '3.11'",  # cross-worker lock in live Kubernetes tests
+    "filelock>=4.3.0; python_version >= '3.11'",  # cross-worker lock in live Kubernetes tests
     "filelock>=4.1.0,<4.2; python_version < '3.11'",  # no fixed release supports 3.10, see #664
     "defusedxml>=0.7.1,<1.0.0",  # SDK license gate parses registry XML
 ]
