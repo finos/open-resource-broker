@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import time
 from base64 import urlsafe_b64encode
@@ -9,6 +10,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+import requests
 
 from orb.infrastructure.adapters.ports.auth import AuthContext, AuthStatus
 from orb.infrastructure.auth.token_fingerprint import fingerprint_token
@@ -50,10 +52,6 @@ def _make_strategy(enabled: bool = True, token_denylist=None) -> Any:
 
 def _jwks_response(doc: Any, status: int = 200) -> Any:
     """Build a real ``requests.Response`` carrying *doc* as its JSON body."""
-    import io
-
-    import requests
-
     response = requests.Response()
     response.status_code = status
     response.raw = io.BytesIO(json.dumps(doc).encode())
@@ -74,9 +72,7 @@ def _make_fake_jwt_token(token_use: str = "access", exp_offset: int = 3600) -> s
     The token is NOT cryptographically signed — it is used only to test code paths
     that read the unsigned payload (revoke_token, structural check).
     """
-    import base64
-
-    header = base64.urlsafe_b64encode(b'{"alg":"RS256","typ":"JWT"}').rstrip(b"=").decode()
+    header = urlsafe_b64encode(b'{"alg":"RS256","typ":"JWT"}').rstrip(b"=").decode()
     now = int(time.time())
     payload_data = {
         "sub": "user-123",
@@ -85,7 +81,7 @@ def _make_fake_jwt_token(token_use: str = "access", exp_offset: int = 3600) -> s
         "iss": "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_EXAMPLE",
         "aud": "abc123",
     }
-    payload = base64.urlsafe_b64encode(json.dumps(payload_data).encode()).rstrip(b"=").decode()
+    payload = urlsafe_b64encode(json.dumps(payload_data).encode()).rstrip(b"=").decode()
     sig = "fakesignatureAABBCC"
     return f"{header}.{payload}.{sig}"
 
