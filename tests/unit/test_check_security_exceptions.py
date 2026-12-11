@@ -22,20 +22,7 @@ _DEV_TOOLS_PATH = str(Path(__file__).parents[2] / "dev-tools" / "ci")
 if _DEV_TOOLS_PATH not in sys.path:
     sys.path.insert(0, _DEV_TOOLS_PATH)
 
-import check_security_exceptions  # type: ignore[import]
-from check_security_exceptions import (  # type: ignore[import]
-    _OSV_OPENER,
-    VULN_ID_RE,
-    check_exception,
-    fetch_requires_python,
-    find_fixes,
-    load_allow_ghsas,
-    load_trivyignore_entries,
-    needs_newer_python,
-    project_minimum_python,
-    python_lower_bound,
-    query_osv,
-)
+import check_security_exceptions as cse  # type: ignore[import]
 
 
 @pytest.mark.unit
@@ -50,7 +37,7 @@ class TestVulnIdValidation:
         ],
     )
     def test_accepts_known_id_shapes(self, vuln_id):
-        assert VULN_ID_RE.match(vuln_id)
+        assert cse.VULN_ID_RE.match(vuln_id)
 
     @pytest.mark.parametrize(
         "vuln_id",
@@ -63,18 +50,18 @@ class TestVulnIdValidation:
         ],
     )
     def test_rejects_unknown_id_shapes(self, vuln_id):
-        assert VULN_ID_RE.match(vuln_id) is None
+        assert cse.VULN_ID_RE.match(vuln_id) is None
 
     def test_query_osv_never_opens_connection_for_invalid_id(self):
-        with patch.object(_OSV_OPENER, "open") as mock_open:
-            result = query_osv("file:///etc/passwd")
+        with patch.object(cse._OSV_OPENER, "open") as mock_open:
+            result = cse.query_osv("file:///etc/passwd")
         assert result is None
         mock_open.assert_not_called()
 
     def test_opener_refuses_non_https_schemes(self):
         for url in ("file:///etc/passwd", "ftp://example.invalid/x", "http://example.invalid/"):
             with pytest.raises(urllib.error.URLError):
-                _OSV_OPENER.open(url)
+                cse._OSV_OPENER.open(url)
 
 
 def _workflow(tmp_path, body):
@@ -97,24 +84,24 @@ class TestLoadAllowGhsas:
             "        GHSA-gggg-hhhh-jjjj\n"
             "      other-input: value\n",
         )
-        assert load_allow_ghsas(path) == self.IDS
+        assert cse.load_allow_ghsas(path) == self.IDS
 
     def test_inline_value(self, tmp_path):
         path = _workflow(
             tmp_path, "with:\n  allow-ghsas: 'GHSA-aaaa-bbbb-cccc, GHSA-dddd-eeee-ffff'\n"
         )
-        assert load_allow_ghsas(path) == self.IDS[:2]
+        assert cse.load_allow_ghsas(path) == self.IDS[:2]
 
     def test_plain_multiline_value(self, tmp_path):
         path = _workflow(
             tmp_path,
             "with:\n  allow-ghsas:\n    GHSA-aaaa-bbbb-cccc\n    GHSA-dddd-eeee-ffff\nnext: 1\n",
         )
-        assert load_allow_ghsas(path) == self.IDS[:2]
+        assert cse.load_allow_ghsas(path) == self.IDS[:2]
 
     def test_missing_key_or_file(self, tmp_path):
-        assert load_allow_ghsas(_workflow(tmp_path, "with:\n  other: 1\n")) == []
-        assert load_allow_ghsas(tmp_path / "absent.yml") == []
+        assert cse.load_allow_ghsas(_workflow(tmp_path, "with:\n  other: 1\n")) == []
+        assert cse.load_allow_ghsas(tmp_path / "absent.yml") == []
 
 
 @pytest.mark.unit
@@ -133,7 +120,7 @@ def test_trivyignore_entries_carry_their_purls(tmp_path):
         "  - id: CVE-2026-3\n"
         "    statement: no purls\n"
     )
-    assert load_trivyignore_entries(path) == [
+    assert cse.load_trivyignore_entries(path) == [
         ("CVE-2026-1", ["pkg:deb/debian/libacl1", "pkg:deb/debian/login"]),
         ("CVE-2026-2", ["pkg:pypi/Some_Pkg"]),
         ("CVE-2026-3", []),
@@ -173,7 +160,7 @@ class TestCheckExceptionEcosystems:
             {"DEBIAN-CVE-2026-1": _record("Debian:13", "acl", "2.3.2-3")}
         )
         with patcher:
-            fixes = check_exception("CVE-2026-1", ["pkg:deb/debian/libacl1"])
+            fixes = cse.check_exception("CVE-2026-1", ["pkg:deb/debian/libacl1"])
         assert requested == ["DEBIAN-CVE-2026-1"]
         assert fixes == [("acl", "2.3.2-3")]
 
@@ -185,7 +172,7 @@ class TestCheckExceptionEcosystems:
             }
         )
         with patcher:
-            fixes = check_exception("CVE-2026-2", ["pkg:pypi/some_pkg"])
+            fixes = cse.check_exception("CVE-2026-2", ["pkg:pypi/some_pkg"])
         assert not any(vuln_id.startswith("DEBIAN-") for vuln_id in requested)
         assert requested == ["CVE-2026-2", "GHSA-cccc-ffff-gggg"]
         assert fixes == [("Some-Pkg", "4.2.1")]
@@ -198,18 +185,18 @@ class TestCheckExceptionEcosystems:
             }
         )
         with patcher:
-            assert check_exception("CVE-2026-2", ["pkg:pypi/some-pkg"]) == []
+            assert cse.check_exception("CVE-2026-2", ["pkg:pypi/some-pkg"]) == []
 
     def test_cve_without_purl_is_not_assumed_to_be_debian(self):
         requested, patcher = self._lookup({})
         with patcher:
-            check_exception("CVE-2026-3", [])
+            cse.check_exception("CVE-2026-3", [])
         assert requested == ["CVE-2026-3"]
 
     def test_ghsa_is_looked_up_under_its_own_id(self):
         requested, patcher = self._lookup({"GHSA-cccc-ffff-gggg": _record("PyPI", "x")})
         with patcher:
-            assert check_exception("GHSA-cccc-ffff-gggg") == [("x", "1.2.3")]
+            assert cse.check_exception("GHSA-cccc-ffff-gggg") == [("x", "1.2.3")]
         assert requested == ["GHSA-cccc-ffff-gggg"]
 
 
@@ -217,10 +204,10 @@ class TestCheckExceptionEcosystems:
 class TestPyPiFixesNeedingNewerPython:
     @pytest.fixture(autouse=True)
     def _minimum_is_310(self):
-        fetch_requires_python.cache_clear()
+        cse.fetch_requires_python.cache_clear()
         with patch("check_security_exceptions.project_minimum_python", return_value=(3, 10)):
             yield
-        fetch_requires_python.cache_clear()
+        cse.fetch_requires_python.cache_clear()
 
     @pytest.mark.parametrize(
         ("specifier", "expected"),
@@ -245,32 +232,32 @@ class TestPyPiFixesNeedingNewerPython:
         ],
     )
     def test_lower_bound(self, specifier, expected):
-        assert python_lower_bound(specifier) == expected
+        assert cse.python_lower_bound(specifier) == expected
 
     def test_project_minimum_is_read_from_pyproject(self, tmp_path):
         path = tmp_path / "pyproject.toml"
         path.write_text('[project]\nname = "x"\nrequires-python = ">=3.10"\n')
-        assert project_minimum_python(path) == (3, 10)
+        assert cse.project_minimum_python(path) == (3, 10)
 
     def test_fix_needing_newer_python_is_suppressed(self):
         with patch("check_security_exceptions.fetch_requires_python", return_value=">=3.11"):
-            assert find_fixes(_record("PyPI", "filelock", "4.2.1")) == []
+            assert cse.find_fixes(_record("PyPI", "filelock", "4.2.1")) == []
 
     def test_compatible_release_needing_newer_python_is_suppressed(self):
         with patch("check_security_exceptions.fetch_requires_python", return_value="~=3.11"):
-            assert needs_newer_python("filelock", "4.2.2") is True
-            assert find_fixes(_record("PyPI", "filelock", "4.2.1")) == []
+            assert cse.needs_newer_python("filelock", "4.2.2") is True
+            assert cse.find_fixes(_record("PyPI", "filelock", "4.2.1")) == []
 
     def test_fix_without_bound_is_reported(self):
         with patch("check_security_exceptions.fetch_requires_python", return_value=None):
-            assert find_fixes(_record("PyPI", "filelock", "4.2.1")) == [("filelock", "4.2.1")]
+            assert cse.find_fixes(_record("PyPI", "filelock", "4.2.1")) == [("filelock", "4.2.1")]
         with patch("check_security_exceptions.fetch_requires_python", return_value=">=3.8"):
-            assert find_fixes(_record("PyPI", "filelock", "4.2.1")) == [("filelock", "4.2.1")]
+            assert cse.find_fixes(_record("PyPI", "filelock", "4.2.1")) == [("filelock", "4.2.1")]
 
     def test_lookup_failure_is_reported(self):
-        with patch.object(_OSV_OPENER, "open", side_effect=urllib.error.URLError("down")):
-            assert fetch_requires_python("filelock", "4.2.1") is None
-            assert find_fixes(_record("PyPI", "filelock", "4.2.9")) == [("filelock", "4.2.9")]
+        with patch.object(cse._OSV_OPENER, "open", side_effect=urllib.error.URLError("down")):
+            assert cse.fetch_requires_python("filelock", "4.2.1") is None
+            assert cse.find_fixes(_record("PyPI", "filelock", "4.2.9")) == [("filelock", "4.2.9")]
 
     def test_unparseable_response_is_reported(self):
         class _Response:
@@ -283,18 +270,18 @@ class TestPyPiFixesNeedingNewerPython:
             def read(self):
                 return b"not json"
 
-        with patch.object(_OSV_OPENER, "open", return_value=_Response()):
-            assert needs_newer_python("filelock", "4.2.2") is False
+        with patch.object(cse._OSV_OPENER, "open", return_value=_Response()):
+            assert cse.needs_newer_python("filelock", "4.2.2") is False
 
     def test_invalid_name_or_version_never_opens_connection(self):
-        with patch.object(_OSV_OPENER, "open") as mock_open:
-            assert fetch_requires_python("../x", "1.0") is None
-            assert fetch_requires_python("pkg", "1/../../x") is None
+        with patch.object(cse._OSV_OPENER, "open") as mock_open:
+            assert cse.fetch_requires_python("../x", "1.0") is None
+            assert cse.fetch_requires_python("pkg", "1/../../x") is None
         mock_open.assert_not_called()
 
     def test_non_pypi_fixes_are_not_checked(self):
         with patch("check_security_exceptions.fetch_requires_python") as fetch:
-            assert find_fixes(_record("Debian:13", "acl", "2.3.2-3")) == [("acl", "2.3.2-3")]
+            assert cse.find_fixes(_record("Debian:13", "acl", "2.3.2-3")) == [("acl", "2.3.2-3")]
         fetch.assert_not_called()
 
 
@@ -337,7 +324,7 @@ def test_trivyignore_vulnerability_exceptions_are_well_formed():
 # Issue filing: no duplicates
 # ---------------------------------------------------------------------------
 
-audit = check_security_exceptions
+audit = cse
 
 NOW = datetime(2026, 12, 11, tzinfo=timezone.utc)
 TITLE = "Security exception CVE-2026-0001 now has a fix"
