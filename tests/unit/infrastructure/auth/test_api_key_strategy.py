@@ -105,9 +105,15 @@ class TestConfig:
                 {"id": "ci", "sha256": _digest(KEY_B)},
             )
 
-    def test_at_least_one_key_is_required(self):
-        with pytest.raises(ValidationError):
-            _config()
+    def test_at_least_one_key_is_required_unless_local_login_is_enabled(self):
+        def auth(**extra):
+            return AuthConfig.model_validate(
+                {"enabled": True, "strategy": "api_key", "api_key": {"keys": []}, **extra}
+            )
+
+        with pytest.raises(ValidationError, match="at least one"):
+            auth()
+        assert auth(local_login={"enabled": True}).api_key.keys == []  # type: ignore[union-attr]
 
     def test_selecting_the_strategy_without_its_config_raises(self):
         with pytest.raises(ConfigurationError):

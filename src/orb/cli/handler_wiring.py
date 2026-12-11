@@ -404,6 +404,18 @@ def register_init_handlers(container: Any) -> None:
     )
 
 
+def register_auth_handlers(container: Any) -> None:
+    """Register the ``orb auth`` handler class; the configuration is resolved at its command."""
+    from orb.config.managers.configuration_manager import ConfigurationManager
+    from orb.interface.auth_command_handlers import AuthHandlers
+
+    _register(
+        container,
+        AuthHandlers,
+        lambda c: AuthHandlers(config_manager_provider=lambda: c.get(ConfigurationManager)),
+    )
+
+
 def register_server_handlers(container: Any) -> None:
     """Register the ``orb server`` handler class; every collaborator is resolved at its command."""
     from orb.application.services.deadline_release_service import DeadlineReleaseService

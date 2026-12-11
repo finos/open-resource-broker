@@ -31,6 +31,7 @@ from orb.interface.response_formatting_service import ResponseFormattingService
 
 # Snapshot of every (resource, action) the CLI registers.
 EXPECTED_KEYS = {
+    ("auth", "set-password"),
     ("config", "get"),
     ("config", "reload"),
     ("config", "set"),
@@ -112,6 +113,7 @@ EXPECTED_KEYS = {
 
 # (resource, action) -> (handler class name, method) for every bound entry.
 BOUND = {
+    ("auth", "set-password"): ("AuthHandlers", "set_password"),
     ("config", "reload"): ("SystemHandlers", "reload_provider_config"),
     ("infrastructure", "discover"): ("InfrastructureHandlers", "discover"),
     ("infrastructure", "show"): ("InfrastructureHandlers", "show"),

@@ -266,7 +266,10 @@ class ApiKeySubConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
-    keys: list[ApiKeyEntry] = Field(default_factory=list, min_length=1)
+    keys: list[ApiKeyEntry] = Field(
+        default_factory=list,
+        description="Accepted keys; may be empty only when auth.local_login is enabled",
+    )
 
     @field_validator("keys")
     @classmethod
@@ -297,6 +300,28 @@ class ClientCertSubConfig(BaseModel):
     )
     default_roles: list[str] = Field(
         default_factory=lambda: ["viewer"], description="Roles for identities not listed"
+    )
+
+
+class LocalLoginConfig(BaseModel):
+    """Browser login with one local admin account (``auth.local_login``)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = Field(default=False, description="Enable the local admin login")
+    session_ttl_seconds: int = Field(
+        default=3600, ge=60, le=86400, description="Lifetime of a login session"
+    )
+    cookie_name: str = Field(default="orb_session", min_length=1, description="Session cookie name")
+    login_attempts_per_minute: int = Field(
+        default=10, ge=1, description="Login attempts per client address and minute"
+    )
+    persist_credential: bool = Field(
+        default=True,
+        description="Store the admin password hash in the config directory (else keep it in memory)",
+    )
+    max_body_bytes: int = Field(
+        default=2048, ge=64, description="Largest accepted login request body"
     )
 
 
@@ -347,6 +372,11 @@ class AuthConfig(BaseModel):
         default=None, description="Client certificate strategy configuration"
     )
 
+    local_login: LocalLoginConfig = Field(
+        default_factory=LocalLoginConfig,  # type: ignore[arg-type]  # pydantic accepts a model class as default_factory
+        description="Local admin browser login",
+    )
+
     # OAuth configuration (kept as untyped dict for forward compatibility)
     oauth: Optional[dict[str, Any]] = Field(None, description="OAuth strategy configuration")
 
@@ -377,6 +407,20 @@ class AuthConfig(BaseModel):
                 "Either set enabled=False (to disable auth explicitly) "
                 "or set strategy to a real strategy name "
                 "(e.g. 'bearer_token', 'bearer_token_enhanced', 'iam', 'cognito')."
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _check_local_login(self) -> "AuthConfig":
+        """Local login needs authentication on; it is the only reason api_key may have no keys."""
+        if self.local_login.enabled and not self.enabled:
+            raise ValueError(
+                "auth.local_login.enabled=true requires auth.enabled=true; "
+                "local login would otherwise have nothing to protect."
+            )
+        if self.api_key is not None and not self.api_key.keys and not self.local_login.enabled:
+            raise ValueError(
+                "auth.api_key needs at least one key unless auth.local_login.enabled is true."
             )
         return self
 
