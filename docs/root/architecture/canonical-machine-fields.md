@@ -118,7 +118,8 @@ new top-level record field.
 ### Extension channel
 
 A provider adds scheduler vocabulary only through `FieldMappingPort`
-(`get_mappings`, `apply_defaults`, `derive_attributes`), registered in
+(`get_mappings`, `apply_defaults`, `derive_attributes`,
+`get_output_mappings`, `derive_native_names`), registered in
 `FieldMappingRegistry`. The rules:
 
 - A provider entry may add a name the generic table does not have, or map a

@@ -167,10 +167,8 @@ class ProviderTemplateRules:
         # names from the canonical ones.  Provider defaults are not added: the
         # validators check the row as written.
         mapped.update(machine_types_from_hostfactory(row))
-        derive = getattr(
-            FieldMappingRegistry.get_or_none(provider_type), "derive_native_names", None
-        )
-        return derive(mapped) if callable(derive) else mapped
+        adapter = FieldMappingRegistry.get_or_none(provider_type)
+        return adapter.derive_native_names(mapped) if adapter is not None else mapped
 
     def _enabled_instances(self) -> list[Any]:
         """Enabled provider instances from configuration; empty when unreadable."""

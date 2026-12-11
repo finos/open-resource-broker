@@ -136,9 +136,15 @@ def test_azure_network_config_keeps_its_flat_names() -> None:
     out = HostFactoryFieldMapper("azure").map_output_fields(internal)
     assert out == {
         "networkConfig": {"subnet_id": "s", "network_security_group_id": "g"},
-        "securityGroupIds": "g",
+        "securityGroupIds": ["g"],
         "subnetId": "s",
     }
+
+
+def test_azure_native_security_group_is_a_list_of_strings() -> None:
+    internal = {"network_config": {"network_security_group_id": "g"}}
+    out = HostFactoryFieldMapper("azure").map_output_fields(internal)
+    assert out["securityGroupIds"] == ["g"]
 
 
 def test_azure_canonical_network_wins_over_derived_network_config() -> None:
@@ -269,7 +275,7 @@ STORED_NATIVE_OUTPUT = {
         "customData": "eA==",
         "maxNumber": 1,
         "networkConfig": {"network_security_group_id": "g", "subnet_id": "s"},
-        "securityGroupIds": "g",
+        "securityGroupIds": ["g"],
         "sshKeyName": "key",
         "subnetId": "s",
         "templateId": "t",

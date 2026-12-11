@@ -108,6 +108,14 @@ class K8sFieldMapping:
         mapped.setdefault("annotations", {})
         return mapped
 
+    def get_output_mappings(self) -> dict[str, str]:
+        """No output-only HostFactory names."""
+        return {}
+
+    def derive_native_names(self, mapped: dict) -> dict:
+        """No native names to derive from the canonical ones."""
+        return mapped
+
     def derive_attributes(self, machine_type: str | None) -> Optional[dict[str, list[str]]]:
         """The kubernetes provider does not infer cpu/ram from a machine-type string.
 

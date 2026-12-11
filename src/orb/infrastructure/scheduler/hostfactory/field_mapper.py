@@ -80,7 +80,7 @@ class HostFactoryFieldMapper(SchedulerFieldMapper):
     def _output_only_mappings(self) -> Dict[str, str]:
         """Internal → HostFactory entries an adapter adds for output only.
 
-        An adapter may expose ``get_output_mappings`` to keep emitting the HostFactory
+        An adapter's ``get_output_mappings`` keeps emitting the HostFactory
         names of its native internal fields, which have no input mapping because input
         resolves to the canonical names.  Entries from the input tables win on conflict.
         """
@@ -89,11 +89,9 @@ class HostFactoryFieldMapper(SchedulerFieldMapper):
         )
 
         adapter = FieldMappingRegistry.get_or_none(self.provider_type or "")
-        getter: Any = getattr(adapter, "get_output_mappings", None)
-        if getter is None:
+        if adapter is None:
             return {}
-        extra: Dict[str, str] = getter()
-        return dict(extra)
+        return dict(adapter.get_output_mappings())
 
     def _canonicalize_internal_names(self, source: Dict[str, Any]) -> Dict[str, Any]:
         """Fold original internal field names onto their renamed canonical form.
@@ -207,6 +205,11 @@ class HostFactoryFieldMapper(SchedulerFieldMapper):
         if mapped.get("subnetIds"):
             mapped["subnetId"] = ",".join(mapped["subnetIds"])
             del mapped["subnetIds"]
+
+        # HostFactory defines securityGroupIds as a list of strings; a provider that
+        # stores a single native id emits it as a one-item list.
+        if isinstance(mapped.get("securityGroupIds"), str):
+            mapped["securityGroupIds"] = [mapped["securityGroupIds"]]
 
         # Strip None, empty dicts, and empty lists from output
         return {k: v for k, v in mapped.items() if v is not None and v != {} and v != []}

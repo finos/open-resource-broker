@@ -35,6 +35,14 @@ class OCIFieldMapping:
         mapped.setdefault("max_machines", 1)
         return mapped
 
+    def get_output_mappings(self) -> dict[str, str]:
+        """No output-only HostFactory names."""
+        return {}
+
+    def derive_native_names(self, mapped: dict) -> dict:
+        """No native names to derive from the canonical ones."""
+        return mapped
+
     def derive_attributes(self, machine_type: str | None) -> dict[str, list[str]] | None:
         # Flex shapes do not determine CPU/memory without shape_config.
         return None
