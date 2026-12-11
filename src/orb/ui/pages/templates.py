@@ -768,6 +768,9 @@ class TemplatesState(AppState):
             self.api_total_count = int(res.get("total_count") or len(raw_list))
             self.last_refresh = _dt.datetime.now().strftime("%H:%M:%S")
         except Exception as e:
+            redirect = self._reject(e)
+            if redirect is not None:
+                return redirect
             self.error = f"Failed to load templates: {e}"
         finally:
             self.loading = False
@@ -785,6 +788,10 @@ class TemplatesState(AppState):
         try:
             await api.refresh_templates(session_token=self._session_token)
         except Exception as e:
+            redirect = self._reject(e)
+            if redirect is not None:
+                yield redirect
+                return
             self.error = f"Failed to refresh provider templates: {e}"
         finally:
             self.loading = False
@@ -862,6 +869,10 @@ class TemplatesState(AppState):
             self.confirm_delete_open = False
             yield TemplatesState.load
         except Exception as e:
+            redirect = self._reject(e)
+            if redirect is not None:
+                yield redirect
+                return
             self.error = f"Delete failed: {e}"
         finally:
             self.delete_loading = False
@@ -1014,6 +1025,9 @@ class TemplatesState(AppState):
                 # Show transient success — no toast system yet; clear errors
                 self.form_errors = []
         except Exception as e:
+            redirect = self._reject(e)
+            if redirect is not None:
+                return redirect
             self.form_errors = [f"Validation request failed: {e}"]
         finally:
             self.form_validating = False
@@ -1049,6 +1063,10 @@ class TemplatesState(AppState):
             self.form_open = False
             yield TemplatesState.load
         except Exception as e:
+            redirect = self._reject(e)
+            if redirect is not None:
+                yield redirect
+                return
             self.form_errors = [f"Request failed: {e}"]
         finally:
             self.form_loading = False
@@ -1082,6 +1100,10 @@ class TemplatesState(AppState):
                 self.next_cursor = res.get("next_cursor") or ""
                 self.api_total_count = int(res.get("total_count") or self.api_total_count)
         except Exception as e:
+            async with self:
+                redirect = self._reject(e)
+            if redirect is not None:
+                return redirect
             async with self:
                 self.error = f"Failed to load more templates: {e}"
         finally:
@@ -1181,6 +1203,10 @@ class TemplatesState(AppState):
                         self.last_refresh = _dt.datetime.now().strftime("%H:%M:%S")
                 except Exception as e:
                     async with self:
+                        redirect = self._reject(e)
+                    if redirect is not None:
+                        return redirect
+                    async with self:
                         self.error = f"Auto-refresh failed: {e}"
         finally:
             async with self:
@@ -1234,6 +1260,10 @@ class TemplatesState(AppState):
                     self.generate_dialog_open = False
                 await self.load()  # type: ignore[misc]  # Reflex wraps event handlers; the checker sees the unwrapped coroutine
         except Exception as exc:
+            async with self:
+                redirect = self._reject(exc)
+            if redirect is not None:
+                return redirect
             async with self:
                 self.generate_error = str(exc)
         finally:

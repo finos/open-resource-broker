@@ -71,7 +71,9 @@ class TestAuthState:
         s._session_token = "tok"
         s.logged_in = True
 
-        event = s.handle_unauthorized()
+        with patch("orb.ui.state.api") as api:
+            api.local_login_enabled.return_value = True
+            event = s.handle_unauthorized()
 
         assert s._session_token == ""
         assert s.logged_in is False
@@ -162,3 +164,57 @@ class TestStream:
             ]
 
         assert events == []
+
+
+def _machines_state():
+    from orb.ui.pages.machines import MachinesState
+
+    s = MachinesState.__new__(MachinesState)
+    s.logged_in = True
+    s._session_token = "tok"
+    s._session_expires_at = time.time() + 60
+    s._csrf_token = "csrf"
+    s.status_filter = "all"
+    s.provider_filter = "All"
+    s.page_size = 50
+    s.next_cursor = ""
+    s.api_total_count = 0
+    s.loading = False
+    s.error = ""
+    s.machines = []
+    s.last_sync_time = ""
+    s._normalize_visible_columns = lambda: None
+    return s
+
+
+class TestRejectedSessionOnPages:
+    @pytest.mark.asyncio
+    async def test_a_page_handler_ends_the_session_on_401(self):
+        s = _machines_state()
+        with (
+            patch("orb.ui.pages.machines.api") as page_api,
+            patch("orb.ui.state.api") as state_api,
+        ):
+            page_api.list_machines = AsyncMock(side_effect=api_http.UnauthorizedError())
+            state_api.local_login_enabled.return_value = True
+            result = await s.load()
+
+        assert result == ("redirect", "/login")
+        assert s._session_token == ""
+        assert s.logged_in is False
+        assert s.error == ""
+
+    @pytest.mark.asyncio
+    async def test_without_local_login_a_401_stays_an_inline_error(self):
+        s = _machines_state()
+        with (
+            patch("orb.ui.pages.machines.api") as page_api,
+            patch("orb.ui.state.api") as state_api,
+        ):
+            page_api.list_machines = AsyncMock(side_effect=api_http.UnauthorizedError("no"))
+            state_api.local_login_enabled.return_value = False
+            result = await s.load()
+
+        assert result is None
+        assert s._session_token == "tok"
+        assert s.error.startswith("Failed to load machines")

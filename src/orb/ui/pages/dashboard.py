@@ -11,7 +11,6 @@ import httpx
 import reflex as rx
 
 from .. import api
-from ..api_http import UnauthorizedError
 from ..components.column_picker import column_picker
 from ..components.empty_state import empty_state
 from ..components.error_callout import error_callout
@@ -215,13 +214,13 @@ class DashboardState(AuthState):
                         self._templates = templates_section
                         self.recent_requests = data.get("recent_activity") or []
                         self.last_refresh = datetime.datetime.now().strftime("%H:%M:%S")
-                except UnauthorizedError:
-                    async with self:
-                        self._expire()
-                    return rx.redirect("/login")
                 except Exception as e:
                     async with self:
-                        self.error = f"Refresh error: {e}"
+                        redirect = self._reject(e)
+                        if redirect is None:
+                            self.error = f"Refresh error: {e}"
+                    if redirect is not None:
+                        return redirect
                 finally:
                     async with self:
                         self.loading = False

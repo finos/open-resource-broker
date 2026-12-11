@@ -1177,6 +1177,9 @@ class RequestsState(AppState):
             # machines and templates pages.
             self.last_refresh = datetime.datetime.now().strftime("%H:%M:%S")
         except Exception as exc:
+            redirect = self._reject(exc)
+            if redirect is not None:
+                return redirect
             self.error = f"Failed to load requests: {exc}"
         finally:
             self.loading = False
@@ -1204,6 +1207,10 @@ class RequestsState(AppState):
                 if requests_list:
                     match = requests_list[0]
             except Exception as exc:
+                redirect = self._reject(exc)
+                if redirect is not None:
+                    yield redirect
+                    return
                 _logger.warning(
                     "open_from_query: failed to fetch request '%s' from API: %s",
                     rid,
@@ -1422,10 +1429,12 @@ class RequestsState(AppState):
                             continue
                         async with self:
                             self._apply_request_status_event(event_type, data)
-                except UnauthorizedError:
+                except UnauthorizedError as exc:
                     async with self:
-                        self._expire()
-                    return rx.redirect("/login")
+                        redirect = self._reject(exc)
+                    if redirect is None:
+                        raise
+                    return redirect
                 if expires_at is None:
                     break
                 await asyncio.sleep(1)
@@ -1471,10 +1480,12 @@ class RequestsState(AppState):
                         res = await api.list_requests(
                             status=status_filter, limit=page_size, session_token=token
                         )
-                except UnauthorizedError:
+                except UnauthorizedError as exc:
                     async with self:
-                        self._expire()
-                    return rx.redirect("/login")
+                        redirect = self._reject(exc)
+                    if redirect is None:
+                        raise
+                    return redirect
                 async with self:
                     raw = res.get("requests", [])
                     self.requests = sorted(
@@ -1548,6 +1559,10 @@ class RequestsState(AppState):
                 self.next_cursor = res.get("next_cursor") or ""
                 self.api_total_count = int(res.get("total_count") or self.api_total_count)
         except Exception as e:
+            async with self:
+                redirect = self._reject(e)
+            if redirect is not None:
+                return redirect
             async with self:
                 self.error = f"Failed to load more requests: {e}"
         finally:
@@ -1692,6 +1707,9 @@ class RequestsState(AppState):
                 self.requests = [fresh if r.get("request_id") == rid else r for r in self.requests]
             self.last_refresh = datetime.datetime.now().strftime("%H:%M:%S")
         except Exception as exc:
+            redirect = self._reject(exc)
+            if redirect is not None:
+                return redirect
             self.sync_error = f"Sync failed: {exc}"
         finally:
             self.syncing_drawer = False
@@ -1752,6 +1770,9 @@ class RequestsState(AppState):
                     self.selected_request = fresh
             self.last_refresh = datetime.datetime.now().strftime("%H:%M:%S")
         except Exception as exc:
+            redirect = self._reject(exc)
+            if redirect is not None:
+                return redirect
             self.bulk_sync_error = f"Sync failed for {request_id}: {exc}"
         finally:
             self.bulk_syncing = False
@@ -1787,6 +1808,9 @@ class RequestsState(AppState):
             self.next_cursor = res.get("next_cursor") or ""
             self.api_total_count = int(res.get("total_count") or len(raw))
         except Exception as exc:
+            redirect = self._reject(exc)
+            if redirect is not None:
+                return redirect
             self.bulk_sync_error = f"Bulk sync failed: {exc}"
         finally:
             self.bulk_syncing = False
@@ -1830,6 +1854,11 @@ class RequestsState(AppState):
             try:
                 await api.cancel_request(rid, session_token=self._session_token)
             except Exception as exc:
+                async with self:
+                    redirect = self._reject(exc)
+                if redirect is not None:
+                    yield redirect
+                    return
                 errors.append(f"{rid}: {exc}")
         async with self:
             if errors:
@@ -1873,6 +1902,9 @@ class RequestsState(AppState):
             self.next_cursor = res.get("next_cursor") or ""
             self.api_total_count = int(res.get("total_count") or len(raw))
         except Exception as exc:
+            redirect = self._reject(exc)
+            if redirect is not None:
+                return redirect
             self.bulk_sync_error = f"Sync All failed: {exc}"
         finally:
             self.bulk_syncing = False
@@ -1928,6 +1960,11 @@ class RequestsState(AppState):
             try:
                 await api.cancel_request(rid, session_token=self._session_token)
             except Exception as exc:
+                async with self:
+                    redirect = self._reject(exc)
+                if redirect is not None:
+                    yield redirect
+                    return
                 errors.append(f"{rid}: {exc}")
         async with self:
             if errors:
@@ -1976,6 +2013,11 @@ class RequestsState(AppState):
         try:
             await api.cancel_request(rid, session_token=self._session_token)
         except Exception as exc:
+            async with self:
+                redirect = self._reject(exc)
+            if redirect is not None:
+                yield redirect
+                return
             async with self:
                 self.error = f"Cancel failed: {exc}"
                 self.cancelling = False

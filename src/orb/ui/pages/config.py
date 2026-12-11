@@ -86,6 +86,10 @@ class AdminState(AuthState):
                     self.wipe_error = f"HTTP {exc.response.status_code}: {exc}"
         except Exception as exc:
             async with self:
+                redirect = self._reject(exc)
+            if redirect is not None:
+                return redirect
+            async with self:
                 self.wipe_error = str(exc)
         finally:
             async with self:
@@ -170,6 +174,10 @@ class AdminState(AuthState):
                 except Exception:
                     self.init_error = f"HTTP {exc.response.status_code}: {exc}"
         except Exception as exc:
+            async with self:
+                redirect = self._reject(exc)
+            if redirect is not None:
+                return redirect
             async with self:
                 self.init_error = str(exc)
         finally:
@@ -371,6 +379,10 @@ class ConfigState(AuthState):
                 self.last_reloaded = datetime.datetime.now().strftime("%H:%M:%S")
         except Exception as exc:
             async with self:
+                redirect = self._reject(exc)
+            if redirect is not None:
+                return redirect
+            async with self:
                 self.error = str(exc)
         finally:
             async with self:
@@ -394,6 +406,10 @@ class ConfigState(AuthState):
 
                 self.last_reloaded = datetime.datetime.now().strftime("%H:%M:%S")
         except Exception as exc:
+            async with self:
+                redirect = self._reject(exc)
+            if redirect is not None:
+                return redirect
             async with self:
                 self.error = str(exc)
         finally:
@@ -419,6 +435,10 @@ class ConfigState(AuthState):
                 path = result.get("path", "")
                 self.save_note = f"Saved to disk: {path}" if path else "Saved to disk."
         except Exception as exc:
+            async with self:
+                redirect = self._reject(exc)
+            if redirect is not None:
+                return redirect
             async with self:
                 self.error = f"Save failed: {exc}"
         finally:
@@ -492,6 +512,10 @@ class ConfigState(AuthState):
                 else:
                     self.config[key] = result.get("value", coerced)
         except Exception as exc:
+            async with self:
+                redirect = self._reject(exc)
+            if redirect is not None:
+                return redirect
             async with self:
                 self.save_note = f"Error: {exc}"
         finally:

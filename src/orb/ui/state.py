@@ -63,11 +63,21 @@ class AuthState(rx.State):
         self._expire()
         return rx.redirect("/login")
 
+    def _reject(self, exc: BaseException):
+        """Handle an API failure: on a rejected session, clear it and return a login redirect.
+
+        Returns None for any other error, and for a rejected session when no local login
+        exists (the login page cannot work then); the caller shows its inline error.
+        """
+        if not isinstance(exc, UnauthorizedError) or not api.local_login_enabled():
+            return None
+        self._expire()
+        return rx.redirect("/login")
+
     @rx.event
     def handle_unauthorized(self):
         """The API rejected the session: clear it and go to the login page."""
-        self._expire()
-        return rx.redirect("/login")
+        return self._reject(UnauthorizedError("session rejected"))
 
     @rx.event
     def require_login(self):
@@ -154,7 +164,7 @@ class AppState(AuthState):
     # 15s, causing visible status flicker and websocket churn.
     _poll_started: bool = False
 
-    async def _poll_health_tick(self) -> None:
+    async def _poll_health_tick(self):
         """Execute a single health-poll iteration: fetch health + info, update state.
 
         Extracted from the ``poll_health`` background loop so tests can call it
@@ -172,6 +182,8 @@ class AppState(AuthState):
                 self.health_error = str(e)
             except Exception as e:
                 self.health_error = str(e)
+                return self._reject(e)
+        return None
 
     @rx.event(background=True)
     async def poll_health(self):
@@ -185,7 +197,9 @@ class AppState(AuthState):
             import asyncio
 
             while True:
-                await self._poll_health_tick()
+                redirect = await self._poll_health_tick()
+                if redirect is not None:
+                    return redirect
                 await asyncio.sleep(15)
         finally:
             async with self:
