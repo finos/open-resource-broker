@@ -145,6 +145,16 @@ class GetMachineMetricsQuery(Query, BaseModel):
     range: str = "1h"
 
 
+class GetProvisioningStatsQuery(Query, BaseModel):
+    """Query for duration statistics of completed requests over a recent window."""
+
+    model_config = ConfigDict(frozen=True)
+
+    window: str = "24h"
+    provider_name: Optional[str] = None
+    template_id: Optional[str] = None
+
+
 class ListMachinesQuery(Query, BaseModel):
     """Query to list machines."""
 

@@ -70,6 +70,7 @@ EXPECTED_KEYS = {
     ("requests", "list"),
     ("requests", "list-returns"),
     ("requests", "show"),
+    ("requests", "stats"),
     ("requests", "status"),
     ("requests", "watch"),
     ("scheduler", "list"),
@@ -153,6 +154,7 @@ BOUND = {
     ("requests", "list"): ("RequestReadHandlers", "list_requests"),
     ("requests", "list-returns"): ("RequestReadHandlers", "get_return_requests"),
     ("requests", "show"): ("RequestReadHandlers", "get_request_status"),
+    ("requests", "stats"): ("RequestReadHandlers", "get_provisioning_stats"),
     ("requests", "status"): ("RequestReadHandlers", "get_request_status"),
     ("requests", "watch"): ("RequestReadHandlers", "watch_request_status"),
     ("scheduler", "list"): ("SchedulerHandlers", "list_scheduler_strategies"),
@@ -239,6 +241,7 @@ ORCHESTRATOR_MODULES = {
     "GetMachineOrchestrator": "get_machine",
     "GetProviderHealthOrchestrator": "get_provider_health",
     "GetProviderMetricsOrchestrator": "get_provider_metrics",
+    "GetProvisioningStatsOrchestrator": "get_provisioning_stats",
     "GetRequestStatusOrchestrator": "get_request_status",
     "GetProviderConfigOrchestrator": "get_provider_config",
     "GetSchedulerConfigOrchestrator": "get_scheduler_config",
@@ -320,6 +323,7 @@ def _args(**kwargs: Any) -> argparse.Namespace:
 DISPATCHES = [
     ("requests", "show", {"request_id": "req-1"}, "GetRequestStatusOrchestrator"),
     ("requests", "list", {}, "ListRequestsOrchestrator"),
+    ("requests", "stats", {}, "GetProvisioningStatsOrchestrator"),
     ("requests", "list-returns", {}, "ListReturnRequestsOrchestrator"),
     ("requests", "cancel", {"request_id": "req-1"}, "CancelRequestOrchestrator"),
     (

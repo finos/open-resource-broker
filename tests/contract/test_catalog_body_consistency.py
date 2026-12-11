@@ -24,6 +24,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from orb.application.dto.interface_response import InterfaceResponse
+from orb.application.dto.provisioning_stats import ProvisioningStatsDTO
 from orb.application.machine.dto import MachineDTO
 from orb.application.services.orchestration.dtos import (
     AcquireMachinesOutput,
@@ -32,6 +33,7 @@ from orb.application.services.orchestration.dtos import (
     CreateTemplateOutput,
     DeleteTemplateOutput,
     GetMachineOutput,
+    GetProvisioningStatsOutput,
     GetRequestStatusOutput,
     GetTemplateOutput,
     ListMachinesOutput,
@@ -127,6 +129,9 @@ _OUTPUT_BUILDERS: dict[str, Callable[[], Any]] = {
         valid=True, errors=[], message="", template_id="tmpl-001"
     ),
     "refresh_templates": lambda: RefreshTemplatesOutput(templates=[]),
+    "get_provisioning_stats": lambda: GetProvisioningStatsOutput(
+        stats=ProvisioningStatsDTO(window="24h", groups=[])
+    ),
     "list_providers": lambda: ListProvidersOutput(
         providers=[{"name": "aws-1", "type": "aws", "enabled": True, "config": {}}],
         count=1,

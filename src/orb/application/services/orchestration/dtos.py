@@ -7,6 +7,7 @@ import dataclasses
 import json
 from typing import Any, Generic, Optional, TypeVar
 
+from orb.application.dto.provisioning_stats import ProvisioningStatsDTO
 from orb.application.machine.dto import MachineDTO, MachineMetricsDTO
 from orb.domain.request.exceptions import RequestValidationError
 
@@ -249,6 +250,22 @@ class GetMachineMetricsOutput:
     """Metrics for the machine, or None when unavailable."""
 
     metrics: Optional[MachineMetricsDTO]
+
+
+@dataclasses.dataclass(frozen=True)
+class GetProvisioningStatsInput:
+    """Window and optional provider/template filters for provisioning statistics."""
+
+    window: str = "24h"
+    provider_name: Optional[str] = None
+    template_id: Optional[str] = None
+
+
+@dataclasses.dataclass(frozen=True)
+class GetProvisioningStatsOutput:
+    """Duration statistics for completed requests."""
+
+    stats: ProvisioningStatsDTO
 
 
 @dataclasses.dataclass(frozen=True)

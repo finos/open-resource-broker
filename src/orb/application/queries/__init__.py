@@ -7,6 +7,7 @@ from orb.application.ports.query_bus_port import QueryBusPort
 from . import (
     machine_query_handlers,  # noqa: F401  # pyright: ignore[reportUnusedImport]
     request_query_handlers,  # noqa: F401  # pyright: ignore[reportUnusedImport]
+    stats_handlers,  # noqa: F401  # pyright: ignore[reportUnusedImport]
     system_config_handler,  # noqa: F401  # pyright: ignore[reportUnusedImport]
     system_handlers,  # noqa: F401  # pyright: ignore[reportUnusedImport]
     template_query_handlers,  # noqa: F401  # pyright: ignore[reportUnusedImport]

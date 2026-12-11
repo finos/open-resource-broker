@@ -293,6 +293,32 @@ ls -lh data/request_database.json
 grep "database" logs/orb.log | tail -10
 ```
 
+## Provisioning Duration Statistics
+
+`orb requests stats` reports how long completed requests took, grouped by provider and template. The same data is available as `GET /api/v1/stats/provisioning`, the `get_provisioning_stats` SDK method and the `get_provisioning_stats` MCP tool.
+
+```bash
+orb requests stats --window 7d --template-id tpl-a
+```
+
+```json
+{
+  "window": "7d",
+  "groups": [
+    {"provider_name": "aws-prod", "template_id": "tpl-a", "status": "complete",
+     "count": 42, "avg": 71.5, "p50": 65, "p95": 140}
+  ],
+  "total_count": 42,
+  "skipped": 0,
+  "truncated": false
+}
+```
+
+- **Window.** `--window` (REST and SDK: `window`) takes a number and `h` or `d`, such as `1h`, `24h` or `7d`. The window ends now and is applied to the completion time. The longest window is `30d`; a longer value is clamped to it, and an unrecognised value uses `24h`. `--provider-name` and `--template-id` narrow the result.
+- **What is counted.** Completed requests only; failed, cancelled, timed out and partial requests are not included. `status` is therefore always `complete`. A group with no provider name has `provider_name: null`.
+- **Duration.** Whole seconds from the moment ORB started processing the request to its completion; fractions are truncated and `avg` is the mean of those whole seconds. This differs from the `orb.provisioning.duration` histogram, which measures from request creation to completion. Percentiles are nearest-rank. Requests without a start time are left out and counted in `skipped`.
+- **Cost.** Only completed rows are loaded from storage, never every request, and the window is applied in process because no storage query filters on completion time. How much each backend reads for that status filter differs: SQL storage filters in the query; JSON storage reads its file and filters in memory; DynamoDB scans the table with a filter expression, so the scan reads the whole table even though only matching rows come back. The newest 10,000 completed requests in the window are used and `truncated` is `true` when older ones were left out. This is a bounded read, not a SQL aggregate.
+
 ## Alerting
 
 ### Simple Email Alerts

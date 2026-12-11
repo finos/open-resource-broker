@@ -1,7 +1,7 @@
 """Observability API routes — machine metrics, request timeline, and telemetry status."""
 
 import asyncio
-from typing import Any
+from typing import Any, Optional
 
 from orb.domain.base.ports import ConfigValuePort
 
@@ -15,12 +15,16 @@ from orb.api.dependencies import (
     get_event_log_repository,
     get_machine_metrics_orchestrator,
     get_machine_orchestrator,
+    get_provisioning_stats_orchestrator,
+    get_request_formatter,
     get_request_status_orchestrator,
     require_role,
 )
+from orb.api.rest_render import render_rest
 from orb.application.services.orchestration.dtos import (
     GetMachineInput,
     GetMachineMetricsInput,
+    GetProvisioningStatsInput,
     GetRequestStatusInput,
 )
 from orb.application.services.request_timeline import build_request_timeline, machine_history
@@ -34,6 +38,8 @@ GET_MACHINE_ORCHESTRATOR = Depends(get_machine_orchestrator)
 GET_MACHINE_METRICS_ORCHESTRATOR = Depends(get_machine_metrics_orchestrator)
 GET_REQUEST_STATUS_ORCHESTRATOR = Depends(get_request_status_orchestrator)
 GET_EVENT_LOG = Depends(get_event_log_repository)
+GET_PROVISIONING_STATS_ORCHESTRATOR = Depends(get_provisioning_stats_orchestrator)
+FORMATTER = Depends(get_request_formatter)
 
 _VALID_RANGES = {"1h", "6h", "24h", "7d"}
 
@@ -143,6 +149,38 @@ async def get_request_timeline(
     return JSONResponse(
         content={"request_id": request_id, "events": build_request_timeline(req, entries)}
     )
+
+
+@router.get(
+    "/stats/provisioning",
+    operation_id="getProvisioningStats",
+    summary="Get Provisioning Statistics",
+    description=(
+        "Return provisioning duration statistics for completed requests, grouped by "
+        "provider and template: count, average, p50 and p95 in whole seconds, measured "
+        "from processing start to completion. Only completed requests inside the window "
+        "(``1h`` to ``30d``) are counted. At most the newest 10000 are used and "
+        "``truncated`` says when rows were left out."
+    ),
+)
+@handle_rest_exceptions(endpoint="/api/v1/stats/provisioning", method="GET")
+async def get_provisioning_stats(
+    window: str = Query(
+        "24h", description="Window ending now, for example 1h, 24h or 7d (max 30d)"
+    ),
+    provider_name: Optional[str] = Query(None, description="Only this provider instance"),
+    template_id: Optional[str] = Query(None, description="Only this template"),
+    orchestrator=GET_PROVISIONING_STATS_ORCHESTRATOR,
+    formatter=FORMATTER,
+    _user=Depends(require_role("viewer")),
+) -> JSONResponse:
+    """Return duration statistics for completed requests."""
+    result = await orchestrator.execute(
+        GetProvisioningStatsInput(
+            window=window, provider_name=provider_name, template_id=template_id
+        )
+    )
+    return render_rest("get_provisioning_stats", formatter, result)
 
 
 @router.get(

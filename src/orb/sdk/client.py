@@ -583,6 +583,7 @@ class ORBClient:
             "validate_template",
             "refresh_templates",
             "get_request_summary",
+            "get_provisioning_stats",
             "get_active_machine_count",
             "get_request_metrics",
             "get_machine_health",
@@ -1099,6 +1100,23 @@ class ORBClient:
 
     async def list_active_requests(self, **kwargs: Any) -> Any:
         pass
+
+    async def get_provisioning_stats(self, **kwargs: Any) -> Any:
+        """Duration statistics for completed requests via GetProvisioningStatsOrchestrator."""
+        if not self._initialized:
+            raise SDKError("SDK not initialized. Use as async context manager.")
+
+        from orb.application.services.orchestration.dtos import GetProvisioningStatsInput
+
+        return await self._dispatch_catalog(
+            "get_provisioning_stats",
+            GetProvisioningStatsInput(
+                window=kwargs.get("window") or "24h",
+                provider_name=kwargs.get("provider_name"),
+                template_id=kwargs.get("template_id"),
+            ),
+            format=kwargs.get("format"),
+        )
 
     async def get_request_summary(self, *, request_id: str, **kwargs: Any) -> dict[str, Any]:
         """Get a per-request machine breakdown via GetRequestSummaryQuery.
