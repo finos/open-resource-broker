@@ -654,9 +654,9 @@ def ensure_issue(
     if bot_issues:
         run(["gh", "issue", "edit", str(bot_issues[0]), "--repo", repo, "--body", body])
     elif open_issues:
-        print(f"{proposal.vuln_id}: already tracked by #{open_issues[0][0]}")
+        sys.stdout.write(f"{proposal.vuln_id}: already tracked by #{open_issues[0][0]}\n")
     elif recently_closed:
-        print(f"{proposal.vuln_id}: recently closed (#{recently_closed[0]}), not refiling")
+        sys.stdout.write(f"{proposal.vuln_id}: recently closed (#{recently_closed[0]}), not refiling\n")
     else:
         run(["gh", "issue", "create", "--repo", repo, "--title", title, "--body", body])
 
