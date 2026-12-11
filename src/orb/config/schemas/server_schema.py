@@ -249,6 +249,29 @@ class ApiKeySubConfig(BaseModel):
         return value
 
 
+class ClientCertSubConfig(BaseModel):
+    """Typed sub-configuration for the client_cert auth strategy.
+
+    ``trusted_proxies`` lists the socket peers allowed to supply
+    ``X-Forwarded-Client-Cert``.  It is independent of ``server.trusted_proxies``,
+    which only decides whose ``X-Forwarded-For`` is believed for client addresses.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    trusted_proxies: list[str] = Field(
+        default_factory=list,
+        description="Direct peers whose X-Forwarded-Client-Cert header is honoured",
+    )
+    identity_roles: dict[str, list[str]] = Field(
+        default_factory=dict,
+        description="Roles by certificate identity (URI SAN, else subject common name)",
+    )
+    default_roles: list[str] = Field(
+        default_factory=lambda: ["viewer"], description="Roles for identities not listed"
+    )
+
+
 class ProviderAuthSubConfig(BaseModel):
     """Typed sub-configuration for provider-specific auth strategies."""
 
@@ -290,6 +313,10 @@ class AuthConfig(BaseModel):
 
     api_key: Optional[ApiKeySubConfig] = Field(
         default=None, description="API key strategy configuration"
+    )
+
+    client_cert: Optional[ClientCertSubConfig] = Field(
+        default=None, description="Client certificate strategy configuration"
     )
 
     # OAuth configuration (kept as untyped dict for forward compatibility)

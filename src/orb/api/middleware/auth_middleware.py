@@ -220,6 +220,18 @@ class AuthMiddleware(BaseHTTPMiddleware):
             for k, v in request.headers.items()
         }
 
+        metadata: dict = {
+            "url": str(request.url)[:2000],  # Limit URL length
+            "base_url": str(request.base_url)[:2000],
+        }
+        # The ASGI TLS extension, when the server provides one, names the verified peer
+        # certificate. Only the subject and verification result are carried over.
+        tls = (request.scope.get("extensions") or {}).get("tls")
+        if isinstance(tls, dict) and tls.get("client_cert_name"):
+            metadata["tls"] = {
+                key: tls[key] for key in ("client_cert_name", "client_cert_error") if key in tls
+            }
+
         return AuthContext(
             method=request.method,
             path=request.url.path,
@@ -231,10 +243,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
             # from client_ip.
             direct_client_ip=request.client.host if request.client else None,
             user_agent=request.headers.get("user-agent", "")[:500],  # Limit UA length
-            metadata={
-                "url": str(request.url)[:2000],  # Limit URL length
-                "base_url": str(request.base_url)[:2000],
-            },
+            metadata=metadata,
         )
 
     def _get_client_ip(self, request: Request) -> Optional[str]:
