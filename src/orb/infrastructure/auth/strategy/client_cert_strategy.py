@@ -108,6 +108,7 @@ class ClientCertAuthStrategy(AuthPort):
         default_roles: list[str],
         logger: Optional[Any] = None,
     ) -> None:
+        """Set the trusted proxies, the identity-to-role map and the default roles."""
         self._trusted_proxies = frozenset(trusted_proxies)
         self._identity_roles = {k: list(v) for k, v in identity_roles.items()}
         self._default_roles = list(default_roles)
@@ -165,7 +166,9 @@ class ClientCertAuthStrategy(AuthPort):
         )
 
     def get_strategy_name(self) -> str:
+        """Return ``client_cert``."""
         return "client_cert"
 
     def is_enabled(self) -> bool:
+        """Always True: the strategy exists only when configured."""
         return True

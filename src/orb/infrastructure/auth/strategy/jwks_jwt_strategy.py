@@ -44,6 +44,7 @@ class JWKSJWTStrategy(AuthPort):
         roles_claim: str = "roles",
         logger: Any = None,
     ) -> None:
+        """Set the issuer, audience, roles claim, denylist and logger; warn on an in-memory denylist."""
         self.issuer = issuer
         self.audience = audience
         self.roles_claim = roles_claim
@@ -152,7 +153,9 @@ class JWKSJWTStrategy(AuthPort):
             return False
 
     def get_strategy_name(self) -> str:
+        """Return the configured strategy name."""
         return self.name
 
     def is_enabled(self) -> bool:
+        """Always True: the strategy exists only when configured."""
         return True

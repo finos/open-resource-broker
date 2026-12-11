@@ -77,6 +77,7 @@ class SessionAuthStrategy:
         denylist: TokenDenylistPort,
         logger: Optional[Any] = None,
     ) -> None:
+        """Set the cookie name, session lifetime, denylist and logger."""
         self.cookie_name = cookie_name
         self.ttl_seconds = ttl_seconds
         self.denylist = denylist
