@@ -17,6 +17,7 @@ from tests.unit.architecture.conftest import SRC_ORB, collect_python_files
 
 # (class or function, parameter, provided type)
 EXPECTED_PROVIDERS: set[tuple[str, str, str]] = {
+    ("AuthHandlers", "config_manager_provider", "ConfigurationManager"),
     ("FormatSelector", "formatter_provider", "ResponseFormattingService"),
     ("FormatSelector", "config_provider", "ConfigSectionsPort"),
     ("FormatSelector", "invalidate", "None"),
