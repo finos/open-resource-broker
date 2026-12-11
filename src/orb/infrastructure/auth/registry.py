@@ -141,3 +141,11 @@ def _register_default_strategies(registry: AuthRegistry) -> None:
                 "EnhancedBearerTokenStrategy",
             ),
         )
+
+        registry.register_strategy(
+            "service_account_jwt",
+            LazyAuthStrategy(
+                "orb.infrastructure.auth.strategy.service_account_jwt_strategy",
+                "ServiceAccountJWTStrategy",
+            ),
+        )

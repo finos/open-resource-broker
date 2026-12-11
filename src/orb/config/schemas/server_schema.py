@@ -162,6 +162,25 @@ class CognitoAuthSubConfig(BaseModel):
         return _require_https(value, "jwks_url")
 
 
+class ServiceAccountJWTSubConfig(BaseModel):
+    """Typed sub-configuration for the service_account_jwt auth strategy."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    jwks_url: str = Field(..., description="https URL of the issuer's JWKS document")
+    issuer: str = Field(..., min_length=1, description="Required `iss` claim value")
+    audience: str = Field(..., min_length=1, description="Required `aud` claim value")
+    roles_claim: str = Field(
+        default="roles", min_length=1, description="Claim that carries the roles"
+    )
+
+    @field_validator("jwks_url")
+    @classmethod
+    def _require_https_jwks_url(cls, value: str) -> str:
+        """Signing keys must only be fetched over TLS."""
+        return _require_https(value, "jwks_url")  # type: ignore[return-value]  # non-None in, non-None out
+
+
 class ProviderAuthSubConfig(BaseModel):
     """Typed sub-configuration for provider-specific auth strategies."""
 
@@ -184,12 +203,19 @@ class AuthConfig(BaseModel):
     enabled: bool = Field(True, description="Enable authentication")
     strategy: str = Field(
         "none",
-        description="Authentication strategy (none, bearer_token, bearer_token_enhanced, iam, cognito)",
+        description=(
+            "Authentication strategy (none, bearer_token, bearer_token_enhanced, iam, cognito, "
+            "service_account_jwt, oidc, api_key, client_cert)"
+        ),
     )
 
     # Bearer token configuration
     bearer_token: Optional[BearerTokenAuthSubConfig] = Field(
         None, description="Bearer token strategy configuration"
+    )
+
+    service_account_jwt: Optional[ServiceAccountJWTSubConfig] = Field(
+        default=None, description="Service-account JWT strategy configuration"
     )
 
     # OAuth configuration (kept as untyped dict for forward compatibility)
