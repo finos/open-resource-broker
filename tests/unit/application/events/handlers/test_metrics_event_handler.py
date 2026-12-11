@@ -388,7 +388,7 @@ class _Gauge:
         handler._pending_requests.add = self._pending  # type: ignore[method-assign]
         handler._requests_failed_total.add = self._failed  # type: ignore[method-assign]
         handler._requests_total.add = self._total  # type: ignore[method-assign]
-        handler._provisioning_duration.record = self.durations.append  # type: ignore[method-assign]
+        handler._provisioning_duration.record = lambda v, **kw: self.durations.append(v)  # type: ignore[method-assign]
 
     def _pending(self, value, **kw):
         self.pending += value

@@ -19,6 +19,7 @@ from orb.application.services.orchestration.dtos import (
     ReturnMachinesOutput,
 )
 from orb.domain.base.clock import Clock, SystemClock
+from orb.domain.base.correlation import bind_correlation
 from orb.domain.base.exceptions import ApplicationError
 from orb.domain.base.ports.logging_port import LoggingPort
 
@@ -138,12 +139,13 @@ class ReturnMachinesOrchestrator(OrchestratorBase[ReturnMachinesInput, ReturnMac
             )
             status = "failed"
         elif input.wait:
-            statuses = await asyncio.gather(
-                *[
-                    self._poll_until_terminal(rid, input.timeout_seconds)
-                    for rid in command.created_request_ids
-                ]
-            )
+            with bind_correlation(request_id=primary_request_id):
+                statuses = await asyncio.gather(
+                    *[
+                        self._poll_until_terminal(rid, input.timeout_seconds)
+                        for rid in command.created_request_ids
+                    ]
+                )
             # Return the worst status: failed > partial/timeout > completed
             status = max(statuses, key=lambda s: _STATUS_RANK.get(s.lower(), 0))
 

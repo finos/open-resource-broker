@@ -44,6 +44,16 @@ Configure log aggregation for:
 - Error logs and stack traces
 - Audit logs
 
+### Request and Machine Correlation
+
+With OpenTelemetry enabled, the work done for a request or machine is tagged with its identifiers:
+
+- **Spans** carry `request_id`, `machine_id`, `provider_type` and `request_type` while ORB works on that request or machine. Child spans created by instrumentation libraries (SQLAlchemy, botocore) do not carry the attributes; they share the trace id with the span that does.
+- **JSON logs** carry the same fields when `instrument_logging` is on, including records from child loggers such as `orb.providers.aws`. A field passed explicitly with `extra=` takes precedence.
+- **Metrics** carry only `provider_type` and `request_type`. `request_id` and `machine_id` are never metric labels because they are unbounded. The request counter, failure counter, pending gauge and `orb.provisioning.duration` histogram therefore gain those two labels; dashboards that select a series by exact label match need updating, and aggregations are unaffected.
+
+`request_id` is the ORB request id, not the HTTP `X-Request-ID` transport id. Without telemetry configured nothing is added to logs, spans or metrics.
+
 ## Background Request Reconciliation
 
 A long-running ORB server (REST API or daemon) can refresh in-flight requests

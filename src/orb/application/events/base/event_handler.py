@@ -11,8 +11,23 @@ import time
 from abc import ABC, abstractmethod
 from typing import Any, Optional
 
+from orb.domain.base.correlation import bind_correlation
 from orb.domain.base.events import DomainEvent
 from orb.domain.base.ports import LoggingPort
+
+
+def _correlation_ids(event: DomainEvent) -> dict[str, Any]:
+    """Identifiers an event carries, for log and span correlation."""
+    aggregate_type = getattr(event, "aggregate_type", None)
+    aggregate_id = getattr(event, "aggregate_id", None)
+    return {
+        "request_id": getattr(event, "request_id", None)
+        or (aggregate_id if aggregate_type == "Request" else None),
+        "machine_id": getattr(event, "machine_id", None)
+        or (aggregate_id if aggregate_type == "Machine" else None),
+        "provider_type": getattr(event, "provider_type", None),
+        "request_type": getattr(event, "request_type", None),
+    }
 
 
 class EventHandler(ABC):
@@ -54,6 +69,12 @@ class EventHandler(ABC):
         Args:
             event: The domain event to process
         """
+        # The event's identifiers are bound for everything the handler does, so
+        # its logs and spans can be tied back to the request or machine.
+        with bind_correlation(**_correlation_ids(event)):
+            await self._handle_bound(event)
+
+    async def _handle_bound(self, event: DomainEvent) -> None:
         start_time = time.time()
         event_id = getattr(event, "event_id", "unknown")
 

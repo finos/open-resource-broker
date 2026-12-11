@@ -145,6 +145,7 @@ class Request(AggregateRoot):
             aggregate_type="Request",
             request_id=str(self.request_id),
             request_type=self.request_type.value,
+            provider_type=self.provider_type,
             old_status=self.status.value,
             new_status=new_status.value,
             reason=reason,
@@ -242,6 +243,7 @@ class Request(AggregateRoot):
             aggregate_type="Request",
             request_id=str(self.request_id),
             request_type=self.request_type.value,
+            provider_type=self.provider_type,
             completion_status=RequestStatus.COMPLETED.value,
             machine_ids=self.machine_ids,
         )
@@ -513,6 +515,7 @@ class Request(AggregateRoot):
             # RequestEvent required fields
             request_id=str(request_id_obj.value),  # Use .value for string representation
             request_type=request_type.value,
+            provider_type=provider_type,
             # RequestCreatedEvent specific fields
             template_id=template_id,
             machine_count=machine_count,
@@ -570,6 +573,7 @@ class Request(AggregateRoot):
             aggregate_type="Request",
             request_id=str(request_id_obj.value),
             request_type=RequestType.RETURN.value,
+            provider_type=provider_type,
             template_id="return-request",
             machine_count=len(machine_ids),
             timeout=metadata.get("timeout") if metadata else None,
@@ -789,6 +793,7 @@ class Request(AggregateRoot):
                 aggregate_type="Request",
                 request_id=str(self.request_id),
                 request_type=self.request_type.value,
+                provider_type=self.provider_type,
                 completion_status=RequestStatus.COMPLETED.value,
                 machine_ids=self.machine_ids,
             )

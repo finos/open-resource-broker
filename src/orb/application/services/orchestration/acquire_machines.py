@@ -13,6 +13,7 @@ from orb.application.services.orchestration.base import (
 )
 from orb.application.services.orchestration.dtos import AcquireMachinesInput, AcquireMachinesOutput
 from orb.domain.base.clock import Clock, SystemClock
+from orb.domain.base.correlation import bind_correlation
 from orb.domain.base.exceptions import ApplicationError
 from orb.domain.base.ports.logging_port import LoggingPort
 
@@ -51,10 +52,13 @@ class AcquireMachinesOrchestrator(OrchestratorBase[AcquireMachinesInput, Acquire
         status = "pending"
         machine_ids: list[str] = []
 
-        if input.wait and request_id:
-            status, machine_ids = await self._poll_until_terminal(request_id, input.timeout_seconds)
-        elif request_id:
-            status = await self._read_stored_status(request_id)
+        with bind_correlation(request_id=request_id):
+            if input.wait and request_id:
+                status, machine_ids = await self._poll_until_terminal(
+                    request_id, input.timeout_seconds
+                )
+            elif request_id:
+                status = await self._read_stored_status(request_id)
 
         return AcquireMachinesOutput(
             request_id=request_id,

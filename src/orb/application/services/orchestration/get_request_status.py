@@ -16,6 +16,7 @@ from orb.application.services.orchestration.dtos import (
     Paginated,
 )
 from orb.domain.base.clock import Clock, SystemClock
+from orb.domain.base.correlation import bind_correlation
 from orb.domain.base.exceptions import EntityNotFoundError
 from orb.domain.base.ports.logging_port import LoggingPort
 
@@ -46,11 +47,13 @@ class GetRequestStatusOrchestrator(OrchestratorBase[GetRequestStatusInput, GetRe
             items = results.items if isinstance(results, Paginated) else (results or [])
             return GetRequestStatusOutput(requests=[self._to_dict(r) for r in items])
 
-        if input.wait and input.request_ids:
-            request_dicts = await self._poll_until_terminal(input)
-            return GetRequestStatusOutput(requests=request_dicts)
+        single_id = input.request_ids[0] if len(input.request_ids) == 1 else None
+        with bind_correlation(request_id=single_id):
+            if input.wait and input.request_ids:
+                request_dicts = await self._poll_until_terminal(input)
+                return GetRequestStatusOutput(requests=request_dicts)
 
-        return GetRequestStatusOutput(requests=await self._fetch_once(input))
+            return GetRequestStatusOutput(requests=await self._fetch_once(input))
 
     async def _fetch_once(self, input: GetRequestStatusInput) -> list[dict]:
         """Fetch a single status snapshot for every requested ID.

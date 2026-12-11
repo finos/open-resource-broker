@@ -76,9 +76,11 @@ Shutdown wiring:
 from __future__ import annotations
 
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
-from typing import TYPE_CHECKING, Optional, TextIO
+from typing import TYPE_CHECKING, Any, Callable, Optional, TextIO
 
+from orb.domain.base import correlation
 from orb.domain.base.ports import ConfigValuePort
 
 if TYPE_CHECKING:
@@ -110,11 +112,56 @@ class _TelemetryState:
     metrics_file_handle: Optional[TextIO] = None
     traces_file_handle: Optional[TextIO] = None
 
+    # Correlation wiring: the listener that tags the current span with the bound
+    # identifiers, and the log record factory in place before ours was installed.
+    correlation_listener: Optional[Callable[[Mapping[str, str]], None]] = None
+    previous_record_factory: Optional[Callable[..., Any]] = None
+
     # Flag to prevent double-shutdown (shutdown_telemetry() is idempotent).
     shutdown: bool = False
 
 
 _state = _TelemetryState()
+
+
+def _tag_current_span(values: Mapping[str, str]) -> None:
+    """Copy the bound correlation identifiers onto the current span."""
+    try:
+        from opentelemetry import trace
+
+        span = trace.get_current_span()
+        if span.is_recording():
+            for name, value in values.items():
+                if name in correlation.SPAN_ATTRS:
+                    span.set_attribute(name, value)
+    except Exception:  # A tagging failure must never reach the traced operation.
+        from orb.infrastructure.logging.logger import get_logger
+
+        get_logger(__name__).debug("Span correlation tagging failed", exc_info=True)
+
+
+def _install_correlation(tag_logs: bool) -> None:
+    """Tag spans, and when ``tag_logs`` log records, with the bound identifiers."""
+    _state.correlation_listener = _tag_current_span
+    correlation.add_listener(_tag_current_span)
+    if tag_logs:
+        from orb.infrastructure.logging.log_filter import (
+            install_correlation_record_factory,
+        )
+
+        _state.previous_record_factory = install_correlation_record_factory()
+
+
+def _remove_correlation() -> None:
+    """Undo ``_install_correlation``; the log record factory is restored only if still ours."""
+    if _state.correlation_listener is not None:
+        correlation.remove_listener(_state.correlation_listener)
+        _state.correlation_listener = None
+    if _state.previous_record_factory is not None:
+        from orb.infrastructure.logging.log_filter import restore_record_factory
+
+        restore_record_factory(_state.previous_record_factory)
+        _state.previous_record_factory = None
 
 
 def _reset_telemetry_state() -> None:
@@ -144,6 +191,7 @@ def _reset_telemetry_state() -> None:
 
             get_logger(__name__).debug("Telemetry cleanup step failed", exc_info=True)
         _state.traces_file_handle = None
+    _remove_correlation()
     _state.configured = False
     _state.meter_provider = None
     _state.tracer_provider = None
@@ -408,6 +456,12 @@ def configure_telemetry(container: DIContainerPort) -> None:
         except ImportError:
             pass  # opentelemetry-instrumentation-logging not installed; skip.
 
+    # Installed after LoggingInstrumentor so this factory is the outermost one and
+    # can be restored cleanly. Tags spans, and log records when log
+    # instrumentation is on, with the request and machine ids bound by the code
+    # doing the work.
+    _install_correlation(tag_logs=otel_config.instrument_logging)
+
     # SQLAlchemyInstrumentor: wire before engines are built (bootstrap order).
     if otel_config.instrument_sqlalchemy:
         try:
@@ -494,6 +548,8 @@ def shutdown_telemetry() -> None:
             from orb.infrastructure.logging.logger import get_logger
 
             get_logger(__name__).debug("Telemetry cleanup step failed", exc_info=True)
+
+    _remove_correlation()
 
     # Close file handles opened for the SDK-native Console*Exporter fallbacks.
     # Shutdown() above cascades force_flush() to all readers, so data is
