@@ -36,6 +36,9 @@ async def get_me(current_user: CurrentUser = Depends(get_current_user)) -> dict[
     ``permissions`` is informational and derived from the role. Authorization is
     decided by the role (``require_role``), not by this list.
 
+    When authentication is enabled the list also includes any permissions carried by the
+    token; ``permissions_advisory`` is always ``true``.
+
     Roles and their permissions:
 
     - **viewer** — read-only access: ``["read"]``
@@ -53,4 +56,5 @@ async def get_me(current_user: CurrentUser = Depends(get_current_user)) -> dict[
         "username": current_user.username,
         "role": current_user.role,
         "permissions": current_user.permissions,
+        "permissions_advisory": True,
     }
