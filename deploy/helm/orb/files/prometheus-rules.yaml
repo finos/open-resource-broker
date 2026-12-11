@@ -1,0 +1,135 @@
+# Prometheus rules for ORB: service level objectives, burn-rate alerts and the
+# alerts for the telemetry pipeline. See docs/root/operational/slos.md.
+#
+# Metric names are the ones ORB's /metrics endpoint exposes (OpenTelemetry names with
+# dots and units rewritten by the Prometheus exporter) and the HTTP server metrics of
+# the FastAPI instrumentation. The telemetry alert reads the OpenTelemetry Collector's
+# own metrics, which the collector serves on port 8888; scrape it.
+#
+# Targets (edit with your owners):
+#   request success ratio   95%   over 28 days   error budget 0.05
+#   API availability        99.5% over 28 days   error budget 0.005
+#   provisioning latency    p95 under 600 seconds
+#
+# Burn-rate alerts use two windows that must both exceed the threshold:
+#   fast: 5m and 1h at 14.4x the budget burn (page)
+#   slow: 30m and 6h at 6x the budget burn (ticket)
+groups:
+  - name: orb-slo-recording
+    rules:
+      # Share of finished requests that failed. orb_requests_total counts completed
+      # requests and orb_requests_failed_total counts failed and timed out ones.
+      - record: orb:request_error_ratio:rate5m
+        expr: |
+          sum(rate(orb_requests_failed_total[5m]))
+          / clamp_min(sum(rate(orb_requests_total[5m])) + sum(rate(orb_requests_failed_total[5m])), 1e-9)
+      - record: orb:request_error_ratio:rate30m
+        expr: |
+          sum(rate(orb_requests_failed_total[30m]))
+          / clamp_min(sum(rate(orb_requests_total[30m])) + sum(rate(orb_requests_failed_total[30m])), 1e-9)
+      - record: orb:request_error_ratio:rate1h
+        expr: |
+          sum(rate(orb_requests_failed_total[1h]))
+          / clamp_min(sum(rate(orb_requests_total[1h])) + sum(rate(orb_requests_failed_total[1h])), 1e-9)
+      - record: orb:request_error_ratio:rate6h
+        expr: |
+          sum(rate(orb_requests_failed_total[6h]))
+          / clamp_min(sum(rate(orb_requests_total[6h])) + sum(rate(orb_requests_failed_total[6h])), 1e-9)
+      # Share of HTTP responses with a 5xx status.
+      - record: orb:api_error_ratio:rate5m
+        expr: |
+          sum(rate(http_server_duration_milliseconds_count{http_status_code=~"5.."}[5m]))
+          / clamp_min(sum(rate(http_server_duration_milliseconds_count[5m])), 1e-9)
+      - record: orb:api_error_ratio:rate30m
+        expr: |
+          sum(rate(http_server_duration_milliseconds_count{http_status_code=~"5.."}[30m]))
+          / clamp_min(sum(rate(http_server_duration_milliseconds_count[30m])), 1e-9)
+      - record: orb:api_error_ratio:rate1h
+        expr: |
+          sum(rate(http_server_duration_milliseconds_count{http_status_code=~"5.."}[1h]))
+          / clamp_min(sum(rate(http_server_duration_milliseconds_count[1h])), 1e-9)
+      - record: orb:api_error_ratio:rate6h
+        expr: |
+          sum(rate(http_server_duration_milliseconds_count{http_status_code=~"5.."}[6h]))
+          / clamp_min(sum(rate(http_server_duration_milliseconds_count[6h])), 1e-9)
+
+  - name: orb-slo-alerts
+    rules:
+      - alert: OrbRequestFailureBurnRateFast
+        expr: |
+          orb:request_error_ratio:rate5m > (14.4 * 0.05)
+          and
+          orb:request_error_ratio:rate1h > (14.4 * 0.05)
+        for: 2m
+        labels:
+          severity: critical
+          slo: request-success
+        annotations:
+          summary: Provisioning requests are failing fast enough to use the 28-day error budget in about two days.
+          description: Failed requests are above 72% of finished requests over both 5 minutes and 1 hour.
+          runbook_url: https://github.com/finos/open-resource-broker/blob/main/docs/root/operational/runbooks/OrbRequestFailureBurnRateFast.md
+      - alert: OrbRequestFailureBurnRateSlow
+        expr: |
+          orb:request_error_ratio:rate30m > (6 * 0.05)
+          and
+          orb:request_error_ratio:rate6h > (6 * 0.05)
+        for: 15m
+        labels:
+          severity: warning
+          slo: request-success
+        annotations:
+          summary: Provisioning requests are failing steadily and are using the 28-day error budget faster than planned.
+          description: Failed requests are above 30% of finished requests over both 30 minutes and 6 hours.
+          runbook_url: https://github.com/finos/open-resource-broker/blob/main/docs/root/operational/runbooks/OrbRequestFailureBurnRateSlow.md
+      - alert: OrbApiErrorBurnRateFast
+        expr: |
+          orb:api_error_ratio:rate5m > (14.4 * 0.005)
+          and
+          orb:api_error_ratio:rate1h > (14.4 * 0.005)
+        for: 2m
+        labels:
+          severity: critical
+          slo: api-availability
+        annotations:
+          summary: The ORB API is returning server errors fast enough to use the 28-day error budget in about two days.
+          description: More than 7.2% of API responses are 5xx over both 5 minutes and 1 hour.
+          runbook_url: https://github.com/finos/open-resource-broker/blob/main/docs/root/operational/runbooks/OrbApiErrorBurnRateFast.md
+      - alert: OrbApiErrorBurnRateSlow
+        expr: |
+          orb:api_error_ratio:rate30m > (6 * 0.005)
+          and
+          orb:api_error_ratio:rate6h > (6 * 0.005)
+        for: 15m
+        labels:
+          severity: warning
+          slo: api-availability
+        annotations:
+          summary: The ORB API is returning server errors steadily and is using the 28-day error budget faster than planned.
+          description: More than 3% of API responses are 5xx over both 30 minutes and 6 hours.
+          runbook_url: https://github.com/finos/open-resource-broker/blob/main/docs/root/operational/runbooks/OrbApiErrorBurnRateSlow.md
+      - alert: OrbProvisioningLatencyHigh
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(orb_provisioning_duration_seconds_bucket[30m]))) > 600
+        for: 15m
+        labels:
+          severity: warning
+          slo: provisioning-latency
+        annotations:
+          summary: The 95th percentile of provisioning duration is above 600 seconds.
+          description: Requests take longer than 10 minutes from creation to completion for one in twenty requests.
+          runbook_url: https://github.com/finos/open-resource-broker/blob/main/docs/root/operational/runbooks/OrbProvisioningLatencyHigh.md
+
+  - name: orb-telemetry-pipeline
+    rules:
+      # The collector names its counters otelcol_exporter_send_failed_spans (older
+      # releases) or otelcol_exporter_send_failed_spans_total (newer ones).
+      - alert: OrbTelemetryExportFailing
+        expr: |
+          sum(rate({__name__=~"otelcol_exporter_send_failed_(spans|metric_points|log_records)(_total)?"}[10m])) > 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: The OpenTelemetry Collector cannot deliver telemetry to its backend.
+          description: The collector reports failed sends of spans, metric points or log records for 15 minutes.
+          runbook_url: https://github.com/finos/open-resource-broker/blob/main/docs/root/operational/runbooks/OrbTelemetryExportFailing.md

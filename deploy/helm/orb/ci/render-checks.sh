@@ -287,11 +287,24 @@ out=$(render "${tag[@]}" --set observability.enabled=true --set observability.ot
 expect_eq "external endpoint" "$(docker_json <<<"$out" | jq -r '.observability.otlp_endpoint')" "http://collector.monitoring:4317"
 expect_eq "no collector with an external endpoint" "$(collector_kinds <<<"$out")" ""
 
+# The PrometheusRule is off by default and carries the packaged rules when enabled.
+expect_eq "no PrometheusRule by default" "$(yq -N 'select(.kind == "PrometheusRule") | .kind' <<<"$out")" ""
+out=$(render "${tag[@]}" --set observability.prometheusRule.enabled=true --set observability.prometheusRule.labels.release=prom)
+expect_eq "PrometheusRule kind" "$(yq -N 'select(.kind == "PrometheusRule") | .kind' <<<"$out")" "PrometheusRule"
+expect_eq "PrometheusRule groups" \
+    "$(yq -N 'select(.kind == "PrometheusRule") | .spec.groups[].name' <<<"$out" | tr '\n' ' ')" \
+    "orb-slo-recording orb-slo-alerts orb-telemetry-pipeline "
+expect_eq "PrometheusRule labels" "$(yq -N 'select(.kind == "PrometheusRule") | .metadata.labels.release' <<<"$out")" "prom"
+expect_reject "observability/prometheusRule" "${tag[@]}" --set observability.prometheusRule.bogus=1
+
 # The packaged chart carries the collector configuration the template reads.
 pkg=$(mktemp -d)
 helm package "$chart" --destination "$pkg" --version 0.0.0-ci --app-version 0.0.0 >/dev/null
 if ! tar tzf "$pkg"/orb-0.0.0-ci.tgz | grep -q '^orb/files/otel-collector.yaml$'; then
     fail "files/otel-collector.yaml is missing from the packaged chart"
+fi
+if ! tar tzf "$pkg"/orb-0.0.0-ci.tgz | grep -q '^orb/files/prometheus-rules.yaml$'; then
+    fail "files/prometheus-rules.yaml is missing from the packaged chart"
 fi
 rm -r "${pkg:?}"
 

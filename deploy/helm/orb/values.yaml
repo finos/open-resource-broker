@@ -305,3 +305,11 @@ observability:
     # traces, metrics and logs pipelines. Keys are exporter names, for example
     # `otlphttp/backend: {endpoint: https://otlp.example.com}`.
     extraExporters: {}
+  prometheusRule:
+    # -- Create a PrometheusRule (Prometheus Operator) with the ORB recording rules and
+    # SLO burn-rate alerts from files/prometheus-rules.yaml. Needs the
+    # monitoring.coreos.com/v1 CRDs in the cluster.
+    enabled: false
+    # -- Extra labels on the PrometheusRule, for example the label a Prometheus
+    # ruleSelector matches on.
+    labels: {}

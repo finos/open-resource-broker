@@ -1,0 +1,79 @@
+# Unit tests for prometheus-rules.yaml. Run: promtool test rules prometheus-rules.test.yaml
+rule_files:
+  - prometheus-rules.yaml
+evaluation_interval: 1m
+tests:
+  - name: failing requests page
+    interval: 1m
+    input_series:
+      - series: 'orb_requests_total{provider_type="aws",request_type="acquire"}'
+        values: '0+1x120'
+      - series: 'orb_requests_failed_total{provider_type="aws",request_type="acquire"}'
+        values: '0+9x120'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: OrbRequestFailureBurnRateFast
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              slo: request-success
+            exp_annotations:
+              summary: Provisioning requests are failing fast enough to use the 28-day error budget in about two days.
+              description: Failed requests are above 72% of finished requests over both 5 minutes and 1 hour.
+              runbook_url: https://github.com/finos/open-resource-broker/blob/main/docs/root/operational/runbooks/OrbRequestFailureBurnRateFast.md
+  - name: healthy requests stay quiet
+    interval: 1m
+    input_series:
+      - series: 'orb_requests_total{provider_type="aws",request_type="acquire"}'
+        values: '0+20x120'
+      - series: 'orb_requests_failed_total{provider_type="aws",request_type="acquire"}'
+        values: '0+0x120'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: OrbRequestFailureBurnRateFast
+        exp_alerts: []
+      - eval_time: 80m
+        alertname: OrbRequestFailureBurnRateSlow
+        exp_alerts: []
+  - name: no traffic does not alert
+    interval: 1m
+    input_series:
+      - series: 'up{job="orb"}'
+        values: '1x120'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: OrbApiErrorBurnRateFast
+        exp_alerts: []
+  - name: server errors page
+    interval: 1m
+    input_series:
+      - series: 'http_server_duration_milliseconds_count{http_status_code="200"}'
+        values: '0+50x120'
+      - series: 'http_server_duration_milliseconds_count{http_status_code="503"}'
+        values: '0+50x120'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: OrbApiErrorBurnRateFast
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              slo: api-availability
+            exp_annotations:
+              summary: The ORB API is returning server errors fast enough to use the 28-day error budget in about two days.
+              description: More than 7.2% of API responses are 5xx over both 5 minutes and 1 hour.
+              runbook_url: https://github.com/finos/open-resource-broker/blob/main/docs/root/operational/runbooks/OrbApiErrorBurnRateFast.md
+  - name: failed exports are reported under either counter name
+    interval: 1m
+    input_series:
+      - series: 'otelcol_exporter_send_failed_spans_total{exporter="otlphttp/backend"}'
+        values: '0+5x60'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: OrbTelemetryExportFailing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: The OpenTelemetry Collector cannot deliver telemetry to its backend.
+              description: The collector reports failed sends of spans, metric points or log records for 15 minutes.
+              runbook_url: https://github.com/finos/open-resource-broker/blob/main/docs/root/operational/runbooks/OrbTelemetryExportFailing.md

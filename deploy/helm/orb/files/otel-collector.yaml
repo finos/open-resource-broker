@@ -27,6 +27,10 @@ exporters:
     verbosity: basic
 
 service:
+  # The collector's own metrics, for alerting on exporter failures.
+  telemetry:
+    metrics:
+      address: 0.0.0.0:8888
   pipelines:
     traces:
       receivers: [otlp]
