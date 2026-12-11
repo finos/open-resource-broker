@@ -16,7 +16,7 @@
         <link rel="prev" href="../performance/">
       
       
-        <link rel="next" href="../tools/">
+        <link rel="next" href="../observability-policy/">
       
       
         
@@ -3125,6 +3125,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#request-and-machine-correlation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Request and Machine Correlation
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -3188,6 +3199,292 @@
     </ul>
   
 </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../observability-policy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Observability Data Policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../slos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Service Level Objectives
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5_2_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_5_2_8" id="__nav_5_2_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Runbooks
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_2_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_2_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Runbooks
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../runbooks/OrbRequestFailureBurnRateFast/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Request failure, fast burn
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../runbooks/OrbRequestFailureBurnRateSlow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Request failure, slow burn
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../runbooks/OrbApiErrorBurnRateFast/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API errors, fast burn
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../runbooks/OrbApiErrorBurnRateSlow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API errors, slow burn
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../runbooks/OrbProvisioningLatencyHigh/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provisioning latency high
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../runbooks/OrbTelemetryExportFailing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Telemetry export failing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
       
     </li>
   
@@ -6448,6 +6745,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#request-and-machine-correlation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Request and Machine Correlation
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -6564,6 +6872,14 @@
 <li>Error logs and stack traces</li>
 <li>Audit logs</li>
 </ul>
+<h3 id="request-and-machine-correlation">Request and Machine Correlation<a class="headerlink" href="#request-and-machine-correlation" title="Permanent link">&para;</a></h3>
+<p>With OpenTelemetry enabled, the work done for a request or machine is tagged with its identifiers:</p>
+<ul>
+<li><strong>Spans</strong> carry <code>request_id</code>, <code>machine_id</code>, <code>provider_type</code> and <code>request_type</code> while ORB works on that request or machine. Child spans created by instrumentation libraries (SQLAlchemy, botocore) do not carry the attributes; they share the trace id with the span that does.</li>
+<li><strong>JSON logs</strong> carry the same fields when <code>instrument_logging</code> is on, including records from child loggers such as <code>orb.providers.aws</code>. A field passed explicitly with <code>extra=</code> takes precedence.</li>
+<li><strong>Metrics</strong> carry only <code>provider_type</code> and <code>request_type</code>. <code>request_id</code> and <code>machine_id</code> are never metric labels because they are unbounded. The request counter, failure counter, pending gauge and <code>orb.provisioning.duration</code> histogram therefore gain those two labels; dashboards that select a series by exact label match need updating, and aggregations are unaffected.</li>
+</ul>
+<p><code>request_id</code> is the ORB request id, not the HTTP <code>X-Request-ID</code> transport id. Without telemetry configured nothing is added to logs, spans or metrics.</p>
 <h2 id="background-request-reconciliation">Background Request Reconciliation<a class="headerlink" href="#background-request-reconciliation" title="Permanent link">&para;</a></h2>
 <p>A long-running ORB server (REST API or daemon) can refresh in-flight requests
 from their providers on a timer, so stored request and machine state follows the

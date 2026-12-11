@@ -365,11 +365,43 @@
          <lastmod>2026-12-11</lastmod>
     </url>
     <url>
+         <loc>https://finos.github.io/open-resource-broker/dev/operational/observability-policy/</loc>
+         <lastmod>2026-12-11</lastmod>
+    </url>
+    <url>
          <loc>https://finos.github.io/open-resource-broker/dev/operational/performance/</loc>
          <lastmod>2026-12-11</lastmod>
     </url>
     <url>
+         <loc>https://finos.github.io/open-resource-broker/dev/operational/slos/</loc>
+         <lastmod>2026-12-11</lastmod>
+    </url>
+    <url>
          <loc>https://finos.github.io/open-resource-broker/dev/operational/tools/</loc>
+         <lastmod>2026-12-11</lastmod>
+    </url>
+    <url>
+         <loc>https://finos.github.io/open-resource-broker/dev/operational/runbooks/OrbApiErrorBurnRateFast/</loc>
+         <lastmod>2026-12-11</lastmod>
+    </url>
+    <url>
+         <loc>https://finos.github.io/open-resource-broker/dev/operational/runbooks/OrbApiErrorBurnRateSlow/</loc>
+         <lastmod>2026-12-11</lastmod>
+    </url>
+    <url>
+         <loc>https://finos.github.io/open-resource-broker/dev/operational/runbooks/OrbProvisioningLatencyHigh/</loc>
+         <lastmod>2026-12-11</lastmod>
+    </url>
+    <url>
+         <loc>https://finos.github.io/open-resource-broker/dev/operational/runbooks/OrbRequestFailureBurnRateFast/</loc>
+         <lastmod>2026-12-11</lastmod>
+    </url>
+    <url>
+         <loc>https://finos.github.io/open-resource-broker/dev/operational/runbooks/OrbRequestFailureBurnRateSlow/</loc>
+         <lastmod>2026-12-11</lastmod>
+    </url>
+    <url>
+         <loc>https://finos.github.io/open-resource-broker/dev/operational/runbooks/OrbTelemetryExportFailing/</loc>
          <lastmod>2026-12-11</lastmod>
     </url>
     <url>
