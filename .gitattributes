@@ -15,3 +15,6 @@ deploy/symphony-worker/bin/* text eol=lf
 # Windows batch files must use CRLF; cmd.exe can mis-resolve goto labels in LF-only files.
 *.bat text eol=crlf
 *.cmd text eol=crlf
+
+# Committed with CRLF before the *.bat rule existed; keep git from re-normalising it to LF.
+sdk/kotlin/gradlew.bat -text
