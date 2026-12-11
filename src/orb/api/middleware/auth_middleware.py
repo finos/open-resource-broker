@@ -1,6 +1,7 @@
 """Authentication middleware for FastAPI."""
 
 import posixpath
+from dataclasses import replace
 from typing import Optional
 
 from fastapi import Request, Response, status
@@ -14,6 +15,7 @@ from orb.infrastructure.adapters.ports.auth import (
     AuthResult,
     AuthStatus,
 )
+from orb.infrastructure.auth.roles import expand_permissions
 from orb.infrastructure.logging.logger import AuthAuditLogger, get_logger
 
 
@@ -104,11 +106,15 @@ class AuthMiddleware(BaseHTTPMiddleware):
             if not auth_result.is_authenticated:
                 return self._handle_auth_failure(auth_result, auth_context)
 
+            # Expand roles to permissions once, here, so every consumer sees the same list.
+            permissions = expand_permissions(auth_result.user_roles, auth_result.permissions)
+            auth_result = replace(auth_result, permissions=permissions)
+
             # Add authentication info to request state
             request.state.auth_result = auth_result
             request.state.user_id = auth_result.user_id
             request.state.user_roles = auth_result.user_roles
-            request.state.permissions = auth_result.permissions
+            request.state.permissions = permissions
 
             self.logger.info(
                 "Authentication successful for user: %s from IP: %s",
