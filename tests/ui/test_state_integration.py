@@ -370,7 +370,7 @@ class TestRequestsStateSseLiveUpdates:
             ]
         )
 
-        async def _fake_subscribe(event_types=None):
+        async def _fake_subscribe(event_types=None, session_token=None, session_expires_at=None):
             yield "RequestStatusChangedEvent", {"request_id": "req-1", "new_status": "in_progress"}
             yield "RequestStatusChangedEvent", {"request_id": "req-2", "new_status": "in_progress"}
             yield "RequestCompletedEvent", {"request_id": "req-1", "completion_status": "complete"}
@@ -405,10 +405,10 @@ class TestRequestsStateSseLiveUpdates:
         s.api_total_count = 0
         s.last_refresh = ""
 
-        async def _fake_subscribe(event_types=None):
+        async def _fake_subscribe(event_types=None, session_token=None, session_expires_at=None):
             yield "replay_truncated", {"type": "replay_truncated", "since": 1, "seq_id": 0}
 
-        async def _fake_list_requests(status=None, limit=200):
+        async def _fake_list_requests(status=None, limit=200, session_token=None):
             # Server truth: req-1 actually completed while we were disconnected.
             return {
                 "requests": [
@@ -440,7 +440,7 @@ class TestRequestsStateSseLiveUpdates:
         """
         s = self._make_state([{"request_id": "req-1", "status": "in_progress"}])
 
-        async def _fake_subscribe(event_types=None):
+        async def _fake_subscribe(event_types=None, session_token=None, session_expires_at=None):
             # After reconnect, the server replays the terminal event the client
             # missed during the outage (it carried an id: so since_seq resumed).
             yield (
@@ -468,7 +468,7 @@ class TestRequestsStateSseLiveUpdates:
 
         called = False
 
-        async def _fake_subscribe(event_types=None):
+        async def _fake_subscribe(event_types=None, session_token=None, session_expires_at=None):
             nonlocal called
             called = True
             if False:  # pragma: no cover - generator with no yields

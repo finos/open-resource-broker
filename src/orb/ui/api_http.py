@@ -155,16 +155,36 @@ def _auth_enabled() -> bool:
     return enabled
 
 
+def local_login_enabled() -> bool:
+    """Return True when ``server.auth.local_login`` is enabled (the dashboard needs a login)."""
+    try:
+        from orb.config.managers.configuration_manager import ConfigurationManager
+        from orb.config.schemas.server_schema import ServerConfig
+        from orb.infrastructure.di.container import get_container
+
+        auth = get_container().get(ConfigurationManager).get_typed(ServerConfig).auth
+        return bool(auth.enabled and auth.local_login.enabled)
+    except Exception:
+        return False
+
+
+class UnauthorizedError(Exception):
+    """The API refused the session (HTTP 401): it is missing, expired or ended."""
+
+
 def warn_if_dashboard_unauthenticated(server_config: Any, logger: Any) -> None:
-    """Log a warning when the dashboard runs under configured authentication.
+    """Log a warning when the dashboard runs under authentication without a login.
 
     The dashboard's backend client no longer escalates browser sessions to
-    admin once ``auth.enabled`` is True. It forwards no credential and lets
-    requests go through the configured auth strategy like any other caller,
-    so the dashboard is effectively read-only until a browser login flow is
-    configured.
+    admin once ``auth.enabled`` is True. It forwards the logged-in user's
+    session when ``auth.local_login`` is enabled and nothing otherwise, so
+    without a login flow requests go through the configured auth strategy like
+    any other caller and the dashboard is effectively read-only.
     """
-    if getattr(getattr(server_config, "auth", None), "enabled", False):
+    auth = getattr(server_config, "auth", None)
+    if getattr(getattr(auth, "local_login", None), "enabled", False) is True:
+        return
+    if getattr(auth, "enabled", False):
         logger.warning(
             "Authentication is enabled, but the dashboard's backend client "
             "no longer escalates to admin on behalf of browser sessions. "
@@ -175,9 +195,13 @@ def warn_if_dashboard_unauthenticated(server_config: Any, logger: Any) -> None:
         )
 
 
-def _headers() -> dict[str, str]:
+def _headers(session_token: str | None = None) -> dict[str, str]:
     headers = dict(_DEFAULT_HEADERS)
-    if not _auth_enabled():
+    if _auth_enabled():
+        # The caller's own session identifies them; a bearer request needs no CSRF token.
+        if session_token:
+            headers["Authorization"] = f"Bearer {session_token}"
+    else:
         # The loopback-admin token promotes every call this client makes to
         # admin. That is only safe when the operator has not configured a
         # real auth strategy — otherwise every browser session reaching the
@@ -190,60 +214,71 @@ def _headers() -> dict[str, str]:
     return headers
 
 
-def _client() -> httpx.AsyncClient:
+def _client(session_token: str | None = None) -> httpx.AsyncClient:
     return httpx.AsyncClient(
         base_url=ORB_BASE_URL,
         timeout=TIMEOUT,
-        headers=_headers(),
+        headers=_headers(session_token),
     )
 
 
-async def _get(path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
-    async with _client() as c:
+def _check(response: httpx.Response) -> None:
+    """Raise ``UnauthorizedError`` on 401 and ``HTTPStatusError`` on other failures."""
+    if response.status_code == 401:
+        raise UnauthorizedError("session rejected")
+    response.raise_for_status()
+
+
+async def _get(
+    path: str, params: dict[str, Any] | None = None, session_token: str | None = None
+) -> dict[str, Any]:
+    async with _client(session_token) as c:
         r = await c.get(f"{ORB_API_PREFIX}{path}", params=params)
-        r.raise_for_status()
+        _check(r)
         return r.json()
 
 
-async def _post(path: str, json: dict[str, Any] | None = None) -> dict[str, Any]:
-    async with _client() as c:
+async def _post(
+    path: str, json: dict[str, Any] | None = None, session_token: str | None = None
+) -> dict[str, Any]:
+    async with _client(session_token) as c:
         r = await c.post(f"{ORB_API_PREFIX}{path}", json=json)
-        r.raise_for_status()
+        _check(r)
         return r.json()
 
 
-async def _delete(path: str) -> dict[str, Any]:
-    async with _client() as c:
+async def _delete(path: str, session_token: str | None = None) -> dict[str, Any]:
+    async with _client(session_token) as c:
         r = await c.delete(f"{ORB_API_PREFIX}{path}")
-        r.raise_for_status()
+        _check(r)
         return r.json() if r.content else {}
 
 
-async def _put(path: str, json: dict[str, Any]) -> dict[str, Any]:
-    async with _client() as c:
+async def _put(path: str, json: dict[str, Any], session_token: str | None = None) -> dict[str, Any]:
+    async with _client(session_token) as c:
         r = await c.put(f"{ORB_API_PREFIX}{path}", json=json)
-        r.raise_for_status()
+        _check(r)
         return r.json()
 
 
 # Health/info — top-level endpoints, but prefixed by ORB_ROOT_PREFIX in
 # embedded mode where ORB is mounted at /orb.
-async def get_health() -> dict[str, Any]:
-    async with _client() as c:
+async def get_health(session_token: str | None = None) -> dict[str, Any]:
+    async with _client(session_token=session_token) as c:
         r = await c.get(f"{ORB_ROOT_PREFIX}/health")
-        r.raise_for_status()
+        _check(r)
         return r.json()
 
 
-async def get_info() -> dict[str, Any]:
-    async with _client() as c:
+async def get_info(session_token: str | None = None) -> dict[str, Any]:
+    async with _client(session_token=session_token) as c:
         r = await c.get(f"{ORB_ROOT_PREFIX}/info")
-        r.raise_for_status()
+        _check(r)
         return r.json()
 
 
-async def get_me() -> dict[str, Any]:
-    async with _client() as c:
+async def get_me(session_token: str | None = None) -> dict[str, Any]:
+    async with _client(session_token=session_token) as c:
         r = await c.get(f"{ORB_ROOT_PREFIX}/api/v1/me")
         if r.status_code == 404:
             # /me endpoint not present yet — degrade gracefully with least privilege
@@ -252,8 +287,32 @@ async def get_me() -> dict[str, Any]:
                 "role": "viewer",
                 "permissions": [],
             }
-        r.raise_for_status()
+        _check(r)
         return r.json()
+
+
+async def login(password: str) -> dict[str, Any]:
+    """Log in as the local admin and return ``token``, ``csrf_token`` and ``expires_at``.
+
+    The response cookie is ignored: the dashboard backend keeps the token itself
+    and the browser never receives it. Raises ``UnauthorizedError`` for a wrong
+    password.
+    """
+    async with _client() as c:
+        r = await c.post(f"{ORB_API_PREFIX}/auth/login", json={"password": password})
+        _check(r)
+        return r.json()
+
+
+async def logout(session_token: str | None) -> None:
+    """End the session on the server. Failures are ignored: the caller discards it anyway."""
+    if not session_token:
+        return
+    try:
+        async with _client(session_token) as c:
+            await c.post(f"{ORB_API_PREFIX}/auth/logout")
+    except httpx.HTTPError:
+        pass
 
 
 # Machines
@@ -265,6 +324,7 @@ async def list_machines(
     cursor: str | None = None,
     limit: int = 50,
     offset: int = 0,
+    session_token: str | None = None,
 ) -> dict[str, Any]:
     params: dict[str, Any] = {"limit": limit}
     if cursor:
@@ -279,29 +339,31 @@ async def list_machines(
         params["q"] = q
     if sort:
         params["sort"] = sort
-    return await _get("/machines/", params=params)
+    return await _get("/machines/", params=params, session_token=session_token)
 
 
-async def get_machine(machine_id: str) -> dict[str, Any]:
-    return await _get(f"/machines/{machine_id}")
+async def get_machine(machine_id: str, session_token: str | None = None) -> dict[str, Any]:
+    return await _get(f"/machines/{machine_id}", session_token=session_token)
 
 
-async def sync_machine(machine_id: str) -> dict[str, Any]:
+async def sync_machine(machine_id: str, session_token: str | None = None) -> dict[str, Any]:
     """Refresh a single machine from the provider.
 
     Hits GET /machines/{id}/status which performs a read-through sync —
     one DescribeInstances per call. Returns the updated MachineDTO plus
     ``synced: bool`` and optional ``sync_error`` in the response body.
     """
-    return await _get(f"/machines/{machine_id}/status")
+    return await _get(f"/machines/{machine_id}/status", session_token=session_token)
 
 
-async def request_machines(body: dict[str, Any]) -> dict[str, Any]:
-    return await _post("/machines/request", json=body)
+async def request_machines(
+    body: dict[str, Any], session_token: str | None = None
+) -> dict[str, Any]:
+    return await _post("/machines/request", json=body, session_token=session_token)
 
 
-async def return_machines(body: dict[str, Any]) -> dict[str, Any]:
-    return await _post("/machines/return", json=body)
+async def return_machines(body: dict[str, Any], session_token: str | None = None) -> dict[str, Any]:
+    return await _post("/machines/return", json=body, session_token=session_token)
 
 
 # Requests
@@ -312,6 +374,7 @@ async def list_requests(
     cursor: str | None = None,
     limit: int = 50,
     offset: int = 0,
+    session_token: str | None = None,
 ) -> dict[str, Any]:
     params: dict[str, Any] = {"limit": limit}
     if cursor:
@@ -324,23 +387,25 @@ async def list_requests(
         params["q"] = q
     if sort:
         params["sort"] = sort
-    return await _get("/requests/", params=params)
+    return await _get("/requests/", params=params, session_token=session_token)
 
 
-async def get_request(request_id: str) -> dict[str, Any]:
+async def get_request(request_id: str, session_token: str | None = None) -> dict[str, Any]:
     # ORB exposes per-request detail under .../{id}/status (not .../{id}).
-    return await _get(f"/requests/{request_id}/status")
+    return await _get(f"/requests/{request_id}/status", session_token=session_token)
 
 
-async def get_request_timeline(request_id: str) -> dict[str, Any]:
-    return await _get(f"/requests/{request_id}/timeline")
+async def get_request_timeline(request_id: str, session_token: str | None = None) -> dict[str, Any]:
+    return await _get(f"/requests/{request_id}/timeline", session_token=session_token)
 
 
-async def get_machine_history(machine_id: str) -> dict[str, Any]:
-    return await _get(f"/machines/{machine_id}/history")
+async def get_machine_history(machine_id: str, session_token: str | None = None) -> dict[str, Any]:
+    return await _get(f"/machines/{machine_id}/history", session_token=session_token)
 
 
-async def batch_get_request_status(request_ids: list[str], verbose: bool = True) -> dict[str, Any]:
+async def batch_get_request_status(
+    request_ids: list[str], verbose: bool = True, session_token: str | None = None
+) -> dict[str, Any]:
     """Read-through-sync a batch of requests in one POST.
 
     Server iterates ``request_ids`` and runs the same per-request sync
@@ -348,7 +413,11 @@ async def batch_get_request_status(request_ids: list[str], verbose: bool = True)
     as ``{"request_id": ..., "error": ...}`` entries in the response
     list rather than failing the whole call.
     """
-    return await _post("/requests/status", json={"request_ids": request_ids, "verbose": verbose})
+    return await _post(
+        "/requests/status",
+        json={"request_ids": request_ids, "verbose": verbose},
+        session_token=session_token,
+    )
 
 
 async def list_return_requests(
@@ -358,6 +427,7 @@ async def list_return_requests(
     cursor: str | None = None,
     limit: int = 50,
     offset: int = 0,
+    session_token: str | None = None,
 ) -> dict[str, Any]:
     params: dict[str, Any] = {"limit": limit}
     if cursor:
@@ -370,11 +440,11 @@ async def list_return_requests(
         params["q"] = q
     if sort:
         params["sort"] = sort
-    return await _get("/requests/return", params=params)
+    return await _get("/requests/return", params=params, session_token=session_token)
 
 
-async def cancel_request(request_id: str) -> dict[str, Any]:
-    return await _delete(f"/requests/{request_id}")
+async def cancel_request(request_id: str, session_token: str | None = None) -> dict[str, Any]:
+    return await _delete(f"/requests/{request_id}", session_token=session_token)
 
 
 # Templates
@@ -385,6 +455,7 @@ async def list_templates(
     cursor: str | None = None,
     limit: int = 50,
     offset: int = 0,
+    session_token: str | None = None,
 ) -> dict[str, Any]:
     params: dict[str, Any] = {"limit": limit}
     if cursor:
@@ -397,43 +468,51 @@ async def list_templates(
         params["q"] = q
     if sort:
         params["sort"] = sort
-    return await _get("/templates/", params=params)
+    return await _get("/templates/", params=params, session_token=session_token)
 
 
-async def get_template(template_id: str) -> dict[str, Any]:
-    return await _get(f"/templates/{template_id}")
+async def get_template(template_id: str, session_token: str | None = None) -> dict[str, Any]:
+    return await _get(f"/templates/{template_id}", session_token=session_token)
 
 
-async def create_template(body: dict[str, Any]) -> dict[str, Any]:
-    return await _post("/templates/", json=body)
+async def create_template(body: dict[str, Any], session_token: str | None = None) -> dict[str, Any]:
+    return await _post("/templates/", json=body, session_token=session_token)
 
 
-async def update_template(template_id: str, body: dict[str, Any]) -> dict[str, Any]:
-    return await _put(f"/templates/{template_id}", json=body)
+async def update_template(
+    template_id: str, body: dict[str, Any], session_token: str | None = None
+) -> dict[str, Any]:
+    return await _put(f"/templates/{template_id}", json=body, session_token=session_token)
 
 
-async def delete_template(template_id: str) -> dict[str, Any]:
-    return await _delete(f"/templates/{template_id}")
+async def delete_template(template_id: str, session_token: str | None = None) -> dict[str, Any]:
+    return await _delete(f"/templates/{template_id}", session_token=session_token)
 
 
-async def validate_template(body: dict[str, Any]) -> dict[str, Any]:
-    return await _post("/templates/validate", json=body)
+async def validate_template(
+    body: dict[str, Any], session_token: str | None = None
+) -> dict[str, Any]:
+    return await _post("/templates/validate", json=body, session_token=session_token)
 
 
-async def refresh_templates() -> dict[str, Any]:
-    return await _post("/templates/refresh")
+async def refresh_templates(session_token: str | None = None) -> dict[str, Any]:
+    return await _post("/templates/refresh", session_token=session_token)
 
 
-async def generate_templates(body: dict[str, Any] | None = None) -> dict[str, Any]:
+async def generate_templates(
+    body: dict[str, Any] | None = None, session_token: str | None = None
+) -> dict[str, Any]:
     """Generate example templates for all (or a specific) provider.
 
     ``body`` defaults to ``{"all_providers": True}`` when omitted, which
     generates templates for every active provider without force-overwrite.
     """
-    return await _post("/templates/generate", json=body or {"all_providers": True})
+    return await _post(
+        "/templates/generate", json=body or {"all_providers": True}, session_token=session_token
+    )
 
 
-async def wipe_database() -> dict[str, Any]:
+async def wipe_database(session_token: str | None = None) -> dict[str, Any]:
     """Truncate all ORB DB tables.
 
     Requires server config ``allow_destructive_admin=true`` and a
@@ -445,10 +524,12 @@ async def wipe_database() -> dict[str, Any]:
             production; 400 if the confirmation token is wrong (should
             not happen with this implementation).
     """
-    return await _post("/admin/database/wipe", json={"confirm": "WIPE"})
+    return await _post(
+        "/admin/database/wipe", json={"confirm": "WIPE"}, session_token=session_token
+    )
 
 
-async def init_orb(body: dict[str, Any]) -> dict[str, Any]:
+async def init_orb(body: dict[str, Any], session_token: str | None = None) -> dict[str, Any]:
     """Initialize ORB: create config file, data directories, refresh templates.
 
     Requires server config ``allow_destructive_admin=true`` and a
@@ -462,10 +543,10 @@ async def init_orb(body: dict[str, Any]) -> dict[str, Any]:
     # caller-supplied "confirm" key can never override the mandatory INIT
     # token the server requires.
     payload = {**body, "confirm": "INIT"}
-    return await _post("/admin/init", json=payload)
+    return await _post("/admin/init", json=payload, session_token=session_token)
 
 
-async def get_dashboard_summary() -> dict[str, Any]:
+async def get_dashboard_summary(session_token: str | None = None) -> dict[str, Any]:
     """Return pre-rolled-up dashboard counts from the aggregate endpoint.
 
     Response shape::
@@ -483,10 +564,10 @@ async def get_dashboard_summary() -> dict[str, Any]:
         httpx.HTTPStatusError: 404 if the /system/dashboard endpoint is not
             registered (e.g. the server is running an older version).
     """
-    return await _get("/system/dashboard")
+    return await _get("/system/dashboard", session_token=session_token)
 
 
-async def get_config(source: str | None = None) -> dict[str, Any]:
+async def get_config(source: str | None = None, session_token: str | None = None) -> dict[str, Any]:
     """Return the full effective configuration tree.
 
     Pass ``source="file"`` to receive the raw on-disk dict before Pydantic
@@ -496,32 +577,34 @@ async def get_config(source: str | None = None) -> dict[str, Any]:
     params: dict[str, Any] = {}
     if source:
         params["source"] = source
-    return await _get("/config/", params=params if params else None)
+    return await _get("/config/", params=params if params else None, session_token=session_token)
 
 
-async def get_config_value(key: str) -> Any:
+async def get_config_value(key: str, session_token: str | None = None) -> Any:
     """Return a single configuration value by dot-notation key."""
-    data = await _get(f"/config/{key}")
+    data = await _get(f"/config/{key}", session_token=session_token)
     return data.get("value")
 
 
-async def set_config_value(key: str, value: Any) -> dict[str, Any]:
+async def set_config_value(
+    key: str, value: Any, session_token: str | None = None
+) -> dict[str, Any]:
     """Set a configuration value in memory.
 
     Returns the response dict including ``value``, ``persisted``, and ``note``.
     """
-    return await _put(f"/config/{key}", json={"value": value})
+    return await _put(f"/config/{key}", json={"value": value}, session_token=session_token)
 
 
-async def reload_config() -> dict[str, Any]:
+async def reload_config(session_token: str | None = None) -> dict[str, Any]:
     """Reload configuration from disk.
 
     Returns ``{"reloaded": true, "message": "..."}``.
     """
-    return await _post("/admin/reload-config")
+    return await _post("/admin/reload-config", session_token=session_token)
 
 
-async def save_config(path: str | None = None) -> dict[str, Any]:
+async def save_config(path: str | None = None, session_token: str | None = None) -> dict[str, Any]:
     """Persist in-memory config to disk.
 
     Returns ``{"persisted": true, "path": "<file_path>"}``.
@@ -529,15 +612,15 @@ async def save_config(path: str | None = None) -> dict[str, Any]:
     body: dict[str, Any] = {}
     if path:
         body["path"] = path
-    return await _post("/config/save", json=body)
+    return await _post("/config/save", json=body, session_token=session_token)
 
 
-async def get_config_sources() -> dict[str, Any]:
+async def get_config_sources(session_token: str | None = None) -> dict[str, Any]:
     """Return configuration source information."""
-    return await _get("/config/sources")
+    return await _get("/config/sources", session_token=session_token)
 
 
-async def get_provider_schemas() -> dict[str, list[dict[str, Any]]]:
+async def get_provider_schemas(session_token: str | None = None) -> dict[str, list[dict[str, Any]]]:
     """Return all registered provider UI column schemas keyed by provider name.
 
     Calls ``GET /api/v1/providers/schemas`` which returns a versioned envelope::
@@ -549,7 +632,7 @@ async def get_provider_schemas() -> dict[str, list[dict[str, Any]]]:
     An empty dict is returned when the endpoint is absent or returns no data.
     """
     try:
-        result = await _get("/providers/schemas")
+        result = await _get("/providers/schemas", session_token=session_token)
         if isinstance(result, dict):
             # New versioned envelope — extract inner schemas dict.
             if "schemas" in result:
@@ -562,7 +645,12 @@ async def get_provider_schemas() -> dict[str, list[dict[str, Any]]]:
         return {}
 
 
-async def subscribe_events(event_types=None, since_seq: int | None = None):
+async def subscribe_events(
+    event_types=None,
+    since_seq: int | None = None,
+    session_token: str | None = None,
+    session_expires_at: float | None = None,
+):
     """Yield (event_type, data) from the backend SSE stream.
 
     ``event_types`` is an optional iterable that filters server-side via
@@ -574,6 +662,10 @@ async def subscribe_events(event_types=None, since_seq: int | None = None):
     ``url_builder`` below with the last SSE ``id:`` it saw, so events missed
     during a connection blip are replayed instead of silently dropped — the
     fix for status transitions being lost on reconnect.
+
+    The session is checked when the stream connects. ``session_expires_at`` (epoch
+    seconds) closes the stream when the session ends, so the caller reconnects
+    with a fresh token; a rejected token raises ``UnauthorizedError``.
     """
     from .sse_client import stream_sse
 
@@ -589,5 +681,18 @@ async def subscribe_events(event_types=None, since_seq: int | None = None):
         suffix = ("?" + "&".join(query)) if query else ""
         return f"{ORB_BASE_URL}{ORB_ROOT_PREFIX}/api/v1/events{suffix}"
 
-    async for evt, data in stream_sse(_build_url(None), headers=_headers(), url_builder=_build_url):
-        yield evt, data
+    stream = stream_sse(
+        _build_url(None),
+        headers=_headers(session_token),
+        url_builder=_build_url,
+        fatal_statuses=(401,),
+    )
+    try:
+        async for evt, data in stream:
+            if session_expires_at is not None and time.time() >= session_expires_at:
+                return
+            yield evt, data
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code == 401:
+            raise UnauthorizedError("session rejected") from exc
+        raise

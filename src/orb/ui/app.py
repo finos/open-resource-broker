@@ -21,6 +21,7 @@ import reflex as rx
 from orb.ui.api_http import warn_if_dashboard_unauthenticated
 from orb.ui.pages.config import config_page
 from orb.ui.pages.dashboard import dashboard_page
+from orb.ui.pages.login import login_page
 from orb.ui.pages.machines import machines_page
 from orb.ui.pages.requests import requests_page
 from orb.ui.pages.templates import templates_page
@@ -279,3 +280,4 @@ app.add_page(machines_page, route="/machines", title="ORB · Machines")
 app.add_page(requests_page, route="/requests", title="ORB · Requests")
 app.add_page(templates_page, route="/templates", title="ORB · Templates")
 app.add_page(config_page, route="/config", title="ORB · Config")
+app.add_page(login_page, route="/login", title="ORB · Log in")

@@ -26,9 +26,10 @@ from typing import Any
 import reflex as rx
 
 from .. import api
+from ..state import AuthState
 
 
-class RequestModalState(rx.State):
+class RequestModalState(AuthState):
     """Standalone state for the Request-Machines modal.
 
     Pages spawn the modal by calling ``RequestModalState.open(template_id)``
@@ -73,7 +74,7 @@ class RequestModalState(rx.State):
         self.open = True
         self.templates_loading = True
         try:
-            res = await api.list_templates()
+            res = await api.list_templates(session_token=self._session_token)
             self.available_templates = res.get("templates", []) or []
             # Default to the first template if there is one and nothing was preselected.
             if self.available_templates and not self.template_id:
@@ -158,7 +159,9 @@ class RequestModalState(rx.State):
         # Long-running call outside the lock — UI stays responsive,
         # button shows loading=True, drawer/list polls keep working.
         try:
-            result = await api.request_machines({"template_id": template_id, "count": n})
+            result = await api.request_machines(
+                {"template_id": template_id, "count": n}, session_token=self._session_token
+            )
         except Exception as exc:
             async with self:
                 self.error = f"Request failed: {exc}"

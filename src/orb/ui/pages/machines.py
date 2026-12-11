@@ -618,7 +618,10 @@ class MachinesState(AppState):
             status = None if self.status_filter == "all" else self.status_filter
             provider_name = None if self.provider_filter == "All" else self.provider_filter
             res = await api.list_machines(
-                status=status, provider_name=provider_name, limit=self.page_size
+                status=status,
+                provider_name=provider_name,
+                limit=self.page_size,
+                session_token=self._session_token,
             )
             rows = res.get("machines", [])
             self.machines = rows
@@ -664,7 +667,10 @@ class MachinesState(AppState):
                             )
                             page_size = self.page_size
                             res = await api.list_machines(
-                                status=status, provider_name=provider_name, limit=page_size
+                                status=status,
+                                provider_name=provider_name,
+                                limit=page_size,
+                                session_token=self._session_token,
                             )
                             rows = res.get("machines", [])
                             self.machines = rows
@@ -715,7 +721,9 @@ class MachinesState(AppState):
             status = None if self.status_filter == "all" else self.status_filter
             page_size = self.page_size
         try:
-            res = await api.list_machines(status=status, cursor=cursor, limit=page_size)
+            res = await api.list_machines(
+                status=status, cursor=cursor, limit=page_size, session_token=self._session_token
+            )
             new_rows = res.get("machines", [])
             async with self:
                 self.machines = list(self.machines) + new_rows
@@ -761,7 +769,7 @@ class MachinesState(AppState):
                 await asyncio.sleep(2)
                 continue
             try:
-                full = await api.get_machine(mid)
+                full = await api.get_machine(mid, session_token=self._session_token)
                 if isinstance(full, dict):
                     if (
                         "machines" in full
@@ -919,7 +927,9 @@ class MachinesState(AppState):
             self.error = ""
             status_filter = self.status_filter  # snapshot before releasing lock
         try:
-            result = await api.return_machines({"machine_ids": ids})
+            result = await api.return_machines(
+                {"machine_ids": ids}, session_token=self._session_token
+            )
             # Capture the new return-request id so the page can show a
             # success banner linking to its detail (operator can drill in
             # to watch termination progress).
@@ -929,6 +939,7 @@ class MachinesState(AppState):
             res = await api.list_machines(
                 status=None if status_filter == "all" else status_filter,
                 limit=page_size,
+                session_token=self._session_token,
             )
             async with self:
                 if rid:
@@ -987,13 +998,16 @@ class MachinesState(AppState):
             self.error = ""
             status_filter = self.status_filter
         try:
-            result = await api.return_machines({"machine_ids": ids})
+            result = await api.return_machines(
+                {"machine_ids": ids}, session_token=self._session_token
+            )
             rid = str((result or {}).get("request_id") or "")
             async with self:
                 page_size = self.page_size
             res = await api.list_machines(
                 status=None if status_filter == "all" else status_filter,
                 limit=page_size,
+                session_token=self._session_token,
             )
             async with self:
                 if rid:
@@ -1026,12 +1040,15 @@ class MachinesState(AppState):
             self.error = ""
             status_filter = self.status_filter  # snapshot before releasing lock
         try:
-            await api.return_machines({"machine_ids": [machine_id]})
+            await api.return_machines(
+                {"machine_ids": [machine_id]}, session_token=self._session_token
+            )
             async with self:
                 page_size = self.page_size
             res = await api.list_machines(
                 status=None if status_filter == "all" else status_filter,
                 limit=page_size,
+                session_token=self._session_token,
             )
             async with self:
                 rows = res.get("machines", [])
@@ -1071,7 +1088,7 @@ class MachinesState(AppState):
             self.syncing_drawer = True
         try:
             # API call outside lock — other handlers can run concurrently.
-            full = await api.get_machine(machine_id)
+            full = await api.get_machine(machine_id, session_token=self._session_token)
             if isinstance(full, dict):
                 if "machines" in full and isinstance(full["machines"], list) and full["machines"]:
                     full = full["machines"][0]
@@ -1112,7 +1129,7 @@ class MachinesState(AppState):
         self.syncing_drawer = True
         self.sync_error = ""
         try:
-            payload = await api.sync_machine(machine_id)
+            payload = await api.sync_machine(machine_id, session_token=self._session_token)
             if payload.get("synced") is False and payload.get("sync_error"):
                 self.sync_error = str(payload["sync_error"])
             # Drop pagination/wrapper keys, keep the machine fields.
@@ -1149,7 +1166,7 @@ class MachinesState(AppState):
             return
         self.sync_error = ""
         try:
-            payload = await api.sync_machine(machine_id)
+            payload = await api.sync_machine(machine_id, session_token=self._session_token)
             if payload.get("synced") is False and payload.get("sync_error"):
                 self.sync_error = str(payload["sync_error"])
             refreshed = {**_EMPTY_MACHINE, **payload}

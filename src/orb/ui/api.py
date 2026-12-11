@@ -12,6 +12,7 @@ Pages import from ``api`` only, never from ``api_http`` directly.
 from __future__ import annotations
 
 from .api_http import (
+    UnauthorizedError,
     batch_get_request_status,
     cancel_request,
     create_template,
@@ -35,6 +36,9 @@ from .api_http import (
     list_requests,
     list_return_requests,
     list_templates,
+    local_login_enabled,
+    login,
+    logout,
     refresh_templates,
     reload_config,
     request_machines,
@@ -48,6 +52,10 @@ from .api_http import (
 )
 
 __all__ = [
+    "UnauthorizedError",
+    "local_login_enabled",
+    "login",
+    "logout",
     "batch_get_request_status",
     "cancel_request",
     "create_template",
