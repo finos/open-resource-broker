@@ -499,7 +499,8 @@ jobs:
         "$RUNNER_TEMP/sdk-license-venv/bin/python" -I dev-tools/ci/sdk_dependency_licenses.py \
           --java sdk/java/gradle.lockfile \
           --kotlin sdk/kotlin/gradle.lockfile \
-          --csharp sdk/csharp/src/FINOS.OpenResourceBroker/packages.lock.json
+          --csharp sdk/csharp/src/FINOS.OpenResourceBroker/packages.lock.json \
+          --go sdk/go/go.mod
 
   # Weekly scan of the image users actually pull. Images are otherwise scanned
   # only when they are built, so a CVE that gets a Debian fix after a release

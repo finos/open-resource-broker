@@ -6,48 +6,106 @@ enabling the storage registry pattern for JSON storage.
 CLEAN ARCHITECTURE: Only handles storage strategies, no repository knowledge.
 """
 
-from typing import Any
+import os
+from typing import Any, Optional
 
 from orb.infrastructure.logging.logger import get_logger
 from orb.infrastructure.storage.registry import get_storage_registry
 
 
-def create_json_strategy(config: Any) -> Any:
-    """
-    Create JSON storage strategy from configuration with metrics injection.
+def _find_json_settings(config: Any) -> Any:
+    """Return the ``JsonStrategyConfig`` a configuration source names, or ``None``.
 
-    Args:
-        config: Configuration object containing JSON storage settings
+    Every source resolves to the configuration the unit of work uses, so all
+    consumers open the same files. Accepted shapes:
 
-    Returns:
-        JSONStorageStrategy instance with optional metrics collector
+    * a ``StorageConfig``-like object (has ``json_strategy``);
+    * an application config object (has ``storage``);
+    * a configuration object with ``get_typed`` (``ConfigurationManager`` or the
+      ``ConfigValuePort`` adapter), read as ``StorageConfig`` so the loader's
+      resolved base path applies;
+    * the dumped application config ``{"storage": {"json_strategy": {...}}}`` or a
+      bare ``{"json_strategy": {...}}`` mapping.
+
+    Anything else names none.
     """
+    from orb.config.schemas.storage_schema import JsonStrategyConfig, StorageConfig
+
+    def _accept(value: Any) -> Any:
+        if isinstance(value, JsonStrategyConfig):
+            return value
+        if isinstance(value, dict):
+            return JsonStrategyConfig(**value)
+        return None
+
+    try:
+        found = _accept(getattr(config, "json_strategy", None))
+        if found is None:
+            found = _accept(getattr(getattr(config, "storage", None), "json_strategy", None))
+        if found is None and not isinstance(config, dict):
+            get_typed = getattr(config, "get_typed", None)
+            if callable(get_typed):
+                found = _accept(getattr(get_typed(StorageConfig), "json_strategy", None))
+        if found is None and isinstance(config, dict):
+            storage = config.get("storage")
+            if isinstance(storage, dict):
+                found = _accept(storage.get("json_strategy"))
+            if found is None:
+                found = _accept(config.get("json_strategy"))
+        return found
+    except Exception:  # noqa: S110 - an unreadable source names no settings
+        return None
+
+
+def _json_settings(config: Any) -> Any:
+    """Return the JSON settings of a configuration source, defaults when it names none."""
+    from orb.config.schemas.storage_schema import JsonStrategyConfig
+
+    return _find_json_settings(config) or JsonStrategyConfig()  # type: ignore[call-arg]  # every field has a default
+
+
+def _resolve_file(base_path: str, name: str) -> str:
+    """Join ``name`` onto ``base_path`` unless it is already absolute."""
+    return name if os.path.isabs(name) else os.path.join(base_path, name)
+
+
+def _entity_file(settings: Any, entity: Optional[str]) -> str:
+    """Return the file an entity is stored in under the given JSON settings."""
+    filenames = settings.filenames
+    if settings.storage_type == "single_file":
+        return _resolve_file(
+            settings.base_path, filenames.get("single_file", "request_database.json")
+        )
+    split_files = filenames.get("split_files", {})
+    name = split_files.get(entity or "requests") or f"{entity or 'requests'}.json"
+    return _resolve_file(settings.base_path, name)
+
+
+def _build_strategy(config: Any, entity: Optional[str]) -> Any:
     from orb.infrastructure.storage.json.strategy import JSONStorageStrategy
 
-    # Extract configuration parameters
-    if hasattr(config, "json_strategy"):
-        json_config = config.json_strategy
-        base_path = json_config.base_path
-        storage_type = json_config.storage_type
-
-        if storage_type == "single_file":
-            file_path = f"{base_path}/{json_config.filenames['single_file']}"
-        else:
-            # For split files, we'll use a base path and let the strategy handle file
-            # naming
-            file_path = base_path
-    else:
-        # Use configured file path or fallback to default
-        file_path = getattr(config, "file_path", "data/request_database.json")
-
-    # Try to inject metrics collector from DI container
-    metrics = None
-    # Don't try to get container during registration - causes circular dependency
-    # Metrics will be injected later if needed
-
+    found = _find_json_settings(config)
+    legacy_path = None if found is not None else getattr(config, "file_path", None)
+    settings = found or _json_settings(None)
+    # Metrics are injected later: the container is not available during registration
     return JSONStorageStrategy(
-        file_path=file_path, create_dirs=True, entity_type="generic", metrics=metrics
+        file_path=legacy_path if isinstance(legacy_path, str) else _entity_file(settings, entity),
+        create_dirs=True,
+        entity_type=entity or "generic",
+        metrics=None,
+        backup_count=settings.backup_count,
+        backup_enabled=settings.backup_enabled,
     )
+
+
+def create_json_strategy(config: Any) -> Any:
+    """Create a JSON storage strategy from configuration."""
+    return _build_strategy(config, None)
+
+
+def create_json_entity_strategy(config: Any, entity: str) -> Any:
+    """Create the JSON storage strategy that stores one entity."""
+    return _build_strategy(config, entity)
 
 
 def create_json_config(data: dict[str, Any]) -> Any:
@@ -156,6 +214,7 @@ def register_json_storage() -> None:
         registry.register_storage(
             storage_type="json",
             strategy_factory=create_json_strategy,
+            entity_strategy_factory=create_json_entity_strategy,
             config_factory=create_json_config,
             unit_of_work_factory=unit_of_work_factory,  # Accepts config parameter
             display_name="JSON",

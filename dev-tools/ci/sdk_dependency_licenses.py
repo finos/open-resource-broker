@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the runtime dependency licenses of the Java, Kotlin and C# SDKs.
+"""Check the runtime dependency licenses of the Java, Kotlin, C# and Go SDKs.
 
 Reads the committed lockfiles, looks up each runtime package's license in its
 registry metadata, and evaluates the result with the same allowlist and SPDX
@@ -11,6 +11,11 @@ Inputs
   and build-tool configurations are excluded.
 - C#: `packages.lock.json`. `Direct`, `Transitive` and `CentralTransitive`
   entries are runtime dependencies; `Project` references are skipped.
+
+- Go: `go.mod`. Every `require` entry is a dependency. No licence lookup exists
+  for Go modules, so any require fails the gate until a resolver is added; a
+  module with no requires passes (unlike the other SDKs, where an empty lockfile
+  is a failure, because those SDKs always have runtime packages).
 
 Metadata
 - Maven: the artifact's POM on Maven Central. Several `<license>` elements
@@ -226,6 +231,33 @@ def parse_nuget_lockfile(path: Path) -> list[Package]:
     return sorted(found)
 
 
+def parse_go_mod(path: Path) -> list[Package]:
+    """Return sorted (module, version) for every `require` entry of a go.mod."""
+    found: set[Package] = set()
+    block: str | None = None
+    for raw in path.read_text().splitlines():
+        line = raw.split("//", 1)[0].strip()
+        if not line:
+            continue
+        if block is not None:
+            if line == ")":
+                block = None
+            elif block == "require":
+                fields = line.split()
+                if len(fields) >= 2:
+                    found.add((fields[0], fields[1]))
+            continue
+        directive, _, rest = line.partition(" ")
+        rest = rest.strip()
+        if rest == "(":
+            block = directive
+        elif directive == "require":
+            fields = rest.split()
+            if len(fields) >= 2:
+                found.add((fields[0], fields[1]))
+    return sorted(found)
+
+
 # ---------------------------------------------------------------------------
 # Registry metadata
 # ---------------------------------------------------------------------------
@@ -389,6 +421,26 @@ def run(sdks: dict[str, tuple[str, Path]], fetch: Fetcher, summary: Path | None)
     fetch_failed = False
     guarded = _FetchGuard(fetch)
     for sdk, (ecosystem, lockfile) in sdks.items():
+        if ecosystem == "go":
+            modules = parse_go_mod(lockfile)
+            for name, version in modules:
+                print(  # noqa: T201 CLI output
+                    f"Go module {name}@{version}: licence lookup not supported, "
+                    "add it to the resolver",
+                    file=sys.stderr,
+                )
+            report = (
+                f"### {sdk} runtime dependency licenses\n\n"
+                f"{len(modules)} module(s) require a licence lookup; "
+                + ("none is supported.\n" if modules else "no third-party modules.\n")
+            )
+            print(report)  # noqa: T201 CLI output
+            if summary:
+                with summary.open("a") as handle:
+                    handle.write(report + "\n")
+            if modules:
+                exit_code = 1
+            continue
         if ecosystem == "maven":
             packages = parse_gradle_lockfile(lockfile)
             rows = resolve(sdk, packages, lambda n, v: maven_license(n, v, guarded))
@@ -434,6 +486,7 @@ def main() -> int:
     parser.add_argument("--java", type=Path, help="Java gradle.lockfile")
     parser.add_argument("--kotlin", type=Path, help="Kotlin gradle.lockfile")
     parser.add_argument("--csharp", type=Path, help="C# packages.lock.json")
+    parser.add_argument("--go", type=Path, help="Go go.mod")
     parser.add_argument(
         "--summary",
         type=Path,
@@ -451,8 +504,10 @@ def main() -> int:
         sdks["Kotlin"] = ("maven", args.kotlin)
     if args.csharp:
         sdks["C#"] = ("nuget", args.csharp)
+    if args.go:
+        sdks["Go"] = ("go", args.go)
     if not sdks:
-        parser.error("give at least one of --java, --kotlin, --csharp")
+        parser.error("give at least one of --java, --kotlin, --csharp, --go")
     return run(sdks, fetch_url, args.summary)
 
 

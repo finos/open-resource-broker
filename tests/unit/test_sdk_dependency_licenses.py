@@ -1,4 +1,4 @@
-"""Tests for the Java, Kotlin and C# SDK runtime licence gate.
+"""Tests for the Java, Kotlin, C# and Go SDK runtime licence gate.
 
 The stub registry below holds the licence strings the real POMs and nuspecs
 carry for every runtime coordinate in the committed lockfiles, so the real
@@ -760,3 +760,81 @@ class TestWorkflowWiring:
     def test_script_is_a_trigger_path(self):
         text = WORKFLOW.read_text()
         assert text.count("'dev-tools/ci/sdk_dependency_licenses.py'") == 2
+
+
+GO_MOD = ROOT / "sdk" / "go" / "go.mod"
+
+
+@pytest.mark.unit
+class TestGoModules:
+    def _mod(self, tmp_path, body: str) -> Path:
+        path = tmp_path / "go.mod"
+        path.write_text(body)
+        return path
+
+    def test_module_without_requires_has_no_modules(self, tmp_path):
+        mod = self._mod(tmp_path, "module example.com/m\n\ngo 1.24\n")
+        assert gate.parse_go_mod(mod) == []
+
+    def test_single_line_require(self, tmp_path):
+        mod = self._mod(tmp_path, "module m\n\nrequire github.com/a/b v1.2.3\n")
+        assert gate.parse_go_mod(mod) == [("github.com/a/b", "v1.2.3")]
+
+    def test_block_require_with_comments(self, tmp_path):
+        mod = self._mod(
+            tmp_path,
+            "module m\n\nrequire (\n"
+            "\t// whole-line comment\n"
+            "\tgithub.com/a/b v1.0.0\n"
+            "\tgolang.org/x/net v0.1.0 // indirect\n"
+            "\n)\n",
+        )
+        assert gate.parse_go_mod(mod) == [
+            ("github.com/a/b", "v1.0.0"),
+            ("golang.org/x/net", "v0.1.0"),
+        ]
+
+    def test_comment_only_and_other_directives_are_ignored(self, tmp_path):
+        mod = self._mod(
+            tmp_path,
+            "module m\n\ngo 1.24\ntoolchain go1.24.1\n"
+            "// require github.com/a/b v1.0.0\n"
+            "replace github.com/a/b => ../b\n"
+            "replace (\n\tgithub.com/c/d v1.0.0 => ../d\n)\n"
+            "exclude github.com/e/f v1.0.0\n"
+            "exclude (\n\tgithub.com/g/h v1.0.0\n)\n"
+            "retract v1.0.1\nretract (\n\tv1.0.2\n)\n",
+        )
+        assert gate.parse_go_mod(mod) == []
+
+    def test_no_requires_passes_with_a_summary_row(self, tmp_path):
+        mod = self._mod(tmp_path, "module m\n\ngo 1.24\n")
+        summary = tmp_path / "summary.md"
+        assert gate.run({"Go": ("go", mod)}, stub_fetch, summary) == 0
+        assert "no third-party modules" in summary.read_text()
+
+    def test_shipped_go_sdk_has_no_requires(self):
+        assert gate.run({"Go": ("go", GO_MOD)}, stub_fetch, None) == 0
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            "module m\n\nrequire github.com/a/b v1.2.3\n",
+            "module m\n\nrequire (\n\tgithub.com/a/b v1.2.3\n)\n",
+        ],
+    )
+    def test_any_require_fails_closed(self, tmp_path, capsys, body):
+        mod = self._mod(tmp_path, body)
+        assert gate.run({"Go": ("go", mod)}, stub_fetch, None) == 1
+        assert "Go module github.com/a/b@v1.2.3: licence lookup not supported" in (
+            capsys.readouterr().err
+        )
+
+    def test_cli_accepts_go_flag(self, monkeypatch, tmp_path):
+        mod = self._mod(tmp_path, "module m\n\ngo 1.24\n")
+        monkeypatch.setattr(sys, "argv", ["x", "--go", str(mod)])
+        assert gate.main() == 0
+
+    def test_workflow_passes_go_mod(self):
+        text = WORKFLOW.read_text()
+        assert "--go sdk/go/go.mod" in text
