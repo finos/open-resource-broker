@@ -24,6 +24,8 @@ from orb.infrastructure.logging.logger import get_logger
 # matching after the code moved out of orb.api.server.
 _LOGGER_NAME = "orb.api.server"
 
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
+
 
 def install_middleware(app: Any, server_config: Any, logger: Any) -> Any:
     """Register the full middleware stack on *app*.
@@ -48,7 +50,6 @@ def install_middleware(app: Any, server_config: Any, logger: Any) -> Any:
 
     # Warn loudly when auth is disabled but the server is bound to a non-loopback
     # address — this combination exposes every endpoint without authentication.
-    _LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost"}
     bind_host: str = getattr(server_config, "host", "127.0.0.1") or "127.0.0.1"
     if not server_config.auth.enabled and bind_host not in _LOOPBACK_HOSTS:
         logger.warning(
@@ -229,6 +230,10 @@ def install_middleware(app: Any, server_config: Any, logger: Any) -> Any:
                 excluded_paths=_excluded,
                 trusted_proxies=server_config.trusted_proxies,
             )
+            if server_config.auth.strategy == "bearer_token":
+                warn_if_clients_share_address(
+                    server_config, logger, "bearer_token failed-attempt limiting"
+                )
             logger.info(
                 "Authentication middleware enabled with strategy: %s",
                 auth_strategy.get_strategy_name(),
@@ -277,6 +282,25 @@ def install_middleware(app: Any, server_config: Any, logger: Any) -> Any:
             )
 
     return auth_port
+
+
+def warn_if_clients_share_address(server_config: Any, logger: Any, feature: str) -> None:
+    """Warn when per-address counters probably see one address for every caller.
+
+    That is the case when the server listens beyond loopback (a proxy is likely)
+    and ``server.trusted_proxies`` is empty, so the proxy's address is used for all
+    callers.
+    """
+    host = getattr(server_config, "host", "127.0.0.1") or "127.0.0.1"
+    if server_config.trusted_proxies or host in _LOOPBACK_HOSTS:
+        return
+    logger.warning(
+        "%s counts per client address, but server.trusted_proxies is empty and the server "
+        "listens on '%s': behind a reverse proxy all callers share one address and one "
+        "bucket. Set server.trusted_proxies to the proxy address(es).",
+        feature,
+        host,
+    )
 
 
 def _create_auth_strategy(auth_config: Any) -> Any:
