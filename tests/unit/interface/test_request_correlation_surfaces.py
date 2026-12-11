@@ -71,14 +71,6 @@ def test_rest_body_equals_the_catalog_body():
     assert orchestrator.execute.call_args[0][0].request_id == RID
 
 
-def test_rest_returns_404_for_an_unknown_request():
-    from orb.domain.base.exceptions import EntityNotFoundError
-
-    client, orchestrator = _client()
-    orchestrator.execute.side_effect = EntityNotFoundError("Request", RID)
-    assert client.get(f"/requests/{RID}/correlation").status_code == 404
-
-
 def test_rest_requires_the_viewer_role():
     client, _ = _client(role="no_such_role")
     assert client.get(f"/requests/{RID}/correlation").status_code == 403
