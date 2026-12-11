@@ -149,8 +149,8 @@ out=$(render "${tag[@]}" "${ks[@]}")
 expect_eq "kubeswift no templates" "$(ks_templates <<<"$out")$(ks_mounts <<<"$out")" "docker.json "
 out=$(render "${tag[@]}" "${tpl[@]}")
 expect_eq "k8s ignores kubeswift templates" "$(ks_templates <<<"$out")$(ks_mounts <<<"$out")" "docker.json "
-expect_reject "template_id is required" "${tag[@]}" "${ks[@]}" --set 'provider.kubeswift.templates[0].pool=workers'
-expect_reject "must be one of the following" "${tag[@]}" "${ks[@]}" "${tpl[@]}" --set 'provider.kubeswift.templates[0].provider_type=k8s'
+expect_reject "provider/kubeswift/templates/0': missing property 'template_id'" "${tag[@]}" "${ks[@]}" --set 'provider.kubeswift.templates[0].pool=workers'
+expect_reject "provider/kubeswift/templates/0/provider_type" "${tag[@]}" "${ks[@]}" "${tpl[@]}" --set 'provider.kubeswift.templates[0].provider_type=k8s'
 
 # With leader election the Lease Role sits beside the provider Role.
 out=$(render "${tag[@]}" "${ks[@]}" --set leaderElection.enabled=true)
