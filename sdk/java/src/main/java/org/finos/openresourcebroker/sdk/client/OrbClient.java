@@ -365,10 +365,16 @@ public class OrbClient implements Closeable {
      * getProvisioningStats
      * — GET /api/v1/stats/provisioning
      */
-    public Map<String, Object> getProvisioningStats(String window) throws Exception {
+    public Map<String, Object> getProvisioningStats(String window, String providerName, String templateId) throws Exception {
         Map<String, String> params = new LinkedHashMap<>();
         if (window != null) {
             params.put("window", window);
+        }
+        if (providerName != null) {
+            params.put("provider_name", providerName);
+        }
+        if (templateId != null) {
+            params.put("template_id", templateId);
         }
         return get("/api/v1/stats/provisioning", params.isEmpty() ? null : params,
                 new TypeReference<>() {});

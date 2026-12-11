@@ -344,12 +344,34 @@ func (c *Client) GetRequestCorrelation(ctx context.Context, id string) (RequestC
 // ProvisioningStats holds provisioning duration statistics.
 type ProvisioningStats = map[string]any
 
-// GetProvisioningStats returns provisioning duration statistics for a window
-// such as "1h", "24h" or "7d". An empty window uses the server default.
-func (c *Client) GetProvisioningStats(ctx context.Context, window string) (ProvisioningStats, error) {
+// ProvisioningStatsOption filters the GetProvisioningStats call.
+type ProvisioningStatsOption func(url.Values)
+
+// WithStatsWindow sets the statistics window (e.g. "1h", "24h", "7d").
+func WithStatsWindow(w string) ProvisioningStatsOption {
+	return func(q url.Values) { q.Set("window", w) }
+}
+
+// WithStatsProvider restricts the statistics to one provider.
+func WithStatsProvider(name string) ProvisioningStatsOption {
+	return func(q url.Values) { q.Set("provider_name", name) }
+}
+
+// WithStatsTemplate restricts the statistics to one template.
+func WithStatsTemplate(id string) ProvisioningStatsOption {
+	return func(q url.Values) { q.Set("template_id", id) }
+}
+
+// GetProvisioningStats returns provisioning duration statistics. Without
+// options the server defaults apply.
+func (c *Client) GetProvisioningStats(ctx context.Context, opts ...ProvisioningStatsOption) (ProvisioningStats, error) {
+	q := url.Values{}
+	for _, o := range opts {
+		o(q)
+	}
 	path := "/api/v1/stats/provisioning"
-	if window != "" {
-		path += "?" + url.Values{"window": {window}}.Encode()
+	if len(q) > 0 {
+		path += "?" + q.Encode()
 	}
 	var resp ProvisioningStats
 	if err := c.get(ctx, path, &resp); err != nil {

@@ -541,8 +541,16 @@ class OrbClient private constructor(
         executeRaw(get("/api/v1/requests/${encode(requestId)}/correlation"))
 
     /** getProvisioningStats — GET /api/v1/stats/provisioning */
-    suspend fun getProvisioningStats(window: String? = null): Map<String, Any?> {
-        val params = buildMap<String, String> { window?.let { put("window", it) } }
+    suspend fun getProvisioningStats(
+        window: String? = null,
+        providerName: String? = null,
+        templateId: String? = null,
+    ): Map<String, Any?> {
+        val params = buildMap<String, String> {
+            window?.let { put("window", it) }
+            providerName?.let { put("provider_name", it) }
+            templateId?.let { put("template_id", it) }
+        }
         return executeRaw(get("/api/v1/stats/provisioning", params))
     }
 

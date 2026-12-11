@@ -49,6 +49,25 @@ class OrbClientMockTest {
     }
 
     @Test
+    fun `getProvisioningStats - sends optional filters`() = runTest {
+        val server = MockWebServer()
+        server.start()
+        try {
+            server.enqueue(MockResponse().setResponseCode(200).setBody("{}"))
+            server.enqueue(MockResponse().setResponseCode(200).setBody("{}"))
+            val client = makeClient(server)
+            client.getProvisioningStats("24h", "aws-prod", "tpl-1")
+            client.getProvisioningStats()
+            val filtered = server.takeRequest().path!!
+            assertTrue(filtered.contains("window=24h"), filtered)
+            assertTrue(filtered.contains("provider_name=aws-prod"), filtered)
+            assertTrue(filtered.contains("template_id=tpl-1"), filtered)
+            assertEquals("/api/v1/stats/provisioning", server.takeRequest().path)
+            client.close()
+        } finally { server.shutdown() }
+    }
+
+    @Test
     fun `info - GET info`() = runTest {
         val server = MockWebServer()
         server.start()

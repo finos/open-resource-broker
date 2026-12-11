@@ -95,6 +95,8 @@ jobs:
         fail-on-cache-miss: false
 
     - name: Helm render tests run without skips
+      env:
+        REQUIRE_PROMTOOL: "1"
       run: |
         set -euo pipefail
         out=$(mktemp)

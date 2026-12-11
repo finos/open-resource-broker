@@ -520,10 +520,13 @@ public sealed class OrbClient : IAsyncDisposable
                  .ConfigureAwait(false);
 
     /// <summary>getProvisioningStats — GET /api/v1/stats/provisioning</summary>
-    public async Task<Dictionary<string, object?>> GetProvisioningStatsAsync(string? window = null, CancellationToken ct = default)
+    public async Task<Dictionary<string, object?>> GetProvisioningStatsAsync(string? window = null, string? providerName = null, string? templateId = null, CancellationToken ct = default)
     {
-        var q = window != null ? new Dictionary<string, string> { ["window"] = window } : null;
-        return await GetAsync<Dictionary<string, object?>>("/api/v1/stats/provisioning", q, ct)
+        var q = new Dictionary<string, string>();
+        if (window != null) q["window"] = window;
+        if (providerName != null) q["provider_name"] = providerName;
+        if (templateId != null) q["template_id"] = templateId;
+        return await GetAsync<Dictionary<string, object?>>("/api/v1/stats/provisioning", q.Count > 0 ? q : null, ct)
                      .ConfigureAwait(false);
     }
 

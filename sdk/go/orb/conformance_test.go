@@ -101,7 +101,7 @@ func (r *recorder) record(method, path string) {
 func TestSpecConformance(t *testing.T) {
 	ops := specOperations(t)
 	if len(ops) != 52 {
-		t.Fatalf("expected 50 spec operations, got %d (spec changed — update coverage)", len(ops))
+		t.Fatalf("expected 52 spec operations, got %d (spec changed — update coverage)", len(ops))
 	}
 
 	rec := &recorder{hits: make(map[string]bool)}
