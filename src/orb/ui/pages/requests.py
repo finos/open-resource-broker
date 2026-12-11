@@ -1610,8 +1610,17 @@ class RequestsState(AppState):
                     skel.update(payload)
                     self.selected_request = skel
                 status = (self.selected_request or {}).get("status") or ""
-                if status.lower() in _TERMINAL_STATUSES:
-                    return
+                terminal = status.lower() in _TERMINAL_STATUSES
+            if terminal:
+                # The last pass still owes the telemetry lines it started; wait outside the lock.
+                if telemetry_task is not None:
+                    rows = telemetry_rows(await telemetry_task)
+                    async with self:
+                        if self.drawer_open and rid == str(
+                            (self.selected_request or {}).get("request_id") or ""
+                        ):
+                            self.selected_request_telemetry = rows
+                return
             await asyncio.sleep(2)
 
     @rx.event

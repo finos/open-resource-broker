@@ -22,7 +22,7 @@
     "src/orb/ui/pages/config.py": 1086,
     "src/orb/ui/pages/dashboard.py": 1006,
     "src/orb/ui/pages/machines.py": 1309,
-    "src/orb/ui/pages/requests.py": 1932,
+    "src/orb/ui/pages/requests.py": 1940,
     "src/orb/ui/pages/templates.py": 1316
   }
 }
