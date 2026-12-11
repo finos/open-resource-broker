@@ -24,54 +24,30 @@ ADAPTERS = {
     "oci": OCIFieldMapping,
 }
 
-# EXPECTED[provider][concept]: the internal name the provider resolves the concept to,
-# or None when the provider has no such concept. Canonical names are used where the
-# provider already resolves to them; otherwise the provider's own name is pinned.
+# EXPECTED[provider][concept]: the canonical internal name the provider resolves the
+# concept to, or None when the provider has no such concept.
+_CANONICAL_ALL = dict(CANONICAL_FIELDS)
 EXPECTED: dict[str, dict[str, str | None]] = {
-    "aws": {
-        "machine_type": "machine_types",
-        "image": "machine_image",
-        "ssh_key": "machine_ssh_key",
-        "boot_script": "machine_bootstrap",
-        "disk_size": "machine_disk_size_gb",
-        "subnets": "subnet_ids",
-        "security_groups": "security_group_ids",
-    },
-    "azure": {
-        "machine_type": "vm_size",
-        "image": "machine_image",
-        "ssh_key": "ssh_key_name",
-        "boot_script": "custom_data",
-        "disk_size": "os_disk",
-        "subnets": "network_config.subnet_id",
-        "security_groups": "network_config.network_security_group_id",
-    },
+    "aws": dict(_CANONICAL_ALL),
+    "azure": dict(_CANONICAL_ALL),
     "gcp": {
-        "machine_type": "machine_type",
-        "image": "source_image",
+        **_CANONICAL_ALL,
         "ssh_key": None,
         "boot_script": None,
-        "disk_size": "boot_disk_size_gb",
-        "subnets": "subnetwork",
         "security_groups": None,
     },
     "k8s": {
-        "machine_type": None,
+        **{concept: None for concept in _CANONICAL_ALL},
         "image": "machine_image",
-        "ssh_key": None,
-        "boot_script": "command",
-        "disk_size": None,
-        "subnets": None,
-        "security_groups": None,
-    },
-    "oci": {
-        "machine_type": "provider_config.shape",
-        "image": "machine_image",
-        "ssh_key": "provider_config.ssh_authorized_keys",
         "boot_script": "machine_bootstrap",
+    },
+    # OCI's shape, SSH keys and boot volume size stay provider-specific: they are
+    # shape-dependent OCI settings, held under ``provider_config``.
+    "oci": {
+        **_CANONICAL_ALL,
+        "machine_type": "provider_config.shape",
+        "ssh_key": "provider_config.ssh_authorized_keys",
         "disk_size": "provider_config.boot_volume_gbs",
-        "subnets": "subnet_ids",
-        "security_groups": "security_group_ids",
     },
 }
 

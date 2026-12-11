@@ -56,6 +56,7 @@ class K8sFieldMapping:
         # Container entrypoint override
         "command": "command",
         "args": "args",
+        "userDataScript": "machine_bootstrap",
         # Image pull
         "imagePullSecret": "image_pull_secret",
         # Raw partial pod-spec override
@@ -105,6 +106,14 @@ class K8sFieldMapping:
         """
         mapped.setdefault("max_machines", 1)
         mapped.setdefault("annotations", {})
+        return mapped
+
+    def get_output_mappings(self) -> dict[str, str]:
+        """No output-only HostFactory names."""
+        return {}
+
+    def derive_native_names(self, mapped: dict) -> dict:
+        """No native names to derive from the canonical ones."""
         return mapped
 
     def derive_attributes(self, machine_type: str | None) -> Optional[dict[str, list[str]]]:

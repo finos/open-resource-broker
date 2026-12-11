@@ -61,6 +61,14 @@ class AWSFieldMapping:
         mapped.setdefault("tags", {})
         return mapped
 
+    def get_output_mappings(self) -> dict[str, str]:
+        """No output-only HostFactory names."""
+        return {}
+
+    def derive_native_names(self, mapped: dict) -> dict:
+        """No native names to derive from the canonical ones."""
+        return mapped
+
     def derive_attributes(self, machine_type: str | None) -> dict[str, list[str]] | None:
         """Build the HF ``attributes`` object from an EC2 instance type string.
 

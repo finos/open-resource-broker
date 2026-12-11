@@ -11,6 +11,7 @@ if TYPE_CHECKING:
 
 from orb.application.dto.responses import MachineDTO
 from orb.application.request.dto import RequestDTO
+from orb.infrastructure.scheduler.base.canonical_fields import machine_types_from_hostfactory
 from orb.infrastructure.scheduler.base.strategy import BaseSchedulerStrategy
 from orb.infrastructure.scheduler.hostfactory.deprecated_field_aliases import (
     CANONICAL_TO_DEPRECATED_FIELDS,
@@ -946,11 +947,7 @@ class HostFactorySchedulerStrategy(BaseSchedulerStrategy):
 
     def _transform_machine_types_input(self, hf_data: dict) -> dict:
         """Transform HF vmType/vmTypes to internal machine_types."""
-        if "vmType" in hf_data:
-            return {"machine_types": {hf_data["vmType"]: 1}}
-        elif "vmTypes" in hf_data:
-            return {"machine_types": hf_data["vmTypes"]}
-        return {}
+        return machine_types_from_hostfactory(hf_data)
 
     def _transform_machine_types_output(self, internal_data: dict) -> dict:
         """Transform internal machine_types to HF vmType/vmTypes."""

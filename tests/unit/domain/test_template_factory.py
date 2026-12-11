@@ -198,3 +198,75 @@ class TestTemplateFactoryWithExtensions:
         )
         # Explicit template data wins over the lower-priority extension default.
         assert tpl.monitoring_enabled is False
+
+
+# ---------------------------------------------------------------------------
+# TemplateFactory — deprecated alias next to its canonical key
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.unit
+class TestTemplateFactoryDuplicateAlias:
+    def test_aws_canonical_value_wins_over_deprecated_alias(self):
+        from orb.providers.aws.domain.template.aws_template_aggregate import AWSTemplate
+
+        factory = TemplateFactory()
+        factory.register_provider_template_class("aws", AWSTemplate)
+        tpl = factory.create_template(
+            _tpl_data(
+                provider_type="aws",
+                provider_api="EC2Fleet",
+                image_id="ami-old",
+                machine_image="ami-new",
+                max_instances=3,
+                max_machines=9,
+            ),
+            provider_type="aws",
+        )
+        assert isinstance(tpl, AWSTemplate)
+        assert tpl.machine_image == "ami-new"
+        assert tpl.max_machines == 9
+
+    def test_gcp_canonical_value_wins_over_deprecated_alias(self):
+        from orb.providers.gcp.domain.template.gcp_template_aggregate import GCPTemplate
+
+        factory = TemplateFactory()
+        factory.register_provider_template_class("gcp", GCPTemplate)
+        tpl = factory.create_template(
+            _tpl_data(
+                provider_type="gcp",
+                project_id="my-project",
+                region="us-central1",
+                source_image="projects/debian-cloud/global/images/family/debian-12",
+                instance_type="e2-small",
+                machine_type="n2-standard-4",
+                max_instances=3,
+                max_machines=9,
+            ),
+            provider_type="gcp",
+        )
+        assert isinstance(tpl, GCPTemplate)
+        assert tpl.machine_type == "n2-standard-4"
+        assert tpl.max_machines == 9
+
+    def test_azure_canonical_value_wins_over_deprecated_alias(self):
+        from orb.providers.azure.domain.template.azure_template_aggregate import AzureTemplate
+
+        factory = TemplateFactory()
+        factory.register_provider_template_class("azure", AzureTemplate)
+        tpl = factory.create_template(
+            _tpl_data(
+                provider_type="azure",
+                resource_group="rg-test",
+                location="uksouth",
+                vm_size="Standard_D4s_v5",
+                image_id="Canonical:0001-com-ubuntu-server-jammy:22_04-lts:old",
+                machine_image="Canonical:0001-com-ubuntu-server-jammy:22_04-lts:latest",
+                ssh_public_keys=["ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABg azure@test"],
+                max_instances=3,
+                max_machines=9,
+            ),
+            provider_type="azure",
+        )
+        assert isinstance(tpl, AzureTemplate)
+        assert tpl.max_machines == 9

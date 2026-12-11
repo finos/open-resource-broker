@@ -1,7 +1,7 @@
 {
   "files": {
     "src/orb/application/queries/request_query_handlers.py": 764,
-    "src/orb/infrastructure/scheduler/hostfactory/hostfactory_strategy.py": 648,
+    "src/orb/infrastructure/scheduler/hostfactory/hostfactory_strategy.py": 645,
     "src/orb/k8s_legacy/tests/unit/test_events.py": 713,
     "src/orb/providers/aws/infrastructure/handlers/asg/handler.py": 757,
     "src/orb/providers/aws/infrastructure/handlers/ec2_fleet/handler.py": 676,

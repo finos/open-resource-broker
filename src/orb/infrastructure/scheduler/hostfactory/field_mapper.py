@@ -69,12 +69,31 @@ class HostFactoryFieldMapper(SchedulerFieldMapper):
 
         # Apply internal → external mappings with nested field support
         reverse_mappings = {v: k for k, v in self.field_mappings.items()}
+        reverse_mappings = {**self._output_only_mappings(), **reverse_mappings}
         mapped = self._map_with_nested_support(
             internal_template, reverse_mappings, reverse=True, copy_unmapped=copy_unmapped
         )
 
         # Apply HostFactory-specific transformations
         return self._apply_output_transformations(mapped)
+
+    def _output_only_mappings(self) -> Dict[str, str]:
+        """Internal → HostFactory entries an adapter adds for output only.
+
+        An adapter's ``get_output_mappings`` keeps emitting the HostFactory
+        names of its native internal fields, which have no input mapping because input
+        resolves to the canonical names.  Entries from the input tables win on conflict.
+        """
+        from orb.infrastructure.scheduler.hostfactory.field_mapping_registry import (
+            FieldMappingRegistry,
+        )
+
+        adapter = FieldMappingRegistry.get_or_none(self.provider_type or "")
+        if adapter is None:
+            return {}
+        # Adapters written before this hook need not define it.
+        get_output_mappings = getattr(adapter, "get_output_mappings", None)
+        return dict(get_output_mappings()) if get_output_mappings else {}
 
     def _canonicalize_internal_names(self, source: Dict[str, Any]) -> Dict[str, Any]:
         """Fold original internal field names onto their renamed canonical form.
@@ -188,6 +207,11 @@ class HostFactoryFieldMapper(SchedulerFieldMapper):
         if mapped.get("subnetIds"):
             mapped["subnetId"] = ",".join(mapped["subnetIds"])
             del mapped["subnetIds"]
+
+        # HostFactory defines securityGroupIds as a list of strings; a provider that
+        # stores a single native id emits it as a one-item list.
+        if isinstance(mapped.get("securityGroupIds"), str):
+            mapped["securityGroupIds"] = [mapped["securityGroupIds"]]
 
         # Strip None, empty dicts, and empty lists from output
         return {k: v for k, v in mapped.items() if v is not None and v != {} and v != []}
