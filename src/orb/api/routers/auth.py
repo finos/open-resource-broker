@@ -92,6 +92,7 @@ async def login(request: Request) -> Response:
     path, method = request.url.path, request.method
 
     def failed(reason: str) -> JSONResponse:
+        """Audit the failed login with *reason* and answer the generic 401."""
         _audit.log_auth_failure(
             client_ip=client_ip,
             path=path,
@@ -204,7 +205,7 @@ async def logout(request: Request) -> Response:
         try:
             await auth_port.revoke_token(token)
         except NotImplementedError:
-            pass
+            _logger.debug("The auth strategy does not support token revocation")
         except Exception as exc:
             _logger.error("Logout could not complete revocation: %s", type(exc).__name__)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

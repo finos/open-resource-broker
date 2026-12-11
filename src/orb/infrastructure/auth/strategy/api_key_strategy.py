@@ -71,7 +71,9 @@ class ApiKeyAuthStrategy(AuthPort):
         return cls(cfg.keys)
 
     def get_strategy_name(self) -> str:
+        """Return ``api_key``."""
         return "api_key"
 
     def is_enabled(self) -> bool:
+        """Always True: the strategy exists only when configured."""
         return True

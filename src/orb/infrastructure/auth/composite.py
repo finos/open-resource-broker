@@ -18,6 +18,7 @@ class CompositeAuth(AuthPort):
     """
 
     def __init__(self, session: SessionAuthStrategy, inner: AuthPort) -> None:
+        """Pair the session strategy with the *inner* strategy; ``none`` as inner is refused."""
         if isinstance(inner, NoAuthStrategy):
             raise ConfigurationError(
                 "Local login needs a real authentication strategy next to it; "
@@ -42,9 +43,11 @@ class CompositeAuth(AuthPort):
         return await self._inner.revoke_token(token)
 
     def get_strategy_name(self) -> str:
+        """Return the inner strategy name."""
         return self._inner.get_strategy_name()
 
     def is_enabled(self) -> bool:
+        """Return whether the inner strategy is enabled."""
         return self._inner.is_enabled()
 
     def __getattr__(self, name: str) -> Any:
