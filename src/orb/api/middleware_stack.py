@@ -17,7 +17,11 @@ from orb.api.loopback_admin import (
     _LoopbackAdminTokenMiddleware,
 )
 from orb.domain.base.exceptions import ConfigurationError
+from orb.infrastructure.auth.admin_credential import load_credential
+from orb.infrastructure.auth.composite import CompositeAuth
 from orb.infrastructure.auth.registry import get_auth_registry
+from orb.infrastructure.auth.strategy.session_strategy import SessionAuthStrategy
+from orb.infrastructure.auth.token_denylist import resolve_denylist
 from orb.infrastructure.logging.logger import get_logger
 
 # Log under the server's own logger name so existing log filters and alerts keep
@@ -176,12 +180,27 @@ def install_middleware(app: Any, server_config: Any, logger: Any) -> Any:
     # real client IP rather than the proxy's IP when requests arrive through a
     # known reverse proxy.
     rate_limiting_cfg = getattr(server_config, "rate_limiting", None)
-    if rate_limiting_cfg is not None and getattr(rate_limiting_cfg, "enabled", True):
+    login_cfg = _local_login_config(server_config)
+    general_limit = rate_limiting_cfg is not None and getattr(rate_limiting_cfg, "enabled", True)
+    if login_cfg is not None:
+        # Login attempts are limited per client address even when general rate limiting
+        # is off, so the password cannot be guessed freely.
+        app.add_middleware(
+            RateLimitMiddleware,
+            rate_limiting_config=rate_limiting_cfg if general_limit else None,
+            trusted_proxies=server_config.trusted_proxies,
+            login_paths=LOGIN_PATHS,
+            login_per_minute=login_cfg.login_attempts_per_minute,
+            login_only=not general_limit,
+        )
+        warn_if_clients_share_address(server_config, logger, "login rate limiting")
+    elif general_limit:
         app.add_middleware(
             RateLimitMiddleware,
             rate_limiting_config=rate_limiting_cfg,
             trusted_proxies=server_config.trusted_proxies,
         )
+    if general_limit:
         _rpm = getattr(rate_limiting_cfg, "requests_per_minute", 300)
         logger.info(
             "Rate-limit middleware enabled (%s req/min, burst %s)",
@@ -216,6 +235,29 @@ def install_middleware(app: Any, server_config: Any, logger: Any) -> Any:
         auth_strategy = _create_auth_strategy(server_config.auth)
         if auth_strategy:
             # Wrap the real strategy so loopback tokens are checked first.
+            if login_cfg is not None:
+                if load_credential() is None:
+                    raise ConfigurationError(
+                        "auth.local_login is enabled but no admin credential exists. "
+                        "Run 'orb auth set-password --generate' and start the server again."
+                    )
+                session = SessionAuthStrategy(
+                    cookie_name=login_cfg.cookie_name,
+                    ttl_seconds=login_cfg.session_ttl_seconds,
+                    denylist=resolve_denylist(),
+                )
+                app.state.session_auth = session
+                app.state.local_login = login_cfg
+                app.state.trusted_proxies = server_config.trusted_proxies
+                app.state.cookie_secure = bool(_require_https)
+                auth_strategy = CompositeAuth(session, auth_strategy)
+                if _workers > 1:
+                    logger.warning(
+                        "MULTI_WORKER_SESSIONS: server.workers=%d. A logged-out session is "
+                        "only denied by the worker that handled the logout unless the "
+                        "denylist is shared. Use server.workers=1 or a shared denylist.",
+                        _workers,
+                    )
             auth_port = _LoopbackAdminAuthWrapper(auth_strategy)
 
             # Build the excluded-paths list for auth middleware.
@@ -230,6 +272,8 @@ def install_middleware(app: Any, server_config: Any, logger: Any) -> Any:
                 getattr(server_config, "docs", None), "require_auth", True
             )
             _excluded: list[str] = ["/health", "/livez", "/readyz", "/favicon.ico"]
+            if login_cfg is not None:
+                _excluded.extend(LOGIN_PATHS)
             if not _docs_require_auth:
                 _excluded.extend(["/docs", "/redoc", "/openapi.json"])
             else:
@@ -298,6 +342,22 @@ def install_middleware(app: Any, server_config: Any, logger: Any) -> Any:
             )
 
     return auth_port
+
+
+LOGIN_PATHS = ("/api/v1/auth/login", "/orb/api/v1/auth/login")
+
+
+def _local_login_config(server_config: Any) -> Any:
+    """Return the local login settings when login is enabled with authentication on."""
+    auth = getattr(server_config, "auth", None)
+    cfg = getattr(auth, "local_login", None)
+    if (
+        cfg is not None
+        and getattr(auth, "enabled", False)
+        and getattr(cfg, "enabled", False) is True
+    ):
+        return cfg
+    return None
 
 
 def cors_expose_headers(auth_config: Any) -> list[str]:

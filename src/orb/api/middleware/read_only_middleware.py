@@ -23,6 +23,8 @@ _ALLOWED_PATHS = frozenset(
         # Ending a session changes no ORB state.
         "/api/v1/auth/logout",
         "/orb/api/v1/auth/logout",
+        "/api/v1/auth/login",
+        "/orb/api/v1/auth/login",
         # /_upload removed: no upload endpoint exists; callers should not be
         # able to bypass read-only mode for a route that is not implemented.
     }

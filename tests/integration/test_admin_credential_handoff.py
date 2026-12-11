@@ -55,6 +55,36 @@ SPAWNING_CHILD = textwrap.dedent(
 )
 
 
+LOGIN_CHILD = textwrap.dedent(
+    """
+    import sys
+    from fastapi.testclient import TestClient
+    from orb.api.server import create_fastapi_app
+    from orb.config.schemas.server_schema import AuthConfig, ServerConfig
+
+    auth = AuthConfig.model_validate(
+        {
+            "enabled": True,
+            "strategy": "api_key",
+            "api_key": {"keys": []},
+            "local_login": {"enabled": True, "persist_credential": False},
+        }
+    )
+    config = ServerConfig.model_validate(
+        {"enabled": True, "auth": auth, "rate_limiting": {"enabled": False}}
+    )
+    try:
+        app = create_fastapi_app(config)
+    except Exception:
+        print("no")
+        raise SystemExit(0)
+    with TestClient(app) as client:
+        response = client.post("/api/v1/auth/login", json={"password": sys.stdin.read()})
+    print("ok" if response.status_code == 200 else "no")
+    """
+)
+
+
 @pytest.fixture
 def parent(tmp_path, monkeypatch):
     config_dir = tmp_path / "config"
@@ -123,3 +153,14 @@ def test_read_only_config_directory_behaves_the_same(parent, tmp_path):
         assert _run(CHILD, _without_handoff(env), password or "", work) == "no"
     finally:
         parent.chmod(0o700)
+
+
+def test_server_process_logs_in_with_an_in_memory_credential(parent, tmp_path):
+    login = LocalLoginConfig.model_validate({"enabled": True, "persist_credential": False})
+    password = cred.ensure_admin_credential(login)
+    env = _child_env(None, None)
+    work = tmp_path / "work"
+    work.mkdir()
+
+    assert _run(LOGIN_CHILD, env, password or "", work) == "ok"
+    assert _run(LOGIN_CHILD, _without_handoff(env), password or "", work) == "no"

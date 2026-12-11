@@ -376,6 +376,8 @@ def _register_session_routes(app: Any) -> None:
     from orb.api.routers import auth
 
     app.include_router(auth.router, prefix="/api/v1")
+    if getattr(app.state, "local_login", None) is not None:
+        app.include_router(auth.login_router, prefix="/api/v1")
 
 
 def _register_routers(app: Any) -> bool:
