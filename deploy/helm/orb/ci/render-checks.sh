@@ -300,10 +300,11 @@ expect_reject "observability/prometheusRule" "${tag[@]}" --set observability.pro
 # The packaged chart carries the collector configuration the template reads.
 pkg=$(mktemp -d)
 helm package "$chart" --destination "$pkg" --version 0.0.0-ci --app-version 0.0.0 >/dev/null
-if ! tar tzf "$pkg"/orb-0.0.0-ci.tgz | grep -q '^orb/files/otel-collector.yaml$'; then
+listing=$(tar tzf "$pkg"/orb-0.0.0-ci.tgz)
+if ! grep -q '^orb/files/otel-collector.yaml$' <<<"$listing"; then
     fail "files/otel-collector.yaml is missing from the packaged chart"
 fi
-if ! tar tzf "$pkg"/orb-0.0.0-ci.tgz | grep -q '^orb/files/prometheus-rules.yaml$'; then
+if ! grep -q '^orb/files/prometheus-rules.yaml$' <<<"$listing"; then
     fail "files/prometheus-rules.yaml is missing from the packaged chart"
 fi
 rm -r "${pkg:?}"
