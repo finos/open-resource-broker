@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import sys
 from unittest.mock import MagicMock
 
 import pytest
@@ -57,7 +56,7 @@ def _configure(**overrides):
     with (
         patch("opentelemetry.metrics.set_meter_provider"),
         patch("opentelemetry.trace.set_tracer_provider"),
-        patch.dict(sys.modules, {"opentelemetry.instrumentation.logging": MagicMock()}),
+        patch("opentelemetry.instrumentation.logging.LoggingInstrumentor"),
     ):
         telemetry.configure_telemetry(_container(**overrides))
 

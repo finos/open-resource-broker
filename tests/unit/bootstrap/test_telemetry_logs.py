@@ -14,7 +14,7 @@ from orb.domain.base.correlation import bind_correlation
 
 pytestmark = pytest.mark.unit
 
-pytest.importorskip("opentelemetry.sdk._logs")
+pytest.importorskip("opentelemetry.sdk.trace")
 
 
 @pytest.fixture(autouse=True)
@@ -50,7 +50,10 @@ def _container(**overrides):
 
 
 def _in_memory_exporter():
-    from opentelemetry.sdk._logs import export
+    try:
+        from opentelemetry.sdk.logs import export
+    except ImportError:
+        from opentelemetry.sdk._logs import export
 
     cls = getattr(export, "InMemoryLogRecordExporter", None) or export.InMemoryLogExporter
     return cls()
@@ -61,7 +64,7 @@ def _configure(exporter=None, **overrides):
     patches = [
         patch("opentelemetry.metrics.set_meter_provider"),
         patch("opentelemetry.trace.set_tracer_provider"),
-        patch.dict(sys.modules, {"opentelemetry.instrumentation.logging": MagicMock()}),
+        patch("opentelemetry.instrumentation.logging.LoggingInstrumentor"),
     ]
     if exporter is not None:
         patches.append(patch.object(telemetry, "_build_otlp_log_exporter", lambda cfg: exporter))
@@ -75,8 +78,6 @@ def _configure(exporter=None, **overrides):
 
 
 def _exported(exporter):
-    from opentelemetry.sdk._logs import LoggerProvider  # noqa: F401  # confirms the SDK is present
-
     telemetry._state.log_provider.force_flush()
     return [item.log_record for item in exporter.get_finished_logs()]
 

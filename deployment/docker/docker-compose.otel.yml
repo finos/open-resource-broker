@@ -1,0 +1,38 @@
+# OpenTelemetry Collector overlay for docker-compose.yml.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.otel.yml up
+#
+# Starts a collector that receives OTLP from ORB and prints a summary of it
+# (the `debug` exporter). The collector configuration is the one the Helm chart
+# uses: deploy/helm/orb/files/otel-collector.yaml. Add exporters for your backend
+# to that file to keep the data.
+#
+# ORB exports only when telemetry is enabled in its configuration. Add this to the
+# config ORB loads (for example ./config/docker.json); the endpoint comes from the
+# environment set below:
+#
+#   "observability": {
+#     "enabled": true,
+#     "metrics_exporters": ["prometheus", "otlp"],
+#     "traces_exporter": "otlp",
+#     "logs_exporter": "otlp"
+#   }
+#
+# The OTLP exporters are part of the `monitoring` extra of orb-py; the ORB image
+# must be built with it.
+
+services:
+  orb-api:
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
+      OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-orb}
+    depends_on:
+      - otel-collector
+
+  otel-collector:
+    image: otel/opentelemetry-collector:${OTEL_COLLECTOR_VERSION:-0.116.1}
+    container_name: orb-otel-collector
+    restart: unless-stopped
+    command: ["--config=/conf/otel-collector.yaml"]
+    volumes:
+      - ../../deploy/helm/orb/files/otel-collector.yaml:/conf/otel-collector.yaml:ro

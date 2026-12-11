@@ -272,6 +272,34 @@ an installation that already sets `otlp_endpoint`, `traces_exporter: otlp` or `o
 `metrics_exporters` starts exporting after the upgrade, where before those exporters were skipped because
 the package was missing. Without `[monitoring]`, or with `enabled: false`, nothing changes.
 
+## OpenTelemetry Collector
+
+ORB can send traces, metrics and logs to an OpenTelemetry Collector over OTLP. The collector configuration is one file, `deploy/helm/orb/files/otel-collector.yaml`: an OTLP receiver (gRPC 4317, HTTP 4318), a memory limiter and batch processor, and one pipeline each for traces, metrics and logs. It ships with the `debug` exporter only, which prints a summary and stores nothing; you choose the backend.
+
+**Helm.** Set `observability.enabled` and `observability.collector.enabled`. The chart deploys the collector, and adds an `observability` block to ORB's configuration that points at it. Backend exporters go in `observability.collector.extraExporters`, which is merged into the collector's `exporters` and added to all three pipelines:
+
+```yaml
+observability:
+  enabled: true
+  collector:
+    enabled: true
+    extraExporters:
+      otlphttp/backend:
+        endpoint: https://otlp.example.com
+```
+
+With the defaults (`observability.enabled: false`) the chart renders exactly as before. To use a collector you already run, set `observability.enabled` and `observability.otlpEndpoint` instead.
+
+**Docker Compose.** `deployment/docker/docker-compose.otel.yml` adds the collector next to `orb-api`, mounting the same file:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.otel.yml up
+```
+
+The overlay sets `OTEL_EXPORTER_OTLP_ENDPOINT` for ORB; the `observability` block that turns telemetry on goes in the ORB configuration, shown in the overlay's header.
+
+The ORB image needs the OTLP gRPC exporter from the `monitoring` extra. Which signals reach the collector is checked end to end by `tests/docker/test_otel_collector_smoke.py` (set `ORB_RUN_OTEL_SMOKE=1`; it needs Docker and is not part of the CI workflows). The chart's render checks and the collector configuration tests run in CI.
+
 ## Alerting (Prometheus)
 
 ```yaml

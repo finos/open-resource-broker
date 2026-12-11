@@ -66,9 +66,14 @@ def attach_log_export(logger_provider: Any) -> logging.Handler:
     """
     import copy
 
-    from opentelemetry.sdk._logs import LoggingHandler
+    try:
+        from opentelemetry.sdk._logs import LoggingHandler
+    except ImportError:  # Newer SDK releases ship the handler with the logging instrumentation.
+        from opentelemetry.instrumentation.logging.handler import (  # type: ignore[import-not-found,no-redef]  # optional dependency, absent in some installs
+            LoggingHandler,
+        )
 
-    class _AllowlistedLoggingHandler(LoggingHandler):
+    class _AllowlistedLoggingHandler(LoggingHandler):  # type: ignore[misc,valid-type]  # LoggingHandler is imported from one of two packages depending on the SDK release
         def emit(self, record: logging.LogRecord) -> None:
             if record.name == _AUDIT_LOGGER or record.name.startswith(_AUDIT_LOGGER + "."):
                 return

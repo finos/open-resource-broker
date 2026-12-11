@@ -168,6 +168,25 @@ def _remove_correlation() -> None:
         _state.previous_record_factory = None
 
 
+def _log_sdk() -> tuple[Any, Any]:
+    """Return the SDK's ``LoggerProvider`` and ``BatchLogRecordProcessor``.
+
+    Newer SDK releases moved the logs API from ``opentelemetry.sdk._logs`` to
+    ``opentelemetry.sdk.logs``; the private package is the fallback.
+    """
+    try:
+        from opentelemetry.sdk.logs import (  # type: ignore[import-not-found]  # present only in SDK releases that moved the logs API
+            LoggerProvider,
+        )
+        from opentelemetry.sdk.logs.export import (  # type: ignore[import-not-found]  # present only in SDK releases that moved the logs API
+            BatchLogRecordProcessor,
+        )
+    except ImportError:
+        from opentelemetry.sdk._logs import LoggerProvider
+        from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
+    return LoggerProvider, BatchLogRecordProcessor
+
+
 def _build_otlp_log_exporter(otel_config: Any) -> Any:
     """Build the OTLP gRPC log exporter; raises ImportError when it is not installed."""
     from opentelemetry.exporter.otlp.proto.grpc._log_exporter import (  # type: ignore[import-not-found]  # optional dependency, absent in some installs
@@ -185,9 +204,7 @@ def _configure_log_export(otel_config: Any, resource: Any) -> None:
     if otel_config.logs_exporter != "otlp":
         return
     try:
-        from opentelemetry.sdk._logs import LoggerProvider
-        from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
-
+        logger_provider_cls, batch_processor_cls = _log_sdk()
         exporter = _build_otlp_log_exporter(otel_config)
     except ImportError:
         from orb.infrastructure.logging.logger import get_logger
@@ -200,8 +217,8 @@ def _configure_log_export(otel_config: Any, resource: Any) -> None:
 
     from orb.infrastructure.logging.log_filter import attach_log_export
 
-    provider = LoggerProvider(resource=resource)
-    provider.add_log_record_processor(BatchLogRecordProcessor(exporter))
+    provider = logger_provider_cls(resource=resource)
+    provider.add_log_record_processor(batch_processor_cls(exporter))
     _state.log_provider = provider
     _state.log_handler = attach_log_export(provider)
 

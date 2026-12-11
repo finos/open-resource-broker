@@ -241,6 +241,60 @@ expect_eq "long lease config name" \
 expect_eq "lease name length" "${#want}" "62"
 expect_reject "leaseName" "${tag[@]}" "${aws[@]}" --set leaderElection.enabled=true --set "leaderElection.leaseName=$long-reconciler"
 
+# Telemetry is off by default: no collector objects and no observability block.
+collector_kinds() {
+    yq -N 'select(.metadata.name | test("otel-collector$")) | .kind' | sort | tr '\n' ' '
+}
+docker_json() {
+    yq -N 'select(.kind == "ConfigMap" and .metadata.name == "orb-config") | .data["docker.json"]'
+}
+out=$(render "${tag[@]}")
+expect_eq "default has no collector" "$(collector_kinds <<<"$out")" ""
+expect_eq "default has no observability block" "$(docker_json <<<"$out" | jq 'has("observability")')" "false"
+
+# observability.enabled needs somewhere to export to; unknown keys are refused.
+expect_reject "observability.enabled needs a collector" "${tag[@]}" --set observability.enabled=true
+expect_reject "observability" "${tag[@]}" --set observability.bogus=1
+expect_reject "observability/collector" "${tag[@]}" --set observability.collector.bogus=1
+
+# Enabled with the in-chart collector.
+obs=(--set observability.enabled=true --set observability.collector.enabled=true)
+out=$(render "${tag[@]}" "${obs[@]}")
+expect_eq "collector objects" "$(collector_kinds <<<"$out")" "ConfigMap Deployment Service "
+expect_eq "orb observability block" "$(docker_json <<<"$out" | jq -c '.observability')" \
+    '{"enabled":true,"metrics_exporters":["prometheus","otlp"],"traces_exporter":"otlp","logs_exporter":"otlp","otlp_endpoint":"http://orb-otel-collector.team-x.svc:4317"}'
+collector_config() {
+    yq -N 'select(.kind == "ConfigMap" and .metadata.name == "orb-otel-collector") | .data["otel-collector.yaml"]'
+}
+expect_eq "collector pipelines" \
+    "$(collector_config <<<"$out" | yq -o=json '.service.pipelines | keys' | jq -c .)" '["logs","metrics","traces"]'
+expect_eq "collector receivers" \
+    "$(collector_config <<<"$out" | yq -o=json '.receivers.otlp.protocols | keys' | jq -c .)" '["grpc","http"]'
+# The ORB Service never selects collector pods.
+orb_selector=$(yq -N 'select(.kind == "Service" and .metadata.name == "orb") | .spec.selector."app.kubernetes.io/name"' <<<"$out")
+collector_labels=$(yq -N 'select(.kind == "Deployment" and .metadata.name == "orb-otel-collector") | .spec.template.metadata.labels."app.kubernetes.io/name"' <<<"$out")
+if [ "$orb_selector" = "$collector_labels" ]; then
+    fail "collector pods carry the ORB selector label $orb_selector"
+fi
+# extraExporters reach every pipeline.
+out=$(render "${tag[@]}" "${obs[@]}" --set 'observability.collector.extraExporters.otlphttp/backend.endpoint=https://otlp.example.com')
+expect_eq "extra exporter pipelines" \
+    "$(collector_config <<<"$out" | yq -o=json '[.service.pipelines[].exporters] | unique' | jq -c .)" '[["debug","otlphttp/backend"]]'
+expect_eq "extra exporter definition" \
+    "$(collector_config <<<"$out" | yq -o=json '.exporters."otlphttp/backend".endpoint' | jq -r .)" "https://otlp.example.com"
+# An external endpoint without the collector.
+out=$(render "${tag[@]}" --set observability.enabled=true --set observability.otlpEndpoint=http://collector.monitoring:4317)
+expect_eq "external endpoint" "$(docker_json <<<"$out" | jq -r '.observability.otlp_endpoint')" "http://collector.monitoring:4317"
+expect_eq "no collector with an external endpoint" "$(collector_kinds <<<"$out")" ""
+
+# The packaged chart carries the collector configuration the template reads.
+pkg=$(mktemp -d)
+helm package "$chart" --destination "$pkg" --version 0.0.0-ci --app-version 0.0.0 >/dev/null
+if ! tar tzf "$pkg"/orb-0.0.0-ci.tgz | grep -q '^orb/files/otel-collector.yaml$'; then
+    fail "files/otel-collector.yaml is missing from the packaged chart"
+fi
+rm -r "${pkg:?}"
+
 if [ "$failures" -ne 0 ]; then
     echo "$failures render check(s) failed" >&2
     exit 1
