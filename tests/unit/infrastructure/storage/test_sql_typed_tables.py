@@ -149,8 +149,11 @@ class TestRegistryEntityFactory:
 
         assert seen["args"] == ({"c": 1}, {})
 
-    def test_json_and_dynamodb_registrations_have_no_entity_factory(self, isolated_registry):
-        from orb.infrastructure.storage.json.registration import register_json_storage
+    def test_json_registration_provides_one_and_dynamodb_none(self, isolated_registry):
+        from orb.infrastructure.storage.json.registration import (
+            create_json_entity_strategy,
+            register_json_storage,
+        )
         from orb.providers.aws.storage.registration import register_dynamodb_storage
 
         register_json_storage()
@@ -158,7 +161,9 @@ class TestRegistryEntityFactory:
 
         json_registration = get_storage_registry()._get_type_registration("json")
         dynamodb_registration = isolated_registry._get_type_registration("dynamodb")
-        assert json_registration.get_factory("entity_strategy_factory") is None
+        assert (
+            json_registration.get_factory("entity_strategy_factory") is create_json_entity_strategy
+        )
         assert dynamodb_registration.get_factory("entity_strategy_factory") is None
 
     def test_sql_registration_provides_one(self):
