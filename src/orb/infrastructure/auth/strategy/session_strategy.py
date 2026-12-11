@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
+import json
 import os
 import time
 import uuid
@@ -50,8 +52,10 @@ def _cookie_value(cookie_header: str, name: str) -> Optional[str]:
 def _audience_of(token: str) -> Any:
     """Return the unverified ``aud`` claim of *token*, or None when it cannot be read."""
     try:
-        return jwt.decode(token, options={"verify_signature": False}).get("aud")
-    except jwt.PyJWTError:
+        segment = token.split(".")[1]
+        payload = json.loads(base64.urlsafe_b64decode(segment + "=" * (-len(segment) % 4)))
+        return payload.get("aud") if isinstance(payload, dict) else None
+    except (IndexError, ValueError):
         return None
 
 

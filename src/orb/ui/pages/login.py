@@ -19,7 +19,7 @@ def login_page() -> rx.Component:
                         name="password",
                         type="password",
                         placeholder="Admin password",
-                        auto_complete="current-password",
+                        custom_attrs={"autoComplete": "current-password"},
                         required=True,
                         max_length=1024,
                         width="100%",

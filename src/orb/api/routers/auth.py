@@ -206,5 +206,5 @@ async def logout(request: Request) -> Response:
         except NotImplementedError:
             pass
         except Exception as exc:
-            _logger.error("Logout could not revoke the token: %s", type(exc).__name__)
+            _logger.error("Logout could not complete revocation: %s", type(exc).__name__)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

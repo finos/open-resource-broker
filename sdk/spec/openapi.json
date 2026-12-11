@@ -2109,7 +2109,7 @@
           "Auth"
         ],
         "summary": "Current user identity and role",
-        "description": "Return the identity and capabilities of the authenticated caller.\n\nReturns 401 when the caller is unauthenticated (anonymous identity), so the\nUI can distinguish \"not logged in\" from \"logged in as a viewer\".\n\nResponse shape::\n\n    {\n        \"username\": \"alice\",\n        \"role\": \"operator\",\n        \"permissions\": [\"read\", \"request_machines\", \"return_machines\", \"cancel_request\"]\n    }\n\n``permissions`` is informational and derived from the role. Authorization is\ndecided by the role (``require_role``), not by this list.\n\nRoles and their permissions:\n\n- **viewer** \u2014 read-only access: ``[\"read\"]``\n- **operator** \u2014 machine lifecycle: ``[\"read\", \"request_machines\",\n  \"return_machines\", \"cancel_request\"]``\n- **admin** \u2014 full access including template CRUD: all operator permissions\n  plus ``[\"create_template\", \"update_template\", \"delete_template\"]``",
+        "description": "Return the identity and capabilities of the authenticated caller.\n\nReturns 401 when the caller is unauthenticated (anonymous identity), so the\nUI can distinguish \"not logged in\" from \"logged in as a viewer\".\n\nResponse shape::\n\n    {\n        \"username\": \"alice\",\n        \"role\": \"operator\",\n        \"permissions\": [\"read\", \"request_machines\", \"return_machines\", \"cancel_request\"]\n    }\n\n``permissions`` is informational and derived from the role. Authorization is\ndecided by the role (``require_role``), not by this list.\n\nWhen authentication is enabled the list also includes any permissions carried by the\ntoken; ``permissions_advisory`` is always ``true``.\n\nRoles and their permissions:\n\n- **viewer** \u2014 read-only access: ``[\"read\"]``\n- **operator** \u2014 machine lifecycle: ``[\"read\", \"request_machines\",\n  \"return_machines\", \"cancel_request\"]``\n- **admin** \u2014 full access including template CRUD: all operator permissions\n  plus ``[\"create_template\", \"update_template\", \"delete_template\"]``",
         "operationId": "getCurrentUser",
         "responses": {
           "200": {
@@ -5666,6 +5666,18 @@
         "scheme": "bearer",
         "bearerFormat": "JWT",
         "description": "AWS Cognito authentication using Cognito User Pool tokens. Include the Cognito access token in the Authorization header."
+      },
+      "ServiceAccountJWT": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Service-account JWT signed by a configured issuer and verified against its JWKS. Include the token in the Authorization header as 'Bearer <token>'."
+      },
+      "OIDCAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "OpenID Connect access token verified against the issuer's published keys. Include the token in the Authorization header as 'Bearer <token>'."
       },
       "ApiKeyAuth": {
         "type": "apiKey",
