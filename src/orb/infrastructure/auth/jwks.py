@@ -29,6 +29,9 @@ _MAX_URLS = 32
 _RSA_ALGORITHMS = frozenset({"RS256", "RS384", "RS512"})
 _EC_ALGORITHM_BY_CURVE = {"P-256": "ES256", "P-384": "ES384", "P-521": "ES512"}
 
+# Documents fetched on behalf of the strategies that do not keep a cache of their own.
+SHARED_JWKS_CACHE: dict[str, dict[str, Any]] = {}
+
 # url -> monotonic time of the last forced (unknown key id) refetch attempt.
 _last_forced: dict[str, float] = {}
 # One lock table per running loop, so tests that create a loop each do not share locks.

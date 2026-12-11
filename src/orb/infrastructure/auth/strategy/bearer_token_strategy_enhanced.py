@@ -18,7 +18,7 @@ from orb.infrastructure.adapters.ports.auth import (
     AuthStatus,
 )
 from orb.infrastructure.auth.claims import extract_authz_claims
-from orb.infrastructure.auth.token_denylist import TokenDenylistPort
+from orb.infrastructure.auth.token_denylist import TokenDenylistPort, resolve_denylist
 from orb.infrastructure.auth.token_fingerprint import fingerprint_token
 from orb.infrastructure.logging.logger import AuthAuditLogger, get_logger
 
@@ -341,7 +341,7 @@ class EnhancedBearerTokenStrategy(AuthPort):
         """
         Build strategy instance from AuthConfig.
 
-        Extracts the bearer_token sub-config and wires an InMemoryTokenDenylist.
+        Extracts the bearer_token sub-config and uses the shared token denylist.
 
         Args:
             auth_config: AuthConfig instance with typed bearer_token sub-config
@@ -352,10 +352,6 @@ class EnhancedBearerTokenStrategy(AuthPort):
         Raises:
             ConfigurationError: If required fields are missing or invalid
         """
-        from orb.infrastructure.auth.token_denylist.in_memory_denylist import (
-            InMemoryTokenDenylist,
-        )
-
         bearer_cfg = getattr(auth_config, "bearer_token", None)
         if bearer_cfg is None:
             raise ConfigurationError(
@@ -378,7 +374,7 @@ class EnhancedBearerTokenStrategy(AuthPort):
             )
         return cls(
             secret_key=secret_key,
-            denylist=InMemoryTokenDenylist(),
+            denylist=resolve_denylist(),
             algorithm=getattr(bearer_cfg, "algorithm", "HS256"),
             token_expiry=getattr(bearer_cfg, "token_expiry", 3600),
             enabled=True,
