@@ -1,0 +1,221 @@
+name: Release PR
+
+# Computes the next version with python-semantic-release, stamps the version
+# files and opens (or refreshes) a single `chore(release): vX.Y.Z` pull request
+# from the `chore/release-next` branch. Merging that PR through the normal
+# review and merge queue is what releases; release-tag.yml reacts to the merge.
+# Nothing is pushed to main from here.
+
+on:
+  workflow_dispatch:
+    inputs:
+      force_level:
+        description: 'Force a specific bump level (auto = commit analysis)'
+        required: false
+        default: 'auto'
+        type: choice
+        options:
+          - auto
+          - major
+          - minor
+          - patch
+          - prerelease
+      dry_run:
+        description: 'Stamp the files and upload the diff as an artifact; open no PR'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-pr
+  cancel-in-progress: false
+
+jobs:
+  release-pr:
+    name: Open release PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: ${{ github.ref == 'refs/heads/main' }}
+    # Holds the ORB CICD App credentials; the environment only deploys from main.
+    environment: orb-cicd
+    permissions:
+      contents: read
+    env:
+      RELEASE_BRANCH: chore/release-next
+      FORCE_LEVEL: ${{ inputs.force_level }}
+      REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup UV
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+
+      - name: Install dependencies
+        # Only python-semantic-release is needed, not the SPA bundle.
+        env:
+          ORB_SKIP_UI_BUILD: "1"
+        run: uv sync --frozen
+
+      - name: Compute next version
+        id: next
+        run: |
+          set -euo pipefail
+          flag=()
+          if [[ "$FORCE_LEVEL" != "" && "$FORCE_LEVEL" != "auto" ]]; then
+            flag=("--${FORCE_LEVEL}")
+          fi
+          # stderr stays visible so a real failure is diagnosable; set -e stops on it.
+          next=$(uv run semantic-release version --print "${flag[@]}")
+          current=$(uv run python -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          echo "current=${current}" >> "$GITHUB_OUTPUT"
+          # --print emits nothing when no commit warrants a bump.
+          if [[ -z "$next" ]]; then
+            echo "No releasable commits."
+            echo "version=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ ! "$next" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Unexpected version output: '${next}'"
+            exit 1
+          fi
+          if [[ "$next" == "$current" ]]; then
+            echo "No releasable commits."
+            echo "version=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "version=${next}" >> "$GITHUB_OUTPUT"
+
+      # One flow per version: do nothing when the bump already landed, the tag
+      # exists, or a release PR for this version was already merged.
+      - name: Skip versions that are already released or merged
+        id: guard
+        if: steps.next.outputs.version != ''
+        env:
+          NEXT: ${{ steps.next.outputs.version }}
+          CURRENT: ${{ steps.next.outputs.current }}
+        run: |
+          set -euo pipefail
+          skip=""
+          if [[ "$NEXT" == "$CURRENT" ]]; then
+            skip="pyproject.toml already at ${NEXT}"
+          elif git rev-parse -q --verify "refs/tags/v${NEXT}" >/dev/null; then
+            skip="tag v${NEXT} exists"
+          else
+            merged=$(gh pr list --repo "$REPO" --state merged --head "$RELEASE_BRANCH" \
+              --search "chore(release): v${NEXT} in:title" --json title \
+              --jq "[.[] | select(.title == \"chore(release): v${NEXT}\")] | length")
+            if [[ "$merged" != "0" ]]; then
+              skip="release PR for v${NEXT} already merged"
+            fi
+          fi
+          if [[ -n "$skip" ]]; then
+            echo "Skipping: ${skip}"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Stamp version files
+        id: stamp
+        if: steps.next.outputs.version != '' && steps.guard.outputs.skip == 'false'
+        env:
+          NEXT: ${{ steps.next.outputs.version }}
+        run: |
+          set -euo pipefail
+          flag=()
+          if [[ "$FORCE_LEVEL" != "" && "$FORCE_LEVEL" != "auto" ]]; then
+            flag=("--${FORCE_LEVEL}")
+          fi
+          # python-semantic-release stamps pyproject.toml and .project.yml (it
+          # stages them). The Go SDK version and the OpenAPI spec are stamped
+          # explicitly so the result does not depend on the build hook.
+          uv run semantic-release version --no-commit --no-tag --no-push \
+            --no-vcs-release --skip-build "${flag[@]}"
+          make sdk-go-stamp-version VERSION="$NEXT"
+          git status --short
+          # Compare against HEAD: some files are staged, others are not.
+          changed=$(git diff HEAD --name-only | sort)
+          expected=$(printf '%s\n' pyproject.toml .project.yml \
+            sdk/go/orb/version.go sdk/spec/openapi.json | sort)
+          if [[ "$changed" != "$expected" ]]; then
+            echo "::error::Unexpected set of changed files:"
+            echo "$changed"
+            exit 1
+          fi
+          git diff HEAD > "${RUNNER_TEMP}/release.diff"
+          echo "diff=${RUNNER_TEMP}/release.diff" >> "$GITHUB_OUTPUT"
+
+      - name: Upload dry-run diff
+        if: steps.stamp.outcome == 'success' && inputs.dry_run == true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: release-diff
+          path: ${{ steps.stamp.outputs.diff }}
+
+      # Mint the App token as late as possible: the steps above run
+      # third-party install scripts and must not see it.
+      - name: ORB CICD App token
+        id: app
+        if: (steps.stamp.outcome == 'success' || steps.next.outputs.version == '') && inputs.dry_run != true
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1  # v3
+        with:
+          client-id: ${{ secrets.GH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Close the release PR when nothing is left to release
+        if: steps.app.outcome == 'success' && steps.next.outputs.version == ''
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          set -euo pipefail
+          number=$(gh pr list --repo "$REPO" --state open --head "$RELEASE_BRANCH" \
+            --json number --jq '.[0].number // empty')
+          if [[ -n "$number" ]]; then
+            gh pr close "$number" --repo "$REPO" --delete-branch \
+              --comment "No releasable changes remain."
+          fi
+
+      - name: Push release branch and open or update the PR
+        if: steps.app.outcome == 'success' && steps.stamp.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          NEXT: ${{ steps.next.outputs.version }}
+        run: |
+          set -euo pipefail
+          title="chore(release): v${NEXT}"
+          existing=$(gh pr list --repo "$REPO" --state open --head "$RELEASE_BRANCH" \
+            --json number,title --jq '.[0] // empty')
+          if [[ -n "$existing" ]] && [[ "$(jq -r .title <<<"$existing")" == "$title" ]]; then
+            echo "Release PR for v${NEXT} is already open; leaving it untouched."
+            exit 0
+          fi
+
+          user_id=$(gh api "/users/${APP_SLUG}[bot]" --jq .id)
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${user_id}+${APP_SLUG}[bot]@users.noreply.github.com"
+          git checkout -B "$RELEASE_BRANCH"
+          git add pyproject.toml .project.yml \
+            sdk/go/orb/version.go sdk/spec/openapi.json
+          git commit -m "$title"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" \
+            "HEAD:refs/heads/${RELEASE_BRANCH}"
+
+          body="Version bump to v${NEXT}: stamps the version files. Merging this pull request tags and publishes the release."
+          if [[ -n "$existing" ]]; then
+            gh pr edit "$(jq -r .number <<<"$existing")" --repo "$REPO" --title "$title" --body "$body"
+          else
+            gh pr create --repo "$REPO" --base main --head "$RELEASE_BRANCH" \
+              --title "$title" --body "$body"
+          fi
