@@ -41,6 +41,9 @@ TYPED_FIELDS: tuple[str, ...] = (
     "range",
     "window_seconds",
     "period_seconds",
+    "dry_run",
+    "force",
+    "min_age_hours",
 )
 
 _ORIGIN_KEY = "request_id"

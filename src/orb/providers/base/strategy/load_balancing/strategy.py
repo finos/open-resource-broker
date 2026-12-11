@@ -292,7 +292,9 @@ class LoadBalancingProviderStrategy(ProviderStrategy):
     ) -> ProviderStrategy:
         """Hash-based strategy selection for consistent routing."""
         # Use operation hash for consistent selection
-        operation_hash = hash(str(operation.operation_type) + str(operation.parameters))
+        operation_hash = hash(
+            str(operation.operation_type) + str(sorted(operation.parameter_keys()))
+        )
         strategy_list = list(strategies.values())
         index = operation_hash % len(strategy_list)
         return strategy_list[index]

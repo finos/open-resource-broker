@@ -958,7 +958,7 @@ class K8sProviderStrategy(K8sLeaderServices, ProviderStrategy):
         request_id = request_id or getattr(operation.request, "request_id", None)
         if not request_id:
             return ProviderResult.error_result(
-                "cancel_resource requires request_id in operation.parameters", "MISSING_REQUEST_ID"
+                "cancel_resource requires request_id", "MISSING_REQUEST_ID"
             )
         result = await self._instance_operation_service.cancel_resource(
             request_id=str(request_id),

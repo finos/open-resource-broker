@@ -45,6 +45,9 @@ SAMPLES = {
     "range": "6h",
     "window_seconds": 21600,
     "period_seconds": 300,
+    "dry_run": False,
+    "force": False,
+    "min_age_hours": 0,
 }
 
 
@@ -210,6 +213,36 @@ def test_empty_origin_request_id_is_kept():
 def test_typed_values_lists_only_set_fields():
     operation = Operation(STATUS, {"x": 1}, count=0, deallocate=False)
     assert operation.typed_values() == {"count": 0, "deallocate": False}
+
+
+@pytest.mark.parametrize(
+    "sample",
+    [
+        {"dry_run": True, "force": False, "min_age_hours": 0},
+        {"dry_run": False, "force": True, "min_age_hours": 24},
+    ],
+)
+def test_sweep_fields_agree_between_kwargs_and_dict(sample):
+    sweep = OperationType.CLEANUP_ORPHANED_RESOURCES
+    from_kwargs = Operation(sweep, **sample)
+    from_dict = Operation(sweep, dict(sample))
+    assert from_kwargs.typed_values() == from_dict.typed_values() == sample
+    assert from_kwargs.parameters == from_dict.parameters == sample
+
+
+def test_sweep_fields_do_not_touch_context():
+    assert Operation(CREATE, dry_run=True).context is None
+
+
+def test_parameter_keys_lists_names_including_unset_and_unknown_keys():
+    operation = Operation(STATUS, {"dry_run": None, "extra": 1}, count=2)
+    assert operation.parameter_keys() == frozenset({"dry_run", "extra", "count"})
+    assert operation.dry_run is None
+
+
+def test_oci_raw_template_drops_sweep_keys():
+    operation = Operation(CREATE, {"dry_run": True, "force": True, "min_age_hours": 1, "x": 1})
+    assert operation.raw_template == {"x": 1}
 
 
 class TestRawTemplate:

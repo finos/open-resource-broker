@@ -81,6 +81,9 @@ class Operation:
     range: Optional[str] = None
     window_seconds: Optional[int] = None
     period_seconds: Optional[int] = None
+    dry_run: Optional[bool] = None
+    force: Optional[bool] = None
+    min_age_hours: Optional[int] = None
 
     def __post_init__(self) -> None:
         """Validate operation parameters, fold them into typed fields and mirror back."""
@@ -129,6 +132,10 @@ class Operation:
     def typed_values(self) -> dict[str, Any]:
         """Return ``{parameters key: value}`` for every typed field that is set."""
         return _fields.typed_values(self)
+
+    def parameter_keys(self) -> frozenset[str]:
+        """Return the names in ``parameters``, typed and free-form, without their values."""
+        return frozenset(self.parameters)
 
     def __copy__(self) -> "Operation":
         return replace(self, parameters=dict(self.parameters))
