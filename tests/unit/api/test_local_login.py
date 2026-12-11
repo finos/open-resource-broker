@@ -295,6 +295,17 @@ class TestRateLimit:
             assert [_login(c, "wrong").status_code for _ in range(3)] == [401, 401, 429]
 
 
+class TestCredentialFileGoneBad:
+    def test_loose_credential_file_after_boot_is_a_generic_401(self, client):
+        cred._holder = None
+        cred.credential_path().chmod(0o644)
+
+        response = _login(client)
+
+        assert response.status_code == 401
+        assert response.status_code != 500
+
+
 class TestStartup:
     def test_missing_credential_fails_startup_with_the_remedy(self, tmp_path, monkeypatch):
         empty = tmp_path / "empty"
@@ -304,6 +315,15 @@ class TestStartup:
 
         with pytest.raises(ConfigurationError, match="orb auth set-password --generate"):
             create_fastapi_app(_config())
+
+    def test_in_memory_denylist_warns_about_logout_scope(self, caplog):
+        with caplog.at_level(logging.WARNING):
+            create_fastapi_app(_config())
+
+        assert any(
+            "lost on restart" in r.getMessage() and "not shared between workers" in r.getMessage()
+            for r in caplog.records
+        )
 
     def test_login_route_absent_when_disabled(self):
         auth = AuthConfig.model_validate(

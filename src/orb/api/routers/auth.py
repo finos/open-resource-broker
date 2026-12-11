@@ -10,6 +10,7 @@ except ImportError:
     raise ImportError("FastAPI routing requires: pip install orb-py[api]") from None
 
 from orb.api.middleware._utils import get_real_client_ip
+from orb.domain.base.exceptions import ConfigurationError
 from orb.infrastructure.auth.admin_credential import (
     LoginBusy,
     hash_password,
@@ -120,7 +121,10 @@ async def login(request: Request) -> Response:
     if password is None:
         return failed("INVALID")
 
-    credential = load_credential()
+    try:
+        credential = load_credential()
+    except ConfigurationError:
+        return failed("CREDENTIAL_UNAVAILABLE")
     try:
         matched = await verify_password_async(
             password, credential.password_hash if credential else _unknown_user_hash()
