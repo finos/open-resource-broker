@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from orb.infrastructure.scheduler.base.canonical_fields import machine_type_names
 from orb.infrastructure.scheduler.hostfactory.field_mapping_port import FieldMappingPort
 
 
@@ -9,12 +10,12 @@ class AzureFieldMapping:
     """Azure-specific field-mapping adapter for the HostFactory scheduler."""
 
     _PROVIDER_MAPPINGS: dict[str, str] = {
-        # Override generic AWS-centric meanings for Azure templates.
-        "vmType": "vm_size",
-        "vmTypes": "vm_sizes",
-        "keyName": "ssh_key_name",
-        "subnetId": "network_config.subnet_id",
-        "securityGroupIds": "network_config.network_security_group_id",
+        # Canonical network names; ``apply_defaults`` fills the native
+        # ``network_config`` from them.
+        "subnetId": "subnet_ids",
+        "subnetIds": "subnet_ids",
+        "securityGroupIds": "security_group_ids",
+        "userDataScript": "machine_bootstrap",
         # Azure resource targeting.
         "resourceGroup": "resource_group",
         "subscriptionId": "subscription_id",
@@ -71,7 +72,38 @@ class AzureFieldMapping:
     def apply_defaults(self, mapped: dict) -> dict:
         """Apply Azure-specific defaults after field mapping."""
         mapped.setdefault("max_instances", 1)
+        self._fill_native_names(mapped)
         return mapped
+
+    @staticmethod
+    def _fill_native_names(mapped: dict) -> None:
+        """Derive the native Azure fields the provider reads from canonical names.
+
+        Native values already present are never overwritten.
+        """
+        names = machine_type_names(mapped.get("machine_types"))
+        if names and not mapped.get("vm_size"):
+            mapped["vm_size"] = names[0]
+            # Azure ``vm_sizes`` lists additional candidates, never the primary size.
+            if not mapped.get("vm_sizes") and len(names) > 1:
+                mapped["vm_sizes"] = names[1:]
+        if mapped.get("machine_ssh_key"):
+            mapped.setdefault("ssh_key_name", mapped["machine_ssh_key"])
+        if mapped.get("machine_bootstrap"):
+            mapped.setdefault("custom_data", mapped["machine_bootstrap"])
+        if mapped.get("machine_disk_size_gb") and not mapped.get("os_disk"):
+            mapped["os_disk"] = {"disk_size_gb": mapped["machine_disk_size_gb"]}
+        network = mapped.get("network_config")
+        if network is None:
+            network = {}
+        if isinstance(network, dict):
+            network = dict(network)
+            if mapped.get("subnet_ids"):
+                network.setdefault("subnet_id", mapped["subnet_ids"][0])
+            if mapped.get("security_group_ids"):
+                network.setdefault("network_security_group_id", mapped["security_group_ids"][0])
+            if network:
+                mapped["network_config"] = network
 
     def derive_attributes(self, machine_type: str | None) -> dict[str, list[str]] | None:
         """Azure does not derive cpu/ram from VM size names in HostFactory output."""

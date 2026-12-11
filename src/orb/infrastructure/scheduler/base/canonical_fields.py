@@ -13,3 +13,18 @@ CANONICAL_FIELDS: dict[str, str] = {
     "subnets": "subnet_ids",
     "security_groups": "security_group_ids",
 }
+
+
+def machine_type_names(value: object) -> list[str]:
+    """Return the machine type names held by a ``machine_types`` value.
+
+    The canonical field arrives as a ``{name: weight}`` dict, a list of names or a
+    single name; anything else, including an empty value, yields no names.
+    """
+    if isinstance(value, dict):
+        return [str(name) for name in value]
+    if isinstance(value, (list, tuple)):
+        return [str(name) for name in value]
+    if isinstance(value, str) and value:
+        return [value]
+    return []

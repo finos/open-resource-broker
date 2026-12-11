@@ -68,7 +68,7 @@ def test_gcp_bootstrap_populates_required_satellites() -> None:
 
     assert_provider_registrations_complete()
     mapping = FieldMappingRegistry.get("gcp")
-    assert mapping.get_mappings()["vmType"] == "machine_type"
+    assert mapping.get_mappings()["machineType"] == "machine_type"
     assert mapping.apply_defaults({}) == {"max_machines": 1}
 
     from orb.infrastructure.scheduler.hostfactory.field_mapper import HostFactoryFieldMapper
@@ -76,7 +76,7 @@ def test_gcp_bootstrap_populates_required_satellites() -> None:
     mapped = HostFactoryFieldMapper("gcp").map_input_fields(
         {"templateId": "gcp-1", "vmType": "e2-standard-4", "projectId": "example-project-12345"}
     )
-    assert mapped["machine_type"] == "e2-standard-4"
+    assert mapped["machine_types"] == "e2-standard-4"
     assert mapped["project_id"] == "example-project-12345"
 
     generator = TemplateExampleGeneratorRegistry.get("gcp")
