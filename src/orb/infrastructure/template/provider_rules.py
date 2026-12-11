@@ -18,6 +18,73 @@ _ENFORCED_AT_LOAD = frozenset({"aws", "azure", "gcp", "k8s", "oci"})
 # AWS rows without a name are not judged, whatever file they are in.
 _FILE_TYPES = frozenset({"azure", "gcp", "k8s", "oci"})
 
+# Fields only a k8s template defines, matched on normalised keys (lowercase, no
+# underscores) so snake_case and camelCase rows both hit.  Generic names such as
+# env, command or annotations are left out: they say nothing about the provider.
+K8S_FIELDS = frozenset(
+    {
+        "namespace",
+        "namespaces",
+        "node_selector",
+        "tolerations",
+        "runtime_class",
+        "image_pull_secret",
+        "resource_requests",
+        "resource_limits",
+        "volume_mounts",
+        "service_account",
+        "service_name",
+        "priority_class_name",
+        "termination_grace_period_seconds",
+        "restart_policy",
+        "readiness_probe",
+        "liveness_probe",
+        "security_context",
+        "ttl_seconds_after_finished",
+        "active_deadline_seconds",
+        "pod_spec_override",
+        "native_spec",
+        "completions",
+        "parallelism",
+    }
+)
+
+# Fields only an OCI template defines (``shape`` is the OCI input name).
+OCI_FIELDS = frozenset(
+    {
+        "compartment_id",
+        "availability_domain",
+        "compute_cluster_id",
+        "shape",
+        "shape_config",
+        "ocpus",
+        "memory_gbs",
+        "boot_volume_gbs",
+        "boot_volume_vpus_per_gb",
+        "preemptible_preserve_boot_volume",
+        "instance_options",
+    }
+)
+
+
+def _normalise_key(key: Any) -> str:
+    return str(key).replace("_", "").lower()
+
+
+_K8S_KEYS = frozenset(_normalise_key(k) for k in K8S_FIELDS)
+_OCI_KEYS = frozenset(_normalise_key(k) for k in OCI_FIELDS)
+
+
+def inferred_type(row: dict[str, Any]) -> Optional[str]:
+    """``k8s`` or ``oci`` when only that family's own fields appear in the row, else None."""
+    keys = {_normalise_key(k) for k in row}
+    k8s, oci = bool(keys & _K8S_KEYS), bool(keys & _OCI_KEYS)
+    if k8s and not oci:
+        return "k8s"
+    if oci and not k8s:
+        return "oci"
+    return None
+
 
 def rejection_reason(error: Exception) -> str:
     """One-line reason for a template conversion failure."""
@@ -171,6 +238,16 @@ class ProviderTemplateRules:
         never decides for a row that names nothing.  ``validators`` is the
         load's validator cache.
         """
+        return self.errors(
+            row,
+            allow_single_instance=False,
+            validators=validators,
+            only_types=_ENFORCED_AT_LOAD,
+            resolved_type=self._load_type(row, file_type),
+        )
+
+    def _load_type(self, row: dict[str, Any], file_type: Optional[str]) -> Optional[str]:
+        """Provider type a row is judged by at load, or None when it names none."""
         resolved = self.resolve_type(row, False)
         if not resolved:
             named = self._named_type(row)
@@ -178,13 +255,45 @@ class ProviderTemplateRules:
                 resolved = named
             elif file_type in _FILE_TYPES and named in (None, file_type):
                 resolved = file_type
-        return self.errors(
-            row,
-            allow_single_instance=False,
-            validators=validators,
-            only_types=_ENFORCED_AT_LOAD,
-            resolved_type=resolved,
-        )
+        return resolved
+
+    def load_warnings(
+        self, row: dict[str, Any], validators: dict[Any, Any], file_type: Optional[str] = None
+    ) -> list[str]:
+        """Warnings for a row that names no provider (type, API, name or file type).
+
+        The row's type is inferred from k8s or OCI specific fields when they
+        point to one family.  Otherwise the row is checked against every enabled
+        provider instance and is reported only when no instance accepts it.
+        """
+        if self._load_type(row, file_type) is not None:
+            return []
+        instances = self._enabled_instances()
+        if not instances:
+            return []
+        inferred = inferred_type(row)
+        if inferred:
+            return [
+                f"{inferred} rules: {error}"
+                for error in self.errors(
+                    row, allow_single_instance=False, validators=validators, resolved_type=inferred
+                )
+            ]
+        reports: list[str] = []
+        for instance in instances:
+            name = getattr(instance, "name", "")
+            # Both spellings are set: errors() prefers providerName over provider_name
+            candidate = {**row, "provider_name": name, "providerName": name}
+            found = self.errors(
+                candidate,
+                allow_single_instance=False,
+                validators=validators,
+                resolved_type=str(getattr(instance, "type", "") or "") or None,
+            )
+            if not found:
+                return []
+            reports.append(f"{name} ({getattr(instance, 'type', '')}): {'; '.join(found)}")
+        return reports
 
     def _named_type(self, row: dict[str, Any]) -> Optional[str]:
         """Type of the enabled instance the row's provider name selects, if any."""

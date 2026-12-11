@@ -220,6 +220,13 @@ class TemplateConfigurationManager:
                 rule_errors = rules.load_errors(template_dict, validators, file_type)
                 if rule_errors:
                     raise TemplateValidationError("; ".join(rule_errors))
+                for warning in rules.load_warnings(template_dict, validators, file_type):
+                    self.logger.warning(
+                        "Template %s names no provider type or API and fails provider rules: "
+                        "%s (this will be rejected in a future release)",
+                        row_id,
+                        warning,
+                    )
                 all_templates.append(dto)
             except Exception as e:
                 template_id = (
