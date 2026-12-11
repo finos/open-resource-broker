@@ -152,11 +152,14 @@ Settings: `session_ttl_seconds` (default 3600), `cookie_name` (default `orb_sess
 
 On first start with `local_login` enabled, ORB generates a random password, stores its scrypt
 hash and the session signing key in `admin_credential.json` in the configuration directory
-(mode 0600), and prints the password once to the terminal. Set your own with:
+(mode 0600). The password itself is never printed or logged: ORB writes it to
+`admin_password.txt` (mode 0600) in the same directory, or in the work directory when the
+configuration directory cannot be written, and shows only that path. Read the password, set
+your own and delete the file:
 
 ```bash
 orb auth set-password             # prompts twice, needs a terminal
-orb auth set-password --generate  # prints a new random password once
+orb auth set-password --generate  # writes a new random password to admin_password.txt
 ```
 
 Setting the password replaces the signing key, so every existing session ends. A running

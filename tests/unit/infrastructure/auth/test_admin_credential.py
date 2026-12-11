@@ -285,3 +285,24 @@ def test_file_is_created_exclusively_with_no_window_of_looser_permissions(_confi
 
     assert modes == [0o600]
     assert not [p for p in _config_dir.iterdir() if p.name != "admin_credential.json"]
+
+
+class TestPasswordHandoff:
+    def test_file_is_private_and_replaced_on_the_next_write(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("ORB_CONFIG_DIR", str(tmp_path))
+
+        first = cred.write_password_handoff("one")
+        second = cred.write_password_handoff("two")
+
+        assert first == second == tmp_path / cred.HANDOFF_FILE_NAME
+        assert second.read_text().strip() == "two"
+        assert stat.S_IMODE(second.stat().st_mode) == 0o600
+
+    def test_falls_back_to_the_work_directory(self, tmp_path, monkeypatch):
+        blocked = tmp_path / "file"
+        blocked.write_text("not a directory")
+        work = tmp_path / "work"
+        monkeypatch.setenv("ORB_CONFIG_DIR", str(blocked / "config"))
+        monkeypatch.setattr(cred, "get_work_location", lambda: work)
+
+        assert cred.write_password_handoff("pw") == work / cred.HANDOFF_FILE_NAME

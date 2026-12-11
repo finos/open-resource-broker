@@ -311,8 +311,10 @@ async def logout(session_token: str | None) -> None:
     try:
         async with _client(session_token) as c:
             await c.post(f"{ORB_API_PREFIX}/auth/logout")
-    except httpx.HTTPError:
-        pass
+    except httpx.HTTPError as exc:
+        from orb.infrastructure.logging.logger import get_logger
+
+        get_logger(__name__).debug("Logout request failed: %s", type(exc).__name__)
 
 
 # Machines

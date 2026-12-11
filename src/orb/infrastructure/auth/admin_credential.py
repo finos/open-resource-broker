@@ -27,11 +27,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
 
-from orb.config.platform_dirs import get_config_location
+from orb.config.platform_dirs import get_config_location, get_work_location
 from orb.domain.base.exceptions import ConfigurationError
 from orb.infrastructure.logging.logger import get_logger
 
 CREDENTIAL_FILE = "admin_credential.json"
+HANDOFF_FILE_NAME = "admin_password.txt"
 HANDOFF_ENV = "ORB_ADMIN_CREDENTIAL_HANDOFF"
 
 _SCRYPT_N = 2**15
@@ -224,6 +225,36 @@ def write_credential(password_hash: str) -> Credential:
     except OSError as exc:
         raise ConfigurationError(f"Cannot write the admin credential to {path}: {exc}") from exc
     return credential
+
+
+def write_password_handoff(generated: str) -> Path:
+    """Write a generated admin password to a mode 0600 file and return its path.
+
+    The file goes next to the credential, or in the work directory when the config
+    directory is not writable.  It replaces any earlier hand-over file.  Delete it
+    once the password is saved or changed with ``orb auth set-password``.
+
+    Raises:
+        ConfigurationError: Neither directory is writable.
+    """
+    last_error: Optional[OSError] = None
+    for directory in (get_config_location(), get_work_location()):
+        target = directory / HANDOFF_FILE_NAME
+        try:
+            directory.mkdir(parents=True, exist_ok=True)
+            fd, temp_name = tempfile.mkstemp(dir=directory, prefix=".admin_password.")
+            try:
+                os.fchmod(fd, 0o600)
+                with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                    handle.write(generated + "\n")
+                os.replace(temp_name, target)
+            except BaseException:
+                Path(temp_name).unlink(missing_ok=True)
+                raise
+            return target
+        except OSError as exc:
+            last_error = exc
+    raise ConfigurationError(f"Cannot write the generated admin password: {last_error}")
 
 
 def ensure_admin_credential(local_login: Any) -> Optional[str]:

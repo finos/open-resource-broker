@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import logging
 import time
 from typing import Any
@@ -32,6 +31,9 @@ pytestmark = pytest.mark.unit
 
 PASSWORD = "correct horse battery staple"
 API_KEY = "k" * 43
+API_KEY_SHA256 = (
+    "a0484a6185b324e2f355194f334482fc79194cd805185155ddcf6804fdb9090a"  # sha256 of API_KEY
+)
 LOGIN = "/api/v1/auth/login"
 
 
@@ -61,7 +63,7 @@ def _config(**overrides: Any) -> ServerConfig:
                 "keys": [
                     {
                         "id": "ci",
-                        "sha256": hashlib.sha256(API_KEY.encode()).hexdigest(),
+                        "sha256": API_KEY_SHA256,
                         "roles": ["admin"],
                     }
                 ]
@@ -330,7 +332,14 @@ class TestStartup:
             {
                 "enabled": True,
                 "strategy": "api_key",
-                "api_key": {"keys": [{"id": "ci", "sha256": hashlib.sha256(b"k").hexdigest()}]},
+                "api_key": {
+                    "keys": [
+                        {
+                            "id": "ci",
+                            "sha256": "8254c329a92850f6d539dd376f4816ee2764517da5e0235514af433164480d7a",
+                        }
+                    ]
+                },
             }
         )
         app = create_fastapi_app(ServerConfig.model_validate({"enabled": True, "auth": auth}))

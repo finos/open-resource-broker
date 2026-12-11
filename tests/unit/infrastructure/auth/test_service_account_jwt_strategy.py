@@ -213,11 +213,14 @@ def test_in_memory_denylist_logs_a_single_process_warning():
         def warning(self, msg, *args):
             warnings.append(msg % args if args else msg)
 
-        def error(self, *a, **k): ...
+        def error(self, *a, **k):
+            return None
 
-        def debug(self, *a, **k): ...
+        def debug(self, *a, **k):
+            return None
 
-        def info(self, *a, **k): ...
+        def info(self, *a, **k):
+            return None
 
     ServiceAccountJWTStrategy(
         jwks_url=JWKS_URL,

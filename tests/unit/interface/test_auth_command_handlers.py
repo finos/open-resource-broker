@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import stat
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -50,15 +51,19 @@ def _server_config(**login) -> MagicMock:
 
 class TestSetPassword:
     @pytest.mark.asyncio
-    async def test_generate_replaces_the_hash_and_the_session_key(self, capsys):
+    async def test_generate_replaces_the_hash_and_the_session_key(self, capsys, _config_dir):
         cred.write_credential(cred.hash_password("the first password"))
         before = cred.load_credential()
 
         result = await _handlers().set_password(_args(generate=True))
         after = cred.load_credential()
 
-        printed = capsys.readouterr().err
-        password = printed.rsplit(": ", 1)[1].strip()
+        output = capsys.readouterr()
+        password_file = _config_dir / "admin_password.txt"
+        password = password_file.read_text().strip()
+        assert result["password_file"] == str(password_file)
+        assert password not in output.err + output.out
+        assert stat.S_IMODE(password_file.stat().st_mode) == 0o600
         assert before and after
         assert after.password_hash != before.password_hash
         assert after.session_key != before.session_key
@@ -137,15 +142,19 @@ class TestSetPassword:
 
 
 class TestFirstStartProvisioning:
-    def test_prints_the_password_once_and_never_logs_it(self, capsys, caplog, _config_dir):
+    def test_hands_the_password_over_in_a_private_file_and_never_prints_it(
+        self, capsys, caplog, _config_dir
+    ):
         with caplog.at_level(logging.DEBUG):
             _provision_admin_credential(_server_config(enabled=True))
             _provision_admin_credential(_server_config(enabled=True))
 
         output = capsys.readouterr()
-        password = output.err.split("(shown once): ")[1].split("\n")[0]
-        assert output.err.count("shown once") == 1 and output.out == ""
-        assert password not in caplog.text
+        password_file = _config_dir / "admin_password.txt"
+        password = password_file.read_text().strip()
+        assert output.err.count(str(password_file)) == 1 and output.out == ""
+        assert password not in output.err + caplog.text
+        assert stat.S_IMODE(password_file.stat().st_mode) == 0o600
         assert (_config_dir / "admin_credential.json").exists()
 
     def test_login_disabled_prints_and_creates_nothing(self, capsys, _config_dir):
