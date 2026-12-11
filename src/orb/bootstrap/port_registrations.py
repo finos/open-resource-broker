@@ -174,6 +174,23 @@ def register_port_adapters(container):
 
     container.register_singleton(TokenDenylistPort, lambda _: InMemoryTokenDenylist())
 
+    # Telemetry read-back defaults to adapters that report "no backend configured".
+    # A deployment with a log, trace or metrics store overrides these registrations.
+    from orb.domain.base.ports.telemetry_read_ports import (
+        LogReadPort,
+        MetricsReadPort,
+        TraceReadPort,
+    )
+    from orb.infrastructure.observability.null_read_adapters import (
+        NullLogReadAdapter,
+        NullMetricsReadAdapter,
+        NullTraceReadAdapter,
+    )
+
+    container.register_singleton(LogReadPort, lambda _: NullLogReadAdapter())
+    container.register_singleton(TraceReadPort, lambda _: NullTraceReadAdapter())
+    container.register_singleton(MetricsReadPort, lambda _: NullMetricsReadAdapter())
+
     # Register response formatting service
     from orb.application.ports.scheduler_port import SchedulerPort
     from orb.interface.response_formatting_service import ResponseFormattingService
