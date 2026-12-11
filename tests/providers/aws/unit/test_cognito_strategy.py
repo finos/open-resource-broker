@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import time
 from base64 import urlsafe_b64encode
 from typing import Any
@@ -45,6 +46,19 @@ def _make_strategy(enabled: bool = True, token_denylist=None) -> Any:
         )
 
     return strategy
+
+
+def _jwks_response(doc: Any, status: int = 200) -> Any:
+    """Build a real ``requests.Response`` carrying *doc* as its JSON body."""
+    import io
+    import json
+
+    import requests
+
+    response = requests.Response()
+    response.status_code = status
+    response.raw = io.BytesIO(json.dumps(doc).encode())
+    return response
 
 
 def _make_mock_denylist(is_denylisted: bool = False, add_token_returns: bool = True):
@@ -544,30 +558,52 @@ async def test_cognito_validate_token_rejects_after_revoke():
 
 @pytest.mark.asyncio
 @pytest.mark.unit
-async def test_cognito_get_public_key_non_rsa_raises():
-    """_get_public_key raises InvalidTokenError when the matched JWK is not RSA."""
+async def test_cognito_get_public_key_unsupported_key_type_raises():
+    """_get_public_key raises InvalidTokenError when the matched JWK is not RSA or EC."""
     import jwt as pyjwt
 
     strategy = _make_strategy()
 
-    ec_jwks = {
-        "keys": [
-            {
-                "kid": "test-kid",
-                "kty": "EC",
-                "crv": "P-256",
-                "x": "abc",
-                "y": "def",
-            }
-        ]
-    }
+    oct_jwks = {"keys": [{"kid": "test-kid", "kty": "oct", "k": "c2VjcmV0"}]}
 
-    mock_response = MagicMock()
-    mock_response.json.return_value = ec_jwks
-
-    with patch("requests.get", return_value=mock_response):
+    with patch("requests.get", return_value=_jwks_response(oct_jwks)):
         with pytest.raises(pyjwt.InvalidTokenError):
             await strategy._get_public_key("test-kid")
+
+
+@pytest.mark.asyncio
+@pytest.mark.unit
+async def test_cognito_authenticates_ec_p256_key():
+    """An EC P-256 key published with alg ES256 verifies an ES256 token."""
+    import jwt as pyjwt
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from jwt.algorithms import ECAlgorithm
+
+    user_pool_id, client_id, region = "us-east-1_TESTPOOL", "test-client-id", "us-east-1"
+    private_key = ec.generate_private_key(ec.SECP256R1())
+    jwk = json.loads(ECAlgorithm.to_jwk(private_key.public_key()))
+    jwk.update({"kid": "ec-kid", "alg": "ES256", "use": "sig"})
+    now = int(time.time())
+    token = pyjwt.encode(
+        {
+            "sub": "ec-user",
+            "aud": client_id,
+            "iss": f"https://cognito-idp.{region}.amazonaws.com/{user_pool_id}",
+            "iat": now,
+            "exp": now + 600,
+        },
+        private_key,
+        algorithm="ES256",
+        headers={"kid": "ec-kid"},
+    )
+    strategy = _make_strategy()
+    strategy.user_pool_id, strategy.client_id, strategy.region = user_pool_id, client_id, region
+
+    with patch("requests.get", return_value=_jwks_response({"keys": [jwk]})):
+        result = await strategy.validate_token(token)
+
+    assert result.status == AuthStatus.SUCCESS
+    assert result.user_id == "ec-user"
 
 
 # ---------------------------------------------------------------------------
@@ -651,8 +687,7 @@ async def test_cognito_validate_token_full_rs256_round_trip():
 
     jwks, token = _generate_rs256_jwks_and_token(user_pool_id, client_id, region)
 
-    mock_response = MagicMock()
-    mock_response.json.return_value = jwks
+    mock_response = _jwks_response(jwks)
 
     strategy = _make_strategy()
     strategy.user_pool_id = user_pool_id
@@ -683,8 +718,7 @@ async def test_cognito_validate_token_unknown_kid_returns_invalid():
     # Replace kid in JWKS so the lookup fails
     jwks["keys"][0]["kid"] = "different-kid"
 
-    mock_response = MagicMock()
-    mock_response.json.return_value = jwks
+    mock_response = _jwks_response(jwks)
 
     strategy = _make_strategy()
     strategy.user_pool_id = user_pool_id
@@ -713,14 +747,18 @@ async def test_get_public_key_calls_raise_for_status():
     """
     strategy = _make_strategy()
 
-    mock_response = MagicMock()
-    mock_response.json.return_value = {"keys": []}
+    mock_response = _jwks_response({"keys": []})
 
-    with patch("requests.get", return_value=mock_response) as mock_get:
-        await strategy._get_public_key("any-kid")
+    with patch.object(
+        mock_response, "raise_for_status", wraps=mock_response.raise_for_status
+    ) as raise_for_status:
+        with patch("requests.get", return_value=mock_response) as mock_get:
+            await strategy._get_public_key("any-kid")
 
-    mock_response.raise_for_status.assert_called_once()
-    mock_get.assert_called_once_with(strategy.jwks_url, timeout=30)
+    raise_for_status.assert_called_once()
+    mock_get.assert_called_once_with(
+        strategy.jwks_url, timeout=30, stream=True, allow_redirects=False
+    )
 
 
 @pytest.mark.asyncio
@@ -732,12 +770,10 @@ async def test_get_public_key_non_2xx_propagates_as_invalid_token():
     in _get_public_key, logged, and returns None — which validate_token converts
     to an INVALID AuthResult rather than swallowing the error silently.
     """
-    import requests as req
 
     strategy = _make_strategy()
 
-    mock_response = MagicMock()
-    mock_response.raise_for_status.side_effect = req.exceptions.HTTPError("403 Forbidden")
+    mock_response = _jwks_response({}, status=403)
 
     with patch(
         "orb.providers.aws.auth.cognito_strategy.jwt.get_unverified_header",
@@ -761,8 +797,7 @@ async def test_jwks_fetch_is_cached():
     """_get_public_key called twice with the same kid only fetches JWKS once."""
     strategy = _make_strategy()
 
-    mock_response = MagicMock()
-    mock_response.json.return_value = {"keys": []}  # kid not found → returns None both times
+    mock_response = _jwks_response({"keys": []})  # kid not found → returns None both times
 
     with patch("requests.get", return_value=mock_response) as mock_get:
         await strategy._get_public_key("some-kid")
@@ -775,7 +810,7 @@ async def test_jwks_fetch_is_cached():
 @pytest.mark.asyncio
 @pytest.mark.unit
 async def test_jwks_cache_evicted_on_invalid_key_type():
-    """Cache entry is evicted when _get_public_key raises InvalidTokenError for a non-RSA key.
+    """Cache entry is evicted when _get_public_key raises InvalidTokenError for an unsupported key.
 
     A subsequent call should re-fetch from the endpoint so that a key rotation
     is picked up without requiring a process restart.
@@ -784,32 +819,27 @@ async def test_jwks_cache_evicted_on_invalid_key_type():
 
     strategy = _make_strategy()
 
-    ec_jwks = {
+    oct_jwks = {
         "keys": [
             {
-                "kid": "ec-kid",
-                "kty": "EC",
-                "crv": "P-256",
-                "x": "abc",
-                "y": "def",
+                "kid": "oct-kid",
+                "kty": "oct",
+                "k": "c2VjcmV0",
             }
         ]
     }
 
-    mock_response = MagicMock()
-    mock_response.json.return_value = ec_jwks
-
-    with patch("requests.get", return_value=mock_response) as mock_get:
+    with patch("requests.get", side_effect=lambda *a, **k: _jwks_response(oct_jwks)) as mock_get:
         # First call: fetches JWKS and raises because key type is not RSA.
         with pytest.raises(pyjwt.InvalidTokenError):
-            await strategy._get_public_key("ec-kid")
+            await strategy._get_public_key("oct-kid")
 
         # Cache entry must have been evicted on the error.
         assert strategy.jwks_url not in strategy._jwks_cache
 
         # Second call: must re-fetch (not serve from cache).
         with pytest.raises(pyjwt.InvalidTokenError):
-            await strategy._get_public_key("ec-kid")
+            await strategy._get_public_key("oct-kid")
 
     assert mock_get.call_count == 2
 
