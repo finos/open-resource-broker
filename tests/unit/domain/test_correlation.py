@@ -43,8 +43,12 @@ def test_bind_sets_and_restores_values_and_ignores_unknown_names():
 
 
 def test_bind_resets_when_the_block_raises():
-    with pytest.raises(RuntimeError), bind_correlation(request_id="req-1"):
-        raise RuntimeError("boom")
+    def fail_inside_bind():
+        with bind_correlation(request_id="req-1"):
+            raise RuntimeError("boom")
+
+    with pytest.raises(RuntimeError):
+        fail_inside_bind()
     assert current_correlation() == {}
 
 
