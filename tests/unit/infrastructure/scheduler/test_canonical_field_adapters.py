@@ -331,3 +331,28 @@ def test_gcp_hostfactory_row_reaches_native_machine_type(vm_types, primary, extr
     mapped = HostFactoryFieldMapper("gcp").map_input_fields(row)
     mapped.update(machine_types_from_hostfactory(row))
     assert GCPFieldMapping().apply_defaults(mapped)["machine_type"] == primary
+
+
+class _LegacyAdapter:
+    """Adapter written before the output and native-name hooks existed."""
+
+    def get_mappings(self) -> dict[str, str]:
+        return {"legacyField": "legacy_field"}
+
+    def apply_defaults(self, mapped: dict) -> dict:
+        return mapped
+
+    def derive_attributes(self, machine_type: str | None) -> None:
+        return None
+
+
+def test_adapter_without_output_or_native_name_hooks_still_works() -> None:
+    from orb.infrastructure.template.provider_rules import ProviderTemplateRules
+
+    FieldMappingRegistry._store["legacy"] = _LegacyAdapter()
+
+    out = HostFactoryFieldMapper("legacy").map_output_fields({"legacy_field": "x"})
+    assert out == {"legacyField": "x"}
+
+    row = ProviderTemplateRules.to_internal_fields("legacy", {"legacyField": "x"})
+    assert row["legacy_field"] == "x"

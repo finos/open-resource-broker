@@ -168,7 +168,9 @@ class ProviderTemplateRules:
         # validators check the row as written.
         mapped.update(machine_types_from_hostfactory(row))
         adapter = FieldMappingRegistry.get_or_none(provider_type)
-        return adapter.derive_native_names(mapped) if adapter is not None else mapped
+        # Adapters written before this hook need not define it.
+        derive = getattr(adapter, "derive_native_names", None)
+        return derive(mapped) if derive else mapped
 
     def _enabled_instances(self) -> list[Any]:
         """Enabled provider instances from configuration; empty when unreadable."""

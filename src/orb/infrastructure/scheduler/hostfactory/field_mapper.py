@@ -91,7 +91,9 @@ class HostFactoryFieldMapper(SchedulerFieldMapper):
         adapter = FieldMappingRegistry.get_or_none(self.provider_type or "")
         if adapter is None:
             return {}
-        return dict(adapter.get_output_mappings())
+        # Adapters written before this hook need not define it.
+        get_output_mappings = getattr(adapter, "get_output_mappings", None)
+        return dict(get_output_mappings()) if get_output_mappings else {}
 
     def _canonicalize_internal_names(self, source: Dict[str, Any]) -> Dict[str, Any]:
         """Fold original internal field names onto their renamed canonical form.
