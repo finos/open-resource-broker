@@ -174,7 +174,7 @@ func TestSpecConformance(t *testing.T) {
 	_, _ = c.GetMachineHistory(ctx, "m1")
 	_, _ = c.GetMachineMetrics(ctx, "m1")
 	_, _ = c.GetRequestCorrelation(ctx, "r1")
-	_, _ = c.GetProvisioningStats(ctx, "24h")
+	_, _ = c.GetProvisioningStats(ctx, orb.WithStatsWindow("24h"))
 
 	_, _ = c.GetRequest(ctx, "r1")
 	_, _ = c.GetRequestStatus(ctx, "r1", false)
