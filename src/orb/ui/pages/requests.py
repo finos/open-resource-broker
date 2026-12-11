@@ -1565,6 +1565,8 @@ class RequestsState(AppState):
             rid = str((self.selected_request or {}).get("request_id") or "")
             if not rid or not self.drawer_open:
                 return
+        telemetry_task: asyncio.Task | None = None
+        telemetry: list[dict[str, str]] | None = None
         while True:
             async with self:
                 if not self.drawer_open:
@@ -1582,13 +1584,21 @@ class RequestsState(AppState):
                 await asyncio.sleep(2)
                 continue
             events = await load_events(api.get_request_timeline, rid)
-            telemetry = telemetry_rows(await load_correlation(api.get_request_correlation, rid))
+            # Telemetry runs as its own task so a slow backend never delays the poll.
+            if telemetry_task is not None and telemetry_task.done():
+                telemetry = telemetry_rows(telemetry_task.result())
+                telemetry_task = None
+            if telemetry_task is None:
+                telemetry_task = asyncio.ensure_future(
+                    load_correlation(api.get_request_correlation, rid)
+                )
             async with self:
                 current_rid = str((self.selected_request or {}).get("request_id") or "")
                 if not self.drawer_open or current_rid != rid:
                     return
                 self.selected_request_events = events
-                self.selected_request_telemetry = telemetry
+                if telemetry is not None:
+                    self.selected_request_telemetry = telemetry
                 # Unwrap envelope: GET /requests/{id}/status returns
                 # {"requests": [...], "message": ..., "count": 1}, NOT a flat request DTO.
                 requests_list = (res.get("requests") if isinstance(res, dict) else None) or []

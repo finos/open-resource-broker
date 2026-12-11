@@ -7,12 +7,14 @@ recorded for the request, or why a source has none to show.
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any, Awaitable, Callable
 
 import reflex as rx
 
 NO_BACKEND = "No telemetry backend configured"
 UNAVAILABLE = "Telemetry unavailable"
+CORRELATION_TIMEOUT_S = 10.0
 
 _SOURCES = (
     ("logs", "Logs", "records"),
@@ -24,9 +26,9 @@ _SOURCES = (
 async def load_correlation(
     fetch: Callable[[str], Awaitable[dict[str, Any]]], request_id: str
 ) -> dict[str, Any]:
-    """The correlation payload; empty when the call fails."""
+    """The correlation payload; empty when the call fails or times out."""
     try:
-        payload = await fetch(request_id)
+        payload = await asyncio.wait_for(fetch(request_id), timeout=CORRELATION_TIMEOUT_S)
     except Exception:
         return {}
     return payload if isinstance(payload, dict) else {}

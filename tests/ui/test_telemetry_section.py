@@ -75,3 +75,15 @@ def test_ui_api_facade_exports_the_call() -> None:
     from orb.ui import api
 
     assert "get_request_correlation" in api.__all__
+
+
+def test_slow_correlation_call_times_out_to_empty(monkeypatch) -> None:
+    from orb.ui.components import telemetry_section
+
+    monkeypatch.setattr(telemetry_section, "CORRELATION_TIMEOUT_S", 0.05)
+
+    async def hang(_rid: str) -> dict:
+        await asyncio.sleep(5)
+        return {"request_id": "req-1"}
+
+    assert asyncio.run(telemetry_section.load_correlation(hang, "req-1")) == {}
