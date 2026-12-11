@@ -36,6 +36,11 @@ def _group(resource: str, reason: str, *actions: str) -> dict[Command, str]:
 _READ_ONLY = "read-only inspection; the flows cover the paths that write"
 HELP_ONLY: dict[Command, str] = {
     **_group(
+        "auth",
+        "prompts for a password on a terminal; the credential flow has its own tests",
+        "set-password",
+    ),
+    **_group(
         "config",
         _READ_ONLY,
         "get",
