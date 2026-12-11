@@ -59,6 +59,9 @@ class AuthResult:
     expires_at: Optional[int] = None  # Unix timestamp
     error_message: Optional[str] = None
     metadata: dict[str, Any] = field(default_factory=dict)
+    # A fresh credential that should replace the one just presented. The middleware
+    # moves it into a response header and never keeps it on the request.
+    replacement_token: Optional[str] = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         if self.user_roles is None:

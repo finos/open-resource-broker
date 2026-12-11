@@ -66,6 +66,25 @@ class BearerTokenAuthSubConfig(BaseModel):
     )
     algorithm: str = Field("HS256", description="JWT algorithm (HS256, HS384, or HS512)")
     token_expiry: int = Field(3600, description="Token expiry in seconds")
+    rotation_window_fraction: float = Field(
+        default=0.0,
+        ge=0.0,
+        le=0.9,
+        description=(
+            "bearer_token_enhanced only: when less than this fraction of a token's lifetime "
+            "remains, the response carries a replacement in X-ORB-Replacement-Token. 0 disables "
+            "rotation. A client that ignores the header loses access shortly after the window "
+            "opens."
+        ),
+    )
+    max_session_seconds: Optional[int] = Field(
+        default=None,
+        ge=1,
+        description=(
+            "bearer_token_enhanced only: rotation stops this many seconds after the original "
+            "login (default: 8 times token_expiry)."
+        ),
+    )
     failed_attempts_per_minute: int = Field(
         default=20,
         ge=0,

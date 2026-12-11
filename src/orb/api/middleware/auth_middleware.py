@@ -108,7 +108,9 @@ class AuthMiddleware(BaseHTTPMiddleware):
 
             # Expand roles to permissions once, here, so every consumer sees the same list.
             permissions = expand_permissions(auth_result.user_roles, auth_result.permissions)
-            auth_result = replace(auth_result, permissions=permissions)
+            # The replacement credential, if any, leaves only through a response header.
+            replacement_token = auth_result.replacement_token
+            auth_result = replace(auth_result, permissions=permissions, replacement_token=None)
 
             # Add authentication info to request state
             request.state.auth_result = auth_result
@@ -148,9 +150,12 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 auth_strategy=self._strategy_name(),
             )
 
-        # The token is not echoed back — it was supplied by the client in the
-        # Authorization request header and reflecting it in responses would expose
-        # it to proxy logs, browser devtools, and Referer header leakage.
+        # The token the client presented is not echoed back — reflecting it in responses
+        # would expose it to proxy logs, browser devtools, and Referer header leakage.
+        # Only a freshly issued replacement is sent, and never cached.
+        if replacement_token:
+            response.headers["X-ORB-Replacement-Token"] = replacement_token
+            response.headers["Cache-Control"] = "no-store"
 
         return response
 

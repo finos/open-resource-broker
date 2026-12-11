@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 import time
@@ -26,6 +27,15 @@ if TYPE_CHECKING:
     pass
 
 
+_MAX_TRACKED_ROTATIONS = 1024
+
+
+def _number(config: Any, name: str, default: Any) -> Any:
+    """Read a numeric option from *config*, ignoring values of another type."""
+    value = getattr(config, name, default)
+    return value if isinstance(value, (int, float)) else default
+
+
 class EnhancedBearerTokenStrategy(AuthPort):
     """Enhanced authentication strategy with JWT denylist and rate limiting."""
 
@@ -39,6 +49,9 @@ class EnhancedBearerTokenStrategy(AuthPort):
         rate_limit_enabled: bool = True,
         max_attempts: int = 10,
         rate_window: int = 60,
+        rotation_window_fraction: float = 0.0,
+        max_session_seconds: int | None = None,
+        rotation_grace: float = 10.0,
     ) -> None:
         """
         Initialize enhanced bearer token strategy.
@@ -52,6 +65,12 @@ class EnhancedBearerTokenStrategy(AuthPort):
             rate_limit_enabled: Whether rate limiting is enabled
             max_attempts: Maximum validation attempts per window
             rate_window: Rate limit window in seconds
+            rotation_window_fraction: Hand out a replacement token once less than this
+                fraction of a token's lifetime remains (0 disables rotation)
+            max_session_seconds: Stop rotating this long after the original login
+                (default: 8 times ``token_expiry``)
+            rotation_grace: Seconds the old token keeps working after it was rotated, so
+                requests already in flight are not rejected
         """
         self.secret_key = secret_key
         self.denylist = denylist
@@ -62,6 +81,12 @@ class EnhancedBearerTokenStrategy(AuthPort):
         self.rate_limiter = RateLimiter(max_attempts, rate_window)
         self.logger = get_logger(__name__)
         self.audit_logger = AuthAuditLogger()
+        self.rotation_window_fraction = rotation_window_fraction
+        self.max_session_seconds = max_session_seconds or 8 * token_expiry
+        self._rotation_grace = rotation_grace
+        # fingerprint of a rotated token -> (replacement, time of rotation). Per process.
+        self._rotated: dict[str, tuple[str, float]] = {}
+        self._rotation_locks: dict[str, asyncio.Lock] = {}
 
         # Validate secret key strength (minimum 256 bits = 32 bytes)
         if len(secret_key.encode()) < 32:
@@ -126,8 +151,12 @@ class EnhancedBearerTokenStrategy(AuthPort):
             Authentication result with user information
         """
         try:
-            # Check denylist first (fail fast)
-            if await self.denylist.is_denylisted(token):
+            fingerprint = fingerprint_token(token)
+            # Check denylist first (fail fast). A token that was just rotated stays
+            # usable for the grace period so requests already in flight succeed.
+            if not self._in_rotation_grace(fingerprint) and await self.denylist.is_denylisted(
+                token
+            ):
                 self.logger.warning("Attempted use of revoked JWT")
                 return AuthResult(
                     status=AuthStatus.INVALID,
@@ -157,6 +186,8 @@ class EnhancedBearerTokenStrategy(AuthPort):
 
             self.logger.debug("Auth validated for user: %s", user_id)
 
+            replacement = await self._rotate_if_due(token, fingerprint, payload)
+
             return AuthResult(
                 status=AuthStatus.SUCCESS,
                 user_id=user_id,
@@ -166,8 +197,9 @@ class EnhancedBearerTokenStrategy(AuthPort):
                 # wholesale to request.state, so the raw credential must
                 # never be retrievable from it. Denylisting still operates
                 # on the raw token passed to revoke_token() separately.
-                token=fingerprint_token(token),
+                token=fingerprint,
                 expires_at=exp,
+                replacement_token=replacement,
                 metadata={
                     "strategy": "enhanced_bearer_token",
                     "algorithm": self.algorithm,
@@ -184,6 +216,62 @@ class EnhancedBearerTokenStrategy(AuthPort):
         except Exception as e:
             self.logger.error("Auth validation error: %s", e)
             return AuthResult(status=AuthStatus.FAILED, error_message="Token validation failed")
+
+    def _in_rotation_grace(self, fingerprint: str) -> bool:
+        entry = self._rotated.get(fingerprint)
+        return entry is not None and time.time() - entry[1] <= self._rotation_grace
+
+    async def _rotate_if_due(
+        self, token: str, fingerprint: str, payload: dict[str, Any]
+    ) -> str | None:
+        """Return a replacement for *token* when it is in its rotation window.
+
+        The first caller mints the replacement and denylists the old token; callers
+        that present the same token within the grace period get the same replacement.
+        Refresh tokens are never rotated, and nothing is rotated once the session is
+        older than ``max_session_seconds``, so a stolen token cannot be chained forever.
+        """
+        if self.rotation_window_fraction <= 0 or payload.get("type") == "refresh":
+            return None
+        iat, exp = payload.get("iat"), payload.get("exp")
+        now = time.time()
+        if not isinstance(iat, (int, float)) or not isinstance(exp, (int, float)):
+            return None
+        if exp - now > self.rotation_window_fraction * (exp - iat):
+            return None
+
+        lock = self._rotation_locks.setdefault(fingerprint, asyncio.Lock())
+        async with lock:
+            entry = self._rotated.get(fingerprint)
+            if entry is not None:
+                return entry[0] if self._in_rotation_grace(fingerprint) else None
+            auth_time = payload.get("auth_time", iat)
+            if (
+                not isinstance(auth_time, (int, float))
+                or now - auth_time > self.max_session_seconds
+            ):
+                return None
+            roles, permissions = extract_authz_claims(payload)
+            if not await self.denylist.add_token(token, int(exp)):
+                return None
+            replacement = self._create_access_token(
+                str(payload["sub"]), roles, permissions, auth_time=int(auth_time)
+            )
+            self._rotated[fingerprint] = (replacement, now)
+            self._prune_rotations(now)
+            return replacement
+
+    def _prune_rotations(self, now: float) -> None:
+        """Forget rotations older than the grace period and bound both tables."""
+        expired = [k for k, (_, at) in self._rotated.items() if now - at > self._rotation_grace]
+        for key in expired:
+            del self._rotated[key]
+        while len(self._rotated) > _MAX_TRACKED_ROTATIONS:
+            del self._rotated[next(iter(self._rotated))]
+        if len(self._rotation_locks) > _MAX_TRACKED_ROTATIONS:
+            for key in [k for k, lk in self._rotation_locks.items() if not lk.locked()]:
+                if key not in self._rotated:
+                    del self._rotation_locks[key]
 
     async def refresh_token(self, refresh_token: str) -> AuthResult:
         """
@@ -328,6 +416,8 @@ class EnhancedBearerTokenStrategy(AuthPort):
             algorithm=getattr(bearer_cfg, "algorithm", "HS256"),
             token_expiry=getattr(bearer_cfg, "token_expiry", 3600),
             enabled=True,
+            rotation_window_fraction=_number(bearer_cfg, "rotation_window_fraction", 0.0),
+            max_session_seconds=_number(bearer_cfg, "max_session_seconds", None),
         )
 
     def get_strategy_name(self) -> str:
@@ -338,7 +428,13 @@ class EnhancedBearerTokenStrategy(AuthPort):
         """Check if strategy is enabled."""
         return self.enabled
 
-    def _create_access_token(self, user_id: str, roles: list[str], permissions: list[str]) -> str:
+    def _create_access_token(
+        self,
+        user_id: str,
+        roles: list[str],
+        permissions: list[str],
+        auth_time: int | None = None,
+    ) -> str:
         """
         Create a new access token.
 
@@ -346,6 +442,8 @@ class EnhancedBearerTokenStrategy(AuthPort):
             user_id: User identifier
             roles: User roles
             permissions: User permissions
+            auth_time: When the original login happened; carried unchanged into
+                replacement tokens so rotation cannot extend a session forever
 
         Returns:
             JWT access token
@@ -356,6 +454,7 @@ class EnhancedBearerTokenStrategy(AuthPort):
             "roles": roles,
             "permissions": permissions,
             "type": "access",
+            "auth_time": auth_time if auth_time is not None else now,
             "iat": now,
             "exp": now + self.token_expiry,
             "iss": "open-resource-broker",
