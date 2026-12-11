@@ -6444,6 +6444,12 @@ the cluster.</p>
 same cluster never matches them.</p>
 <p><code>orb providers add</code> takes <code>--kubeswift-namespace</code>, <code>--kubeswift-kubeconfig</code>
 and <code>--kubeswift-context</code>.</p>
+<p>With the Helm chart, set <code>provider.type: kubeswift</code> and list the namespaces in
+<code>provider.kubeswift.namespaces</code> (empty means the release namespace). The chart
+writes an in-cluster provider instance and creates the Role below in each
+namespace. Templates go in <code>provider.kubeswift.templates</code>, in the format shown
+under <a href="#template">Template</a>; the chart fills in <code>provider_type</code> and
+<code>provider_api</code>.</p>
 <h2 id="template">Template<a class="headerlink" href="#template" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="p">{</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">&quot;template_id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;ks-workers&quot;</span><span class="p">,</span>
