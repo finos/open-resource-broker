@@ -132,6 +132,26 @@ expect_reject "provider/kubeswift/namespaces/0" "${tag[@]}" "${ks[@]}" --set 'pr
 expect_reject "does not support" "${tag[@]}" "${ks[@]}" --skip-schema-validation --set 'provider.kubeswift.namespaces={*}'
 expect_reject "applies to provider.type k8s only" "${tag[@]}" "${ks[@]}" --set rbac.clusterScoped=true
 expect_eq "kubeswift without rbac.create" "$(render "${tag[@]}" "${ks[@]}" --set rbac.create=false | rbac_objects)" ""
+# Templates: rendered into the ConfigMap and mounted beside docker.json, provider_type and
+# provider_api filled in. No templates (or another provider type) renders no file and no mount.
+ks_templates() {
+    yq -N 'select(.kind == "ConfigMap") | .data["kubeswift_templates.json"] // ""'
+}
+ks_mounts() {
+    yq -N 'select(.kind == "Deployment") | .spec.template.spec.containers[0].volumeMounts[] | select(.subPath) | .subPath' | tr '\n' ' '
+}
+tpl=(--set 'provider.kubeswift.templates[0].template_id=t1' --set 'provider.kubeswift.templates[0].pool=workers')
+out=$(render "${tag[@]}" "${ks[@]}" "${tpl[@]}")
+expect_eq "kubeswift templates" "$(ks_templates <<<"$out" | jq -c '[.scheduler_type, .templates]')" \
+    '["default",[{"pool":"workers","provider_api":"KubeSwiftSandbox","provider_type":"kubeswift","template_id":"t1"}]]'
+expect_eq "kubeswift templates mount" "$(ks_mounts <<<"$out")" "docker.json kubeswift_templates.json "
+out=$(render "${tag[@]}" "${ks[@]}")
+expect_eq "kubeswift no templates" "$(ks_templates <<<"$out")$(ks_mounts <<<"$out")" "docker.json "
+out=$(render "${tag[@]}" "${tpl[@]}")
+expect_eq "k8s ignores kubeswift templates" "$(ks_templates <<<"$out")$(ks_mounts <<<"$out")" "docker.json "
+expect_reject "template_id is required" "${tag[@]}" "${ks[@]}" --set 'provider.kubeswift.templates[0].pool=workers'
+expect_reject "must be one of the following" "${tag[@]}" "${ks[@]}" "${tpl[@]}" --set 'provider.kubeswift.templates[0].provider_type=k8s'
+
 # With leader election the Lease Role sits beside the provider Role.
 out=$(render "${tag[@]}" "${ks[@]}" --set leaderElection.enabled=true)
 expect_eq "kubeswift with election" \

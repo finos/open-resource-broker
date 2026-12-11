@@ -44,6 +44,7 @@ oci://ghcr.io/finos/charts/orb --version <version> --set image.tag=<version>`).
 | `provider.type` | `k8s` | Active provider (`k8s`, `kubeswift` or `aws`) |
 | `provider.k8s.namespaces` | `[]` | Namespaces the k8s provider manages; empty means the release namespace |
 | `provider.kubeswift.namespaces` | `[]` | Namespaces the kubeswift provider creates SwiftSandbox objects in; empty means the release namespace |
+| `provider.kubeswift.templates` | `[]` | Templates for the kubeswift provider, mounted as `/app/config/kubeswift_templates.json` |
 | `server.port` | `8000` | REST API port |
 | `server.workers` | `1` | uvicorn worker count |
 | `auth.enabled` | `false` | Enable authentication |
@@ -98,6 +99,22 @@ With the kubeswift provider, the chart creates a `Role` and `RoleBinding` in eac
 `provider.kubeswift.namespaces` (empty means the release namespace), granting `get`, `list`,
 `create` and `delete` on `swiftsandboxes` and `get` on `swiftsandboxpools`. It never reads pods.
 `"*"` and `rbac.clusterScoped` are refused for this provider.
+
+The image ships no KubeSwift templates, so list them in `provider.kubeswift.templates`. The
+chart writes them to `/app/config/kubeswift_templates.json` and fills in `provider_type` and
+`provider_api`. Templates created through the API are not kept: `/app/config` is read-only.
+
+```yaml
+provider:
+  type: kubeswift
+  kubeswift:
+    namespaces: [sandboxes]
+    templates:
+      - template_id: sandbox-pooled
+        machine_image: docker.io/library/alpine:3.20   # the pool's image
+        max_machines: 10
+        pool: workers
+```
 
 No Kubernetes RBAC is created when `provider.type` is `aws`.
 

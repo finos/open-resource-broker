@@ -2,3 +2,14 @@ provider:
   type: kubeswift
   kubeswift:
     namespaces: [sandboxes, orb]
+    templates:
+      - template_id: sandbox-pooled
+        machine_image: docker.io/library/alpine:3.20
+        max_machines: 10
+        pool: workers
+      - template_id: sandbox-cold
+        machine_image: docker.io/library/alpine:3.20
+        max_machines: 4
+        cpu: 1
+        memory: 512Mi
+        command: ["/bin/sh", "-c", "sleep 3600"]

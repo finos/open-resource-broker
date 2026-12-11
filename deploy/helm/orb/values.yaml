@@ -168,6 +168,12 @@ provider:
     # name a namespace, unless the list includes the release namespace. "*" is not
     # supported: the provider needs a Role in each namespace it uses.
     namespaces: []
+    # -- Templates for the KubeSwift provider, written to
+    # /app/config/kubeswift_templates.json. Each entry is an ORB template in the
+    # default scheduler's format (template_id, machine_image, max_machines, and pool
+    # or cpu/memory, ...); provider_type and provider_api default to kubeswift and
+    # KubeSwiftSandbox. Empty means the install has no templates.
+    templates: []
 
   aws:
     # -- AWS region (used when provider.type is aws).

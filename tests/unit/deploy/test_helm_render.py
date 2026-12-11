@@ -137,6 +137,22 @@ def test_the_rendered_kubeswift_settings_load_into_the_provider_config():
     assert config.namespaces == ["sandboxes", "orb"]
 
 
+def test_the_rendered_kubeswift_templates_load_as_kubeswift_templates():
+    from orb.providers.kubeswift.domain.template.kubeswift_template import KubeSwiftTemplate
+
+    docs = render("-f", str(CHART / "ci" / "kubeswift-values.yaml"))
+    configmap = next(d for d in docs if d["kind"] == "ConfigMap")
+    rendered = json.loads(configmap["data"]["kubeswift_templates.json"])
+    assert rendered["scheduler_type"] == "default"
+    templates = [KubeSwiftTemplate.model_validate(row) for row in rendered["templates"]]
+    assert [t.template_id for t in templates] == ["sandbox-pooled", "sandbox-cold"]
+    assert {(t.provider_type, t.provider_api) for t in templates} == {
+        ("kubeswift", "KubeSwiftSandbox")
+    }
+    assert templates[0].pool == "workers"
+    assert templates[1].pool is None and templates[1].memory == "512Mi"
+
+
 def test_a_63_character_name_still_gives_a_valid_lease_name():
     from orb.config.schemas.server_schema import LeaderElectionConfig
 

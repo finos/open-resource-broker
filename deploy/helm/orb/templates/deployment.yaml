@@ -98,6 +98,12 @@ spec:
               mountPath: /app/config/docker.json
               subPath: docker.json
               readOnly: true
+            {{- if include "orb.kubeswiftTemplatesEnabled" . }}
+            - name: orb-config
+              mountPath: /app/config/kubeswift_templates.json
+              subPath: kubeswift_templates.json
+              readOnly: true
+            {{- end }}
             - name: orb-data
               mountPath: /app/data
             - name: orb-logs

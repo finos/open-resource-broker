@@ -101,3 +101,9 @@ data:
         {{- end }}
       }
     }
+  {{- if include "orb.kubeswiftTemplatesEnabled" . }}
+  # Mounted at /app/config/kubeswift_templates.json, where the default scheduler
+  # looks for the kubeswift provider's templates.
+  kubeswift_templates.json: |
+    {{- include "orb.kubeswiftTemplates" . | nindent 4 }}
+  {{- end }}

@@ -171,6 +171,25 @@ Fail the render for unsupported combinations.
 {{- end }}
 
 {{/*
+The KubeSwift templates file: provider.kubeswift.templates in the default
+scheduler's format, provider_type and provider_api filled in when absent.
+*/}}
+{{- define "orb.kubeswiftTemplates" -}}
+{{- $templates := list }}
+{{- range .Values.provider.kubeswift.templates }}
+{{- $templates = append $templates (merge (deepCopy .) (dict "provider_type" "kubeswift" "provider_api" "KubeSwiftSandbox")) }}
+{{- end }}
+{{- toPrettyJson (dict "scheduler_type" "default" "templates" $templates) }}
+{{- end }}
+
+{{/*
+Whether the KubeSwift templates file is rendered and mounted.
+*/}}
+{{- define "orb.kubeswiftTemplatesEnabled" -}}
+{{- if and (eq .Values.provider.type "kubeswift") .Values.provider.kubeswift.templates }}true{{ end }}
+{{- end }}
+
+{{/*
 Namespaces the k8s or kubeswift provider manages: provider.<type>.namespaces, or
 the release namespace when that list is empty. Returned as a JSON list.
 */}}
