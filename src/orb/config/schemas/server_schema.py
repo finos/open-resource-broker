@@ -138,6 +138,13 @@ class IAMAuthSubConfig(BaseModel):
     )
 
 
+def _require_https(value: Optional[str], field_name: str) -> Optional[str]:
+    """Reject a URL that is not https; None passes through for optional fields."""
+    if value is not None and not value.lower().startswith("https://"):
+        raise ValueError(f"{field_name} must use https://")
+    return value
+
+
 class CognitoAuthSubConfig(BaseModel):
     """Typed sub-configuration for AWS Cognito auth strategy."""
 
@@ -147,6 +154,12 @@ class CognitoAuthSubConfig(BaseModel):
     client_id: str = Field("", description="Cognito App Client ID")
     region: str = Field("us-east-1", description="AWS region")
     jwks_url: Optional[str] = Field(None, description="JWKS URL (auto-generated if omitted)")
+
+    @field_validator("jwks_url")
+    @classmethod
+    def _require_https_jwks_url(cls, value: Optional[str]) -> Optional[str]:
+        """Signing keys must only be fetched over TLS."""
+        return _require_https(value, "jwks_url")
 
 
 class ProviderAuthSubConfig(BaseModel):
