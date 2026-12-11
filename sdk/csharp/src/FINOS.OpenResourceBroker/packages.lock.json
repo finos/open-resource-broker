@@ -16,7 +16,7 @@
         "type": "Direct",
         "requested": "[10.0.16, )",
         "resolved": "10.0.16",
-        "contentHash": "lkg1Ck+NIPXdhd7u7ke0x1wPkOvgjE8SYFdOk99XJPE58H5epYPbhn17VidGmKtp5XiN5g4+tDIbrEKYSmvOzw==",
+        "contentHash": "z6dXhGH77lAOQXKUUmYMlAWXsLAnORVqAMRzrQ8ZluLGw9wVar2UY54GIlvf+Bw8U0ZsjH0pAq1B+SPoguDHJg==",
         "dependencies": {
           "System.IO.Pipelines": "10.0.16",
           "System.Text.Encodings.Web": "10.0.16"
@@ -44,7 +44,7 @@
       "System.IO.Pipelines": {
         "type": "Transitive",
         "resolved": "10.0.16",
-        "contentHash": "X2VrHDBUHy2419VQdoosaQ+H15fT0kAaYS42RCTNT/c14jyYzTOny6PXILx9zeG5tbXsyU9fIb9S/xB3cduSrA=="
+        "contentHash": "BLzjlRMGs7R3lNV763TRdjLn1kCJwfhXx8fguyb9h+qF5xBAH8AEDE+6q2I88szqpOK4KTyNOhwjE8yUCoS+Iw=="
       },
       "System.Memory": {
         "type": "Transitive",
@@ -54,7 +54,7 @@
       "System.Text.Encodings.Web": {
         "type": "Transitive",
         "resolved": "10.0.16",
-        "contentHash": "rwFo7hEWRuNRogj2tFzuY790uwKtKE7tCZa0qm6hVjLM1c7qlcSurx9FAyu+lbTHCB0Ko3zj0uNtLXak1MIw1g=="
+        "contentHash": "PgJZu3Gxl8eZu89G3dNHMWe5oxMxyj4k+K+tv4pTLj4CWVaKQS0xbv4aBgm0Z5TdHf1u6Ma/IGCWkdXrWWfbEQ=="
       }
     }
   }
