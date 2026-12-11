@@ -167,6 +167,7 @@ Example response (telemetry enabled):
   "service_name": "orb",
   "metrics_exporters": ["prometheus"],
   "traces_exporter": null,
+  "logs_exporter": null,
   "traces_sample_rate": 0.1,
   "instrumentors": {
     "fastapi": true,
@@ -250,6 +251,26 @@ When `instrument_logging: true`, the `LoggingInstrumentor` injects `trace_id` an
 `span_id` into every Python `logging` log record as extra fields.  Any log aggregator
 that ingests both traces and logs (e.g. CloudWatch Insights, Grafana Loki) can use
 these fields to correlate log lines with the originating trace.
+
+### Exporting logs over OTLP
+
+Set `logs_exporter: otlp` (with `otlp_endpoint`) to send log records to an OTLP collector, next to
+traces and metrics:
+
+```json
+{"observability": {"enabled": true, "otlp_endpoint": "http://collector:4317", "logs_exporter": "otlp"}}
+```
+
+Each exported record carries the message, severity, `trace_id` and `span_id`, and, when
+`instrument_logging` is on, `request_id`, `machine_id`, `provider_type` and `request_type`. Extra
+fields passed with `extra=` are not exported, and records from the `orb.audit` logger, which hold user
+ids and client addresses, are never exported. Free text inside a log message is exported as written.
+
+The OTLP gRPC exporter ships with the `[monitoring]` extra. Without it, ORB logs one warning at startup
+and exports no logs. Installing the extra also lets the existing OTLP metrics and traces exporters work:
+an installation that already sets `otlp_endpoint`, `traces_exporter: otlp` or `otlp` in
+`metrics_exporters` starts exporting after the upgrade, where before those exporters were skipped because
+the package was missing. Without `[monitoring]`, or with `enabled: false`, nothing changes.
 
 ## Alerting (Prometheus)
 

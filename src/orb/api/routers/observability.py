@@ -241,6 +241,7 @@ async def get_telemetry_status(
           "service_name": "orb",
           "metrics_exporters": ["prometheus"],
           "traces_exporter": null,
+          "logs_exporter": null,
           "traces_sample_rate": 0.1,
           "instrumentors": {
             "fastapi": true,
@@ -274,6 +275,7 @@ async def get_telemetry_status(
         "service_name": otel_cfg.service_name,
         "metrics_exporters": otel_cfg.metrics_exporters,
         "traces_exporter": otel_cfg.traces_exporter,
+        "logs_exporter": otel_cfg.logs_exporter,
         "traces_sample_rate": otel_cfg.traces_sample_rate,
         "instrumentors": {
             "fastapi": otel_cfg.instrument_fastapi,

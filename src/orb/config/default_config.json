@@ -145,6 +145,7 @@
     "service_name": "orb",
     "metrics_exporters": [],
     "traces_exporter": null,
+    "logs_exporter": null,
     "otlp_endpoint": null,
     "traces_sample_rate": 0.1,
     "telemetry_file_dir": null,

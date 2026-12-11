@@ -79,11 +79,19 @@ class OtelConfig(BaseModel):
         None,
         description="Traces exporter. Valid values: 'otlp', 'file', None (no traces).",
     )
+    logs_exporter: Optional[str] = Field(
+        None,
+        description=(
+            "Logs exporter. Valid values: 'otlp', None (logs are not exported). "
+            "Exported records carry trace and span ids, the request and machine ids and "
+            "nothing else beyond the message; 'orb.audit' records are never exported."
+        ),
+    )
     otlp_endpoint: Optional[str] = Field(
         None,
         description=(
             "Base OTLP endpoint URL (e.g. 'http://localhost:4317'). "
-            "Used by both the OTLP metrics exporter and the OTLP span exporter."
+            "Used by the OTLP metrics, span and log exporters."
         ),
     )
     service_name: str = Field(

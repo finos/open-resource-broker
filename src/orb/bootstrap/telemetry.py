@@ -114,6 +114,10 @@ class _TelemetryState:
 
     # Correlation wiring: the listener that tags the current span with the bound
     # identifiers, and the log record factory in place before ours was installed.
+    # OTLP log export: the provider and the root-logger handler feeding it.
+    log_provider: Optional[Any] = None
+    log_handler: Optional[Any] = None
+
     correlation_listener: Optional[Callable[[Mapping[str, str]], None]] = None
     previous_record_factory: Optional[Callable[..., Any]] = None
 
@@ -164,6 +168,61 @@ def _remove_correlation() -> None:
         _state.previous_record_factory = None
 
 
+def _build_otlp_log_exporter(otel_config: Any) -> Any:
+    """Build the OTLP gRPC log exporter; raises ImportError when it is not installed."""
+    from opentelemetry.exporter.otlp.proto.grpc._log_exporter import (  # type: ignore[import-not-found]  # optional dependency, absent in some installs
+        OTLPLogExporter,
+    )
+
+    kwargs: dict = {}
+    if otel_config.otlp_endpoint:
+        kwargs["endpoint"] = otel_config.otlp_endpoint
+    return OTLPLogExporter(**kwargs)
+
+
+def _configure_log_export(otel_config: Any, resource: Any) -> None:
+    """Export logs over OTLP when ``logs_exporter`` is ``"otlp"``."""
+    if otel_config.logs_exporter != "otlp":
+        return
+    try:
+        from opentelemetry.sdk._logs import LoggerProvider
+        from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
+
+        exporter = _build_otlp_log_exporter(otel_config)
+    except ImportError:
+        from orb.infrastructure.logging.logger import get_logger
+
+        get_logger(__name__).warning(
+            "logs_exporter 'otlp' is configured but the OTLP gRPC exporter is not installed; "
+            "install orb-py[monitoring]. Logs are not exported."
+        )
+        return
+
+    from orb.infrastructure.logging.log_filter import attach_log_export
+
+    provider = LoggerProvider(resource=resource)
+    provider.add_log_record_processor(BatchLogRecordProcessor(exporter))
+    _state.log_provider = provider
+    _state.log_handler = attach_log_export(provider)
+
+
+def _remove_log_export() -> None:
+    """Detach the log handler and flush and shut down its provider."""
+    if _state.log_handler is not None:
+        from orb.infrastructure.logging.log_filter import detach_log_export
+
+        detach_log_export(_state.log_handler)
+        _state.log_handler = None
+    if _state.log_provider is not None:
+        try:
+            _state.log_provider.shutdown()
+        except Exception:  # Shutdown errors must never interrupt teardown.
+            from orb.infrastructure.logging.logger import get_logger
+
+            get_logger(__name__).debug("Telemetry cleanup step failed", exc_info=True)
+        _state.log_provider = None
+
+
 def _reset_telemetry_state() -> None:
     """Reset the idempotency flag so the next call re-runs configuration.
 
@@ -191,6 +250,7 @@ def _reset_telemetry_state() -> None:
 
             get_logger(__name__).debug("Telemetry cleanup step failed", exc_info=True)
         _state.traces_file_handle = None
+    _remove_log_export()
     _remove_correlation()
     _state.configured = False
     _state.meter_provider = None
@@ -461,6 +521,7 @@ def configure_telemetry(container: DIContainerPort) -> None:
     # instrumentation is on, with the request and machine ids bound by the code
     # doing the work.
     _install_correlation(tag_logs=otel_config.instrument_logging)
+    _configure_log_export(otel_config, resource)
 
     # SQLAlchemyInstrumentor: wire before engines are built (bootstrap order).
     if otel_config.instrument_sqlalchemy:
@@ -549,6 +610,7 @@ def shutdown_telemetry() -> None:
 
             get_logger(__name__).debug("Telemetry cleanup step failed", exc_info=True)
 
+    _remove_log_export()
     _remove_correlation()
 
     # Close file handles opened for the SDK-native Console*Exporter fallbacks.

@@ -47,3 +47,46 @@ def restore_record_factory(previous: RecordFactory) -> None:
     """
     if getattr(logging.getLogRecordFactory(), "__orb_correlation__", False):
         logging.setLogRecordFactory(previous)
+
+
+_AUDIT_LOGGER = "orb.audit"
+_STANDARD_ATTRS = frozenset(
+    logging.LogRecord("", 0, "", 0, "", (), None).__dict__.keys()
+    | {"message", "asctime", "taskName"}
+)
+
+
+def attach_log_export(logger_provider: Any) -> logging.Handler:
+    """Send root-logger records to ``logger_provider`` and return the handler added.
+
+    Only the correlation fields leave the process as attributes: extra record
+    attributes (``extra=``) are dropped from the exported copy, and the
+    ``orb.audit`` logger, whose records carry user ids and client addresses, is not
+    exported at all. The record other handlers receive is never modified.
+    """
+    import copy
+
+    from opentelemetry.sdk._logs import LoggingHandler
+
+    class _AllowlistedLoggingHandler(LoggingHandler):
+        def emit(self, record: logging.LogRecord) -> None:
+            if record.name == _AUDIT_LOGGER or record.name.startswith(_AUDIT_LOGGER + "."):
+                return
+            exported = copy.copy(record)
+            bound = getattr(record, CORRELATION_ATTR, None) or {}
+            for key in list(vars(exported)):
+                if key not in _STANDARD_ATTRS:
+                    delattr(exported, key)
+            for key, value in bound.items():
+                if key in LOG_FIELDS:
+                    setattr(exported, key, value)
+            super().emit(exported)
+
+    handler = _AllowlistedLoggingHandler(level=logging.NOTSET, logger_provider=logger_provider)
+    logging.getLogger().addHandler(handler)
+    return handler
+
+
+def detach_log_export(handler: logging.Handler) -> None:
+    """Remove a handler returned by ``attach_log_export`` from the root logger."""
+    logging.getLogger().removeHandler(handler)
