@@ -109,7 +109,7 @@ def test_promtool_accepts_the_rules_and_their_unit_tests():
             pytest.fail("promtool is required when REQUIRE_PROMTOOL is set")
         pytest.skip("promtool is not installed")
     for args in (["check", "rules", RULES.name], ["test", "rules", RULE_TESTS.name]):
-        result = subprocess.run(  # noqa: S603
+        result = subprocess.run(
             [promtool, *args], cwd=OBSERVABILITY, capture_output=True, text=True, check=False
         )
         assert result.returncode == 0, result.stdout + result.stderr
