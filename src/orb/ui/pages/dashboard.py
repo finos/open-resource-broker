@@ -11,6 +11,7 @@ import httpx
 import reflex as rx
 
 from .. import api
+from ..api_http import UnauthorizedError
 from ..components.column_picker import column_picker
 from ..components.empty_state import empty_state
 from ..components.error_callout import error_callout
@@ -22,7 +23,7 @@ from ..components.refresh_control import refresh_control
 from ..components.request_drawer import request_drawer
 from ..components.status_badge import request_status_badge
 from ..components.view_prefs import decode_columns, encode_columns, normalize_columns
-from ..state import AppState
+from ..state import AppState, AuthState
 from .requests import RequestsState
 
 # Activity-feed column definitions. Request ID + Lifecycle are locked
@@ -58,7 +59,7 @@ _STATUS_COLOURS: dict[str, str] = {
 }
 
 
-class DashboardState(rx.State):
+class DashboardState(AuthState):
     """State for the dashboard page.
 
     Data is populated via the ``/system/dashboard`` aggregate endpoint which
@@ -122,7 +123,7 @@ class DashboardState(rx.State):
             self.error = ""
             self.visible_columns = normalize_columns(self.visible_columns)
         try:
-            data = await api.get_dashboard_summary()
+            data = await api.get_dashboard_summary(session_token=self._session_token)
             templates_section = data.get("templates") or {}
             # /system/dashboard's templates count uses SQL count_by_column
             # against the storage strategy — file-based templates (loaded
@@ -134,7 +135,7 @@ class DashboardState(rx.State):
             # aggregate says zero.
             if int(templates_section.get("total") or 0) == 0:
                 try:
-                    tlist = await api.list_templates(limit=1)
+                    tlist = await api.list_templates(limit=1, session_token=self._session_token)
                     fallback_total = int(tlist.get("total_count") or 0)
                     if fallback_total > 0:
                         templates_section = {
@@ -192,12 +193,13 @@ class DashboardState(rx.State):
                 async with self:
                     self.loading = True
                     self.error = ""
+                    token = self._session_token
                 try:
-                    data = await api.get_dashboard_summary()
+                    data = await api.get_dashboard_summary(session_token=token)
                     templates_section = data.get("templates") or {}
                     if int(templates_section.get("total") or 0) == 0:
                         try:
-                            tlist = await api.list_templates(limit=1)
+                            tlist = await api.list_templates(limit=1, session_token=token)
                             fallback_total = int(tlist.get("total_count") or 0)
                             if fallback_total > 0:
                                 templates_section = {
@@ -213,6 +215,10 @@ class DashboardState(rx.State):
                         self._templates = templates_section
                         self.recent_requests = data.get("recent_activity") or []
                         self.last_refresh = datetime.datetime.now().strftime("%H:%M:%S")
+                except UnauthorizedError:
+                    async with self:
+                        self._expire()
+                    return rx.redirect("/login")
                 except Exception as e:
                     async with self:
                         self.error = f"Refresh error: {e}"
