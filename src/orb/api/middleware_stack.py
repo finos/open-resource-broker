@@ -22,6 +22,7 @@ from orb.infrastructure.auth.composite import CompositeAuth
 from orb.infrastructure.auth.registry import get_auth_registry
 from orb.infrastructure.auth.strategy.session_strategy import SessionAuthStrategy
 from orb.infrastructure.auth.token_denylist import resolve_denylist
+from orb.infrastructure.auth.token_denylist.in_memory_denylist import InMemoryTokenDenylist
 from orb.infrastructure.logging.logger import get_logger
 
 # Log under the server's own logger name so existing log filters and alerts keep
@@ -241,11 +242,18 @@ def install_middleware(app: Any, server_config: Any, logger: Any) -> Any:
                         "auth.local_login is enabled but no admin credential exists. "
                         "Run 'orb auth set-password --generate' and start the server again."
                     )
+                denylist = resolve_denylist()
                 session = SessionAuthStrategy(
                     cookie_name=login_cfg.cookie_name,
                     ttl_seconds=login_cfg.session_ttl_seconds,
-                    denylist=resolve_denylist(),
+                    denylist=denylist,
                 )
+                if isinstance(denylist, InMemoryTokenDenylist):
+                    logger.warning(
+                        "LOCAL_LOGIN_IN_MEMORY_DENYLIST: auth.local_login is enabled with an "
+                        "in-memory token denylist. Logout is lost on restart and is not "
+                        "shared between workers. Configure a shared denylist."
+                    )
                 app.state.session_auth = session
                 app.state.local_login = login_cfg
                 app.state.trusted_proxies = server_config.trusted_proxies

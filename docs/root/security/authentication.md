@@ -107,7 +107,8 @@ token in the last part of its life is answered with a replacement in the
 `X-ORB-Replacement-Token` response header (the response is `Cache-Control: no-store`). The
 old token keeps working for a 10 second grace period, then is denylisted.
 `max_session_seconds` (default eight times `token_expiry`) caps the total life of a chain of
-rotated tokens.
+rotated tokens. A logout during the 10 second grace period still lets the rotated-out token
+through once, because the grace check runs before the denylist.
 
 - A client that does not store the replacement in time is locked out when the old token
   expires. Clients must adopt the header on every response that carries it.
@@ -216,5 +217,7 @@ time.
 With `local_login` enabled the dashboard shows a login page. The dashboard backend posts the
 password to the API, keeps the session token in backend-only state and sends it as a bearer
 credential on every call and on the live event stream, so actions run under the logged-in
-role. The stream is reopened when the session ends, and a rejected session returns to the
+role. Dashboard logins come from the dashboard backend, so all dashboard users share one
+login bucket for that address; a caller on the login page can use it up. Direct API logins
+use their own address. The stream is reopened when the session ends, and a rejected session returns to the
 login page. When `local_login` is off, the dashboard behaves as before.
