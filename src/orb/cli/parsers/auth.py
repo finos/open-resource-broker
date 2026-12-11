@@ -23,12 +23,12 @@ def add_auth_actions(subparsers, pp: ParentParsers, resource_parsers: dict) -> N
         description=(
             "Set the local admin password and end every existing login session. "
             "The password is read from the terminal, or generated with --generate "
-            "and printed once."
+            "and written to a private file."
         ),
         parents=[pp.common, pp.list, pp.provider_scope],
     )
     set_password.add_argument(
         "--generate",
         action="store_true",
-        help="Generate a random password and print it once instead of prompting",
+        help="Generate a random password, write it to a private file and show the path",
     )

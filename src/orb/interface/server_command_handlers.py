@@ -75,21 +75,25 @@ _background_tasks: set[asyncio.Task[Any]] = set()
 
 
 def _provision_admin_credential(server_config: Any) -> None:
-    """Create the admin credential on first start and show the password once.
+    """Create the admin credential on first start and hand the password over in a file.
 
-    The password goes to stderr with ``print`` and nowhere else: it is not logged
-    and not part of the command result.
+    The password goes to a mode 0600 file and only that file's path is shown, so it
+    never reaches the terminal, the logs or the command result.
     """
     import sys
 
-    from orb.infrastructure.auth.admin_credential import ensure_admin_credential
+    from orb.infrastructure.auth.admin_credential import (
+        ensure_admin_credential,
+        write_password_handoff,
+    )
 
     local_login = getattr(getattr(server_config, "auth", None), "local_login", None)
-    password = ensure_admin_credential(local_login) if local_login is not None else None
-    if password:
+    generated = ensure_admin_credential(local_login) if local_login is not None else None
+    if generated:
+        location = write_password_handoff(generated)
         print(
-            f"ORB local login: generated admin password (shown once): {password}\n"
-            "Change it with `orb auth set-password`.",
+            f"ORB local login: the generated admin password is in {location} (mode 0600).\n"
+            "Read it, run `orb auth set-password`, then delete the file.",
             file=sys.stderr,
         )
 

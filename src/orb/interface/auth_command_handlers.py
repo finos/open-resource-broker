@@ -62,10 +62,11 @@ class AuthHandlers:
                 raise ValidationError("The passwords do not match.")
 
         admin_credential.write_credential(admin_credential.hash_password(password))
-        if generate:
-            print(f"New admin password (shown once): {password}", file=sys.stderr)
-        return {
+        result = {
             "status": "updated",
             "credential_file": str(admin_credential.credential_path()),
             "note": "Running servers end existing sessions on their next request.",
         }
+        if generate:
+            result["password_file"] = str(admin_credential.write_password_handoff(password))
+        return result

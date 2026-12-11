@@ -51,7 +51,6 @@ def _make_strategy(enabled: bool = True, token_denylist=None) -> Any:
 def _jwks_response(doc: Any, status: int = 200) -> Any:
     """Build a real ``requests.Response`` carrying *doc* as its JSON body."""
     import io
-    import json
 
     import requests
 
@@ -76,7 +75,6 @@ def _make_fake_jwt_token(token_use: str = "access", exp_offset: int = 3600) -> s
     that read the unsigned payload (revoke_token, structural check).
     """
     import base64
-    import json
 
     header = base64.urlsafe_b64encode(b'{"alg":"RS256","typ":"JWT"}').rstrip(b"=").decode()
     now = int(time.time())
