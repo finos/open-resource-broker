@@ -21,6 +21,7 @@ async def stream_sse(
     headers: dict[str, str] | None = None,
     timeout: httpx.Timeout | None = None,
     url_builder: Callable[[int | None], str] | None = None,
+    fatal_statuses: tuple[int, ...] = (),
 ) -> AsyncIterator[tuple[str, dict[str, Any]]]:
     """Yield ``(event_type, data)`` tuples from a server-sent-events stream.
 
@@ -49,6 +50,11 @@ async def stream_sse(
         try:
             async with httpx.AsyncClient(timeout=timeout) as client:
                 async with client.stream("GET", connect_url, headers=headers or {}) as resp:
+                    if resp.status_code in fatal_statuses:
+                        # Retrying cannot help (e.g. the session was rejected).
+                        raise httpx.HTTPStatusError(
+                            f"SSE returned {resp.status_code}", request=resp.request, response=resp
+                        )
                     if resp.status_code != 200:
                         # endpoint missing / unauthorised — back off
                         raise httpx.HTTPStatusError(
@@ -95,6 +101,12 @@ async def stream_sse(
                                 event_id = int(raw_id)
                             except ValueError:
                                 event_id = None
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code in fatal_statuses:
+                raise
+            await asyncio.sleep(min(backoff, 30))
+            backoff = min(backoff * 2, 30)
+            continue
         except (httpx.HTTPError, httpx.TransportError):
             await asyncio.sleep(min(backoff, 30))
             backoff = min(backoff * 2, 30)

@@ -1,5 +1,6 @@
 """Server configuration schema for REST API server."""
 
+import re
 from typing import Any, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
@@ -65,6 +66,34 @@ class BearerTokenAuthSubConfig(BaseModel):
     )
     algorithm: str = Field("HS256", description="JWT algorithm (HS256, HS384, or HS512)")
     token_expiry: int = Field(3600, description="Token expiry in seconds")
+    rotation_window_fraction: float = Field(
+        default=0.0,
+        ge=0.0,
+        le=0.9,
+        description=(
+            "bearer_token_enhanced only: when less than this fraction of a token's lifetime "
+            "remains, the response carries a replacement in X-ORB-Replacement-Token. 0 disables "
+            "rotation. A client that ignores the header loses access shortly after the window "
+            "opens."
+        ),
+    )
+    max_session_seconds: Optional[int] = Field(
+        default=None,
+        ge=1,
+        description=(
+            "bearer_token_enhanced only: rotation stops this many seconds after the original "
+            "login (default: 8 times token_expiry)."
+        ),
+    )
+    failed_attempts_per_minute: int = Field(
+        default=20,
+        ge=0,
+        description=(
+            "bearer_token only: rejected tokens per client address and minute after which "
+            "further rejections get a generic throttle message. A valid token is always "
+            "accepted. 0 disables the limit."
+        ),
+    )
 
     @field_validator("secret_key", mode="after")
     @classmethod
@@ -138,6 +167,13 @@ class IAMAuthSubConfig(BaseModel):
     )
 
 
+def _require_https(value: Optional[str], field_name: str) -> Optional[str]:
+    """Reject a URL that is not https; None passes through for optional fields."""
+    if value is not None and not value.lower().startswith("https://"):
+        raise ValueError(f"{field_name} must use https://")
+    return value
+
+
 class CognitoAuthSubConfig(BaseModel):
     """Typed sub-configuration for AWS Cognito auth strategy."""
 
@@ -147,6 +183,146 @@ class CognitoAuthSubConfig(BaseModel):
     client_id: str = Field("", description="Cognito App Client ID")
     region: str = Field("us-east-1", description="AWS region")
     jwks_url: Optional[str] = Field(None, description="JWKS URL (auto-generated if omitted)")
+
+    @field_validator("jwks_url")
+    @classmethod
+    def _require_https_jwks_url(cls, value: Optional[str]) -> Optional[str]:
+        """Signing keys must only be fetched over TLS."""
+        return _require_https(value, "jwks_url")
+
+
+class ServiceAccountJWTSubConfig(BaseModel):
+    """Typed sub-configuration for the service_account_jwt auth strategy."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    jwks_url: str = Field(..., description="https URL of the issuer's JWKS document")
+    issuer: str = Field(..., min_length=1, description="Required `iss` claim value")
+    audience: str = Field(..., min_length=1, description="Required `aud` claim value")
+    roles_claim: str = Field(
+        default="roles", min_length=1, description="Claim that carries the roles"
+    )
+
+    @field_validator("jwks_url")
+    @classmethod
+    def _require_https_jwks_url(cls, value: str) -> str:
+        """Signing keys must only be fetched over TLS."""
+        return _require_https(value, "jwks_url")  # type: ignore[return-value]  # non-None in, non-None out
+
+
+class OIDCSubConfig(BaseModel):
+    """Typed sub-configuration for the oidc auth strategy."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    issuer: str = Field(..., min_length=1, description="https issuer URL; also the `iss` claim")
+    audience: str = Field(..., min_length=1, description="Required `aud` claim value")
+    roles_claim: str = Field(default="roles", min_length=1, description="Claim with the roles")
+    jwks_uri_override: Optional[str] = Field(
+        default=None,
+        description="https key-set URL to use instead of the one in the discovery document",
+    )
+
+    @field_validator("issuer")
+    @classmethod
+    def _require_https_issuer(cls, value: str) -> str:
+        """Discovery and keys must only be fetched over TLS."""
+        return _require_https(value, "issuer")  # type: ignore[return-value]  # non-None in, non-None out
+
+    @field_validator("jwks_uri_override")
+    @classmethod
+    def _require_https_override(cls, value: Optional[str]) -> Optional[str]:
+        """Signing keys must only be fetched over TLS."""
+        return _require_https(value, "jwks_uri_override")
+
+
+_SHA256_HEX_RE = re.compile(r"^[0-9a-fA-F]{64}$")
+
+
+class ApiKeyEntry(BaseModel):
+    """One accepted API key, stored as the SHA-256 digest of the key."""
+
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+
+    id: str = Field(..., min_length=1, max_length=64, description="Identifier used in logs")
+    sha256: str = Field(..., description="Hex SHA-256 digest of the key (64 characters)")
+    roles: list[str] = Field(default_factory=lambda: ["viewer"], description="Roles of the key")
+
+    @field_validator("sha256")
+    @classmethod
+    def _require_hex_digest(cls, value: str) -> str:
+        """Store digests only; a pasted plaintext key is refused without echoing it."""
+        if not _SHA256_HEX_RE.match(value):
+            raise ValueError("sha256 must be the 64-character hex SHA-256 digest of the key")
+        return value.lower()
+
+
+class ApiKeySubConfig(BaseModel):
+    """Typed sub-configuration for the api_key auth strategy.
+
+    Generate keys with ``secrets.token_urlsafe(32)``; storing a plain digest
+    relies on the keys being high-entropy.
+    """
+
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+
+    keys: list[ApiKeyEntry] = Field(
+        default_factory=list,
+        description="Accepted keys; may be empty only when auth.local_login is enabled",
+    )
+
+    @field_validator("keys")
+    @classmethod
+    def _reject_duplicate_ids(cls, value: list[ApiKeyEntry]) -> list[ApiKeyEntry]:
+        ids = [entry.id for entry in value]
+        if len(ids) != len(set(ids)):
+            raise ValueError("duplicate api key id")
+        return value
+
+
+class ClientCertSubConfig(BaseModel):
+    """Typed sub-configuration for the client_cert auth strategy.
+
+    ``trusted_proxies`` lists the socket peers allowed to supply
+    ``X-Forwarded-Client-Cert``.  It is independent of ``server.trusted_proxies``,
+    which only decides whose ``X-Forwarded-For`` is believed for client addresses.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    trusted_proxies: list[str] = Field(
+        default_factory=list,
+        description="Direct peers whose X-Forwarded-Client-Cert header is honoured",
+    )
+    identity_roles: dict[str, list[str]] = Field(
+        default_factory=dict,
+        description="Roles by certificate identity (URI SAN, else subject common name)",
+    )
+    default_roles: list[str] = Field(
+        default_factory=lambda: ["viewer"], description="Roles for identities not listed"
+    )
+
+
+class LocalLoginConfig(BaseModel):
+    """Browser login with one local admin account (``auth.local_login``)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = Field(default=False, description="Enable the local admin login")
+    session_ttl_seconds: int = Field(
+        default=3600, ge=60, le=86400, description="Lifetime of a login session"
+    )
+    cookie_name: str = Field(default="orb_session", min_length=1, description="Session cookie name")
+    login_attempts_per_minute: int = Field(
+        default=10, ge=1, description="Login attempts per client address and minute"
+    )
+    persist_credential: bool = Field(
+        default=True,
+        description="Store the admin password hash in the config directory (else keep it in memory)",
+    )
+    max_body_bytes: int = Field(
+        default=2048, ge=64, description="Largest accepted login request body"
+    )
 
 
 class ProviderAuthSubConfig(BaseModel):
@@ -171,12 +347,34 @@ class AuthConfig(BaseModel):
     enabled: bool = Field(True, description="Enable authentication")
     strategy: str = Field(
         "none",
-        description="Authentication strategy (none, bearer_token, bearer_token_enhanced, iam, cognito)",
+        description=(
+            "Authentication strategy (none, bearer_token, bearer_token_enhanced, iam, cognito, "
+            "service_account_jwt, oidc, api_key, client_cert)"
+        ),
     )
 
     # Bearer token configuration
     bearer_token: Optional[BearerTokenAuthSubConfig] = Field(
         None, description="Bearer token strategy configuration"
+    )
+
+    service_account_jwt: Optional[ServiceAccountJWTSubConfig] = Field(
+        default=None, description="Service-account JWT strategy configuration"
+    )
+
+    oidc: Optional[OIDCSubConfig] = Field(default=None, description="OIDC strategy configuration")
+
+    api_key: Optional[ApiKeySubConfig] = Field(
+        default=None, description="API key strategy configuration"
+    )
+
+    client_cert: Optional[ClientCertSubConfig] = Field(
+        default=None, description="Client certificate strategy configuration"
+    )
+
+    local_login: LocalLoginConfig = Field(
+        default_factory=LocalLoginConfig,  # type: ignore[arg-type]  # pydantic accepts a model class as default_factory
+        description="Local admin browser login",
     )
 
     # OAuth configuration (kept as untyped dict for forward compatibility)
@@ -209,6 +407,20 @@ class AuthConfig(BaseModel):
                 "Either set enabled=False (to disable auth explicitly) "
                 "or set strategy to a real strategy name "
                 "(e.g. 'bearer_token', 'bearer_token_enhanced', 'iam', 'cognito')."
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _check_local_login(self) -> "AuthConfig":
+        """Local login needs authentication on; it is the only reason api_key may have no keys."""
+        if self.local_login.enabled and not self.enabled:
+            raise ValueError(
+                "auth.local_login.enabled=true requires auth.enabled=true; "
+                "local login would otherwise have nothing to protect."
+            )
+        if self.api_key is not None and not self.api_key.keys and not self.local_login.enabled:
+            raise ValueError(
+                "auth.api_key needs at least one key unless auth.local_login.enabled is true."
             )
         return self
 

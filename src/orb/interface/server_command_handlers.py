@@ -74,6 +74,26 @@ def _ui_resolve_static_dir():
 _background_tasks: set[asyncio.Task[Any]] = set()
 
 
+def _provision_admin_credential(server_config: Any) -> None:
+    """Create the admin credential on first start and show the password once.
+
+    The password goes to stderr with ``print`` and nowhere else: it is not logged
+    and not part of the command result.
+    """
+    import sys
+
+    from orb.infrastructure.auth.admin_credential import ensure_admin_credential
+
+    local_login = getattr(getattr(server_config, "auth", None), "local_login", None)
+    password = ensure_admin_credential(local_login) if local_login is not None else None
+    if password:
+        print(
+            f"ORB local login: generated admin password (shown once): {password}\n"
+            "Change it with `orb auth set-password`.",
+            file=sys.stderr,
+        )
+
+
 class ServerHandlers:
     """The ``orb server`` lifecycle commands.
 
@@ -301,6 +321,7 @@ class ServerHandlers:
 
         runtime, server_config, ui_config = self._build_runtime(args)
         pid_file, log_file, working_dir = _resolve_lifecycle_paths(server_config)
+        _provision_admin_credential(server_config)
         foreground = getattr(args, "foreground", False)
         urls = _server_urls(
             server_config,

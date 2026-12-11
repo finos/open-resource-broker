@@ -17,12 +17,19 @@ from orb.api.loopback_admin import (
     _LoopbackAdminTokenMiddleware,
 )
 from orb.domain.base.exceptions import ConfigurationError
+from orb.infrastructure.auth.admin_credential import load_credential
+from orb.infrastructure.auth.composite import CompositeAuth
 from orb.infrastructure.auth.registry import get_auth_registry
+from orb.infrastructure.auth.strategy.session_strategy import SessionAuthStrategy
+from orb.infrastructure.auth.token_denylist import resolve_denylist
+from orb.infrastructure.auth.token_denylist.in_memory_denylist import InMemoryTokenDenylist
 from orb.infrastructure.logging.logger import get_logger
 
 # Log under the server's own logger name so existing log filters and alerts keep
 # matching after the code moved out of orb.api.server.
 _LOGGER_NAME = "orb.api.server"
+
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
 
 
 def install_middleware(app: Any, server_config: Any, logger: Any) -> Any:
@@ -48,7 +55,6 @@ def install_middleware(app: Any, server_config: Any, logger: Any) -> Any:
 
     # Warn loudly when auth is disabled but the server is bound to a non-loopback
     # address — this combination exposes every endpoint without authentication.
-    _LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost"}
     bind_host: str = getattr(server_config, "host", "127.0.0.1") or "127.0.0.1"
     if not server_config.auth.enabled and bind_host not in _LOOPBACK_HOSTS:
         logger.warning(
@@ -152,6 +158,22 @@ def install_middleware(app: Any, server_config: Any, logger: Any) -> Any:
             _workers,
         )
 
+    _auth_bearer = getattr(server_config.auth, "bearer_token", None)
+    _rotation = getattr(_auth_bearer, "rotation_window_fraction", 0)
+    if (
+        _workers > 1
+        and server_config.auth.enabled
+        and isinstance(_rotation, (int, float))
+        and _rotation > 0
+    ):
+        logger.warning(
+            "MULTI_WORKER_TOKEN_ROTATION: server.workers=%d. Token rotation tracks rotated "
+            "tokens per process, so a token presented to different workers can be replaced "
+            "more than once and a rotated-out token is only denylisted where the denylist is "
+            "shared. Exactly-once rotation needs server.workers=1.",
+            _workers,
+        )
+
     # Add rate-limit middleware. Registered before AuthMiddleware below so Auth
     # ends up outside it (see the effective-order note above) and always runs
     # first, populating request.state.user_id before this middleware resolves
@@ -159,12 +181,27 @@ def install_middleware(app: Any, server_config: Any, logger: Any) -> Any:
     # real client IP rather than the proxy's IP when requests arrive through a
     # known reverse proxy.
     rate_limiting_cfg = getattr(server_config, "rate_limiting", None)
-    if rate_limiting_cfg is not None and getattr(rate_limiting_cfg, "enabled", True):
+    login_cfg = _local_login_config(server_config)
+    general_limit = rate_limiting_cfg is not None and getattr(rate_limiting_cfg, "enabled", True)
+    if login_cfg is not None:
+        # Login attempts are limited per client address even when general rate limiting
+        # is off, so the password cannot be guessed freely.
+        app.add_middleware(
+            RateLimitMiddleware,
+            rate_limiting_config=rate_limiting_cfg if general_limit else None,
+            trusted_proxies=server_config.trusted_proxies,
+            login_paths=LOGIN_PATHS,
+            login_per_minute=login_cfg.login_attempts_per_minute,
+            login_only=not general_limit,
+        )
+        warn_if_clients_share_address(server_config, logger, "login rate limiting")
+    elif general_limit:
         app.add_middleware(
             RateLimitMiddleware,
             rate_limiting_config=rate_limiting_cfg,
             trusted_proxies=server_config.trusted_proxies,
         )
+    if general_limit:
         _rpm = getattr(rate_limiting_cfg, "requests_per_minute", 300)
         logger.info(
             "Rate-limit middleware enabled (%s req/min, burst %s)",
@@ -199,6 +236,36 @@ def install_middleware(app: Any, server_config: Any, logger: Any) -> Any:
         auth_strategy = _create_auth_strategy(server_config.auth)
         if auth_strategy:
             # Wrap the real strategy so loopback tokens are checked first.
+            if login_cfg is not None:
+                if load_credential() is None:
+                    raise ConfigurationError(
+                        "auth.local_login is enabled but no admin credential exists. "
+                        "Run 'orb auth set-password --generate' and start the server again."
+                    )
+                denylist = resolve_denylist()
+                session = SessionAuthStrategy(
+                    cookie_name=login_cfg.cookie_name,
+                    ttl_seconds=login_cfg.session_ttl_seconds,
+                    denylist=denylist,
+                )
+                if isinstance(denylist, InMemoryTokenDenylist):
+                    logger.warning(
+                        "LOCAL_LOGIN_IN_MEMORY_DENYLIST: auth.local_login is enabled with an "
+                        "in-memory token denylist. Logout is lost on restart and is not "
+                        "shared between workers. Configure a shared denylist."
+                    )
+                app.state.session_auth = session
+                app.state.local_login = login_cfg
+                app.state.trusted_proxies = server_config.trusted_proxies
+                app.state.cookie_secure = bool(_require_https)
+                auth_strategy = CompositeAuth(session, auth_strategy)
+                if _workers > 1:
+                    logger.warning(
+                        "MULTI_WORKER_SESSIONS: server.workers=%d. A logged-out session is "
+                        "only denied by the worker that handled the logout unless the "
+                        "denylist is shared. Use server.workers=1 or a shared denylist.",
+                        _workers,
+                    )
             auth_port = _LoopbackAdminAuthWrapper(auth_strategy)
 
             # Build the excluded-paths list for auth middleware.
@@ -213,6 +280,8 @@ def install_middleware(app: Any, server_config: Any, logger: Any) -> Any:
                 getattr(server_config, "docs", None), "require_auth", True
             )
             _excluded: list[str] = ["/health", "/livez", "/readyz", "/favicon.ico"]
+            if login_cfg is not None:
+                _excluded.extend(LOGIN_PATHS)
             if not _docs_require_auth:
                 _excluded.extend(["/docs", "/redoc", "/openapi.json"])
             else:
@@ -229,6 +298,10 @@ def install_middleware(app: Any, server_config: Any, logger: Any) -> Any:
                 excluded_paths=_excluded,
                 trusted_proxies=server_config.trusted_proxies,
             )
+            if server_config.auth.strategy == "bearer_token":
+                warn_if_clients_share_address(
+                    server_config, logger, "bearer_token failed-attempt limiting"
+                )
             logger.info(
                 "Authentication middleware enabled with strategy: %s",
                 auth_strategy.get_strategy_name(),
@@ -267,7 +340,7 @@ def install_middleware(app: Any, server_config: Any, logger: Any) -> Any:
             allow_credentials=server_config.cors.credentials,
             allow_methods=server_config.cors.methods,
             allow_headers=server_config.cors.headers,
-            expose_headers=["X-ORB-Scheduler"],
+            expose_headers=cors_expose_headers(server_config.auth),
         )
         logger.info("CORS middleware enabled")
         if server_config.cors.origins == ["*"] and server_config.auth.enabled:
@@ -277,6 +350,51 @@ def install_middleware(app: Any, server_config: Any, logger: Any) -> Any:
             )
 
     return auth_port
+
+
+LOGIN_PATHS = ("/api/v1/auth/login", "/orb/api/v1/auth/login")
+
+
+def _local_login_config(server_config: Any) -> Any:
+    """Return the local login settings when login is enabled with authentication on."""
+    auth = getattr(server_config, "auth", None)
+    cfg = getattr(auth, "local_login", None)
+    if (
+        cfg is not None
+        and getattr(auth, "enabled", False)
+        and getattr(cfg, "enabled", False) is True
+    ):
+        return cfg
+    return None
+
+
+def cors_expose_headers(auth_config: Any) -> list[str]:
+    """Response headers a browser client may read; the replacement token only with rotation on."""
+    headers = ["X-ORB-Scheduler"]
+    bearer = getattr(auth_config, "bearer_token", None)
+    fraction = getattr(bearer, "rotation_window_fraction", 0)
+    if auth_config.enabled and isinstance(fraction, (int, float)) and fraction > 0:
+        headers.append("X-ORB-Replacement-Token")
+    return headers
+
+
+def warn_if_clients_share_address(server_config: Any, logger: Any, feature: str) -> None:
+    """Warn when per-address counters probably see one address for every caller.
+
+    That is the case when the server listens beyond loopback (a proxy is likely)
+    and ``server.trusted_proxies`` is empty, so the proxy's address is used for all
+    callers.
+    """
+    host = getattr(server_config, "host", "127.0.0.1") or "127.0.0.1"
+    if server_config.trusted_proxies or host in _LOOPBACK_HOSTS:
+        return
+    logger.warning(
+        "%s counts per client address, but server.trusted_proxies is empty and the server "
+        "listens on '%s': behind a reverse proxy all callers share one address and one "
+        "bucket. Set server.trusted_proxies to the proxy address(es).",
+        feature,
+        host,
+    )
 
 
 def _create_auth_strategy(auth_config: Any) -> Any:

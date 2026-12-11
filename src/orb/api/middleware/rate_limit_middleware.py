@@ -53,8 +53,17 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         app,
         rate_limiting_config: Optional[Union["RateLimitConfig", dict[str, Any]]] = None,
         trusted_proxies: Optional[list[str]] = None,
+        login_paths: Optional[tuple[str, ...]] = None,
+        login_per_minute: int = 10,
+        login_only: bool = False,
     ) -> None:
         super().__init__(app)
+        # Login attempts get their own bucket per client address: capacity and burst
+        # both equal login_per_minute, and the limit applies even when general rate
+        # limiting is off (login_only), so password guessing is always bounded.
+        self._login_paths = frozenset(login_paths or ())
+        self._login_capacity = float(max(1, login_per_minute))
+        self._login_only = login_only
         self._trusted_proxies: frozenset[str] = frozenset(trusted_proxies or [])
         # Accept either a typed RateLimitConfig or the legacy dict form so the
         # middleware is not hard-coupled to the schema import at middleware load time.
@@ -91,11 +100,18 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next):
         """Allow or reject the request based on the caller's token bucket."""
-        if not self._enabled:
+        is_login = request.method == "POST" and request.url.path in self._login_paths
+        if is_login:
+            client_ip = get_real_client_ip(request, self._trusted_proxies) or "unknown"
+            identity = f"ip:{client_ip}:login"
+            allowed, retry_after = await self._check_and_consume(
+                identity, capacity=self._login_capacity
+            )
+        elif self._login_only or not self._enabled:
             return await call_next(request)
-
-        identity = self._resolve_identity(request)
-        allowed, retry_after = await self._check_and_consume(identity)
+        else:
+            identity = self._resolve_identity(request)
+            allowed, retry_after = await self._check_and_consume(identity)
 
         if not allowed:
             logger.warning(
@@ -137,7 +153,9 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         client_ip = get_real_client_ip(request, self._trusted_proxies) or "unknown"
         return f"ip:{client_ip}"
 
-    async def _check_and_consume(self, identity: str) -> tuple[bool, int]:
+    async def _check_and_consume(
+        self, identity: str, capacity: Optional[float] = None
+    ) -> tuple[bool, int]:
         """Refill the bucket, then attempt to consume one token.
 
         Returns (allowed, retry_after_seconds).
@@ -146,9 +164,12 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         async with self._lock:
             now = time.monotonic()
 
+            burst = self._burst if capacity is None else capacity
+            refill = self._refill_rate if capacity is None else capacity / 60.0
+            cap = self._capacity if capacity is None else capacity
             bucket = self._buckets.get(identity)
             if bucket is None:
-                bucket = _Bucket(self._burst)
+                bucket = _Bucket(burst)
                 self._buckets[identity] = bucket
                 # Evict the LRU entry once we exceed the cap. The bucket we
                 # just inserted is the most-recent; we only ever drop one
@@ -161,7 +182,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
             # Refill proportional to elapsed time
             elapsed = now - bucket.last_refill
-            bucket.tokens = min(self._capacity, bucket.tokens + elapsed * self._refill_rate)
+            bucket.tokens = min(cap, bucket.tokens + elapsed * refill)
             bucket.last_refill = now
 
             if bucket.tokens >= 1.0:
@@ -170,5 +191,5 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
             # Calculate seconds until one token is available
             tokens_needed = 1.0 - bucket.tokens
-            retry_after = math.ceil(tokens_needed / self._refill_rate)
+            retry_after = math.ceil(tokens_needed / refill)
             return False, retry_after

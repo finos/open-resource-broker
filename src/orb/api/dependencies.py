@@ -43,6 +43,11 @@ from orb.application.services.template_generation_service import TemplateGenerat
 from orb.config.schemas.server_schema import ServerConfig
 from orb.domain.base.ports import ConfigValuePort
 from orb.domain.request.exceptions import RequestValidationError
+from orb.infrastructure.auth.roles import (
+    ROLE_PERMISSIONS as _ROLE_PERMISSIONS,
+    ROLE_RANK as _ROLE_RANK,
+    resolve_role,
+)
 from orb.infrastructure.di.buses import CommandBus, QueryBus
 from orb.infrastructure.di.container import get_container
 from orb.interface.format_selection import FormatSelector
@@ -248,35 +253,14 @@ def get_health_check_port() -> Any:
 # RBAC helpers
 # ---------------------------------------------------------------------------
 
-# Role rank used for "at least" comparisons.  Higher number = more privilege.
-_ROLE_RANK: dict[str, int] = {"viewer": 1, "operator": 2, "admin": 3}
-
-# Permissions granted to each role (cumulative).
-_ROLE_PERMISSIONS: dict[str, list[str]] = {
-    "viewer": ["read"],
-    "operator": ["read", "request_machines", "return_machines", "cancel_request"],
-    "admin": [
-        "read",
-        "request_machines",
-        "return_machines",
-        "cancel_request",
-        "create_template",
-        "update_template",
-        "delete_template",
-    ],
-}
-
 
 def _resolve_role(user_roles: list[str]) -> str:
     """
     Resolve the highest RBAC role from a list of raw role/group claims.
 
-    Priority order (highest wins): admin > operator > viewer.
-
-    Recognised values (case-insensitive):
-      - "admin" / "orb-admin"   → admin
-      - "operator" / "orb-operator" → operator
-      - anything else           → viewer (least privilege)
+    Priority order (highest wins): admin > operator > viewer.  Warns about any
+    claim value that is not a recognised role, which helps operators catch
+    misconfigured IdP role mappings before they silently grant viewer access.
 
     Args:
         user_roles: Raw roles/groups list from the JWT claim or AuthResult.
@@ -284,23 +268,12 @@ def _resolve_role(user_roles: list[str]) -> str:
     Returns:
         One of "viewer", "operator", "admin".
     """
-    _KNOWN_ROLES = frozenset({"admin", "orb-admin", "operator", "orb-operator"})
-    best = "viewer"
-    for raw in user_roles:
-        lower = raw.lower()
-        if lower in ("admin", "orb-admin"):
-            return "admin"  # Can't do better; short-circuit.
-        if lower in ("operator", "orb-operator"):
-            best = "operator"
-        elif lower not in _KNOWN_ROLES:
-            # Warn about any claim value that does not match a known role token.
-            # This fires when an IdP sends an unexpected group name, helping operators
-            # catch misconfigured role mappings before they silently grant viewer access.
-            _deps_logger.warning(
-                "unknown role claim %r, defaulting to viewer; check IDP mappings",
-                raw,
-            )
-    return best
+    return resolve_role(
+        user_roles,
+        on_unknown=lambda raw: _deps_logger.warning(
+            "unknown role claim %r, defaulting to viewer; check IDP mappings", raw
+        ),
+    )
 
 
 @dataclass
@@ -310,10 +283,15 @@ class CurrentUser:
     username: str
     role: str  # One of "viewer", "operator", "admin"
     claims: dict[str, Any] = field(default_factory=dict)
+    # Permissions computed at authentication (role-derived plus token permissions).
+    # None when no authentication ran, in which case the role's list applies.
+    granted_permissions: list[str] | None = None
 
     @property
     def permissions(self) -> list[str]:
-        """Return the permission list for this user's role."""
+        """Return the caller's permissions (informational; authorization uses the role)."""
+        if self.granted_permissions is not None:
+            return self.granted_permissions
         return _ROLE_PERMISSIONS.get(self.role, _ROLE_PERMISSIONS["viewer"])
 
 
@@ -355,7 +333,13 @@ def get_current_user(request: Request) -> CurrentUser:
     # If no meaningful role claims arrive, default to least privilege.
     role = _resolve_role(meaningful_roles) if meaningful_roles else "viewer"
 
-    return CurrentUser(username=user_id, role=role, claims=claims)
+    granted = getattr(request.state, "permissions", None)
+    return CurrentUser(
+        username=user_id,
+        role=role,
+        claims=claims,
+        granted_permissions=list(granted) if isinstance(granted, list) else None,
+    )
 
 
 def check_destructive_admin_allowed(request: Request) -> None:

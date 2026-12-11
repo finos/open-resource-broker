@@ -30,6 +30,7 @@ from orb.infrastructure.logging.logger import get_logger
 _logger = get_logger(__name__)
 
 from .. import api
+from ..api_http import UnauthorizedError
 from ..components.cell_formatters import bool_badge, json_truncate, list_count
 from ..components.column_picker import column_picker
 from ..components.empty_state import empty_state
@@ -1152,10 +1153,14 @@ class RequestsState(AppState):
         self.api_total_count = 0
         try:
             if self.tab == "returns":
-                res = await api.list_return_requests(limit=self.page_size)
+                res = await api.list_return_requests(
+                    limit=self.page_size, session_token=self._session_token
+                )
             else:
                 status_filter = _TAB_TO_STATUS.get(self.tab)
-                res = await api.list_requests(status=status_filter, limit=self.page_size)
+                res = await api.list_requests(
+                    status=status_filter, limit=self.page_size, session_token=self._session_token
+                )
             raw = res.get("requests", [])
             # Sort descending by created_at so newest are at the top.
             self.requests = sorted(
@@ -1170,6 +1175,9 @@ class RequestsState(AppState):
             # machines and templates pages.
             self.last_refresh = datetime.datetime.now().strftime("%H:%M:%S")
         except Exception as exc:
+            redirect = self._reject(exc)
+            if redirect is not None:
+                return redirect
             self.error = f"Failed to load requests: {exc}"
         finally:
             self.loading = False
@@ -1192,11 +1200,15 @@ class RequestsState(AppState):
         if match is None:
             # Not in current tab — fetch directly so the drawer can still open.
             try:
-                res = await api.get_request(rid)
+                res = await api.get_request(rid, session_token=self._session_token)
                 requests_list = (res.get("requests") if isinstance(res, dict) else None) or []
                 if requests_list:
                     match = requests_list[0]
             except Exception as exc:
+                redirect = self._reject(exc)
+                if redirect is not None:
+                    yield redirect
+                    return
                 _logger.warning(
                     "open_from_query: failed to fetch request '%s' from API: %s",
                     rid,
@@ -1358,10 +1370,12 @@ class RequestsState(AppState):
             tab = self.tab
             page_size = self.page_size
         if tab == "returns":
-            res = await api.list_return_requests(limit=page_size)
+            res = await api.list_return_requests(limit=page_size, session_token=self._session_token)
         else:
             status_filter = _TAB_TO_STATUS.get(tab)
-            res = await api.list_requests(status=status_filter, limit=page_size)
+            res = await api.list_requests(
+                status=status_filter, limit=page_size, session_token=self._session_token
+            )
         async with self:
             raw = res.get("requests", [])
             self.requests = sorted(raw, key=lambda r: r.get("created_at") or "", reverse=True)
@@ -1393,17 +1407,35 @@ class RequestsState(AppState):
                 return
             self._sse_started = True
         try:
-            async for event_type, data in api.subscribe_events(
-                event_types=_REQUEST_STATUS_EVENT_TYPES
-            ):
-                if event_type == _REPLAY_TRUNCATED_EVENT:
-                    # History gap too large to replay incrementally — the local
-                    # list may hold stale statuses. Re-fetch everything so any
-                    # row stuck mid-flight is reconciled to its true state.
-                    await self._reload_request_rows()
-                    continue
+            while True:
+                # The stream is authenticated when it connects, so it is reopened
+                # with the current token each time the session ends.
                 async with self:
-                    self._apply_request_status_event(event_type, data)
+                    token = self._session_token
+                    expires_at = self._session_expires_at or None
+                try:
+                    async for event_type, data in api.subscribe_events(
+                        event_types=_REQUEST_STATUS_EVENT_TYPES,
+                        session_token=token,
+                        session_expires_at=expires_at,
+                    ):
+                        if event_type == _REPLAY_TRUNCATED_EVENT:
+                            # History gap too large to replay incrementally — the local
+                            # list may hold stale statuses. Re-fetch everything so any
+                            # row stuck mid-flight is reconciled to its true state.
+                            await self._reload_request_rows()
+                            continue
+                        async with self:
+                            self._apply_request_status_event(event_type, data)
+                except UnauthorizedError as exc:
+                    async with self:
+                        redirect = self._reject(exc)
+                    if redirect is None:
+                        raise
+                    return redirect
+                if expires_at is None:
+                    break
+                await asyncio.sleep(1)
         finally:
             async with self:
                 self._sse_started = False
@@ -1437,11 +1469,21 @@ class RequestsState(AppState):
                 async with self:
                     page_size = self.page_size
                     tab = self.tab
-                if tab == "returns":
-                    res = await api.list_return_requests(limit=page_size)
-                else:
-                    status_filter = _TAB_TO_STATUS.get(tab)
-                    res = await api.list_requests(status=status_filter, limit=page_size)
+                    token = self._session_token
+                try:
+                    if tab == "returns":
+                        res = await api.list_return_requests(limit=page_size, session_token=token)
+                    else:
+                        status_filter = _TAB_TO_STATUS.get(tab)
+                        res = await api.list_requests(
+                            status=status_filter, limit=page_size, session_token=token
+                        )
+                except UnauthorizedError as exc:
+                    async with self:
+                        redirect = self._reject(exc)
+                    if redirect is None:
+                        raise
+                    return redirect
                 async with self:
                     raw = res.get("requests", [])
                     self.requests = sorted(
@@ -1493,10 +1535,17 @@ class RequestsState(AppState):
             page_size = self.page_size
         try:
             if tab == "returns":
-                res = await api.list_return_requests(cursor=cursor, limit=page_size)
+                res = await api.list_return_requests(
+                    cursor=cursor, limit=page_size, session_token=self._session_token
+                )
             else:
                 status_filter = _TAB_TO_STATUS.get(tab)
-                res = await api.list_requests(status=status_filter, cursor=cursor, limit=page_size)
+                res = await api.list_requests(
+                    status=status_filter,
+                    cursor=cursor,
+                    limit=page_size,
+                    session_token=self._session_token,
+                )
             new_rows = res.get("requests", [])
             async with self:
                 combined = list(self.requests) + new_rows
@@ -1508,6 +1557,10 @@ class RequestsState(AppState):
                 self.next_cursor = res.get("next_cursor") or ""
                 self.api_total_count = int(res.get("total_count") or self.api_total_count)
         except Exception as e:
+            async with self:
+                redirect = self._reject(e)
+            if redirect is not None:
+                return redirect
             async with self:
                 self.error = f"Failed to load more requests: {e}"
         finally:
@@ -1574,7 +1627,7 @@ class RequestsState(AppState):
                 await asyncio.sleep(2)
                 continue
             try:
-                res = await api.get_request(rid)
+                res = await api.get_request(rid, session_token=self._session_token)
             except Exception:
                 await asyncio.sleep(2)
                 continue
@@ -1622,7 +1675,7 @@ class RequestsState(AppState):
         self.syncing_drawer = True
         self.sync_error = ""
         try:
-            res = await api.get_request(rid)
+            res = await api.get_request(rid, session_token=self._session_token)
             fresh_list = res.get("requests", [])
             if fresh_list:
                 fresh = {**_empty_request_skeleton(), **fresh_list[0]}
@@ -1630,6 +1683,9 @@ class RequestsState(AppState):
                 self.requests = [fresh if r.get("request_id") == rid else r for r in self.requests]
             self.last_refresh = datetime.datetime.now().strftime("%H:%M:%S")
         except Exception as exc:
+            redirect = self._reject(exc)
+            if redirect is not None:
+                return redirect
             self.sync_error = f"Sync failed: {exc}"
         finally:
             self.syncing_drawer = False
@@ -1678,7 +1734,7 @@ class RequestsState(AppState):
         self.bulk_syncing = True
         self.bulk_sync_error = ""
         try:
-            res = await api.get_request(request_id)
+            res = await api.get_request(request_id, session_token=self._session_token)
             fresh_list = res.get("requests", [])
             if fresh_list:
                 fresh = {**_empty_request_skeleton(), **fresh_list[0]}
@@ -1690,6 +1746,9 @@ class RequestsState(AppState):
                     self.selected_request = fresh
             self.last_refresh = datetime.datetime.now().strftime("%H:%M:%S")
         except Exception as exc:
+            redirect = self._reject(exc)
+            if redirect is not None:
+                return redirect
             self.bulk_sync_error = f"Sync failed for {request_id}: {exc}"
         finally:
             self.bulk_syncing = False
@@ -1708,19 +1767,26 @@ class RequestsState(AppState):
         self.bulk_syncing = True
         self.bulk_sync_error = ""
         try:
-            await api.batch_get_request_status(ids, verbose=True)
+            await api.batch_get_request_status(ids, verbose=True, session_token=self._session_token)
             self.last_refresh = datetime.datetime.now().strftime("%H:%M:%S")
             # Reload the list so the rows reflect the new persisted state.
             if self.tab == "returns":
-                res = await api.list_return_requests(limit=self.page_size)
+                res = await api.list_return_requests(
+                    limit=self.page_size, session_token=self._session_token
+                )
             else:
                 status_filter = _TAB_TO_STATUS.get(self.tab)
-                res = await api.list_requests(status=status_filter, limit=self.page_size)
+                res = await api.list_requests(
+                    status=status_filter, limit=self.page_size, session_token=self._session_token
+                )
             raw = res.get("requests", [])
             self.requests = sorted(raw, key=lambda r: r.get("created_at") or "", reverse=True)
             self.next_cursor = res.get("next_cursor") or ""
             self.api_total_count = int(res.get("total_count") or len(raw))
         except Exception as exc:
+            redirect = self._reject(exc)
+            if redirect is not None:
+                return redirect
             self.bulk_sync_error = f"Bulk sync failed: {exc}"
         finally:
             self.bulk_syncing = False
@@ -1762,8 +1828,13 @@ class RequestsState(AppState):
         errors: list[str] = []
         for rid in ids:
             try:
-                await api.cancel_request(rid)
+                await api.cancel_request(rid, session_token=self._session_token)
             except Exception as exc:
+                async with self:
+                    redirect = self._reject(exc)
+                if redirect is not None:
+                    yield redirect
+                    return
                 errors.append(f"{rid}: {exc}")
         async with self:
             if errors:
@@ -1790,19 +1861,26 @@ class RequestsState(AppState):
         self.bulk_syncing = True
         self.bulk_sync_error = ""
         try:
-            await api.batch_get_request_status(ids, verbose=True)
+            await api.batch_get_request_status(ids, verbose=True, session_token=self._session_token)
             self.last_refresh = datetime.datetime.now().strftime("%H:%M:%S")
             # Reload the list so the rows reflect the new persisted state.
             if self.tab == "returns":
-                res = await api.list_return_requests(limit=self.page_size)
+                res = await api.list_return_requests(
+                    limit=self.page_size, session_token=self._session_token
+                )
             else:
                 status_filter = _TAB_TO_STATUS.get(self.tab)
-                res = await api.list_requests(status=status_filter, limit=self.page_size)
+                res = await api.list_requests(
+                    status=status_filter, limit=self.page_size, session_token=self._session_token
+                )
             raw = res.get("requests", [])
             self.requests = sorted(raw, key=lambda r: r.get("created_at") or "", reverse=True)
             self.next_cursor = res.get("next_cursor") or ""
             self.api_total_count = int(res.get("total_count") or len(raw))
         except Exception as exc:
+            redirect = self._reject(exc)
+            if redirect is not None:
+                return redirect
             self.bulk_sync_error = f"Sync All failed: {exc}"
         finally:
             self.bulk_syncing = False
@@ -1856,8 +1934,13 @@ class RequestsState(AppState):
         errors: list[str] = []
         for rid in active_ids:
             try:
-                await api.cancel_request(rid)
+                await api.cancel_request(rid, session_token=self._session_token)
             except Exception as exc:
+                async with self:
+                    redirect = self._reject(exc)
+                if redirect is not None:
+                    yield redirect
+                    return
                 errors.append(f"{rid}: {exc}")
         async with self:
             if errors:
@@ -1904,8 +1987,13 @@ class RequestsState(AppState):
             self.cancelling = True
             self.error = ""
         try:
-            await api.cancel_request(rid)
+            await api.cancel_request(rid, session_token=self._session_token)
         except Exception as exc:
+            async with self:
+                redirect = self._reject(exc)
+            if redirect is not None:
+                yield redirect
+                return
             async with self:
                 self.error = f"Cancel failed: {exc}"
                 self.cancelling = False

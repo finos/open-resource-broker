@@ -13,6 +13,7 @@ import sys
 import sys as _sys
 from typing import cast
 
+from orb.cli.parsers.auth import add_auth_actions
 from orb.cli.parsers.config import add_config_actions
 from orb.cli.parsers.infrastructure import add_infrastructure_actions
 from orb.cli.parsers.init import add_init_parser
@@ -293,6 +294,9 @@ For more information, visit: {DOCS_URL}
 
     # Server (process lifecycle — local daemon control)
     add_server_actions(subparsers, pp, resource_parsers)
+
+    # Auth (local login credential)
+    add_auth_actions(subparsers, pp, resource_parsers)
 
     # MCP
     add_mcp_actions(subparsers, pp, resource_parsers)

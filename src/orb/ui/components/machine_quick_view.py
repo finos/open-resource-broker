@@ -23,6 +23,7 @@ from typing import Any
 import reflex as rx
 
 from .. import api
+from ..state import AuthState
 from .event_timeline import load_events, machine_history_rows
 
 
@@ -78,7 +79,7 @@ _EMPTY_MACHINE: dict[str, Any] = {
 }
 
 
-class MachineQuickViewState(rx.State):
+class MachineQuickViewState(AuthState):
     """Standalone drawer state for inspecting a single machine.
 
     Used by the request drawer to let users drill from a machine
@@ -182,7 +183,7 @@ class MachineQuickViewState(rx.State):
                 await asyncio.sleep(2)
                 continue
             try:
-                full = await api.get_machine(mid)
+                full = await api.get_machine(mid, session_token=self._session_token)
                 if isinstance(full, dict):
                     if (
                         "machines" in full
@@ -222,7 +223,7 @@ class MachineQuickViewState(rx.State):
             return
         self.syncing_drawer = True
         try:
-            full = await api.get_machine(machine_id)
+            full = await api.get_machine(machine_id, session_token=self._session_token)
             if isinstance(full, dict):
                 if "machines" in full and isinstance(full["machines"], list) and full["machines"]:
                     full = full["machines"][0]
@@ -257,7 +258,7 @@ class MachineQuickViewState(rx.State):
         self.syncing_drawer = True
         self.sync_error = ""
         try:
-            payload = await api.sync_machine(machine_id)
+            payload = await api.sync_machine(machine_id, session_token=self._session_token)
             if payload.get("synced") is False and payload.get("sync_error"):
                 self.sync_error = str(payload["sync_error"])
             refreshed = {**_EMPTY_MACHINE, **payload}

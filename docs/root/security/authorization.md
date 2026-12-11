@@ -6,6 +6,8 @@ by `require_role`. Every authentication strategy populates two fields on its
 authentication result, `user_roles` and `permissions`; only `user_roles`
 affects access decisions.
 
+See [Authentication Strategies](authentication.md) for the strategies that produce these claims.
+
 ## Canonical claim names
 
 For token-based strategies (bearer JWT, enhanced bearer JWT), authorization
@@ -49,6 +51,8 @@ and resolves to viewer.
 - The loopback admin token (`src/orb/api/loopback_admin.py`) resolves to the
   admin role and sets `permissions` to `["*"]` on the request state. Nothing
   reads that value for access decisions.
+- The `/me` response also carries `permissions_advisory: true`, which marks the
+  `permissions` list as advisory.
 
 ### Claim normalisation
 

@@ -44,6 +44,7 @@ import sys
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
+from orb.infrastructure.auth import admin_credential
 from orb.infrastructure.logging.logger import get_logger
 
 if TYPE_CHECKING:
@@ -206,6 +207,9 @@ def _child_env(
     (``orb.ui.app``); dev and split children get it on purpose but do not use it.
     """
     env = os.environ.copy()
+    # An in-memory admin credential (hash and session key, never the password) must
+    # reach every process that serves login, including workers started from a child.
+    env.update(admin_credential.handoff_env())
     if extra:
         env.update(extra)
     if scheduler:

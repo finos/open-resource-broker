@@ -401,6 +401,7 @@ class TestHelpLayout:
             "system",
             "infrastructure",
             "server",
+            "auth",
             "mcp",
             "k8s-legacy",
         ]

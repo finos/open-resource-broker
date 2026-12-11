@@ -675,7 +675,7 @@ class TestSubscribeEvents:
     async def test_builds_url_without_filter(self, api_http):
         captured: dict[str, Any] = {}
 
-        async def _fake_stream(url, headers=None, url_builder=None):
+        async def _fake_stream(url, headers=None, url_builder=None, fatal_statuses=()):
             captured["url"] = url
             captured["headers"] = headers
             captured["url_builder"] = url_builder
@@ -702,7 +702,7 @@ class TestSubscribeEvents:
     async def test_builds_url_with_sorted_type_filter(self, api_http):
         captured: dict[str, Any] = {}
 
-        async def _fake_stream(url, headers=None, url_builder=None):
+        async def _fake_stream(url, headers=None, url_builder=None, fatal_statuses=()):
             captured["url"] = url
             captured["url_builder"] = url_builder
             if False:
