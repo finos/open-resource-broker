@@ -244,7 +244,7 @@ class TestSession:
             "exp": int(time.time()) + 600,
         }
         if algorithm == "none":
-            forged = jwt.encode(claims, None, algorithm="none")
+            forged = jwt.encode(claims, None, algorithm="none")  # type: ignore[arg-type]  # unsigned token on purpose
         else:
             from cryptography.hazmat.primitives.asymmetric import rsa
 
