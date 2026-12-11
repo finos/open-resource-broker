@@ -45,6 +45,7 @@ from ..components.refresh_control import refresh_control
 from ..components.request_drawer import request_drawer
 from ..components.request_modal import RequestModalState, request_modal, request_success_banner
 from ..components.status_badge import request_status_badge
+from ..components.telemetry_section import load_correlation, telemetry_rows
 from ..components.view_prefs import decode_columns, encode_columns, normalize_columns
 from ..components.view_toggle import view_toggle
 from ..state import AppState
@@ -505,6 +506,7 @@ class RequestsState(AppState):
     # Var literal because Reflex can't see the keys ahead of time.
     selected_request: dict[str, Any] = _empty_request_skeleton()
     selected_request_events: list[dict[str, Any]] = []
+    selected_request_telemetry: list[dict[str, str]] = []
 
     # Drawer-scoped provider sync — kept separate from page ``loading``
     # so the toolbar spinner does not block while a single-row sync runs.
@@ -1529,6 +1531,7 @@ class RequestsState(AppState):
         self.drawer_open = True
         self.sync_error = ""
         self.selected_request_events = []
+        self.selected_request_telemetry = []
         if req:
             skel = _empty_request_skeleton()
             skel.update(req)
@@ -1579,11 +1582,13 @@ class RequestsState(AppState):
                 await asyncio.sleep(2)
                 continue
             events = await load_events(api.get_request_timeline, rid)
+            telemetry = telemetry_rows(await load_correlation(api.get_request_correlation, rid))
             async with self:
                 current_rid = str((self.selected_request or {}).get("request_id") or "")
                 if not self.drawer_open or current_rid != rid:
                     return
                 self.selected_request_events = events
+                self.selected_request_telemetry = telemetry
                 # Unwrap envelope: GET /requests/{id}/status returns
                 # {"requests": [...], "message": ..., "count": 1}, NOT a flat request DTO.
                 requests_list = (res.get("requests") if isinstance(res, dict) else None) or []

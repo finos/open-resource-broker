@@ -99,6 +99,7 @@ async def test_cli_handler_body_equals_the_rest_body():
         reclaimed_orchestrator=MagicMock(),
         watch_orchestrator=MagicMock(),
         stats_orchestrator=orchestrator,
+        correlation_orchestrator=MagicMock(),
         query_bus=MagicMock(),
         formatter=_formatter(),
         scheduler=MagicMock(),

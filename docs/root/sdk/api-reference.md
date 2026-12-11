@@ -419,6 +419,7 @@ The SDK auto-discovers CQRS handlers and derives method names by stripping the `
 | `GetConfigurationQuery` | `get_configuration` |
 | `GetRequestSummaryQuery` | `get_request_summary` |
 | `GetProvisioningStatsQuery` | `get_provisioning_stats` |
+| `GetRequestCorrelationQuery` | `get_request_correlation` |
 | `GetMachineHealthQuery` | `get_machine_health` |
 
 ---

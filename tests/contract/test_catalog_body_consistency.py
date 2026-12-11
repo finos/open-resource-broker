@@ -25,6 +25,7 @@ import pytest
 
 from orb.application.dto.interface_response import InterfaceResponse
 from orb.application.dto.provisioning_stats import ProvisioningStatsDTO
+from orb.application.dto.request_correlation import RequestCorrelationDTO
 from orb.application.machine.dto import MachineDTO
 from orb.application.services.orchestration.dtos import (
     AcquireMachinesOutput,
@@ -34,6 +35,7 @@ from orb.application.services.orchestration.dtos import (
     DeleteTemplateOutput,
     GetMachineOutput,
     GetProvisioningStatsOutput,
+    GetRequestCorrelationOutput,
     GetRequestStatusOutput,
     GetTemplateOutput,
     ListMachinesOutput,
@@ -131,6 +133,11 @@ _OUTPUT_BUILDERS: dict[str, Callable[[], Any]] = {
     "refresh_templates": lambda: RefreshTemplatesOutput(templates=[]),
     "get_provisioning_stats": lambda: GetProvisioningStatsOutput(
         stats=ProvisioningStatsDTO(window="24h", groups=[])
+    ),
+    "get_request_correlation": lambda: GetRequestCorrelationOutput(
+        correlation=RequestCorrelationDTO(
+            request_id="req-1", request={}, logs={}, traces={}, metrics={}
+        )
     ),
     "list_providers": lambda: ListProvidersOutput(
         providers=[{"name": "aws-1", "type": "aws", "enabled": True, "config": {}}],

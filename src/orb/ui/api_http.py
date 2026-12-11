@@ -336,6 +336,10 @@ async def get_request_timeline(request_id: str) -> dict[str, Any]:
     return await _get(f"/requests/{request_id}/timeline")
 
 
+async def get_request_correlation(request_id: str) -> dict[str, Any]:
+    return await _get(f"/requests/{request_id}/correlation")
+
+
 async def get_machine_history(machine_id: str) -> dict[str, Any]:
     return await _get(f"/machines/{machine_id}/history")
 

@@ -584,6 +584,7 @@ class ORBClient:
             "refresh_templates",
             "get_request_summary",
             "get_provisioning_stats",
+            "get_request_correlation",
             "get_active_machine_count",
             "get_request_metrics",
             "get_machine_health",
@@ -1115,6 +1116,19 @@ class ORBClient:
                 provider_name=kwargs.get("provider_name"),
                 template_id=kwargs.get("template_id"),
             ),
+            format=kwargs.get("format"),
+        )
+
+    async def get_request_correlation(self, *, request_id: str, **kwargs: Any) -> Any:
+        """A request with its logs, traces and metrics via GetRequestCorrelationOrchestrator."""
+        if not self._initialized:
+            raise SDKError("SDK not initialized. Use as async context manager.")
+
+        from orb.application.services.orchestration.dtos import GetRequestCorrelationInput
+
+        return await self._dispatch_catalog(
+            "get_request_correlation",
+            GetRequestCorrelationInput(request_id=request_id),
             format=kwargs.get("format"),
         )
 

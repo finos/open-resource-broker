@@ -78,6 +78,9 @@ class ORBClientProtocol(Protocol):
     async def get_provisioning_stats(self, **kwargs: Any) -> dict[str, Any]:  # type: ignore[return]  # protocol stub: body intentionally empty
         pass
 
+    async def get_request_correlation(self, *, request_id: str, **kwargs: Any) -> dict[str, Any]:  # type: ignore[return]  # protocol stub: body intentionally empty
+        pass
+
     async def create_request(
         self, *, template_id: str, count: int = 1, **kwargs: Any
     ) -> dict[str, Any]:  # type: ignore[return]  # protocol stub: body intentionally empty

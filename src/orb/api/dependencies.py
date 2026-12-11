@@ -29,6 +29,9 @@ from orb.application.services.orchestration.get_machine_metrics import (
 from orb.application.services.orchestration.get_provisioning_stats import (
     GetProvisioningStatsOrchestrator,
 )
+from orb.application.services.orchestration.get_request_correlation import (
+    GetRequestCorrelationOrchestrator,
+)
 from orb.application.services.orchestration.get_request_status import GetRequestStatusOrchestrator
 from orb.application.services.orchestration.get_template import GetTemplateOrchestrator
 from orb.application.services.orchestration.list_machines import ListMachinesOrchestrator
@@ -151,6 +154,11 @@ def get_machine_metrics_orchestrator() -> GetMachineMetricsOrchestrator:
 def get_provisioning_stats_orchestrator() -> GetProvisioningStatsOrchestrator:
     """Get GetProvisioningStatsOrchestrator from DI container."""
     return get_di_container().get(GetProvisioningStatsOrchestrator)
+
+
+def get_request_correlation_orchestrator() -> GetRequestCorrelationOrchestrator:
+    """Get GetRequestCorrelationOrchestrator from DI container."""
+    return get_di_container().get(GetRequestCorrelationOrchestrator)
 
 
 def get_sync_machine_orchestrator():

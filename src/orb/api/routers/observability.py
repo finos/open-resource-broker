@@ -3,6 +3,7 @@
 import asyncio
 from typing import Any, Optional
 
+from orb.domain.base.exceptions import EntityNotFoundError
 from orb.domain.base.ports import ConfigValuePort
 
 try:
@@ -16,6 +17,7 @@ from orb.api.dependencies import (
     get_machine_metrics_orchestrator,
     get_machine_orchestrator,
     get_provisioning_stats_orchestrator,
+    get_request_correlation_orchestrator,
     get_request_formatter,
     get_request_status_orchestrator,
     require_role,
@@ -25,6 +27,7 @@ from orb.application.services.orchestration.dtos import (
     GetMachineInput,
     GetMachineMetricsInput,
     GetProvisioningStatsInput,
+    GetRequestCorrelationInput,
     GetRequestStatusInput,
 )
 from orb.application.services.request_timeline import build_request_timeline, machine_history
@@ -39,6 +42,7 @@ GET_MACHINE_METRICS_ORCHESTRATOR = Depends(get_machine_metrics_orchestrator)
 GET_REQUEST_STATUS_ORCHESTRATOR = Depends(get_request_status_orchestrator)
 GET_EVENT_LOG = Depends(get_event_log_repository)
 GET_PROVISIONING_STATS_ORCHESTRATOR = Depends(get_provisioning_stats_orchestrator)
+GET_REQUEST_CORRELATION_ORCHESTRATOR = Depends(get_request_correlation_orchestrator)
 FORMATTER = Depends(get_request_formatter)
 
 _VALID_RANGES = {"1h", "6h", "24h", "7d"}
@@ -149,6 +153,31 @@ async def get_request_timeline(
     return JSONResponse(
         content={"request_id": request_id, "events": build_request_timeline(req, entries)}
     )
+
+
+@router.get(
+    "/requests/{request_id}/correlation",
+    operation_id="getRequestCorrelation",
+    summary="Get Request Correlation",
+    description=(
+        "Return one request joined with the logs, traces and metrics recorded for it. "
+        "Each source reports ``available``, a ``reason`` when it is not, and its ``items``; "
+        "without a telemetry backend the sources are unavailable and the request is still returned."
+    ),
+)
+@handle_rest_exceptions(endpoint="/api/v1/requests/{request_id}/correlation", method="GET")
+async def get_request_correlation(
+    request_id: str,
+    orchestrator=GET_REQUEST_CORRELATION_ORCHESTRATOR,
+    formatter=FORMATTER,
+    _user=Depends(require_role("viewer")),
+) -> JSONResponse:
+    """Return a request with its telemetry."""
+    try:
+        result = await orchestrator.execute(GetRequestCorrelationInput(request_id=request_id))
+    except EntityNotFoundError:
+        return JSONResponse(content={"detail": f"Request {request_id} not found"}, status_code=404)
+    return render_rest("get_request_correlation", formatter, result)
 
 
 @router.get(
