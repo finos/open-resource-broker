@@ -629,6 +629,9 @@ class MachinesState(AppState):
             self.api_total_count = int(res.get("total_count") or len(rows))
             self.last_sync_time = datetime.now().strftime("%H:%M:%S")
         except Exception as e:
+            redirect = self._reject(e)
+            if redirect is not None:
+                return redirect
             self.error = f"Failed to load machines: {e}"
         finally:
             self.loading = False
@@ -678,6 +681,9 @@ class MachinesState(AppState):
                             self.api_total_count = int(res.get("total_count") or len(rows))
                             self.last_sync_time = datetime.now().strftime("%H:%M:%S")
                         except Exception as e:
+                            redirect = self._reject(e)
+                            if redirect is not None:
+                                return redirect
                             self.error = f"Auto-refresh failed: {e}"
         finally:
             async with self:
@@ -730,6 +736,10 @@ class MachinesState(AppState):
                 self.next_cursor = res.get("next_cursor") or ""
                 self.api_total_count = int(res.get("total_count") or self.api_total_count)
         except Exception as e:
+            async with self:
+                redirect = self._reject(e)
+            if redirect is not None:
+                return redirect
             async with self:
                 self.error = f"Failed to load more machines: {e}"
         finally:
@@ -954,6 +964,10 @@ class MachinesState(AppState):
                 self.loading = False
         except Exception as e:
             async with self:
+                redirect = self._reject(e)
+            if redirect is not None:
+                return redirect
+            async with self:
                 self.error = f"Return failed: {e}"
                 self.loading = False
 
@@ -1022,6 +1036,10 @@ class MachinesState(AppState):
                 self.bulk_returning = False
         except Exception as e:
             async with self:
+                redirect = self._reject(e)
+            if redirect is not None:
+                return redirect
+            async with self:
                 self.error = f"Return failed: {e}"
                 self.bulk_returning = False
                 self.confirm_return_all_open = False
@@ -1057,6 +1075,10 @@ class MachinesState(AppState):
                 self.api_total_count = int(res.get("total_count") or len(rows))
                 self.loading = False
         except Exception as e:
+            async with self:
+                redirect = self._reject(e)
+            if redirect is not None:
+                return redirect
             async with self:
                 self.error = f"Return failed: {e}"
                 self.loading = False
@@ -1097,6 +1119,11 @@ class MachinesState(AppState):
                 self.selected_machine = {**_EMPTY_MACHINE, **full}
                 self.selected_machine_events = events
         except Exception as exc:
+            async with self:
+                redirect = self._reject(exc)
+            if redirect is not None:
+                yield redirect
+                return
             async with self:
                 self.sync_error = f"Failed to load full machine details: {exc}"
         finally:
@@ -1150,6 +1177,9 @@ class MachinesState(AppState):
             self.machines = updated_list
             self.last_sync_time = datetime.now().strftime("%H:%M:%S")
         except Exception as exc:
+            redirect = self._reject(exc)
+            if redirect is not None:
+                return redirect
             self.sync_error = f"Sync failed: {exc}"
         finally:
             self.syncing_drawer = False
@@ -1180,6 +1210,9 @@ class MachinesState(AppState):
                 self.selected_machine = refreshed
             self.last_sync_time = datetime.now().strftime("%H:%M:%S")
         except Exception as exc:
+            redirect = self._reject(exc)
+            if redirect is not None:
+                return redirect
             self.sync_error = f"Sync failed: {exc}"
 
     @rx.event
