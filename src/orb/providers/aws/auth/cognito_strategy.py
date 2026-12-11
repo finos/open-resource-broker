@@ -424,6 +424,11 @@ class CognitoAuthStrategy(AuthPort):
         except Exception:
             token_denylist = InMemoryTokenDenylist()
 
+        logger.warning(
+            "The cognito auth strategy is deprecated; use auth.strategy=oidc with the "
+            "user pool's issuer URL instead."
+        )
+
         return cls(
             logger=logger,
             user_pool_id=user_pool_id,

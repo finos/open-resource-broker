@@ -15,6 +15,17 @@ _SERVICE_ACCOUNT_JWT_SCHEME: dict[str, Any] = {
 }
 
 
+_OIDC_SCHEME: dict[str, Any] = {
+    "type": "http",
+    "scheme": "bearer",
+    "bearerFormat": "JWT",
+    "description": (
+        "OpenID Connect access token verified against the issuer's published keys. "
+        "Include the token in the Authorization header as 'Bearer <token>'."
+    ),
+}
+
+
 def get_security_schemes(auth_config: AuthConfig) -> dict[str, Any]:
     """
     Get OpenAPI security schemes based on authentication configuration.
@@ -52,6 +63,9 @@ def get_security_schemes(auth_config: AuthConfig) -> dict[str, Any]:
 
     elif auth_config.strategy == "service_account_jwt":
         schemes["ServiceAccountJWT"] = _SERVICE_ACCOUNT_JWT_SCHEME
+
+    elif auth_config.strategy == "oidc":
+        schemes["OIDCAuth"] = _OIDC_SCHEME
 
     elif auth_config.strategy == "oauth":
         schemes["OAuth2"] = {
@@ -118,6 +132,7 @@ def get_all_security_scheme_definitions() -> dict[str, Any]:
             ),
         },
         "ServiceAccountJWT": _SERVICE_ACCOUNT_JWT_SCHEME,
+        "OIDCAuth": _OIDC_SCHEME,
         "ApiKeyAuth": {
             "type": "apiKey",
             "in": "header",
