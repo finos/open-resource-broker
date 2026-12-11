@@ -41,6 +41,10 @@ DATA_PAGES: dict[str, str] = {
 STATIC_PAGES: dict[str, str] = {
     "/config": "orb.ui.pages.config:ConfigState",
 }
+# Pages with no load event; the form posts to the login route and holds no state to read.
+FORM_PAGES: dict[str, str] = {
+    "/login": "orb.ui.state:AuthState",
+}
 
 
 def _rest(server: Server, method: str, path: str, body: dict[str, Any] | None = None):
@@ -123,7 +127,7 @@ def test_page_inventory_is_pinned(smoke: Smoke):
     info = json.loads(out.stdout)
     routes = {"/" if r == "index" else f"/{r}" for r in info["routes"]}
     assert len(routes) >= MIN_PAGES and "/" in routes, sorted(routes)
-    classified = set(DATA_PAGES) | set(STATIC_PAGES)
+    classified = set(DATA_PAGES) | set(STATIC_PAGES) | set(FORM_PAGES)
     assert routes == classified, (
         f"classify pages in DATA_PAGES or STATIC_PAGES: {sorted(routes ^ classified)}"
     )
