@@ -153,6 +153,22 @@ def install_middleware(app: Any, server_config: Any, logger: Any) -> Any:
             _workers,
         )
 
+    _auth_bearer = getattr(server_config.auth, "bearer_token", None)
+    _rotation = getattr(_auth_bearer, "rotation_window_fraction", 0)
+    if (
+        _workers > 1
+        and server_config.auth.enabled
+        and isinstance(_rotation, (int, float))
+        and _rotation > 0
+    ):
+        logger.warning(
+            "MULTI_WORKER_TOKEN_ROTATION: server.workers=%d. Token rotation tracks rotated "
+            "tokens per process, so a token presented to different workers can be replaced "
+            "more than once and a rotated-out token is only denylisted where the denylist is "
+            "shared. Exactly-once rotation needs server.workers=1.",
+            _workers,
+        )
+
     # Add rate-limit middleware. Registered before AuthMiddleware below so Auth
     # ends up outside it (see the effective-order note above) and always runs
     # first, populating request.state.user_id before this middleware resolves
@@ -272,7 +288,7 @@ def install_middleware(app: Any, server_config: Any, logger: Any) -> Any:
             allow_credentials=server_config.cors.credentials,
             allow_methods=server_config.cors.methods,
             allow_headers=server_config.cors.headers,
-            expose_headers=["X-ORB-Scheduler"],
+            expose_headers=cors_expose_headers(server_config.auth),
         )
         logger.info("CORS middleware enabled")
         if server_config.cors.origins == ["*"] and server_config.auth.enabled:
@@ -282,6 +298,16 @@ def install_middleware(app: Any, server_config: Any, logger: Any) -> Any:
             )
 
     return auth_port
+
+
+def cors_expose_headers(auth_config: Any) -> list[str]:
+    """Response headers a browser client may read; the replacement token only with rotation on."""
+    headers = ["X-ORB-Scheduler"]
+    bearer = getattr(auth_config, "bearer_token", None)
+    fraction = getattr(bearer, "rotation_window_fraction", 0)
+    if auth_config.enabled and isinstance(fraction, (int, float)) and fraction > 0:
+        headers.append("X-ORB-Replacement-Token")
+    return headers
 
 
 def warn_if_clients_share_address(server_config: Any, logger: Any, feature: str) -> None:

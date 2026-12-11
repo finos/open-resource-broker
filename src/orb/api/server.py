@@ -312,9 +312,12 @@ def create_fastapi_app(server_config: Any) -> Any:
     # (get_current_user) can distinguish "auth disabled → grant admin" from
     # "auth enabled but excluded path → grant viewer".
     app.state.auth_enabled = server_config.auth.enabled
+    app.state.auth_port = auth_port
 
     # Register API routers
     has_events_router = _register_routers(app)
+    if server_config.auth.enabled:
+        _register_session_routes(app)
 
     # FastAPI auto-instrumentation — must be called after routers are registered
     # so the instrumentor sees the complete route table when building span names.
@@ -366,6 +369,13 @@ def create_fastapi_app(server_config: Any) -> Any:
 
     logger.info("FastAPI application created with %s routes", len(app.routes))
     return app
+
+
+def _register_session_routes(app: Any) -> None:
+    """Register the session routes (logout), which only exist when authentication is on."""
+    from orb.api.routers import auth
+
+    app.include_router(auth.router, prefix="/api/v1")
 
 
 def _register_routers(app: Any) -> bool:

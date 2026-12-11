@@ -177,6 +177,7 @@ class TestAuthenticationFlows:
                 self.query_params = {"limit": "10"}
                 self.client = Mock()
                 self.client.host = "127.0.0.1"
+                self.scope: dict = {}
 
         # Create auth middleware
         auth_strategy = NoAuthStrategy(enabled=False)

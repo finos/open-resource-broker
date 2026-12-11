@@ -73,6 +73,11 @@ NO_FAULT_SEAM: dict[str, str] = {
     "POST /api/v1/admin/reload-config": "reloads local configuration",
 }
 
+# Routes that exist only when authentication is enabled.
+AUTH_ONLY_NO_FAULT_SEAM: dict[str, str] = {
+    "POST /api/v1/auth/logout": "revokes the presented token, no application call",
+}
+
 # Routes that answer the same way whatever the application layer raises.
 HANDLED_LOCALLY: dict[str, str] = {
     "GET /health": "reports unhealthy rather than raising",
@@ -87,7 +92,7 @@ HANDLED_LOCALLY: dict[str, str] = {
 def _cells(app: Any) -> list[tuple[str, str]]:
     cells = []
     for key, route in sorted(route_keys(app).items()):
-        if key in NO_FAULT_SEAM or key in HANDLED_LOCALLY:
+        if key in NO_FAULT_SEAM or key in HANDLED_LOCALLY or key in AUTH_ONLY_NO_FAULT_SEAM:
             continue
         if seams_for(route):
             cells.extend((key, fault) for fault in FAULTS)
@@ -99,7 +104,10 @@ def test_every_route_has_a_probe(app):
     unaccounted = [
         key
         for key, route in route_keys(app).items()
-        if not seams_for(route) and key not in NO_FAULT_SEAM and key not in HANDLED_LOCALLY
+        if not seams_for(route)
+        and key not in NO_FAULT_SEAM
+        and key not in HANDLED_LOCALLY
+        and key not in AUTH_ONLY_NO_FAULT_SEAM
     ]
     assert unaccounted == [], f"routes without a fault seam or a listed reason: {unaccounted}"
 
