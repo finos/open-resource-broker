@@ -15,6 +15,8 @@ class RequestEvent(DomainEvent):
 
     request_id: str
     request_type: str
+    # Provider type of the request; None for events built without it.
+    provider_type: Optional[str] = None
 
 
 class RequestCreatedEvent(RequestEvent):

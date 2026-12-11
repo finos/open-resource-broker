@@ -13,6 +13,12 @@ if TYPE_CHECKING:
     from orb.application.dto.interface_response import InterfaceResponse
     from orb.application.ports.query_bus_port import QueryBusPort
     from orb.application.ports.scheduler_port import SchedulerPort
+    from orb.application.services.orchestration.get_provisioning_stats import (
+        GetProvisioningStatsOrchestrator,
+    )
+    from orb.application.services.orchestration.get_request_correlation import (
+        GetRequestCorrelationOrchestrator,
+    )
     from orb.application.services.orchestration.get_request_status import (
         GetRequestStatusOrchestrator,
     )
@@ -39,6 +45,8 @@ class RequestReadHandlers:
         list_return_requests_orchestrator: ListReturnRequestsOrchestrator,
         reclaimed_orchestrator: ListReclaimedMachinesOrchestrator,
         watch_orchestrator: WatchRequestStatusOrchestrator,
+        stats_orchestrator: GetProvisioningStatsOrchestrator,
+        correlation_orchestrator: GetRequestCorrelationOrchestrator,
         query_bus: QueryBusPort,
         formatter: ResponseFormattingService,
         scheduler: SchedulerPort,
@@ -48,6 +56,8 @@ class RequestReadHandlers:
         self._list_return_requests_orchestrator = list_return_requests_orchestrator
         self._reclaimed_orchestrator = reclaimed_orchestrator
         self._watch_orchestrator = watch_orchestrator
+        self._stats_orchestrator = stats_orchestrator
+        self._correlation_orchestrator = correlation_orchestrator
         self._query_bus = query_bus
         self._formatter = formatter
         self._scheduler = scheduler
@@ -213,6 +223,38 @@ class RequestReadHandlers:
         )
         print_cursor_hint(args, result)
         return entry.renderer_for(Interface.CLI)(formatter, result)
+
+    @handle_interface_exceptions(context="get_provisioning_stats", interface_type="cli")
+    async def get_provisioning_stats(
+        self, args: "argparse.Namespace"
+    ) -> Union[dict[str, Any], "InterfaceResponse"]:
+        """Show duration statistics for completed requests."""
+        from orb.application.services.orchestration.dtos import GetProvisioningStatsInput
+        from orb.interface.catalog import OPERATION_CATALOG, Interface
+
+        entry = OPERATION_CATALOG["get_provisioning_stats"]
+        result = await self._stats_orchestrator.execute(
+            GetProvisioningStatsInput(
+                window=getattr(args, "window", None) or "24h",
+                provider_name=getattr(args, "provider_name", None),
+                template_id=getattr(args, "template_id", None),
+            )
+        )
+        return entry.renderer_for(Interface.CLI)(self._formatter, result)
+
+    @handle_interface_exceptions(context="get_request_correlation", interface_type="cli")
+    async def get_request_correlation(
+        self, args: "argparse.Namespace"
+    ) -> Union[dict[str, Any], "InterfaceResponse"]:
+        """Show a request with its logs, traces and metrics."""
+        from orb.application.services.orchestration.dtos import GetRequestCorrelationInput
+        from orb.interface.catalog import OPERATION_CATALOG, Interface
+
+        entry = OPERATION_CATALOG["get_request_correlation"]
+        result = await self._correlation_orchestrator.execute(
+            GetRequestCorrelationInput(request_id=args.request_id)
+        )
+        return entry.renderer_for(Interface.CLI)(self._formatter, result)
 
     @handle_interface_exceptions(context="watch_request_status", interface_type="cli")
     async def watch_request_status(

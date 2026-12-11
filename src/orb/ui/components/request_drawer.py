@@ -20,6 +20,7 @@ from .event_timeline import event_timeline
 from .machine_quick_view import MachineQuickViewState as _MachineQuickViewState
 from .request_modal import RequestModalState as _RequestModalState
 from .status_badge import request_status_badge as _request_status_badge
+from .telemetry_section import telemetry_section
 
 if TYPE_CHECKING:
     pass
@@ -414,6 +415,7 @@ def request_drawer(state: type) -> rx.Component:
                 ),
                 # Recorded events when there are any, else the five lifecycle points.
                 _section("Request history", event_timeline(state.selected_request_timeline)),
+                _section("Telemetry", telemetry_section(state.selected_request_telemetry)),
                 rx.cond(
                     state.selected_request_has_machines
                     | (state.selected_request_requested_count > 0),

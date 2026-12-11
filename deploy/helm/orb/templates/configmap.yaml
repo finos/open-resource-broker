@@ -100,6 +100,15 @@ data:
         }
         {{- end }}
       }
+      {{- if .Values.observability.enabled }},
+      "observability": {
+        "enabled": true,
+        "metrics_exporters": ["prometheus", "otlp"],
+        "traces_exporter": "otlp",
+        "logs_exporter": "otlp",
+        "otlp_endpoint": {{ include "orb.otlpEndpoint" . | quote }}
+      }
+      {{- end }}
     }
   {{- if include "orb.kubeswiftTemplatesEnabled" . }}
   # Mounted at /app/config/kubeswift_templates.json, where the default scheduler

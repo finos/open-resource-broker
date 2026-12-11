@@ -226,6 +226,8 @@ _MCP_TOOL_MIN_ROLE: dict[str, str] = {
     "list_providers": "viewer",
     "get_provider_config": "operator",
     "get_provider_metrics": "viewer",
+    "get_provisioning_stats": "viewer",
+    "get_request_correlation": "viewer",
 }
 
 # Role required for a tool with no entry above. A tool only reaches this

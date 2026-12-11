@@ -5,6 +5,7 @@ on:
     branches: [ main, develop ]
     paths:
       - 'deploy/helm/**'
+      - 'deploy/observability/**'
       - 'Dockerfile'
       - 'deployment/docker/**'
       - 'tests/unit/deploy/**'
@@ -13,6 +14,7 @@ on:
     branches: [ main, develop ]
     paths:
       - 'deploy/helm/**'
+      - 'deploy/observability/**'
       - 'Dockerfile'
       - 'deployment/docker/**'
       - 'tests/unit/deploy/**'
@@ -27,6 +29,8 @@ permissions:
   contents: read
 
 env:
+  PROMETHEUS_VERSION: 2.55.1
+  PROMETHEUS_SHA256: 19700bdd42ec31ee162e4079ebda4cd0a44432df4daa637141bdbea4b1cd8927
   KUBECONFORM_VERSION: v0.8.0
   KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
   KUBERNETES_VERSION: 1.31.0
@@ -67,6 +71,22 @@ jobs:
     - name: Render checks
       run: deploy/helm/orb/ci/render-checks.sh
 
+    - name: Install promtool
+      run: |
+        d=$(mktemp -d)
+        curl -fsSLo "$d/prometheus.tgz" \
+          "https://github.com/prometheus/prometheus/releases/download/v${PROMETHEUS_VERSION}/prometheus-${PROMETHEUS_VERSION}.linux-amd64.tar.gz"
+        echo "${PROMETHEUS_SHA256}  $d/prometheus.tgz" | sha256sum --check -
+        sudo tar -xzf "$d/prometheus.tgz" -C /usr/local/bin --strip-components=1 \
+          "prometheus-${PROMETHEUS_VERSION}.linux-amd64/promtool"
+
+    - name: Check and unit-test the Prometheus rules
+      run: |
+        set -euo pipefail
+        cd deploy/observability
+        promtool check rules prometheus-rules.yaml
+        promtool test rules prometheus-rules.test.yaml
+
     - name: Setup Python and UV
       uses: ./.github/actions/setup-uv-cached
       with:
@@ -75,6 +95,8 @@ jobs:
         fail-on-cache-miss: false
 
     - name: Helm render tests run without skips
+      env:
+        REQUIRE_PROMTOOL: "1"
       run: |
         set -euo pipefail
         out=$(mktemp)

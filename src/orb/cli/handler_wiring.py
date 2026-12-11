@@ -40,6 +40,12 @@ def register_request_handlers(container: Any) -> None:
     from orb.application.services.orchestration.confirm_terminated import (
         ConfirmTerminatedOrchestrator,
     )
+    from orb.application.services.orchestration.get_provisioning_stats import (
+        GetProvisioningStatsOrchestrator,
+    )
+    from orb.application.services.orchestration.get_request_correlation import (
+        GetRequestCorrelationOrchestrator,
+    )
     from orb.application.services.orchestration.get_request_status import (
         GetRequestStatusOrchestrator,
     )
@@ -81,6 +87,8 @@ def register_request_handlers(container: Any) -> None:
             list_return_requests_orchestrator=c.get(ListReturnRequestsOrchestrator),
             reclaimed_orchestrator=c.get(ListReclaimedMachinesOrchestrator),
             watch_orchestrator=c.get(WatchRequestStatusOrchestrator),
+            stats_orchestrator=c.get(GetProvisioningStatsOrchestrator),
+            correlation_orchestrator=c.get(GetRequestCorrelationOrchestrator),
             query_bus=c.get(QueryBusPort),
             formatter=c.get(ResponseFormattingService),
             scheduler=c.get(SchedulerPort),

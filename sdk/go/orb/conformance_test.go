@@ -95,13 +95,13 @@ func (r *recorder) record(method, path string) {
 
 // TestSpecConformance drives every client operation against a recording server
 // and asserts that (a) each issued request matches a spec operation (no wrong
-// verb / stale path), and (b) all 50 spec operations are exercised (no silent
+// verb / stale path), and (b) all 52 spec operations are exercised (no silent
 // under-coverage). This runs without a live orb, closing the static-conformance
 // gap independently of the integration leg.
 func TestSpecConformance(t *testing.T) {
 	ops := specOperations(t)
-	if len(ops) != 50 {
-		t.Fatalf("expected 50 spec operations, got %d (spec changed — update coverage)", len(ops))
+	if len(ops) != 52 {
+		t.Fatalf("expected 52 spec operations, got %d (spec changed — update coverage)", len(ops))
 	}
 
 	rec := &recorder{hits: make(map[string]bool)}
@@ -173,6 +173,8 @@ func TestSpecConformance(t *testing.T) {
 	_ = c.PurgeMachine(ctx, "m1")
 	_, _ = c.GetMachineHistory(ctx, "m1")
 	_, _ = c.GetMachineMetrics(ctx, "m1")
+	_, _ = c.GetRequestCorrelation(ctx, "r1")
+	_, _ = c.GetProvisioningStats(ctx, orb.WithStatsWindow("24h"))
 
 	_, _ = c.GetRequest(ctx, "r1")
 	_, _ = c.GetRequestStatus(ctx, "r1", false)

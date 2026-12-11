@@ -9,6 +9,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, Optional
 
+from orb.infrastructure.logging.log_filter import CORRELATION_ATTR
+
 if TYPE_CHECKING:
     from orb.config.schemas.logging_schema import LoggingConfig
 
@@ -111,6 +113,10 @@ class JsonFormatter(logging.Formatter):
 
         if record.exc_info:
             message["exception"] = self.formatException(record.exc_info)
+
+        # Correlation identifiers stamped by the telemetry log record factory
+        # (request_id, machine_id, ...). Absent unless telemetry is enabled.
+        message.update(getattr(record, CORRELATION_ATTR, None) or {})
 
         # Merge any caller-supplied fields.  Fields passed via stdlib ``extra=``
         # are set directly as (non-standard) attributes on the record, so we

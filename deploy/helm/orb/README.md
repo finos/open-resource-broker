@@ -54,6 +54,8 @@ oci://ghcr.io/finos/charts/orb --version <version> --set image.tag=<version>`).
 | `rbac.clusterScoped` | `false` | Also create ClusterRole/ClusterRoleBinding |
 | `leaderElection.enabled` | `false` | Run the request reconciler only on the Lease holder; mounts the ServiceAccount token. With `storage.type: dynamodb` it allows `replicaCount` above 1 |
 | `leaderElection.leaseName` | `""` | Lease name; empty uses `<fullname>-reconciler` shortened to 63 characters |
+| `observability.enabled` | `false` | Turn on ORB telemetry and export traces, metrics and logs over OTLP |
+| `observability.collector.enabled` | `false` | Deploy an OpenTelemetry Collector that receives that OTLP |
 
 ## Authentication
 
@@ -214,6 +216,26 @@ Each probe can be tuned or given its own `path`; `probes.pathOverride` replaces 
 | `embedded` | One process serves the API and UI; the API is at `/orb/api/v1`, the UI at `/` |
 | `split` | API only at `/api/v1`; the UI is served elsewhere |
 | `disabled` | API only at `/api/v1`, no UI |
+
+## Telemetry and Collector
+
+Telemetry is off by default; nothing is added to the ORB configuration and no collector is deployed.
+
+```yaml
+observability:
+  enabled: true
+  collector:
+    enabled: true
+    extraExporters:
+      otlphttp/backend:
+        endpoint: https://otlp.example.com
+```
+
+`observability.enabled` adds an `observability` block to the generated configuration: OTLP traces, logs and metrics (next to Prometheus metrics on `/metrics`), sent to the in-chart collector, or to `observability.otlpEndpoint` when `observability.collector.enabled` is false. One of the two must be set.
+
+The collector (a Deployment, Service and ConfigMap named `<fullname>-otel-collector`) uses `files/otel-collector.yaml`: an OTLP receiver on gRPC (4317) and HTTP (4318), a memory limiter and a batch processor, and one pipeline each for traces, metrics and logs. Its only exporter is `debug`, which prints a summary and keeps nothing. `observability.collector.extraExporters` is merged into the collector's `exporters` and each exporter is added to all three pipelines, so the backend stays your choice. The default image has the OTLP and debug components only; set `observability.collector.image.repository` to `otel/opentelemetry-collector-contrib` for contrib exporters.
+
+The ORB image needs the OTLP gRPC exporter, which ships with the `monitoring` extra of `orb-py`.
 
 ## Ingress and TLS
 

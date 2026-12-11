@@ -1,0 +1,46 @@
+# OpenTelemetry Collector configuration shared by the Helm chart and the
+# docker-compose overlay. ORB sends traces, metrics and logs over OTLP; this
+# collector receives them and hands them to the exporters below.
+#
+# The only exporter here is `debug`, which prints a summary of what arrives. To
+# keep the data, add exporters for your backend:
+#   - Helm: set observability.collector.extraExporters; each one is added to all
+#     three pipelines.
+#   - compose: edit this file, or mount your own with the same pipeline names.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 25
+  batch: {}
+
+exporters:
+  debug:
+    verbosity: basic
+
+service:
+  # The collector's own metrics, for alerting on exporter failures.
+  telemetry:
+    metrics:
+      address: 0.0.0.0:8888
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [debug]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [debug]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [debug]

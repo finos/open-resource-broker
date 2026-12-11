@@ -132,6 +132,7 @@ def test_k8s_defaults_load_from_the_installed_wheel(built_wheel, tmp_path):
         capture_output=True,
         text=True,
         cwd=tmp_path,
+        check=False,
     )
     assert result.returncode == 0, result.stderr
     assert "Pod" in json.loads(result.stdout.strip().splitlines()[-1])

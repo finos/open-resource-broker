@@ -536,6 +536,24 @@ class OrbClient private constructor(
     suspend fun getMachineHistory(machineId: String): Map<String, Any?> =
         executeRaw(get("/api/v1/machines/${encode(machineId)}/history"))
 
+    /** getRequestCorrelation — GET /api/v1/requests/{request_id}/correlation */
+    suspend fun getRequestCorrelation(requestId: String): Map<String, Any?> =
+        executeRaw(get("/api/v1/requests/${encode(requestId)}/correlation"))
+
+    /** getProvisioningStats — GET /api/v1/stats/provisioning */
+    suspend fun getProvisioningStats(
+        window: String? = null,
+        providerName: String? = null,
+        templateId: String? = null,
+    ): Map<String, Any?> {
+        val params = buildMap<String, String> {
+            window?.let { put("window", it) }
+            providerName?.let { put("provider_name", it) }
+            templateId?.let { put("template_id", it) }
+        }
+        return executeRaw(get("/api/v1/stats/provisioning", params))
+    }
+
     /** purgeMachine — DELETE /api/v1/machines/{machine_id} */
     suspend fun purgeMachine(machineId: String): Map<String, Any?> =
         executeRaw(delete("/api/v1/machines/${encode(machineId)}"))

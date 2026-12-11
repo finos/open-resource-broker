@@ -499,6 +499,21 @@ export class OrbClient {
     );
   }
 
+  /** getRequestCorrelation — GET /api/v1/requests/{request_id}/correlation */
+  async getRequestCorrelation(requestId: string): Promise<Record<string, unknown>> {
+    return this.get<Record<string, unknown>>(
+      `/api/v1/requests/${encodeURIComponent(requestId)}/correlation`
+    );
+  }
+
+  /** getProvisioningStats — GET /api/v1/stats/provisioning */
+  async getProvisioningStats(params?: { window?: string; provider_name?: string; template_id?: string }): Promise<Record<string, unknown>> {
+    return this.get<Record<string, unknown>>(
+      '/api/v1/stats/provisioning',
+      params as Record<string, unknown>
+    );
+  }
+
   /** purgeMachine — DELETE /api/v1/machines/{machine_id} */
   async purgeMachine(machineId: string): Promise<unknown> {
     return this.delete<unknown>(

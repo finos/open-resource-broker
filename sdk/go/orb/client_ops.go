@@ -329,6 +329,57 @@ func (c *Client) GetMachineHistory(ctx context.Context, id string) (MachineHisto
 	return resp, nil
 }
 
+// RequestCorrelation holds a request with its logs, trace and metrics.
+type RequestCorrelation = map[string]any
+
+// GetRequestCorrelation returns a request joined with its logs, trace and metrics.
+func (c *Client) GetRequestCorrelation(ctx context.Context, id string) (RequestCorrelation, error) {
+	var resp RequestCorrelation
+	if err := c.get(ctx, "/api/v1/requests/"+url.PathEscape(id)+"/correlation", &resp); err != nil {
+		return nil, err
+	}
+	return resp, nil
+}
+
+// ProvisioningStats holds provisioning duration statistics.
+type ProvisioningStats = map[string]any
+
+// ProvisioningStatsOption filters the GetProvisioningStats call.
+type ProvisioningStatsOption func(url.Values)
+
+// WithStatsWindow sets the statistics window (e.g. "1h", "24h", "7d").
+func WithStatsWindow(w string) ProvisioningStatsOption {
+	return func(q url.Values) { q.Set("window", w) }
+}
+
+// WithStatsProvider restricts the statistics to one provider.
+func WithStatsProvider(name string) ProvisioningStatsOption {
+	return func(q url.Values) { q.Set("provider_name", name) }
+}
+
+// WithStatsTemplate restricts the statistics to one template.
+func WithStatsTemplate(id string) ProvisioningStatsOption {
+	return func(q url.Values) { q.Set("template_id", id) }
+}
+
+// GetProvisioningStats returns provisioning duration statistics. Without
+// options the server defaults apply.
+func (c *Client) GetProvisioningStats(ctx context.Context, opts ...ProvisioningStatsOption) (ProvisioningStats, error) {
+	q := url.Values{}
+	for _, o := range opts {
+		o(q)
+	}
+	path := "/api/v1/stats/provisioning"
+	if len(q) > 0 {
+		path += "?" + q.Encode()
+	}
+	var resp ProvisioningStats
+	if err := c.get(ctx, path, &resp); err != nil {
+		return nil, err
+	}
+	return resp, nil
+}
+
 // ============================================================================
 // Requests (additional operations)
 // ============================================================================

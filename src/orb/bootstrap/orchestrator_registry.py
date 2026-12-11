@@ -30,6 +30,12 @@ def register_orchestrators(container: DIContainer) -> None:
     from orb.application.services.orchestration.get_provider_metrics import (
         GetProviderMetricsOrchestrator,
     )
+    from orb.application.services.orchestration.get_provisioning_stats import (
+        GetProvisioningStatsOrchestrator,
+    )
+    from orb.application.services.orchestration.get_request_correlation import (
+        GetRequestCorrelationOrchestrator,
+    )
     from orb.application.services.orchestration.get_request_status import (
         GetRequestStatusOrchestrator,
     )
@@ -156,6 +162,22 @@ def register_orchestrators(container: DIContainer) -> None:
         container.register_singleton(
             GetMachineMetricsOrchestrator,
             lambda c: GetMachineMetricsOrchestrator(
+                query_bus=c.get(QueryBus),
+                logger=c.get(LoggingPort),
+            ),
+        )
+    if not container.is_registered(GetProvisioningStatsOrchestrator):
+        container.register_singleton(
+            GetProvisioningStatsOrchestrator,
+            lambda c: GetProvisioningStatsOrchestrator(
+                query_bus=c.get(QueryBus),
+                logger=c.get(LoggingPort),
+            ),
+        )
+    if not container.is_registered(GetRequestCorrelationOrchestrator):
+        container.register_singleton(
+            GetRequestCorrelationOrchestrator,
+            lambda c: GetRequestCorrelationOrchestrator(
                 query_bus=c.get(QueryBus),
                 logger=c.get(LoggingPort),
             ),

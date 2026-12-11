@@ -2221,6 +2221,127 @@
         }
       }
     },
+    "/api/v1/requests/{request_id}/correlation": {
+      "get": {
+        "tags": [
+          "Observability"
+        ],
+        "summary": "Get Request Correlation",
+        "description": "Return one request joined with the logs, traces and metrics recorded for it. Each source reports ``available``, a ``reason`` when it is not, and its ``items``; without a telemetry backend the sources are unavailable and the request is still returned.",
+        "operationId": "getRequestCorrelation",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/stats/provisioning": {
+      "get": {
+        "tags": [
+          "Observability"
+        ],
+        "summary": "Get Provisioning Statistics",
+        "description": "Return provisioning duration statistics for completed requests, grouped by provider and template: count, average, p50 and p95 in whole seconds, measured from processing start to completion. Only completed requests inside the window (``1h`` to ``30d``) are counted. At most the newest 10000 are used and ``truncated`` says when rows were left out.",
+        "operationId": "getProvisioningStats",
+        "parameters": [
+          {
+            "name": "window",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Window ending now, for example 1h, 24h or 7d (max 30d)",
+              "default": "24h",
+              "title": "Window"
+            },
+            "description": "Window ending now, for example 1h, 24h or 7d (max 30d)"
+          },
+          {
+            "name": "provider_name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this provider instance",
+              "title": "Provider Name"
+            },
+            "description": "Only this provider instance"
+          },
+          {
+            "name": "template_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this template",
+              "title": "Template Id"
+            },
+            "description": "Only this template"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/machines/{machine_id}/history": {
       "get": {
         "tags": [

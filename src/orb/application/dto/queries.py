@@ -145,6 +145,24 @@ class GetMachineMetricsQuery(Query, BaseModel):
     range: str = "1h"
 
 
+class GetProvisioningStatsQuery(Query, BaseModel):
+    """Query for duration statistics of completed requests over a recent window."""
+
+    model_config = ConfigDict(frozen=True)
+
+    window: str = "24h"
+    provider_name: Optional[str] = None
+    template_id: Optional[str] = None
+
+
+class GetRequestCorrelationQuery(Query, BaseModel):
+    """Query for one request joined with its logs, traces and metrics."""
+
+    model_config = ConfigDict(frozen=True)
+
+    request_id: str
+
+
 class ListMachinesQuery(Query, BaseModel):
     """Query to list machines."""
 

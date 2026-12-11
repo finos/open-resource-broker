@@ -167,6 +167,7 @@ Example response (telemetry enabled):
   "service_name": "orb",
   "metrics_exporters": ["prometheus"],
   "traces_exporter": null,
+  "logs_exporter": null,
   "traces_sample_rate": 0.1,
   "instrumentors": {
     "fastapi": true,
@@ -250,6 +251,54 @@ When `instrument_logging: true`, the `LoggingInstrumentor` injects `trace_id` an
 `span_id` into every Python `logging` log record as extra fields.  Any log aggregator
 that ingests both traces and logs (e.g. CloudWatch Insights, Grafana Loki) can use
 these fields to correlate log lines with the originating trace.
+
+### Exporting logs over OTLP
+
+Set `logs_exporter: otlp` (with `otlp_endpoint`) to send log records to an OTLP collector, next to
+traces and metrics:
+
+```json
+{"observability": {"enabled": true, "otlp_endpoint": "http://collector:4317", "logs_exporter": "otlp"}}
+```
+
+Each exported record carries the message, severity, `trace_id` and `span_id`, and, when
+`instrument_logging` is on, `request_id`, `machine_id`, `provider_type` and `request_type`. Extra
+fields passed with `extra=` are not exported, and records from the `orb.audit` logger, which hold user
+ids and client addresses, are never exported. Free text inside a log message is exported as written.
+
+The OTLP gRPC exporter ships with the `[monitoring]` extra. Without it, ORB logs one warning at startup
+and exports no logs. Installing the extra also lets the existing OTLP metrics and traces exporters work:
+an installation that already sets `otlp_endpoint`, `traces_exporter: otlp` or `otlp` in
+`metrics_exporters` starts exporting after the upgrade, where before those exporters were skipped because
+the package was missing. Without `[monitoring]`, or with `enabled: false`, nothing changes.
+
+## OpenTelemetry Collector
+
+ORB can send traces, metrics and logs to an OpenTelemetry Collector over OTLP. The collector configuration is one file, `deploy/helm/orb/files/otel-collector.yaml`: an OTLP receiver (gRPC 4317, HTTP 4318), a memory limiter and batch processor, and one pipeline each for traces, metrics and logs. It ships with the `debug` exporter only, which prints a summary and stores nothing; you choose the backend.
+
+**Helm.** Set `observability.enabled` and `observability.collector.enabled`. The chart deploys the collector, and adds an `observability` block to ORB's configuration that points at it. Backend exporters go in `observability.collector.extraExporters`, which is merged into the collector's `exporters` and added to all three pipelines:
+
+```yaml
+observability:
+  enabled: true
+  collector:
+    enabled: true
+    extraExporters:
+      otlphttp/backend:
+        endpoint: https://otlp.example.com
+```
+
+With the defaults (`observability.enabled: false`) the chart renders exactly as before. To use a collector you already run, set `observability.enabled` and `observability.otlpEndpoint` instead.
+
+**Docker Compose.** `deployment/docker/docker-compose.otel.yml` adds the collector next to `orb-api`, mounting the same file:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.otel.yml up
+```
+
+The overlay sets `OTEL_EXPORTER_OTLP_ENDPOINT` for ORB; the `observability` block that turns telemetry on goes in the ORB configuration, shown in the overlay's header.
+
+The ORB image needs the OTLP gRPC exporter from the `monitoring` extra. Which signals reach the collector is checked end to end by `tests/docker/test_otel_collector_smoke.py` (set `ORB_RUN_OTEL_SMOKE=1`; it needs Docker and is not part of the CI workflows). The chart's render checks and the collector configuration tests run in CI.
 
 ## Alerting (Prometheus)
 

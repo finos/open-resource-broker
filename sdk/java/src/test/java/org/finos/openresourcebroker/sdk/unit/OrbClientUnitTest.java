@@ -119,6 +119,23 @@ class OrbClientUnitTest {
         assertTrue(path.contains("offset=5"), "should include offset param: " + path);
     }
 
+    @Test
+    void testGetProvisioningStats_sendsOptionalFilters() throws Exception {
+        server.enqueue(new MockResponse().setResponseCode(200)
+                .setHeader("Content-Type", "application/json").setBody("{}"));
+        server.enqueue(new MockResponse().setResponseCode(200)
+                .setHeader("Content-Type", "application/json").setBody("{}"));
+
+        client.getProvisioningStats("24h", "aws-prod", "tpl-1");
+        client.getProvisioningStats(null, null, null);
+
+        String filtered = server.takeRequest(1, TimeUnit.SECONDS).getPath();
+        assertTrue(filtered.contains("window=24h"), filtered);
+        assertTrue(filtered.contains("provider_name=aws-prod"), filtered);
+        assertTrue(filtered.contains("template_id=tpl-1"), filtered);
+        assertEquals("/api/v1/stats/provisioning", server.takeRequest(1, TimeUnit.SECONDS).getPath());
+    }
+
     // ──────────────────────────────────────────────────────────────────────
     // Error propagation
     // ──────────────────────────────────────────────────────────────────────

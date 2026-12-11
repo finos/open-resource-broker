@@ -164,6 +164,15 @@ nav:
       - Migrate from open-resource-broker: operational/from-open-resource-broker.md
       - Performance: operational/performance.md
       - Monitoring: operational/monitoring.md
+      - Observability Data Policy: operational/observability-policy.md
+      - Service Level Objectives: operational/slos.md
+      - Runbooks:
+          - Request failure, fast burn: operational/runbooks/OrbRequestFailureBurnRateFast.md
+          - Request failure, slow burn: operational/runbooks/OrbRequestFailureBurnRateSlow.md
+          - API errors, fast burn: operational/runbooks/OrbApiErrorBurnRateFast.md
+          - API errors, slow burn: operational/runbooks/OrbApiErrorBurnRateSlow.md
+          - Provisioning latency high: operational/runbooks/OrbProvisioningLatencyHigh.md
+          - Telemetry export failing: operational/runbooks/OrbTelemetryExportFailing.md
       - Tools: operational/tools.md
     - HostFactory Integration:
       - Integration Guide: hostfactory/integration_guide.md

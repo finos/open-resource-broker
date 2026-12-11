@@ -18,11 +18,11 @@
     "src/orb/providers/k8s/configuration/config.py": 650,
     "src/orb/providers/k8s/strategy/k8s_provider_strategy.py": 770,
     "src/orb/providers/oci/handlers/oci_compute_handler.py": 892,
-    "src/orb/sdk/client.py": 893,
+    "src/orb/sdk/client.py": 917,
     "src/orb/ui/pages/config.py": 1086,
     "src/orb/ui/pages/dashboard.py": 1006,
     "src/orb/ui/pages/machines.py": 1309,
-    "src/orb/ui/pages/requests.py": 1918,
+    "src/orb/ui/pages/requests.py": 1940,
     "src/orb/ui/pages/templates.py": 1316
   }
 }

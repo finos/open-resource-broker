@@ -105,6 +105,9 @@ validation off. Wildcard subdomains such as "*.example.com" are allowed.
 Fail the render for unsupported combinations.
 */}}
 {{- define "orb.validate" -}}
+{{- if and .Values.observability.enabled (not .Values.observability.collector.enabled) (not .Values.observability.otlpEndpoint) }}
+{{- fail "observability.enabled needs a collector to export to: set observability.collector.enabled=true or observability.otlpEndpoint" }}
+{{- end }}
 {{- if not (has .Values.storage.type (list "json" "sqlite" "sql" "dynamodb")) }}
 {{- fail (printf "storage.type must be json, sqlite or dynamodb, got %q" (toString .Values.storage.type)) }}
 {{- end }}
@@ -246,4 +249,47 @@ Resolve the container image (repo:tag).
 */}}
 {{- define "orb.image" -}}
 {{- printf "%s:%s" .Values.image.repository (toString .Values.image.tag) }}
+{{- end }}
+
+{{/*
+Collector resource name: "<fullname>-otel-collector", within the 63-character limit.
+*/}}
+{{- define "orb.collectorName" -}}
+{{- printf "%s-otel-collector" (include "orb.fullname" . | trunc 44 | trimSuffix "-") }}
+{{- end }}
+
+{{/*
+Collector selector labels. They differ from the ORB selector labels so the ORB
+Service never selects collector pods.
+*/}}
+{{- define "orb.collectorSelectorLabels" -}}
+app.kubernetes.io/name: {{ include "orb.name" . }}-otel-collector
+app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end }}
+
+{{/*
+OTLP gRPC endpoint ORB exports to: the in-chart collector, or observability.otlpEndpoint.
+*/}}
+{{- define "orb.otlpEndpoint" -}}
+{{- if .Values.observability.collector.enabled }}
+{{- printf "http://%s.%s.svc:4317" (include "orb.collectorName" .) .Release.Namespace }}
+{{- else }}
+{{- .Values.observability.otlpEndpoint }}
+{{- end }}
+{{- end }}
+
+{{/*
+Collector configuration: files/otel-collector.yaml with observability.collector.extraExporters
+merged into `exporters` and added to every pipeline.
+*/}}
+{{- define "orb.collectorConfig" -}}
+{{- $cfg := fromYaml (.Files.Get "files/otel-collector.yaml") }}
+{{- $extra := .Values.observability.collector.extraExporters | default dict }}
+{{- if $extra }}
+{{- $_ := set $cfg "exporters" (mergeOverwrite (deepCopy $cfg.exporters) (deepCopy $extra)) }}
+{{- range $name, $pipeline := $cfg.service.pipelines }}
+{{- $_ := set $pipeline "exporters" (concat $pipeline.exporters (keys $extra | sortAlpha)) }}
+{{- end }}
+{{- end }}
+{{- toYaml $cfg }}
 {{- end }}

@@ -58,6 +58,10 @@ from orb.application.services.orchestration.dtos import (
     GetProviderHealthOutput,
     GetProviderMetricsInput,
     GetProviderMetricsOutput,
+    GetProvisioningStatsInput,
+    GetProvisioningStatsOutput,
+    GetRequestCorrelationInput,
+    GetRequestCorrelationOutput,
     GetRequestStatusInput,
     GetRequestStatusOutput,
     GetTemplateInput,
@@ -98,6 +102,12 @@ from orb.application.services.orchestration.get_provider_health import (
 )
 from orb.application.services.orchestration.get_provider_metrics import (
     GetProviderMetricsOrchestrator,
+)
+from orb.application.services.orchestration.get_provisioning_stats import (
+    GetProvisioningStatsOrchestrator,
+)
+from orb.application.services.orchestration.get_request_correlation import (
+    GetRequestCorrelationOrchestrator,
 )
 from orb.application.services.orchestration.get_request_status import GetRequestStatusOrchestrator
 from orb.application.services.orchestration.get_template import GetTemplateOrchestrator
@@ -567,5 +577,21 @@ OPERATION_CATALOG: dict[str, CatalogEntry[Any, Any]] = {
         output_dto=GetProviderMetricsOutput,
         render=lambda rfs, out: rfs.format_config({"metrics": out.metrics, "message": out.message}),
         exposed_on=frozenset({_CLI, _MCP}),
+    ),
+    "get_provisioning_stats": CatalogEntry(
+        key="get_provisioning_stats",
+        orchestrator=GetProvisioningStatsOrchestrator,
+        input_dto=GetProvisioningStatsInput,
+        output_dto=GetProvisioningStatsOutput,
+        render=lambda rfs, out: InterfaceResponse(data=out.stats.to_dict()),
+        exposed_on=frozenset({_CLI, _REST, _MCP, _SDK}),
+    ),
+    "get_request_correlation": CatalogEntry(
+        key="get_request_correlation",
+        orchestrator=GetRequestCorrelationOrchestrator,
+        input_dto=GetRequestCorrelationInput,
+        output_dto=GetRequestCorrelationOutput,
+        render=lambda rfs, out: InterfaceResponse(data=out.correlation.to_dict()),
+        exposed_on=frozenset({_CLI, _REST, _MCP, _SDK}),
     ),
 }

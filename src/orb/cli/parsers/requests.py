@@ -41,6 +41,33 @@ def add_request_actions(subparsers, pp: "ParentParsers | None" = None):
         ),
     )
 
+    requests_stats = subparsers.add_parser(
+        "stats",
+        help="Show provisioning duration statistics",
+        description=(
+            "Duration statistics for completed requests, grouped by provider and template: "
+            "count, average, p50 and p95 in whole seconds, from processing start to completion."
+        ),
+        parents=[pp.common, pp.provider_scope],
+    )
+    requests_stats.add_argument(
+        "--window",
+        default="24h",
+        help="Window ending now, for example 1h, 24h or 7d (default: 24h, max 30d)",
+    )
+    requests_stats.add_argument("--template-id", help="Only this template")
+
+    requests_correlation = subparsers.add_parser(
+        "correlation",
+        help="Show a request with its logs, traces and metrics",
+        description=(
+            "Show one request with the logs, traces and metrics recorded for it. "
+            "Sources without a configured backend are reported as unavailable."
+        ),
+        parents=[pp.common],
+    )
+    requests_correlation.add_argument("request_id", help="Request ID")
+
     requests_show = subparsers.add_parser(
         "show",
         help="Show request details",

@@ -273,3 +273,43 @@ extraEnv: []
 # -- Mount extra volumes (e.g. AWS credentials, custom CA bundles).
 extraVolumes: []
 extraVolumeMounts: []
+
+# Telemetry. Off by default: nothing is added to the ORB config and no collector is deployed.
+observability:
+  # -- Turn on ORB telemetry and send traces, metrics and logs over OTLP, with
+  # Prometheus metrics on /metrics. The endpoint is the in-chart collector when
+  # observability.collector.enabled is true, otherwise observability.otlpEndpoint.
+  enabled: false
+  # -- OTLP gRPC endpoint to export to when the in-chart collector is not deployed,
+  # for example http://collector.monitoring:4317.
+  otlpEndpoint: ""
+  collector:
+    # -- Deploy an OpenTelemetry Collector (Deployment, Service and ConfigMap) that
+    # receives OTLP from ORB. Its configuration is files/otel-collector.yaml.
+    enabled: false
+    image:
+      # -- Collector image. The default distribution has the OTLP receiver and the
+      # debug exporter; use otel/opentelemetry-collector-contrib when extraExporters
+      # need a contrib exporter.
+      repository: otel/opentelemetry-collector
+      tag: "0.116.1"
+      pullPolicy: IfNotPresent
+    # -- Collector container resources. The memory limiter acts at 80% of the memory limit.
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        memory: 256Mi
+    # -- Extra exporters, merged into the collector's `exporters` section and added to the
+    # traces, metrics and logs pipelines. Keys are exporter names, for example
+    # `otlphttp/backend: {endpoint: https://otlp.example.com}`.
+    extraExporters: {}
+  prometheusRule:
+    # -- Create a PrometheusRule (Prometheus Operator) with the ORB recording rules and
+    # SLO burn-rate alerts from files/prometheus-rules.yaml. Needs the
+    # monitoring.coreos.com/v1 CRDs in the cluster.
+    enabled: false
+    # -- Extra labels on the PrometheusRule, for example the label a Prometheus
+    # ruleSelector matches on.
+    labels: {}

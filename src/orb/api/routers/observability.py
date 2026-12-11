@@ -1,7 +1,7 @@
 """Observability API routes — machine metrics, request timeline, and telemetry status."""
 
 import asyncio
-from typing import Any
+from typing import Any, Optional
 
 from orb.domain.base.ports import ConfigValuePort
 
@@ -15,12 +15,18 @@ from orb.api.dependencies import (
     get_event_log_repository,
     get_machine_metrics_orchestrator,
     get_machine_orchestrator,
+    get_provisioning_stats_orchestrator,
+    get_request_correlation_orchestrator,
+    get_request_formatter,
     get_request_status_orchestrator,
     require_role,
 )
+from orb.api.rest_render import render_rest
 from orb.application.services.orchestration.dtos import (
     GetMachineInput,
     GetMachineMetricsInput,
+    GetProvisioningStatsInput,
+    GetRequestCorrelationInput,
     GetRequestStatusInput,
 )
 from orb.application.services.request_timeline import build_request_timeline, machine_history
@@ -34,6 +40,9 @@ GET_MACHINE_ORCHESTRATOR = Depends(get_machine_orchestrator)
 GET_MACHINE_METRICS_ORCHESTRATOR = Depends(get_machine_metrics_orchestrator)
 GET_REQUEST_STATUS_ORCHESTRATOR = Depends(get_request_status_orchestrator)
 GET_EVENT_LOG = Depends(get_event_log_repository)
+GET_PROVISIONING_STATS_ORCHESTRATOR = Depends(get_provisioning_stats_orchestrator)
+GET_REQUEST_CORRELATION_ORCHESTRATOR = Depends(get_request_correlation_orchestrator)
+FORMATTER = Depends(get_request_formatter)
 
 _VALID_RANGES = {"1h", "6h", "24h", "7d"}
 
@@ -146,6 +155,60 @@ async def get_request_timeline(
 
 
 @router.get(
+    "/requests/{request_id}/correlation",
+    operation_id="getRequestCorrelation",
+    summary="Get Request Correlation",
+    description=(
+        "Return one request joined with the logs, traces and metrics recorded for it. "
+        "Each source reports ``available``, a ``reason`` when it is not, and its ``items``; "
+        "without a telemetry backend the sources are unavailable and the request is still returned."
+    ),
+)
+@handle_rest_exceptions(endpoint="/api/v1/requests/{request_id}/correlation", method="GET")
+async def get_request_correlation(
+    request_id: str,
+    orchestrator=GET_REQUEST_CORRELATION_ORCHESTRATOR,
+    formatter=FORMATTER,
+    _user=Depends(require_role("viewer")),
+) -> JSONResponse:
+    """Return a request with its telemetry."""
+    result = await orchestrator.execute(GetRequestCorrelationInput(request_id=request_id))
+    return render_rest("get_request_correlation", formatter, result)
+
+
+@router.get(
+    "/stats/provisioning",
+    operation_id="getProvisioningStats",
+    summary="Get Provisioning Statistics",
+    description=(
+        "Return provisioning duration statistics for completed requests, grouped by "
+        "provider and template: count, average, p50 and p95 in whole seconds, measured "
+        "from processing start to completion. Only completed requests inside the window "
+        "(``1h`` to ``30d``) are counted. At most the newest 10000 are used and "
+        "``truncated`` says when rows were left out."
+    ),
+)
+@handle_rest_exceptions(endpoint="/api/v1/stats/provisioning", method="GET")
+async def get_provisioning_stats(
+    window: str = Query(
+        "24h", description="Window ending now, for example 1h, 24h or 7d (max 30d)"
+    ),
+    provider_name: Optional[str] = Query(None, description="Only this provider instance"),
+    template_id: Optional[str] = Query(None, description="Only this template"),
+    orchestrator=GET_PROVISIONING_STATS_ORCHESTRATOR,
+    formatter=FORMATTER,
+    _user=Depends(require_role("viewer")),
+) -> JSONResponse:
+    """Return duration statistics for completed requests."""
+    result = await orchestrator.execute(
+        GetProvisioningStatsInput(
+            window=window, provider_name=provider_name, template_id=template_id
+        )
+    )
+    return render_rest("get_provisioning_stats", formatter, result)
+
+
+@router.get(
     "/machines/{machine_id}/history",
     operation_id="getMachineHistory",
     summary="Get Machine History",
@@ -203,6 +266,7 @@ async def get_telemetry_status(
           "service_name": "orb",
           "metrics_exporters": ["prometheus"],
           "traces_exporter": null,
+          "logs_exporter": null,
           "traces_sample_rate": 0.1,
           "instrumentors": {
             "fastapi": true,
@@ -236,6 +300,7 @@ async def get_telemetry_status(
         "service_name": otel_cfg.service_name,
         "metrics_exporters": otel_cfg.metrics_exporters,
         "traces_exporter": otel_cfg.traces_exporter,
+        "logs_exporter": otel_cfg.logs_exporter,
         "traces_sample_rate": otel_cfg.traces_sample_rate,
         "instrumentors": {
             "fastapi": otel_cfg.instrument_fastapi,

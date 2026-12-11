@@ -251,6 +251,8 @@ def build_registry() -> None:
     register("requests", "show", _request_queries("get_request_status"))
     register("requests", "status", _request_queries("get_request_status"))
     register("requests", "list", _request_queries("list_requests"))
+    register("requests", "stats", _request_queries("get_provisioning_stats"))
+    register("requests", "correlation", _request_queries("get_request_correlation"))
     register("requests", "cancel", _request_commands("cancel_request"))
     register("requests", "confirm-terminated", _request_commands("confirm_terminated"))
     register("requests", "list-returns", _request_queries("get_return_requests"))

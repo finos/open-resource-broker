@@ -27,6 +27,13 @@ Instruments used
 - ``orb.requests.failed.total`` (Counter) — incremented when a tracked request
   fails or times out.
 
+Labels
+------
+Every instrument except ``orb.active.instances`` carries ``provider_type`` and
+``request_type``, taken from the request's creation event and omitted when the
+event did not carry them. No other label is allowed; see
+``orb.domain.base.correlation.METRIC_ATTRS``.
+
 The per-request start-time map is capped at ``_MAX_TRACKED_REQUESTS``; evicting
 the oldest entry also releases its pending count so the gauge stays consistent.
 
@@ -41,6 +48,7 @@ import time
 from typing import Optional
 
 from orb.application.events.base.event_handler import EventHandler
+from orb.domain.base.correlation import metric_attributes
 from orb.domain.base.events import DomainEvent
 from orb.domain.base.ports import LoggingPort
 
@@ -52,6 +60,11 @@ _MAX_TRACKED_REQUESTS = 10_000
 # RequestCompletedEvent, which records the completion metrics.
 _FAILED_STATUSES = frozenset({"failed", "timeout"})
 _RELEASING_STATUSES = frozenset({"failed", "timeout", "cancelled", "partial"})
+
+
+def _attrs(labels: dict[str, Optional[str]]) -> dict[str, str]:
+    """The metric attributes for a request: its labels, limited to the allowlist."""
+    return metric_attributes(**labels)
 
 
 def _get_meter():
@@ -106,7 +119,7 @@ class MetricsEventHandler(EventHandler):
         super().__init__(logger)
         # Track when requests were created so we can record duration on completion.
         # Kept as the intermediary feeding Histogram.record() — see module docstring.
-        self._request_start_times: dict[str, float] = {}
+        self._request_start_times: dict[str, tuple[float, dict[str, Optional[str]]]] = {}
 
         # Track current pending count so absolute-set semantics work for the
         # UpDownCounter (which only has add(), not set()).
@@ -168,31 +181,37 @@ class MetricsEventHandler(EventHandler):
         request_id = getattr(event, "request_id", event.aggregate_id)
         if request_id in self._request_start_times:
             return
-        self._request_start_times[request_id] = time.time()
-        self._pending_requests.add(1)
+        labels = {
+            "provider_type": getattr(event, "provider_type", None),
+            "request_type": getattr(event, "request_type", None),
+        }
+        self._request_start_times[request_id] = (time.time(), labels)
+        self._pending_requests.add(1, attributes=_attrs(labels))
         if len(self._request_start_times) > _MAX_TRACKED_REQUESTS:
             oldest = next(iter(self._request_start_times))
-            del self._request_start_times[oldest]
-            self._pending_requests.add(-1)
+            _, oldest_labels = self._request_start_times.pop(oldest)
+            self._pending_requests.add(-1, attributes=_attrs(oldest_labels))
 
-    def _finish(self, request_id: str) -> Optional[float]:
+    def _finish(self, request_id: str) -> Optional[tuple[float, dict[str, Optional[str]]]]:
         """Stop tracking ``request_id`` and release its pending count.
 
-        Returns the creation time, or ``None`` when the request was not tracked
-        (never seen, already finished, or evicted); nothing is recorded then.
+        Returns the creation time and metric labels, or ``None`` when the
+        request was not tracked (never seen, already finished, or evicted);
+        nothing is recorded then.
         """
-        start = self._request_start_times.pop(request_id, None)
-        if start is not None:
-            self._pending_requests.add(-1)
-        return start
+        tracked = self._request_start_times.pop(request_id, None)
+        if tracked is not None:
+            self._pending_requests.add(-1, attributes=_attrs(tracked[1]))
+        return tracked
 
     def _handle_request_completed(self, event: DomainEvent) -> None:
         request_id = getattr(event, "request_id", event.aggregate_id)
-        start = self._finish(request_id)
-        if start is None:
+        tracked = self._finish(request_id)
+        if tracked is None:
             return
+        start, labels = tracked
 
-        self._requests_total.add(1)
+        self._requests_total.add(1, attributes=_attrs(labels))
 
         machine_ids: list[str] = getattr(event, "machine_ids", [])
         new_count = float(len(machine_ids))
@@ -201,17 +220,19 @@ class MetricsEventHandler(EventHandler):
         self._active_instances_current = new_count
         self._active_instances.add(delta)
 
-        self._provisioning_duration.record(time.time() - start)
+        self._provisioning_duration.record(time.time() - start, attributes=_attrs(labels))
 
     def _handle_request_failed(self, event: DomainEvent) -> None:
         request_id = getattr(event, "request_id", event.aggregate_id)
-        if self._finish(request_id) is not None:
-            self._requests_failed_total.add(1)
+        tracked = self._finish(request_id)
+        if tracked is not None:
+            self._requests_failed_total.add(1, attributes=_attrs(tracked[1]))
 
     def _handle_status_changed(self, event: DomainEvent) -> None:
         new_status = str(getattr(event, "new_status", "")).lower()
         if new_status not in _RELEASING_STATUSES:
             return
         request_id = getattr(event, "request_id", event.aggregate_id)
-        if self._finish(request_id) is not None and new_status in _FAILED_STATUSES:
-            self._requests_failed_total.add(1)
+        tracked = self._finish(request_id)
+        if tracked is not None and new_status in _FAILED_STATUSES:
+            self._requests_failed_total.add(1, attributes=_attrs(tracked[1]))

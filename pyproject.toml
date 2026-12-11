@@ -199,6 +199,8 @@ monitoring = [
     "orb-py[otel]",
     "opentelemetry-sdk>=1.20.0",
     "opentelemetry-exporter-prometheus>=0.66b3,<1.0",
+    # OTLP gRPC export of metrics, traces and logs to a collector
+    "opentelemetry-exporter-otlp-proto-grpc>=1.45.3",
     "opentelemetry-instrumentation-fastapi>=0.41b0,<1.0",
     "opentelemetry-instrumentation-sqlalchemy>=0.41b0,<1.0",
     # Click span-per-command instrumentation (programmatic, not CLI-wrapper)

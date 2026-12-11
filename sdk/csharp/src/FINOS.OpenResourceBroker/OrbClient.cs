@@ -514,6 +514,22 @@ public sealed class OrbClient : IAsyncDisposable
         => await GetAsync<Dictionary<string, object?>>($"/api/v1/machines/{Uri.EscapeDataString(machineId)}/history", ct: ct)
                  .ConfigureAwait(false);
 
+    /// <summary>getRequestCorrelation — GET /api/v1/requests/{request_id}/correlation</summary>
+    public async Task<Dictionary<string, object?>> GetRequestCorrelationAsync(string requestId, CancellationToken ct = default)
+        => await GetAsync<Dictionary<string, object?>>($"/api/v1/requests/{Uri.EscapeDataString(requestId)}/correlation", ct: ct)
+                 .ConfigureAwait(false);
+
+    /// <summary>getProvisioningStats — GET /api/v1/stats/provisioning</summary>
+    public async Task<Dictionary<string, object?>> GetProvisioningStatsAsync(string? window = null, string? providerName = null, string? templateId = null, CancellationToken ct = default)
+    {
+        var q = new Dictionary<string, string>();
+        if (window != null) q["window"] = window;
+        if (providerName != null) q["provider_name"] = providerName;
+        if (templateId != null) q["template_id"] = templateId;
+        return await GetAsync<Dictionary<string, object?>>("/api/v1/stats/provisioning", q.Count > 0 ? q : null, ct)
+                     .ConfigureAwait(false);
+    }
+
     /// <summary>purgeMachine — DELETE /api/v1/machines/{machine_id}</summary>
     public async Task<Dictionary<string, object?>> PurgeMachineAsync(string machineId, CancellationToken ct = default)
         => await DeleteAsync<Dictionary<string, object?>>($"/api/v1/machines/{Uri.EscapeDataString(machineId)}", ct: ct)
