@@ -69,12 +69,31 @@ class HostFactoryFieldMapper(SchedulerFieldMapper):
 
         # Apply internal → external mappings with nested field support
         reverse_mappings = {v: k for k, v in self.field_mappings.items()}
+        reverse_mappings = {**self._output_only_mappings(), **reverse_mappings}
         mapped = self._map_with_nested_support(
             internal_template, reverse_mappings, reverse=True, copy_unmapped=copy_unmapped
         )
 
         # Apply HostFactory-specific transformations
         return self._apply_output_transformations(mapped)
+
+    def _output_only_mappings(self) -> Dict[str, str]:
+        """Internal → HostFactory entries an adapter adds for output only.
+
+        An adapter may expose ``get_output_mappings`` to keep emitting the HostFactory
+        names of its native internal fields, which have no input mapping because input
+        resolves to the canonical names.  Entries from the input tables win on conflict.
+        """
+        from orb.infrastructure.scheduler.hostfactory.field_mapping_registry import (
+            FieldMappingRegistry,
+        )
+
+        adapter = FieldMappingRegistry.get_or_none(self.provider_type or "")
+        getter: Any = getattr(adapter, "get_output_mappings", None)
+        if getter is None:
+            return {}
+        extra: Dict[str, str] = getter()
+        return dict(extra)
 
     def _canonicalize_internal_names(self, source: Dict[str, Any]) -> Dict[str, Any]:
         """Fold original internal field names onto their renamed canonical form.

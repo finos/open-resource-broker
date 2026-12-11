@@ -41,7 +41,14 @@ EXPECTED: dict[str, dict[str, str | None]] = {
         "image": "machine_image",
         "boot_script": "machine_bootstrap",
     },
-    "oci": dict(_CANONICAL_ALL),
+    # OCI's shape, SSH keys and boot volume size stay provider-specific: they are
+    # shape-dependent OCI settings, held under ``provider_config``.
+    "oci": {
+        **_CANONICAL_ALL,
+        "machine_type": "provider_config.shape",
+        "ssh_key": "provider_config.ssh_authorized_keys",
+        "disk_size": "provider_config.boot_volume_gbs",
+    },
 }
 
 GENERIC = HostFactoryFieldMappings.MAPPINGS["generic"]

@@ -69,19 +69,28 @@ class AzureFieldMapping:
         """Return Azure-specific HF-field to internal-field name entries."""
         return dict(self._PROVIDER_MAPPINGS)
 
+    def get_output_mappings(self) -> dict[str, str]:
+        """Internal-to-HostFactory names emitted for the native ``network_config``."""
+        return {
+            "network_config.subnet_id": "subnetId",
+            "network_config.network_security_group_id": "securityGroupIds",
+        }
+
     def apply_defaults(self, mapped: dict) -> dict:
         """Apply Azure-specific defaults after field mapping."""
         mapped.setdefault("max_instances", 1)
-        self._fill_native_names(mapped)
-        return mapped
+        return self.derive_native_names(mapped)
 
     @staticmethod
-    def _fill_native_names(mapped: dict) -> None:
+    def derive_native_names(mapped: dict) -> dict:
         """Derive the native Azure fields the provider reads from canonical names.
 
         Native values already present are never overwritten.
         """
         names = machine_type_names(mapped.get("machine_types"))
+        if names and not isinstance(mapped["machine_types"], dict):
+            # The template model holds machine types as a ``{name: weight}`` dict.
+            mapped["machine_types"] = {name: 1 for name in names}
         if names and not mapped.get("vm_size"):
             mapped["vm_size"] = names[0]
             # Azure ``vm_sizes`` lists additional candidates, never the primary size.
@@ -104,6 +113,7 @@ class AzureFieldMapping:
                 network.setdefault("network_security_group_id", mapped["security_group_ids"][0])
             if network:
                 mapped["network_config"] = network
+        return mapped
 
     def derive_attributes(self, machine_type: str | None) -> dict[str, list[str]] | None:
         """Azure does not derive cpu/ram from VM size names in HostFactory output."""

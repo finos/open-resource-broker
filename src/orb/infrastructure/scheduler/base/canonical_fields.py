@@ -28,3 +28,15 @@ def machine_type_names(value: object) -> list[str]:
     if isinstance(value, str) and value:
         return [value]
     return []
+
+
+def machine_types_from_hostfactory(hf_data: dict) -> dict:
+    """Return ``{"machine_types": ...}`` for a HostFactory ``vmType``/``vmTypes`` row.
+
+    A single ``vmType`` becomes ``{name: 1}``; ``vmTypes`` is passed through.
+    """
+    if "vmType" in hf_data:
+        return {"machine_types": {hf_data["vmType"]: 1}}
+    if "vmTypes" in hf_data:
+        return {"machine_types": hf_data["vmTypes"]}
+    return {}

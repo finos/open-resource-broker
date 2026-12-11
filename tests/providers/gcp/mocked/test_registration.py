@@ -68,7 +68,7 @@ def test_gcp_bootstrap_populates_required_satellites() -> None:
 
     assert_provider_registrations_complete()
     mapping = FieldMappingRegistry.get("gcp")
-    assert mapping.get_mappings()["machineType"] == "machine_type"
+    assert mapping.get_mappings()["subnetId"] == "subnet_ids"
     assert mapping.apply_defaults({}) == {"max_machines": 1}
 
     from orb.infrastructure.scheduler.hostfactory.field_mapper import HostFactoryFieldMapper

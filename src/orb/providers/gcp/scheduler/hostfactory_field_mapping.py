@@ -9,7 +9,6 @@ class GCPFieldMapping:
     """Map GCP HostFactory fields to the GCP template contract."""
 
     _MAPPINGS = {
-        "machineType": "machine_type",
         "subnetId": "subnet_ids",
         "subnetIds": "subnet_ids",
         "projectId": "project_id",
@@ -35,10 +34,18 @@ class GCPFieldMapping:
         """Return GCP-specific HostFactory field mappings."""
         return dict(self._MAPPINGS)
 
+    def get_output_mappings(self) -> dict[str, str]:
+        """Internal-to-HostFactory names emitted for native GCP fields."""
+        return {"machine_type": "vmType"}
+
     def apply_defaults(self, mapped: dict) -> dict:
         """Default a HostFactory template to one machine."""
         mapped.setdefault("max_machines", 1)
-        # Derive the native names the GCP template reads from the canonical ones.
+        return self.derive_native_names(mapped)
+
+    @staticmethod
+    def derive_native_names(mapped: dict) -> dict:
+        """Derive the native names the GCP template reads from the canonical ones."""
         names = machine_type_names(mapped.get("machine_types"))
         if names and not mapped.get("machine_type"):
             mapped["machine_type"] = names[0]

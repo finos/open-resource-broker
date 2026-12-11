@@ -6,6 +6,7 @@ from collections.abc import Iterator
 
 import pytest
 
+from orb.infrastructure.scheduler.base.canonical_fields import machine_types_from_hostfactory
 from orb.infrastructure.scheduler.hostfactory.field_mapper import HostFactoryFieldMapper
 from orb.infrastructure.scheduler.hostfactory.field_mapping_registry import FieldMappingRegistry
 from orb.providers.aws.scheduler.hostfactory_field_mapping import AWSFieldMapping
@@ -94,14 +95,17 @@ NATIVE_OUTPUT = {
         "vmSize": "t1",
         "vmSizes": {"t1": 1, "t2": 1},
     },
-    # GCP's native machine_type is now reached through machineType; vmType is the
-    # canonical machine_types name.
     "gcp": {
+        "attributes": {
+            "ncpus": ["Numeric", "1"],
+            "nram": ["Numeric", "1024"],
+            "type": ["String", "X86_64"],
+        },
         "bootDiskSizeGb": 10,
         "imageId": "img",
-        "machineType": "t1",
         "sourceImage": "i",
         "subnetwork": "sn",
+        "vmType": "t1",
     },
     "k8s": {"args": ["b"], "command": ["a"], "imageId": "img"},
     "kubeswift": {"args": ["b"], "command": ["a"], "imageId": "img"},
@@ -127,10 +131,37 @@ def test_native_internal_dict_output(provider: str) -> None:
     assert out == NATIVE_OUTPUT[provider]
 
 
-def test_azure_network_config_is_emitted_as_a_block() -> None:
+def test_azure_network_config_keeps_its_flat_names() -> None:
     internal = {"network_config": {"subnet_id": "s", "network_security_group_id": "g"}}
     out = HostFactoryFieldMapper("azure").map_output_fields(internal)
-    assert out == {"networkConfig": {"subnet_id": "s", "network_security_group_id": "g"}}
+    assert out == {
+        "networkConfig": {"subnet_id": "s", "network_security_group_id": "g"},
+        "securityGroupIds": "g",
+        "subnetId": "s",
+    }
+
+
+def test_azure_canonical_network_wins_over_derived_network_config() -> None:
+    internal = {
+        "subnet_ids": ["s-1", "s-2"],
+        "security_group_ids": ["g-1"],
+        "network_config": {"subnet_id": "s-1", "network_security_group_id": "g-1"},
+    }
+    out = HostFactoryFieldMapper("azure").map_output_fields(internal)
+    assert out["subnetId"] == "s-1,s-2"
+    assert out["securityGroupIds"] == ["g-1"]
+
+
+def test_gcp_native_machine_type_keeps_vm_type_and_attributes() -> None:
+    out = HostFactoryFieldMapper("gcp").map_output_fields({"machine_type": "m"})
+    assert out == {
+        "vmType": "m",
+        "attributes": {
+            "ncpus": ["Numeric", "1"],
+            "nram": ["Numeric", "1024"],
+            "type": ["String", "X86_64"],
+        },
+    }
 
 
 # Canonical -> native conversion in apply_defaults.
@@ -229,10 +260,70 @@ STORED_NATIVE = {
 }
 
 
+_PLACEHOLDER_ATTRIBUTES = {
+    "ncpus": ["Numeric", "1"],
+    "nram": ["Numeric", "1024"],
+    "type": ["String", "X86_64"],
+}
+
+STORED_NATIVE_OUTPUT = {
+    "azure": {
+        "customData": "eA==",
+        "maxNumber": 1,
+        "networkConfig": {"network_security_group_id": "g", "subnet_id": "s"},
+        "securityGroupIds": "g",
+        "sshKeyName": "key",
+        "subnetId": "s",
+        "templateId": "t",
+        "vmSize": "Standard_D4s_v5",
+        "vmSizes": ["Standard_D8s_v5"],
+    },
+    "gcp": {
+        "attributes": _PLACEHOLDER_ATTRIBUTES,
+        "bootDiskSizeGb": 20,
+        "maxNumber": 1,
+        "sourceImage": "img",
+        "subnetwork": "sn",
+        "templateId": "t",
+        "vmType": "n2-standard-4",
+    },
+}
+
+
 @pytest.mark.parametrize("provider", sorted(STORED_NATIVE))
-def test_stored_native_template_loads_unchanged(provider: str) -> None:
+def test_stored_native_template_round_trips_to_the_same_hostfactory_output(provider: str) -> None:
     stored = STORED_NATIVE[provider]
-    adapter = ADAPTERS[provider]()
-    loaded = adapter.apply_defaults(dict(stored))
+    loaded = ADAPTERS[provider]().apply_defaults(dict(stored))
     for key, value in stored.items():
         assert loaded[key] == value
+    out = HostFactoryFieldMapper(provider).map_output_fields(loaded)
+    assert out == STORED_NATIVE_OUTPUT[provider]
+
+
+# HostFactory rows map to the canonical names and reach the native ones through
+# the same steps the load path runs.
+VM_TYPE_ROWS = [
+    ("Standard_D4s_v5", "Standard_D4s_v5", None),
+    ({"Standard_D4s_v5": 1, "Standard_D8s_v5": 1}, "Standard_D4s_v5", ["Standard_D8s_v5"]),
+    (["Standard_D4s_v5", "Standard_D8s_v5"], "Standard_D4s_v5", ["Standard_D8s_v5"]),
+]
+
+
+@pytest.mark.parametrize(("vm_types", "primary", "extra"), VM_TYPE_ROWS)
+def test_azure_hostfactory_row_reaches_native_vm_size(vm_types, primary, extra) -> None:
+    key = "vmType" if isinstance(vm_types, str) else "vmTypes"
+    row = {"templateId": "t", key: vm_types}
+    mapped = HostFactoryFieldMapper("azure").map_input_fields(row)
+    mapped.update(machine_types_from_hostfactory(row))
+    native = AzureFieldMapping().apply_defaults(mapped)
+    assert native["vm_size"] == primary
+    assert native.get("vm_sizes") == extra
+
+
+@pytest.mark.parametrize(("vm_types", "primary", "extra"), VM_TYPE_ROWS)
+def test_gcp_hostfactory_row_reaches_native_machine_type(vm_types, primary, extra) -> None:
+    key = "vmType" if isinstance(vm_types, str) else "vmTypes"
+    row = {"templateId": "t", key: vm_types}
+    mapped = HostFactoryFieldMapper("gcp").map_input_fields(row)
+    mapped.update(machine_types_from_hostfactory(row))
+    assert GCPFieldMapping().apply_defaults(mapped)["machine_type"] == primary
