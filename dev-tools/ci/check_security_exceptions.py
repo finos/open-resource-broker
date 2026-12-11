@@ -46,6 +46,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from enum import Enum
 from functools import lru_cache
 from pathlib import Path
@@ -57,6 +58,8 @@ SECURITY_WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "security-code.ym
 PYPROJECT_PATH = REPO_ROOT / "pyproject.toml"
 REPO_SLUG = "finos/open-resource-broker"
 AUDIT_ISSUE_AUTHOR = "app/github-actions"
+# An issue closed within this many days still counts as the exception's tracking issue.
+RECENTLY_CLOSED_DAYS = 30
 OSV_API_BASE = "https://api.osv.dev/v1/vulns/"
 PYPI_API_BASE = "https://pypi.org/pypi/"
 REQUEST_TIMEOUT_SECONDS = 15
@@ -581,8 +584,62 @@ def find_audit_issues(repo: str, title: str, *, run: Callable = _capture) -> lis
     return numbers
 
 
-def ensure_issue(proposal: Proposal, *, dry_run: bool) -> None:
-    """Create a new issue, or update the existing one with the same title."""
+def find_existing_audit_issues(
+    repo: str,
+    title: str,
+    *,
+    run: Callable = _capture,
+    now: datetime | None = None,
+    recent_days: int = RECENTLY_CLOSED_DAYS,
+) -> tuple[list[tuple[int, str]], list[int]]:
+    """Issues with exactly this title, whoever opened them.
+
+    Returns (open issues as (number, author login), numbers closed within
+    `recent_days`). The search is fuzzy, so the exact-title check is applied to the result.
+    """
+    result = run(
+        [
+            "gh", "issue", "list", "--repo", repo, "--state", "all",
+            "--search", f"{title} in:title",
+            "--json", "number,title,state,closedAt,author", "--limit", "100",
+        ]
+    )  # fmt: skip
+    cutoff = (now or datetime.now(timezone.utc)) - timedelta(days=recent_days)
+    open_issues: list[tuple[int, str]] = []
+    recently_closed: list[int] = []
+    for item in json.loads(result.stdout or "[]"):
+        number = item.get("number")
+        if item.get("title") != title or not isinstance(number, int):
+            continue
+        if item.get("state") == "OPEN":
+            open_issues.append((number, (item.get("author") or {}).get("login") or ""))
+        elif item.get("state") == "CLOSED":
+            closed_at = item.get("closedAt") or ""
+            try:
+                closed = datetime.fromisoformat(closed_at.replace("Z", "+00:00"))
+            except ValueError:
+                continue
+            if closed >= cutoff:
+                recently_closed.append(number)
+    return open_issues, recently_closed
+
+
+def ensure_issue(
+    proposal: Proposal,
+    *,
+    dry_run: bool,
+    run: Callable = _capture,
+    now: datetime | None = None,
+) -> None:
+    """File the tracking issue for an exception unless one already exists.
+
+    The audit has been run by hand under a personal account as well as by the
+    scheduled workflow, so the lookup covers issues of any author. An issue the
+    bot opened is refreshed. An issue a person opened is left alone, and so is
+    one closed within RECENTLY_CLOSED_DAYS. Search results can lag behind a
+    just-created issue, so two runs started together can still both file; the
+    workflow's concurrency group covers the scheduled and dispatched runs.
+    """
     title = issue_title(proposal.vuln_id)
     body = issue_body(proposal)
 
@@ -592,16 +649,16 @@ def ensure_issue(proposal: Proposal, *, dry_run: bool) -> None:
         return
 
     repo = os.environ.get("GITHUB_REPOSITORY", REPO_SLUG)
-    matches = find_audit_issues(repo, title)
-    if matches:
-        subprocess.run(
-            ["gh", "issue", "edit", str(matches[0]), "--repo", repo, "--body", body], check=True
-        )
+    open_issues, recently_closed = find_existing_audit_issues(repo, title, run=run, now=now)
+    bot_issues = [n for n, author in open_issues if author == AUDIT_ISSUE_AUTHOR]
+    if bot_issues:
+        run(["gh", "issue", "edit", str(bot_issues[0]), "--repo", repo, "--body", body])
+    elif open_issues:
+        print(f"{proposal.vuln_id}: already tracked by #{open_issues[0][0]}")
+    elif recently_closed:
+        print(f"{proposal.vuln_id}: recently closed (#{recently_closed[0]}), not refiling")
     else:
-        subprocess.run(
-            ["gh", "issue", "create", "--repo", repo, "--title", title, "--body", body],
-            check=True,
-        )
+        run(["gh", "issue", "create", "--repo", repo, "--title", title, "--body", body])
 
 
 def collect_exceptions(

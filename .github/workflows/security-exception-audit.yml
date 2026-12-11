@@ -15,6 +15,12 @@ permissions:
   contents: read
   issues: write
 
+# A scheduled run and a manual dispatch must not overlap: the second would
+# search before the first run's issues are visible and file them again.
+concurrency:
+  group: security-exception-audit
+  cancel-in-progress: false
+
 jobs:
   audit:
     name: Audit security exceptions

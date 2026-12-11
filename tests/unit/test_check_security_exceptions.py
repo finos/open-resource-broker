@@ -7,9 +7,12 @@ Covers:
 - query_osv() rejects an invalid ID before opening any connection
 """
 
+import json
 import sys
 import urllib.error
+from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -19,6 +22,7 @@ _DEV_TOOLS_PATH = str(Path(__file__).parents[2] / "dev-tools" / "ci")
 if _DEV_TOOLS_PATH not in sys.path:
     sys.path.insert(0, _DEV_TOOLS_PATH)
 
+import check_security_exceptions  # type: ignore[import]
 from check_security_exceptions import (  # type: ignore[import]
     _OSV_OPENER,
     VULN_ID_RE,
@@ -327,3 +331,124 @@ def test_trivyignore_vulnerability_exceptions_are_well_formed():
             warnings.warn(
                 f"{label}: expired_at {expiry} is within {EXPIRY_WARNING_DAYS} days", stacklevel=1
             )
+
+
+# ---------------------------------------------------------------------------
+# Issue filing: no duplicates
+# ---------------------------------------------------------------------------
+
+audit = check_security_exceptions
+
+NOW = datetime(2026, 12, 11, tzinfo=timezone.utc)
+TITLE = "Security exception CVE-2026-0001 now has a fix"
+BOT = "app/github-actions"
+
+
+def _issue(number, *, title=TITLE, state="OPEN", author=BOT, closed_at=None):
+    return {
+        "number": number,
+        "title": title,
+        "state": state,
+        "closedAt": closed_at,
+        "author": {"login": author},
+    }
+
+
+class _Gh:
+    """Records gh argv and answers `issue list` with the given issues."""
+
+    def __init__(self, issues):
+        self.issues = issues
+        self.calls: list[list[str]] = []
+
+    def __call__(self, argv):
+        self.calls.append(argv)
+        out = json.dumps(self.issues) if argv[:3] == ["gh", "issue", "list"] else ""
+        return SimpleNamespace(stdout=out)
+
+    def verbs(self):
+        return [c[2] for c in self.calls]
+
+
+def _proposal():
+    return SimpleNamespace(vuln_id="CVE-2026-0001", fixes=[("pkg", "1.2")], mechanical=False)
+
+
+@pytest.fixture
+def issue_text(monkeypatch):
+    monkeypatch.setattr(audit, "issue_body", lambda proposal: "body")
+    monkeypatch.setattr(audit, "issue_title", lambda vuln_id: TITLE)
+
+
+@pytest.mark.unit
+class TestFindExistingAuditIssues:
+    def test_search_covers_all_states_and_authors(self):
+        gh = _Gh([])
+        audit.find_existing_audit_issues("o/r", TITLE, run=gh, now=NOW)
+        argv = gh.calls[0]
+        assert "--state" in argv and argv[argv.index("--state") + 1] == "all"
+        assert "--author" not in argv
+        assert argv[argv.index("--search") + 1] == f"{TITLE} in:title"
+        assert argv[argv.index("--limit") + 1] == "100"
+
+    def test_fuzzy_neighbour_title_is_ignored(self):
+        gh = _Gh([_issue(1, title=TITLE + " too"), _issue(2)])
+        open_issues, closed = audit.find_existing_audit_issues("o/r", TITLE, run=gh, now=NOW)
+        assert open_issues == [(2, BOT)] and closed == []
+
+    def test_closed_window(self):
+        gh = _Gh(
+            [
+                _issue(3, state="CLOSED", closed_at="2026-12-08T00:00:00Z"),
+                _issue(4, state="CLOSED", closed_at="2026-10-27T00:00:00Z"),
+            ]
+        )
+        _, closed = audit.find_existing_audit_issues("o/r", TITLE, run=gh, now=NOW)
+        assert closed == [3]
+
+    def test_find_audit_issues_argv_is_unchanged(self):
+        gh = _Gh([_issue(5)])
+        assert audit.find_audit_issues("o/r", TITLE, run=gh) == [5]
+        argv = gh.calls[0]
+        assert argv[argv.index("--state") + 1] == "open"
+        assert argv[argv.index("--author") + 1] == "app/github-actions"
+
+
+@pytest.mark.unit
+class TestEnsureIssue:
+    def _run(self, issues):
+        gh = _Gh(issues)
+        audit.ensure_issue(_proposal(), dry_run=False, run=gh, now=NOW)
+        return gh
+
+    def test_creates_when_nothing_exists(self, issue_text):
+        assert self._run([]).verbs() == ["list", "create"]
+
+    def test_edits_an_open_bot_issue(self, issue_text):
+        gh = self._run([_issue(7)])
+        assert gh.verbs() == ["list", "edit"] and gh.calls[1][3] == "7"
+
+    def test_leaves_an_open_human_issue_alone(self, issue_text, capsys):
+        gh = self._run([_issue(8, author="someone")])
+        assert gh.verbs() == ["list"]
+        assert "already tracked by #8" in capsys.readouterr().out
+
+    def test_skips_a_recently_closed_issue(self, issue_text, capsys):
+        gh = self._run([_issue(9, state="CLOSED", closed_at="2026-12-08T00:00:00Z")])
+        assert gh.verbs() == ["list"]
+        assert "recently closed" in capsys.readouterr().out
+
+    def test_refiles_after_the_window(self, issue_text):
+        gh = self._run([_issue(10, state="CLOSED", closed_at="2026-10-27T00:00:00Z")])
+        assert gh.verbs() == ["list", "create"]
+
+    def test_open_issue_wins_over_closed_one(self, issue_text):
+        gh = self._run([_issue(11, state="CLOSED", closed_at="2026-12-08T00:00:00Z"), _issue(12)])
+        assert gh.verbs() == ["list", "edit"] and gh.calls[1][3] == "12"
+
+    def test_workflow_serialises_runs(self):
+        text = (
+            Path(__file__).parents[2] / ".github" / "workflows" / "security-exception-audit.yml"
+        ).read_text()
+        assert "group: security-exception-audit" in text
+        assert "cancel-in-progress: false" in text
