@@ -66,6 +66,15 @@ class BearerTokenAuthSubConfig(BaseModel):
     )
     algorithm: str = Field("HS256", description="JWT algorithm (HS256, HS384, or HS512)")
     token_expiry: int = Field(3600, description="Token expiry in seconds")
+    failed_attempts_per_minute: int = Field(
+        default=20,
+        ge=0,
+        description=(
+            "bearer_token only: rejected tokens per client address and minute after which "
+            "further rejections get a generic throttle message. A valid token is always "
+            "accepted. 0 disables the limit."
+        ),
+    )
 
     @field_validator("secret_key", mode="after")
     @classmethod
