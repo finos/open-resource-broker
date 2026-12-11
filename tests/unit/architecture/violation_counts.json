@@ -17,5 +17,6 @@
   "interface_args_container_reads": 0,
   "silent_broad_handlers": 2,
   "tests_patching_module_under_test": 34,
-  "configuration_port_consumers": 0
+  "configuration_port_consumers": 0,
+  "providers_operation_dict_reads": 1
 }

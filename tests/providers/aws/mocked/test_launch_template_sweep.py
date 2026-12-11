@@ -465,3 +465,101 @@ async def test_disabled_cleanup_is_not_reported_as_success(ec2, aws_client):
 
     assert result.success is False
     assert result.error_code == "LAUNCH_TEMPLATE_CLEANUP_DISABLED"
+
+
+@pytest.mark.asyncio
+async def test_typed_sweep_fields_run_the_sweep(ec2, aws_client):
+    from orb.domain.base.operations import Operation, OperationType
+
+    orphan = _template(ec2, "orphan", "req-orphan")
+
+    result = await _service(aws_client).cleanup_orphaned_templates(
+        Operation(
+            OperationType.CLEANUP_ORPHANED_RESOURCES, dry_run=False, force=True, min_age_hours=0
+        )
+    )
+
+    assert result.success
+    assert [d["launch_template_id"] for d in result.data["deleted"]] == [orphan]
+
+
+@pytest.mark.asyncio
+async def test_an_explicit_false_dry_run_stays_false_alongside_typed_force(ec2, aws_client):
+    from orb.domain.base.operations import Operation, OperationType
+
+    orphan = _template(ec2, "orphan", "req-orphan")
+
+    result = await _service(aws_client).cleanup_orphaned_templates(
+        Operation(OperationType.CLEANUP_ORPHANED_RESOURCES, {"min_age_hours": 0}, force=True)
+    )
+
+    assert result.success
+    assert [d["launch_template_id"] for d in result.data["deleted"]] == [orphan]
+
+
+@pytest.mark.asyncio
+async def test_an_unset_age_defaults_to_the_minimum_age(ec2, aws_client):
+    from orb.domain.base.operations import Operation, OperationType
+
+    young = _template(ec2, "young", "req-young")
+
+    result = await _service(aws_client).cleanup_orphaned_templates(
+        Operation(OperationType.CLEANUP_ORPHANED_RESOURCES, dry_run=False)
+    )
+
+    assert result.success
+    assert result.data["deleted"] == []
+    assert _exists(ec2, young)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "operation_args",
+    [
+        ({"min_age_hour": 0}, {}),
+        ({}, {"dry_run": True}),
+    ],
+)
+async def test_unknown_keys_are_rejected_whatever_else_is_typed(ec2, aws_client, operation_args):
+    from orb.domain.base.operations import Operation, OperationType
+
+    params, kwargs = operation_args
+    params = {**params, "bogus": 1}
+    result = await _service(aws_client).cleanup_orphaned_templates(
+        Operation(OperationType.CLEANUP_ORPHANED_RESOURCES, params, **kwargs)
+    )
+
+    assert result.success is False
+    assert result.error_code == "INVALID_PARAMETERS"
+    assert "bogus" in result.error_message
+
+
+@pytest.mark.asyncio
+async def test_an_explicit_none_dry_run_is_rejected(ec2, aws_client):
+    from orb.domain.base.operations import Operation, OperationType
+
+    orphan = _template(ec2, "orphan", "req-orphan")
+
+    result = await _service(aws_client).cleanup_orphaned_templates(
+        Operation(
+            OperationType.CLEANUP_ORPHANED_RESOURCES,
+            {"dry_run": None, "min_age_hours": 0, "force": True},
+        )
+    )
+
+    assert result.success is False
+    assert result.error_code == "INVALID_PARAMETERS"
+    assert _exists(ec2, orphan)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kwargs", [{"force": 1}, {"min_age_hours": True}, {"min_age_hours": "3"}])
+async def test_wrongly_typed_sweep_fields_are_rejected(ec2, aws_client, kwargs):
+    from orb.domain.base.operations import Operation, OperationType
+
+    result = await _service(aws_client).cleanup_orphaned_templates(
+        Operation(OperationType.CLEANUP_ORPHANED_RESOURCES, **kwargs)
+    )
+
+    assert result.success is False
+    assert result.error_code == "INVALID_PARAMETERS"

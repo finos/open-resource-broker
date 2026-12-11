@@ -64,6 +64,11 @@ _LIVE_INSTANCE_STATES = ["pending", "running", "stopping", "stopped"]
 _ACTIVE_FLEET_STATES = ["submitted", "active", "modifying"]
 
 
+def _flag(operation: ProviderOperation, name: str, value: Any) -> Any:
+    """An unset flag is False; a flag given as an explicit None stays None and is rejected."""
+    return False if value is None and name not in operation.parameter_keys() else value
+
+
 class SweepAborted(Exception):
     """A lookup failed, so nothing was deleted."""
 
@@ -86,8 +91,7 @@ class AWSLaunchTemplateSweepService:
 
     async def cleanup_orphaned_templates(self, operation: ProviderOperation) -> ProviderResult:
         """Provider operation entry point (blocking AWS calls run in a worker thread)."""
-        params = operation.parameters
-        unknown = sorted(set(params) - OPERATION_PARAMETERS)
+        unknown = sorted(operation.parameter_keys() - OPERATION_PARAMETERS)
         if unknown:
             return ProviderResult.error_result(
                 f"Unknown parameter(s): {', '.join(unknown)}. "
@@ -95,11 +99,13 @@ class AWSLaunchTemplateSweepService:
                 "INVALID_PARAMETERS",
             )
         try:
-            dry_run = _strict_bool(params.get("dry_run", False), "dry_run")
-            force = _strict_bool(params.get("force", False), "force")
+            dry_run = _strict_bool(_flag(operation, "dry_run", operation.dry_run), "dry_run")
+            force = _strict_bool(_flag(operation, "force", operation.force), "force")
         except ValueError as exc:
             return ProviderResult.error_result(str(exc), "INVALID_PARAMETERS")
-        min_age_hours = params.get("min_age_hours", DEFAULT_MIN_AGE_HOURS)
+        min_age_hours = operation.min_age_hours
+        if min_age_hours is None:
+            min_age_hours = DEFAULT_MIN_AGE_HOURS
         if (
             not isinstance(min_age_hours, int)
             or isinstance(min_age_hours, bool)

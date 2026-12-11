@@ -22,12 +22,6 @@ _ALLOWED = {
     # free-form JSON from the command line
     "cli/factories/provider_command_factory.py": 1,
     "interface/system_command_handlers.py": 1,
-    # the sweep operation's own strict key schema
-    "providers/aws/services/launch_template_sweep_service.py": 1,
-    # whole-dict debug log
-    "providers/azure/strategy/azure_provider_strategy.py": 1,
-    # cache key over the whole dict
-    "providers/base/strategy/load_balancing/strategy.py": 1,
 }
 
 

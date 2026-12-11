@@ -331,7 +331,7 @@ class AzureProviderStrategy(ProviderStrategy):
         self._logger.debug(
             "azure_provider_strategy execute_operation [%s, %s, %s]",
             operation.operation_type,
-            operation.parameters,
+            sorted(operation.parameter_keys()),
             operation.context,
         )
         # Azure's primary SDK surface is already async-capable, so the strategy
