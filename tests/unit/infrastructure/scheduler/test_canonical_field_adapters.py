@@ -232,11 +232,9 @@ def test_gcp_canonical_fields_fill_native_names() -> None:
     assert mapped["subnetwork"] == "s-1"
 
 
-def test_k8s_boot_script_becomes_container_command() -> None:
+def test_k8s_boot_script_does_not_replace_container_entrypoint() -> None:
     mapped = K8sFieldMapping().apply_defaults({"machine_bootstrap": "echo hi"})
-    assert mapped["command"] == ["/bin/sh", "-c", "echo hi"]
-    explicit = K8sFieldMapping().apply_defaults({"machine_bootstrap": "x", "command": ["run"]})
-    assert explicit["command"] == ["run"]
+    assert "command" not in mapped
 
 
 # Stored templates keep native names and load unchanged: the stored-row path never

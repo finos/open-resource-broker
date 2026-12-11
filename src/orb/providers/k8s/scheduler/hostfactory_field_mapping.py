@@ -90,8 +90,6 @@ class K8sFieldMapping:
 
         * ``max_machines`` -> ``1`` (generic quota cap).
         * ``annotations`` -> empty dict.
-        * ``command`` -> a shell invocation of ``machine_bootstrap`` when no
-          explicit command is set.
 
         ``namespace`` is intentionally NOT defaulted here.  Doing so would
         force a hardcoded value onto the template, which then takes
@@ -108,9 +106,6 @@ class K8sFieldMapping:
         """
         mapped.setdefault("max_machines", 1)
         mapped.setdefault("annotations", {})
-        # A canonical boot script runs through a shell as the container command.
-        if mapped.get("machine_bootstrap"):
-            mapped.setdefault("command", ["/bin/sh", "-c", mapped["machine_bootstrap"]])
         return mapped
 
     def derive_attributes(self, machine_type: str | None) -> Optional[dict[str, list[str]]]:
