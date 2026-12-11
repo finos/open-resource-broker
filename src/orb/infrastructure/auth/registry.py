@@ -161,3 +161,10 @@ def _register_default_strategies(registry: AuthRegistry) -> None:
                 "orb.infrastructure.auth.strategy.api_key_strategy", "ApiKeyAuthStrategy"
             ),
         )
+
+        registry.register_strategy(
+            "client_cert",
+            LazyAuthStrategy(
+                "orb.infrastructure.auth.strategy.client_cert_strategy", "ClientCertAuthStrategy"
+            ),
+        )
