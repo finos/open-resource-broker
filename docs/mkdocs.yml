@@ -164,6 +164,7 @@ nav:
       - Migrate from open-resource-broker: operational/from-open-resource-broker.md
       - Performance: operational/performance.md
       - Monitoring: operational/monitoring.md
+      - Observability Data Policy: operational/observability-policy.md
       - Tools: operational/tools.md
     - HostFactory Integration:
       - Integration Guide: hostfactory/integration_guide.md
