@@ -181,6 +181,32 @@ class ServiceAccountJWTSubConfig(BaseModel):
         return _require_https(value, "jwks_url")  # type: ignore[return-value]  # non-None in, non-None out
 
 
+class OIDCSubConfig(BaseModel):
+    """Typed sub-configuration for the oidc auth strategy."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    issuer: str = Field(..., min_length=1, description="https issuer URL; also the `iss` claim")
+    audience: str = Field(..., min_length=1, description="Required `aud` claim value")
+    roles_claim: str = Field(default="roles", min_length=1, description="Claim with the roles")
+    jwks_uri_override: Optional[str] = Field(
+        default=None,
+        description="https key-set URL to use instead of the one in the discovery document",
+    )
+
+    @field_validator("issuer")
+    @classmethod
+    def _require_https_issuer(cls, value: str) -> str:
+        """Discovery and keys must only be fetched over TLS."""
+        return _require_https(value, "issuer")  # type: ignore[return-value]  # non-None in, non-None out
+
+    @field_validator("jwks_uri_override")
+    @classmethod
+    def _require_https_override(cls, value: Optional[str]) -> Optional[str]:
+        """Signing keys must only be fetched over TLS."""
+        return _require_https(value, "jwks_uri_override")
+
+
 class ProviderAuthSubConfig(BaseModel):
     """Typed sub-configuration for provider-specific auth strategies."""
 
@@ -217,6 +243,8 @@ class AuthConfig(BaseModel):
     service_account_jwt: Optional[ServiceAccountJWTSubConfig] = Field(
         default=None, description="Service-account JWT strategy configuration"
     )
+
+    oidc: Optional[OIDCSubConfig] = Field(default=None, description="OIDC strategy configuration")
 
     # OAuth configuration (kept as untyped dict for forward compatibility)
     oauth: Optional[dict[str, Any]] = Field(None, description="OAuth strategy configuration")

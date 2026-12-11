@@ -149,3 +149,8 @@ def _register_default_strategies(registry: AuthRegistry) -> None:
                 "ServiceAccountJWTStrategy",
             ),
         )
+
+        registry.register_strategy(
+            "oidc",
+            LazyAuthStrategy("orb.infrastructure.auth.strategy.oidc_strategy", "OIDCAuthStrategy"),
+        )
