@@ -3,7 +3,6 @@
 import asyncio
 from typing import Any, Optional
 
-from orb.domain.base.exceptions import EntityNotFoundError
 from orb.domain.base.ports import ConfigValuePort
 
 try:
@@ -173,10 +172,7 @@ async def get_request_correlation(
     _user=Depends(require_role("viewer")),
 ) -> JSONResponse:
     """Return a request with its telemetry."""
-    try:
-        result = await orchestrator.execute(GetRequestCorrelationInput(request_id=request_id))
-    except EntityNotFoundError:
-        return JSONResponse(content={"detail": f"Request {request_id} not found"}, status_code=404)
+    result = await orchestrator.execute(GetRequestCorrelationInput(request_id=request_id))
     return render_rest("get_request_correlation", formatter, result)
 
 

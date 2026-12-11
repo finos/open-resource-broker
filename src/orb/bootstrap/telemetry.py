@@ -535,9 +535,11 @@ def configure_telemetry(container: DIContainerPort) -> None:
 
     # Installed after LoggingInstrumentor so this factory is the outermost one and
     # can be restored cleanly. Tags spans, and log records when log
-    # instrumentation is on, with the request and machine ids bound by the code
-    # doing the work.
-    _install_correlation(tag_logs=otel_config.instrument_logging)
+    # instrumentation is on or logs are exported over OTLP, with the request and
+    # machine ids bound by the code doing the work.
+    _install_correlation(
+        tag_logs=otel_config.instrument_logging or otel_config.logs_exporter == "otlp"
+    )
     _configure_log_export(otel_config, resource)
 
     # SQLAlchemyInstrumentor: wire before engines are built (bootstrap order).

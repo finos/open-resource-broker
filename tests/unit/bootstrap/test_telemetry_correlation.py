@@ -212,3 +212,9 @@ async def test_event_without_provider_type_records_metrics_without_the_label(mon
     metrics = reader.get_metrics_data().resource_metrics[0].scope_metrics[0].metrics
     attrs = [dict(p.attributes) for m in metrics for p in m.data.data_points]
     assert attrs == [{"request_type": "acquire"}]
+
+
+def test_otlp_log_export_tags_records_without_log_instrumentation():
+    factory = logging.getLogRecordFactory()
+    _configure(instrument_logging=False, logs_exporter="otlp")
+    assert logging.getLogRecordFactory() is not factory
