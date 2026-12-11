@@ -154,3 +154,10 @@ def _register_default_strategies(registry: AuthRegistry) -> None:
             "oidc",
             LazyAuthStrategy("orb.infrastructure.auth.strategy.oidc_strategy", "OIDCAuthStrategy"),
         )
+
+        registry.register_strategy(
+            "api_key",
+            LazyAuthStrategy(
+                "orb.infrastructure.auth.strategy.api_key_strategy", "ApiKeyAuthStrategy"
+            ),
+        )

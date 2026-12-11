@@ -1,5 +1,6 @@
 """Server configuration schema for REST API server."""
 
+import re
 from typing import Any, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
@@ -207,6 +208,47 @@ class OIDCSubConfig(BaseModel):
         return _require_https(value, "jwks_uri_override")
 
 
+_SHA256_HEX_RE = re.compile(r"^[0-9a-fA-F]{64}$")
+
+
+class ApiKeyEntry(BaseModel):
+    """One accepted API key, stored as the SHA-256 digest of the key."""
+
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+
+    id: str = Field(..., min_length=1, max_length=64, description="Identifier used in logs")
+    sha256: str = Field(..., description="Hex SHA-256 digest of the key (64 characters)")
+    roles: list[str] = Field(default_factory=lambda: ["viewer"], description="Roles of the key")
+
+    @field_validator("sha256")
+    @classmethod
+    def _require_hex_digest(cls, value: str) -> str:
+        """Store digests only; a pasted plaintext key is refused without echoing it."""
+        if not _SHA256_HEX_RE.match(value):
+            raise ValueError("sha256 must be the 64-character hex SHA-256 digest of the key")
+        return value.lower()
+
+
+class ApiKeySubConfig(BaseModel):
+    """Typed sub-configuration for the api_key auth strategy.
+
+    Generate keys with ``secrets.token_urlsafe(32)``; storing a plain digest
+    relies on the keys being high-entropy.
+    """
+
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+
+    keys: list[ApiKeyEntry] = Field(default_factory=list, min_length=1)
+
+    @field_validator("keys")
+    @classmethod
+    def _reject_duplicate_ids(cls, value: list[ApiKeyEntry]) -> list[ApiKeyEntry]:
+        ids = [entry.id for entry in value]
+        if len(ids) != len(set(ids)):
+            raise ValueError("duplicate api key id")
+        return value
+
+
 class ProviderAuthSubConfig(BaseModel):
     """Typed sub-configuration for provider-specific auth strategies."""
 
@@ -245,6 +287,10 @@ class AuthConfig(BaseModel):
     )
 
     oidc: Optional[OIDCSubConfig] = Field(default=None, description="OIDC strategy configuration")
+
+    api_key: Optional[ApiKeySubConfig] = Field(
+        default=None, description="API key strategy configuration"
+    )
 
     # OAuth configuration (kept as untyped dict for forward compatibility)
     oauth: Optional[dict[str, Any]] = Field(None, description="OAuth strategy configuration")
