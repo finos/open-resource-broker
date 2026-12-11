@@ -1,0 +1,166 @@
+name: Release Tag
+
+# Runs on every push to main. The guard job decides, from the GitHub API and
+# the merge SHA only, whether the push is the merge of a release PR opened by
+# release-pr.yml. Only then does the tag job run: it sits behind the approval
+# environment and creates the tag and GitHub release, which starts prod-release.
+# Non-release merges end in the guard job and never wait for an approval.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One group per commit: a shared group keeps a single pending run and cancels
+# the older one when the next push arrives, which would drop a release merge.
+concurrency:
+  group: release-tag-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: Detect release merge
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+    outputs:
+      release: ${{ steps.check.outputs.release }}
+      version: ${{ steps.check.outputs.version }}
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+      RELEASE_BRANCH: chore/release-next
+      # Login of the release App's bot user; set the repository variable
+      # RELEASE_BOT when the App slug differs from the default.
+      RELEASE_BOT: ${{ vars.RELEASE_BOT || 'open-resource-broker-cicd[bot]' }}
+    steps:
+      - name: Check the merge is a release PR
+        id: check
+        run: |
+          set -euo pipefail
+          skip() {
+            echo "::notice::Not releasing: $1"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+
+          # 1. The merged PR for this SHA, opened by the release App from the
+          #    release branch of this repository.
+          pr=$(gh api "repos/${REPO}/commits/${SHA}/pulls" \
+            --jq "[.[] | select(.merged_at != null and .merge_commit_sha == \"${SHA}\")] | if length == 1 then .[0].number else empty end")
+          # Merge-queue commits read "Merge pull request #N from ..." (or end in "(#N)" when squashed).
+          if [[ -z "$pr" ]]; then
+            subject=$(gh api "repos/${REPO}/commits/${SHA}" --jq '.commit.message | split("\n")[0]')
+            if [[ "$subject" =~ ^Merge\ pull\ request\ \#([0-9]+)\  ]] || [[ "$subject" =~ \(\#([0-9]+)\)$ ]]; then
+              pr="${BASH_REMATCH[1]}"
+            else
+              skip "no pull request found for ${SHA}"
+            fi
+          fi
+          info=$(gh api "repos/${REPO}/pulls/${pr}")
+          field() { jq -r "$1" <<<"$info"; }
+          [[ "$(field .merged)" == "true" ]] || skip "PR #${pr} is not merged"
+          [[ "$(field .merge_commit_sha)" == "$SHA" ]] || skip "PR #${pr} merge commit is not ${SHA}"
+          [[ "$(field .head.ref)" == "$RELEASE_BRANCH" ]] || skip "PR #${pr} head is not ${RELEASE_BRANCH}"
+          [[ "$(field .head.repo.full_name)" == "$(field .base.repo.full_name)" ]] || skip "PR #${pr} head is from a fork"
+          [[ "$(field .user.login)" == "$RELEASE_BOT" ]] || skip "PR #${pr} was not opened by ${RELEASE_BOT} (opened by $(field .user.login))"
+          title=$(field .title)
+
+          # 2. The merged diff touches only the stamped files. CHANGELOG.md is
+          #    allowed (hand-edited release notes) but not required.
+          files=$(gh api --paginate "repos/${REPO}/pulls/${pr}/files" --jq '.[].filename' | sort)
+          allowed=$(printf '%s\n' pyproject.toml .project.yml CHANGELOG.md \
+            sdk/go/orb/version.go sdk/spec/openapi.json | sort)
+          extra=$(comm -23 <(printf '%s\n' "$files") <(printf '%s\n' "$allowed"))
+          [[ -z "$extra" ]] || skip "PR #${pr} touches files outside the release set: ${extra//$'\n'/ }"
+
+          # 3. The title version matches pyproject.toml at the merge SHA, and
+          #    the tag does not exist yet.
+          [[ "$title" =~ ^chore\(release\):\ v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || skip "PR #${pr} title is not a release title"
+          version="${BASH_REMATCH[1]}"
+          pyproject_version=$(gh api -H "Accept: application/vnd.github.raw" \
+            "repos/${REPO}/contents/pyproject.toml?ref=${SHA}" \
+            | awk '/^\[project\]/{p=1;next} /^\[/{p=0} p && /^version *=/{gsub(/[" ]/,""); sub(/^version=/,""); print; exit}')
+          [[ "$pyproject_version" == "$version" ]] || skip "pyproject.toml has ${pyproject_version}, title has ${version}"
+          if gh api "repos/${REPO}/git/ref/tags/v${version}" >/dev/null 2>&1; then
+            skip "tag v${version} already exists"
+          fi
+
+          # 4. The aggregate check runs of the required suites passed on the SHA.
+          runs=$(gh api --paginate "repos/${REPO}/commits/${SHA}/check-runs?per_page=100" \
+            --jq '.check_runs[] | [.name, .conclusion] | @tsv')
+          for name in "CI Passed" "SDK CI Passed"; do
+            grep -qxF "${name}"$'\t'"success" <<<"$runs" || skip "check '${name}' has not succeeded on ${SHA}"
+          done
+
+          echo "Releasing v${version} from PR #${pr}"
+          echo "release=true" >> "$GITHUB_OUTPUT"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+  approve:
+    name: Approve release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: guard
+    if: ${{ needs.guard.outputs.release == 'true' }}
+    # Manual approval gate only; it holds no credentials. A job takes a single
+    # environment, so approval and the App secrets (orb-cicd) are separate jobs.
+    environment: release-approval
+    permissions: {}
+    steps:
+      - name: Release approved
+        run: echo "Release approved"
+
+  tag:
+    name: Tag and publish release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [guard, approve]
+    if: ${{ needs.guard.outputs.release == 'true' }}
+    # Holds the ORB CICD App credentials; the environment only deploys from main.
+    environment: orb-cicd
+    permissions:
+      contents: read
+    env:
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+      VERSION: ${{ needs.guard.outputs.version }}
+    steps:
+      # The release is created with the App token, not GITHUB_TOKEN: events
+      # caused by GITHUB_TOKEN do not start prod-release.
+      - name: ORB CICD App token
+        id: app
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1  # v3
+        with:
+          client-id: ${{ secrets.GH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: read
+
+      - name: Create tag and GitHub release on the merge commit
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::bad version"; exit 1; }
+          notes=$(mktemp)
+          trap 'rm -f "${notes}"' EXIT
+          gh api -H "Accept: application/vnd.github.raw" \
+            "repos/${REPO}/contents/CHANGELOG.md?ref=${SHA}" \
+            | awk -v v="v${VERSION}" '
+                /^## / { if (found) exit; if (index($0, v) && !match(substr($0, index($0, v) + length(v), 1), /[0-9.]/)) found = 1 }
+                found { print }' > "$notes"
+          if [[ -s "$notes" ]]; then
+            gh release create "v${VERSION}" --repo "$REPO" --target "$SHA" \
+              --title "v${VERSION}" --notes-file "$notes"
+          else
+            gh release create "v${VERSION}" --repo "$REPO" --target "$SHA" \
+              --title "v${VERSION}" --generate-notes
+          fi
