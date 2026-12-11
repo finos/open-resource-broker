@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 from orb.domain.machine.aggregate import Machine
+from orb.infrastructure.scheduler.base.canonical_fields import CANONICAL_FIELDS
 
 ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "docs/root/architecture/canonical-machine-fields.md"
@@ -37,3 +38,10 @@ def test_machine_record_vocabulary_names_real_fields() -> None:
     rows = re.findall(r"^\| [^|]+ \| `([a-z_]+)` \|", section, re.MULTILINE)
     assert rows
     assert [r for r in rows if r not in Machine.model_fields] == []
+
+
+def test_canonical_names_match_table() -> None:
+    assert "### Canonical names" in PAGE.read_text()
+    section = PAGE.read_text().split("### Canonical names")[1].split("###")[0]
+    rows = re.findall(r"^\| [^|]+ \| `([a-z_]+)`", section, re.MULTILINE)
+    assert set(rows) == set(CANONICAL_FIELDS.values())
