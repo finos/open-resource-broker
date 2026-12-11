@@ -6,13 +6,11 @@ import asyncio
 import base64
 import json
 import re
-import time
 from base64 import urlsafe_b64decode
 from typing import TYPE_CHECKING, Any, Optional
 
 import boto3
 import jwt
-import requests
 from botocore.exceptions import ClientError
 from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicNumbers
 
@@ -24,6 +22,7 @@ from orb.infrastructure.adapters.ports.auth import (
     AuthResult,
     AuthStatus,
 )
+from orb.infrastructure.auth.jwks import JWKSCache
 from orb.infrastructure.auth.token_denylist import InMemoryTokenDenylist, TokenDenylistPort
 from orb.infrastructure.auth.token_fingerprint import fingerprint_token
 from orb.infrastructure.di.injectable import injectable
@@ -496,24 +495,12 @@ class CognitoAuthStrategy(AuthPort):
     async def _fetch_jwks_cached(self) -> dict[str, Any]:
         """Return the JWKS document for this strategy's endpoint.
 
-        Serves from the class-level cache when the entry is younger than
-        ``_cache_ttl_seconds``; otherwise fetches fresh via
-        ``asyncio.to_thread`` and repopulates the cache.
+        Served from the class-level cache while the entry is younger than
+        ``_cache_ttl_seconds``; otherwise fetched off the event loop.
         """
-        cached = self._jwks_cache.get(self.jwks_url)
-        if cached is not None:
-            age = time.monotonic() - cached["fetched_at"]
-            if age < self._cache_ttl_seconds:
-                return cached["jwks"]
-
-        def _do_fetch() -> dict[str, Any]:
-            response = requests.get(self.jwks_url, timeout=30)
-            response.raise_for_status()
-            return response.json()
-
-        jwks: dict[str, Any] = await asyncio.to_thread(_do_fetch)
-        self._jwks_cache[self.jwks_url] = {"fetched_at": time.monotonic(), "jwks": jwks}
-        return jwks
+        return await JWKSCache(self._jwks_cache, self._cache_ttl_seconds).get_document(
+            self.jwks_url
+        )
 
     def _map_groups_to_roles(self, groups: list[str]) -> list[str]:
         """
