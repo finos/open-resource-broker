@@ -155,6 +155,14 @@ class GetProvisioningStatsQuery(Query, BaseModel):
     template_id: Optional[str] = None
 
 
+class GetRequestCorrelationQuery(Query, BaseModel):
+    """Query for one request joined with its logs, traces and metrics."""
+
+    model_config = ConfigDict(frozen=True)
+
+    request_id: str
+
+
 class ListMachinesQuery(Query, BaseModel):
     """Query to list machines."""
 

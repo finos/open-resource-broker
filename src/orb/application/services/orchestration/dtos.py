@@ -8,6 +8,7 @@ import json
 from typing import Any, Generic, Optional, TypeVar
 
 from orb.application.dto.provisioning_stats import ProvisioningStatsDTO
+from orb.application.dto.request_correlation import RequestCorrelationDTO
 from orb.application.machine.dto import MachineDTO, MachineMetricsDTO
 from orb.domain.request.exceptions import RequestValidationError
 
@@ -266,6 +267,24 @@ class GetProvisioningStatsOutput:
     """Duration statistics for completed requests."""
 
     stats: ProvisioningStatsDTO
+
+
+@dataclasses.dataclass(frozen=True)
+class GetRequestCorrelationInput:
+    """The request whose logs, traces and metrics to read."""
+
+    request_id: str
+
+    def __post_init__(self) -> None:
+        if not self.request_id:
+            raise RequestValidationError("request_id is required")
+
+
+@dataclasses.dataclass(frozen=True)
+class GetRequestCorrelationOutput:
+    """A request joined with its telemetry."""
+
+    correlation: RequestCorrelationDTO
 
 
 @dataclasses.dataclass(frozen=True)
