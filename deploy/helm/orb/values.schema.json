@@ -197,6 +197,7 @@
         "type": {
           "enum": [
             "k8s",
+            "kubeswift",
             "aws"
           ]
         },
@@ -212,6 +213,47 @@
             },
             "nodeWatchEnabled": {
               "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "kubeswift": {
+          "type": "object",
+          "properties": {
+            "namespaces": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "not": {
+                  "const": "*"
+                }
+              }
+            },
+            "templates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "template_id"
+                ],
+                "properties": {
+                  "template_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "provider_type": {
+                    "enum": [
+                      "kubeswift"
+                    ]
+                  },
+                  "provider_api": {
+                    "enum": [
+                      "KubeSwiftSandbox"
+                    ]
+                  }
+                }
+              }
             }
           },
           "additionalProperties": false

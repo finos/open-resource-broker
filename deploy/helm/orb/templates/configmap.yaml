@@ -29,6 +29,10 @@ data:
               "namespace": {{ include "orb.k8sDefaultNamespace" . | quote }},
               "namespaces": {{ include "orb.k8sNamespaces" . }},
               "node_watch_enabled": {{ .Values.provider.k8s.nodeWatchEnabled }}
+              {{- else if eq .Values.provider.type "kubeswift" }}
+              "in_cluster": true,
+              "namespace": {{ include "orb.k8sDefaultNamespace" . | quote }},
+              "namespaces": {{ include "orb.k8sNamespaces" . }}
               {{- else if eq .Values.provider.type "aws" }}
               "region": {{ .Values.provider.aws.region | quote }}
               {{- if .Values.provider.aws.profile }},
@@ -97,3 +101,9 @@ data:
         {{- end }}
       }
     }
+  {{- if include "orb.kubeswiftTemplatesEnabled" . }}
+  # Mounted at /app/config/kubeswift_templates.json, where the default scheduler
+  # looks for the kubeswift provider's templates.
+  kubeswift_templates.json: |
+    {{- include "orb.kubeswiftTemplates" . | nindent 4 }}
+  {{- end }}

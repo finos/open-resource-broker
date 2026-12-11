@@ -33,19 +33,20 @@ serviceAccount:
   # -- Override the generated SA name.
   name: ""
   # automountServiceAccountToken is intentionally absent from the ServiceAccount so that
-  # the pod-level setting takes effect. The SA token is mounted when provider.type=k8s
-  # or leaderElection.enabled is true, and not otherwise. With create=false and an
+  # the pod-level setting takes effect. The SA token is mounted when provider.type is k8s
+  # or kubeswift, or leaderElection.enabled is true, and not otherwise. With create=false and an
   # existing name, enabling leader election mounts THAT ServiceAccount's token with all
   # the permissions it already has, not only the Lease rule.
 
 rbac:
-  # -- Create the Roles/RoleBindings the chart needs: the k8s provider's rules in each
-  # namespace it manages, and the Lease rule when leaderElection.enabled is true.
+  # -- Create the Roles/RoleBindings the chart needs: the k8s or kubeswift provider's
+  # rules in each namespace it manages, and the Lease rule when leaderElection.enabled is true.
   # Nothing is created for provider.type aws with leader election off. When false,
   # the operator grants the rules (see NOTES after install).
   create: true
   # -- Also create a ClusterRole/ClusterRoleBinding for cluster-scoped watch
   # (required when provider.k8s.namespaces is ["*"] or nodeWatchEnabled is true).
+  # Only the k8s provider uses it.
   clusterScoped: false
 
 leaderElection:
@@ -147,7 +148,7 @@ auth:
   existingSecretKey: "secret-key"
 
 provider:
-  # -- Active provider type: k8s or aws.
+  # -- Active provider type: k8s, kubeswift or aws.
   type: "k8s"
 
   k8s:
@@ -160,6 +161,19 @@ provider:
     # -- Enable per-node metadata cache (requires nodes get/list/watch —
     # automatically included when rbac.clusterScoped is true).
     nodeWatchEnabled: false
+
+  kubeswift:
+    # -- Namespaces the KubeSwift provider creates SwiftSandbox objects in. Empty means
+    # the release namespace. The first entry is the default for templates that do not
+    # name a namespace, unless the list includes the release namespace. "*" is not
+    # supported: the provider needs a Role in each namespace it uses.
+    namespaces: []
+    # -- Templates for the KubeSwift provider, written to
+    # /app/config/kubeswift_templates.json. Each entry is an ORB template in the
+    # default scheduler's format (template_id, machine_image, max_machines, and pool
+    # or cpu/memory, ...); provider_type and provider_api default to kubeswift and
+    # KubeSwiftSandbox. Empty means the install has no templates.
+    templates: []
 
   aws:
     # -- AWS region (used when provider.type is aws).
