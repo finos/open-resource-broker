@@ -329,6 +329,35 @@ func (c *Client) GetMachineHistory(ctx context.Context, id string) (MachineHisto
 	return resp, nil
 }
 
+// RequestCorrelation holds a request with its logs, trace and metrics.
+type RequestCorrelation = map[string]any
+
+// GetRequestCorrelation returns a request joined with its logs, trace and metrics.
+func (c *Client) GetRequestCorrelation(ctx context.Context, id string) (RequestCorrelation, error) {
+	var resp RequestCorrelation
+	if err := c.get(ctx, "/api/v1/requests/"+url.PathEscape(id)+"/correlation", &resp); err != nil {
+		return nil, err
+	}
+	return resp, nil
+}
+
+// ProvisioningStats holds provisioning duration statistics.
+type ProvisioningStats = map[string]any
+
+// GetProvisioningStats returns provisioning duration statistics for a window
+// such as "1h", "24h" or "7d". An empty window uses the server default.
+func (c *Client) GetProvisioningStats(ctx context.Context, window string) (ProvisioningStats, error) {
+	path := "/api/v1/stats/provisioning"
+	if window != "" {
+		path += "?" + url.Values{"window": {window}}.Encode()
+	}
+	var resp ProvisioningStats
+	if err := c.get(ctx, path, &resp); err != nil {
+		return nil, err
+	}
+	return resp, nil
+}
+
 // ============================================================================
 // Requests (additional operations)
 // ============================================================================

@@ -514,6 +514,19 @@ public sealed class OrbClient : IAsyncDisposable
         => await GetAsync<Dictionary<string, object?>>($"/api/v1/machines/{Uri.EscapeDataString(machineId)}/history", ct: ct)
                  .ConfigureAwait(false);
 
+    /// <summary>getRequestCorrelation — GET /api/v1/requests/{request_id}/correlation</summary>
+    public async Task<Dictionary<string, object?>> GetRequestCorrelationAsync(string requestId, CancellationToken ct = default)
+        => await GetAsync<Dictionary<string, object?>>($"/api/v1/requests/{Uri.EscapeDataString(requestId)}/correlation", ct: ct)
+                 .ConfigureAwait(false);
+
+    /// <summary>getProvisioningStats — GET /api/v1/stats/provisioning</summary>
+    public async Task<Dictionary<string, object?>> GetProvisioningStatsAsync(string? window = null, CancellationToken ct = default)
+    {
+        var q = window != null ? new Dictionary<string, string> { ["window"] = window } : null;
+        return await GetAsync<Dictionary<string, object?>>("/api/v1/stats/provisioning", q, ct)
+                     .ConfigureAwait(false);
+    }
+
     /// <summary>purgeMachine — DELETE /api/v1/machines/{machine_id}</summary>
     public async Task<Dictionary<string, object?>> PurgeMachineAsync(string machineId, CancellationToken ct = default)
         => await DeleteAsync<Dictionary<string, object?>>($"/api/v1/machines/{Uri.EscapeDataString(machineId)}", ct: ct)

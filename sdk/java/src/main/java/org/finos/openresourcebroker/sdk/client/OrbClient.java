@@ -352,6 +352,28 @@ public class OrbClient implements Closeable {
                 new TypeReference<>() {});
     }
 
+    /**
+     * getRequestCorrelation
+     * — GET /api/v1/requests/{request_id}/correlation
+     */
+    public Map<String, Object> getRequestCorrelation(String requestId) throws Exception {
+        return get("/api/v1/requests/" + encode(requestId) + "/correlation", null,
+                new TypeReference<>() {});
+    }
+
+    /**
+     * getProvisioningStats
+     * — GET /api/v1/stats/provisioning
+     */
+    public Map<String, Object> getProvisioningStats(String window) throws Exception {
+        Map<String, String> params = new LinkedHashMap<>();
+        if (window != null) {
+            params.put("window", window);
+        }
+        return get("/api/v1/stats/provisioning", params.isEmpty() ? null : params,
+                new TypeReference<>() {});
+    }
+
     // ======================================================================
     // Requests — 7 operations
     // ======================================================================
