@@ -160,7 +160,7 @@ def _read_file(path: Path) -> Credential:
     """Read the credential file, refusing one that other users can read or that is malformed."""
     if stat.S_IMODE(path.stat().st_mode) & 0o077:
         _logger.error(
-            "Admin credential file %s is readable by other users; run `chmod 600 %s`. "
+            "Admin login file %s is readable by other users; run `chmod 600 %s`. "
             "Local login is unavailable until then.",
             path,
             path,
@@ -171,7 +171,7 @@ def _read_file(path: Path) -> Credential:
     try:
         return _decode(json.loads(path.read_text(encoding="utf-8")))
     except (ValueError, KeyError, TypeError) as exc:
-        _logger.error("Admin credential file %s is not valid", path)
+        _logger.error("Admin login file %s is not valid", path)
         raise ConfigurationError(f"Admin credential file {path} is not valid") from exc
 
 
