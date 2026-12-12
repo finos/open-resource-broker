@@ -101,12 +101,11 @@ class KubeSwiftPlugin(ProviderPlugin):
     def field_mapping(self) -> Any:
         """Return the HostFactory field mapping."""
         try:
-            # The HostFactory field mapping is the Kubernetes provider's: the
-            # generic template fields map the same way, except that a sandbox
-            # has no cloud-init, so userDataScript is not mapped.
-            from orb.providers.k8s.scheduler.hostfactory_field_mapping import K8sFieldMapping
+            from orb.providers.kubeswift.scheduler.hostfactory_field_mapping import (
+                KubeSwiftFieldMapping,
+            )
 
-            return K8sFieldMapping(map_user_data_script=False)
+            return KubeSwiftFieldMapping()
         except ImportError:
             return None
 
