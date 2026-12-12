@@ -55,7 +55,7 @@ def _audience_of(token: str) -> Any:
         segment = token.split(".")[1]
         payload = json.loads(base64.urlsafe_b64decode(segment + "=" * (-len(segment) % 4)))
         return payload.get("aud") if isinstance(payload, dict) else None
-    except (IndexError, ValueError):
+    except (IndexError, ValueError, RecursionError):
         return None
 
 
@@ -153,7 +153,7 @@ class SessionAuthStrategy:
         authorization = headers.get("authorization", "")
         if authorization.startswith("Bearer "):
             token = authorization[7:].strip()
-            if _audience_of(token) == SESSION_AUDIENCE and len(token) <= _MAX_TOKEN_LENGTH:
+            if len(token) <= _MAX_TOKEN_LENGTH and _audience_of(token) == SESSION_AUDIENCE:
                 return token, "bearer"
             return None
         cookie = _cookie_value(headers.get("cookie", ""), self.cookie_name)

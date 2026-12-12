@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import logging
 import time
 from typing import Any
@@ -17,12 +18,14 @@ from fastapi.testclient import TestClient
 from orb.api.server import create_fastapi_app
 from orb.config.schemas.server_schema import AuthConfig, ServerConfig
 from orb.domain.base.exceptions import ConfigurationError
+from orb.infrastructure.adapters.ports.auth.auth_port import AuthContext
 from orb.infrastructure.auth import admin_credential as cred
 from orb.infrastructure.auth.composite import CompositeAuth
 from orb.infrastructure.auth.strategy.no_auth_strategy import NoAuthStrategy
 from orb.infrastructure.auth.strategy.session_strategy import (
     SESSION_AUDIENCE,
     SessionAuthStrategy,
+    _audience_of,
     denylist_key,
 )
 from orb.infrastructure.auth.token_denylist.in_memory_denylist import InMemoryTokenDenylist
@@ -279,6 +282,47 @@ class TestSession:
     def test_session_entry_cannot_deny_an_external_token(self):
         assert denylist_key("abc") == "session:abc"
         assert denylist_key("abc") != "jti:orb:abc"
+
+
+def _nested_token(depth: int) -> str:
+    payload = base64.urlsafe_b64encode(b"[" * depth).decode().rstrip("=")
+    return f"e30.{payload}.sig"
+
+
+class TestMalformedBearer:
+    @pytest.mark.parametrize("depth", [3000, 50_000])
+    def test_deeply_nested_payload_is_not_a_session_token(self, depth):
+        assert _audience_of(_nested_token(depth)) is None
+
+    def test_oversized_token_is_rejected_before_decoding(self):
+        strategy = SessionAuthStrategy.__new__(SessionAuthStrategy)
+        token = _nested_token(50_000)
+
+        with patch("orb.infrastructure.auth.strategy.session_strategy._audience_of") as audience_of:
+            assert strategy._presented({"authorization": f"Bearer {token}"}) is None
+
+        audience_of.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_nested_bearer_payload_falls_through_to_the_inner_strategy(self):
+        session = SessionAuthStrategy(
+            cookie_name="orb_session", ttl_seconds=60, denylist=InMemoryTokenDenylist()
+        )
+        context = AuthContext(
+            method="GET",
+            path="/api/v1/me/",
+            headers={"authorization": f"Bearer {_nested_token(50_000)}"},
+            query_params={},
+        )
+
+        assert await session.try_authenticate(context) is None
+
+    def test_nested_bearer_payload_is_401_not_500(self, client):
+        response = client.get(
+            "/api/v1/me/", headers={"Authorization": f"Bearer {_nested_token(50_000)}"}
+        )
+
+        assert response.status_code == 401
 
 
 class TestRateLimit:
