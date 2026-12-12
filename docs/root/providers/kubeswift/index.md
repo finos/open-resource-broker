@@ -73,6 +73,9 @@ under [Template](#template); the chart fills in `provider_type` and
 | `scratch_disk` | `scratchDisk` | `{"blank": {"size": "10Gi"}}` or `{"pvc_ref": "name"}`; cold boot only. |
 | `model` | `model` | `{"image_ref": "...", "mount_path": "/model"}`; cold boot only. |
 
+With the HostFactory scheduler, write the fields in camelCase (`networkMode`,
+`gpuProfile`, `scratchDisk`, `workingDir`); the names above are accepted too.
+
 A `SwiftSandbox` is not a pod. `orb templates validate` and acquire refuse a
 template that sets `machine_bootstrap` (there is no cloud-init) or a pod field
 such as `resource_requests`, `volumes`, `tolerations` or `service_account`.

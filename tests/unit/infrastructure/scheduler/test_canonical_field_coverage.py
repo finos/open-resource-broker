@@ -12,6 +12,7 @@ from orb.providers.aws.scheduler.hostfactory_field_mapping import AWSFieldMappin
 from orb.providers.azure.scheduler.hostfactory_field_mapping import AzureFieldMapping
 from orb.providers.gcp.scheduler.hostfactory_field_mapping import GCPFieldMapping
 from orb.providers.k8s.scheduler.hostfactory_field_mapping import K8sFieldMapping
+from orb.providers.kubeswift.scheduler.hostfactory_field_mapping import KubeSwiftFieldMapping
 from orb.providers.oci.scheduler.hostfactory_field_mapping import OCIFieldMapping
 
 PROVIDERS_DIR = Path(__file__).resolve().parents[4] / "src/orb/providers"
@@ -21,6 +22,7 @@ ADAPTERS = {
     "azure": AzureFieldMapping,
     "gcp": GCPFieldMapping,
     "k8s": K8sFieldMapping,
+    "kubeswift": KubeSwiftFieldMapping,
     "oci": OCIFieldMapping,
 }
 
@@ -56,6 +58,15 @@ EXPECTED: dict[str, dict[str, str | None]] = {
         "security_groups": None,
     },
     "k8s": {
+        "machine_type": None,
+        "image": "machine_image",
+        "ssh_key": None,
+        "boot_script": "command",
+        "disk_size": None,
+        "subnets": None,
+        "security_groups": None,
+    },
+    "kubeswift": {
         "machine_type": None,
         "image": "machine_image",
         "ssh_key": None,
