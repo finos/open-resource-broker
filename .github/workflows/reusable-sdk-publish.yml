@@ -100,7 +100,7 @@ jobs:
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
     - name: Set up Node.js (with npm registry auth)
-      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
       with:
         # npm OIDC trusted publishing requires Node >= 22.14.0 (in addition to
         # npm CLI >= 11.5.1); below that the publish never performs the OIDC
@@ -290,7 +290,7 @@ jobs:
     # openapi-generator-cli resolves its jar via the npm package cache; Node is
     # required even though the SDK itself builds with Gradle.
     - name: Set up Node.js 24 (openapi-generator-cli)
-      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
       with:
         node-version: '24'
 
@@ -450,7 +450,7 @@ jobs:
     # openapi-generator-cli resolves its jar via the npm package cache; Node is
     # required even though the SDK itself builds with Gradle.
     - name: Set up Node.js 24 (openapi-generator-cli)
-      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
       with:
         node-version: '24'
 
