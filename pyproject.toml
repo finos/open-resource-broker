@@ -49,7 +49,7 @@ dependencies = [
     # Core dependencies (always needed, never provider-specific)
     "pydantic>=2.0.0",
     "pydantic-settings>=2.0.0",
-    "sqlalchemy>=2.0.0",
+    "sqlalchemy>=2.0.59",
     "urllib3>=2.8.0", # Security: Fix CVE-2025-66471, CVE-2025-66418, CVE-2026-21441,
     # CVE-2026-97687, CVE-2026-97688, CVE-2026-97689
     # Security: Fix GHSA-ffc3-869f-jxw9 (critical), GHSA-9j54-fg26-wv3r,
@@ -67,7 +67,7 @@ dependencies = [
     # which already works today.  When the second provider lands these will
     # move to the [aws] extra and a major-version bump will signal the
     # breaking change for operators who installed without extras.
-    "boto3>=1.44.18",
+    "boto3>=1.44.22",
     "botocore>=1.43.3",
     "psutil>=5.9.0", # Required by the system health check (CPU/memory)
 ]
@@ -87,7 +87,7 @@ sql = [
 # to the bare install and future-proofs operator install commands for the day
 # AWS deps move out of core.
 aws = [
-    "boto3>=1.44.18",
+    "boto3>=1.44.22",
     "botocore>=1.43.3",
 ]
 
@@ -120,12 +120,12 @@ azure = [
 # GCP provider. Install with:
 #   pip install orb-py[gcp]
 gcp = [
-    "google-cloud-compute>=1.14.0",
-    "google-auth>=2.63.2",
+    "google-cloud-compute>=1.59.0",
+    "google-auth>=2.63.4",
     # Imported directly for exception translation and retry predicates
     # (compute_client.py, exceptions.py, single_vm_handler.py), not just
     # pulled in transitively by google-cloud-compute.
-    "google-api-core>=2.17.0",
+    "google-api-core>=2.45.0",
 ]
 
 # Meta-extra: all currently implemented providers
@@ -141,7 +141,7 @@ all-providers = [
 # Install with: pip install orb-py[k8s-legacy]
 k8s-legacy = [
     "kubernetes>=36.0.0",
-    "boto3>=1.44.18",
+    "boto3>=1.44.22",
     "jinja2>=3.1.0",
     "typing-extensions>=4.0.0",
     "watchdog>=6.0.0",
@@ -150,7 +150,7 @@ k8s-legacy = [
     "pydantic-settings>=2.0.0",
     "tenacity>=9.0.0",
     "prometheus-client>=0.17.0",
-    "sqlalchemy>=2.0.0",
+    "sqlalchemy>=2.0.59",
     "pg8000>=1.31.0",
     "alembic>=1.13",
     "fastapi>=0.128.0",
@@ -191,7 +191,7 @@ mcp = [
 # OTel API only — for embedders that want instrumentation without the SDK weight.
 # Libraries should depend on [otel]; applications depend on [monitoring].
 otel = [
-    "opentelemetry-api>=1.45.3",
+    "opentelemetry-api>=1.46.1",
 ]
 
 # Monitoring & observability (provider-neutral — no boto3 instrumentation here)
@@ -345,7 +345,7 @@ dev = [
     # --- inlined from dependency-groups.security ---
     "pip-audit>=2.6.1,<3.0.0",
     "cyclonedx-bom>=4.0.0,<9.0.0",
-    "lxml>=6.2.0",
+    "lxml>=6.2.1",
     # semgrep is intentionally excluded from this shim (as in the security group):
     # workflows pin and install their own version to avoid version drift.
     # --- inlined from dependency-groups.build ---
@@ -355,7 +355,7 @@ dev = [
     # --- dev-only tools (not in any CI group) ---
     # Security: Fix CVE-2024-53899 (command injection), CVE-2026-102925,
     # CVE-2026-102930, CVE-2026-102937, CVE-2026-102938
-    "virtualenv>=21.15.14",
+    "virtualenv>=21.16.0",
     "pre-commit>=3.5.0,<5.0.0",
     "bump2version>=1.0.1,<2.0.0",
     "python-semantic-release>=10.0.0,<11.0.0",
@@ -495,7 +495,7 @@ security = [
     "pip-audit>=2.6.1,<3.0.0",
     "cyclonedx-bom>=4.0.0,<9.0.0",
     # Security override for lxml (CVE-2026-41066) — transitive via cyclonedx-bom + pip-audit
-    "lxml>=6.2.0",
+    "lxml>=6.2.1",
     # semgrep is intentionally excluded: the workflow pins and installs its own
     # version via pip (semgrep==<pinned>) to avoid version drift with this group.
 ]
@@ -533,7 +533,7 @@ ci = [
 # Dev Dependencies: Additional dev tools (includes all CI deps)
 dev = [
     {include-group = "ci"},
-    "virtualenv>=21.15.14",  # Security: Fix CVE-2024-53899, CVE-2026-102925,
+    "virtualenv>=21.16.0",  # Security: Fix CVE-2024-53899, CVE-2026-102925,
     # CVE-2026-102930, CVE-2026-102937, CVE-2026-102938
     "pre-commit>=3.5.0,<5.0.0",
     "bump2version>=1.0.1,<2.0.0",
