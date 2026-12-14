@@ -262,6 +262,28 @@ class TestNodeNamesOnSyncDiscovery:
 
         assert _names(make_uow, request) == {"orb-pod-0000": "orb-pod-0000"}
 
+    @pytest.mark.asyncio
+    async def test_upgrade_keeps_names_already_given_to_in_flight_machines(self, make_uow):
+        # Before the assignment map existed, machines were named by provider
+        # listing order. Here that order differs from machine-id order.
+        request = _stored_request(make_uow, NODE_NAMES)
+        listed = {0: "k8s-002", 1: "k8s-003", 2: "k8s-001"}
+        with make_uow() as uow:
+            for seq, node_name in listed.items():
+                pod = _pod(request, seq, status=MachineStatus.RUNNING)
+                uow.machines.save(pod.model_copy(update={"name": node_name}))
+
+        await _sync(
+            _service(make_uow),
+            make_uow,
+            request.request_id,
+            [_pod(request, i, status=MachineStatus.RUNNING) for i in range(3)],
+        )
+
+        expected = {f"orb-pod-{seq:04d}": name for seq, name in listed.items()}
+        assert _names(make_uow, request) == expected
+        assert _assignments(make_uow, request) == expected
+
 
 @pytest.mark.unit
 class TestConcurrentReconcilers:
@@ -382,10 +404,18 @@ class TestTagPush:
 
 @pytest.mark.unit
 class TestReconcileAssignments:
-    def _machine(self, mid: str, status: MachineStatus = MachineStatus.RUNNING) -> Machine:
+    def _machine(
+        self,
+        mid: str,
+        status: MachineStatus = MachineStatus.RUNNING,
+        *,
+        name: Optional[str] = None,
+        tags: Optional[dict] = None,
+    ) -> Machine:
         return Machine(
             machine_id=mid,
-            name=mid,
+            name=name or mid,
+            tags=Tags(tags=tags or {}),
             template_id="t",
             request_id="req-1",
             provider_type="k8s",
@@ -415,3 +445,41 @@ class TestReconcileAssignments:
         assert reconcile_assignments(
             ["n1", "n2"], {"m-1": "n1", "m-2": "n1", "m-9": "gone"}, machines
         ) == {"m-1": "n1", "m-2": "n2"}
+
+    def test_machines_already_named_keep_their_names_with_an_empty_map(self):
+        # Recorded before the assignment map existed: named by listing order,
+        # which machine-id order would swap.
+        machines = [
+            self._machine("m-1", name="n2"),
+            self._machine("m-2", name="n1"),
+        ]
+        assert reconcile_assignments(["n1", "n2"], {}, machines) == {"m-1": "n2", "m-2": "n1"}
+
+    def test_the_node_name_tag_wins_over_the_machine_name(self):
+        machines = [
+            self._machine("m-1", name="n1", tags={NODE_NAME_TAG: "n2"}),
+            self._machine("m-2"),
+        ]
+        assert reconcile_assignments(["n1", "n2"], {}, machines) == {"m-1": "n2", "m-2": "n1"}
+
+    def test_two_machines_claiming_one_name_keep_it_for_the_lower_id(self):
+        machines = [self._machine("m-2", name="n1"), self._machine("m-1", name="n1")]
+        assert reconcile_assignments(["n1", "n2"], {}, machines) == {"m-1": "n1", "m-2": "n2"}
+
+    def test_a_stored_assignment_beats_a_name_the_machine_carries(self):
+        machines = [self._machine("m-1"), self._machine("m-2", name="n1")]
+        assert reconcile_assignments(["n1", "n2"], {"m-1": "n1"}, machines) == {
+            "m-1": "n1",
+            "m-2": "n2",
+        }
+
+    def test_names_outside_the_request_are_not_kept(self):
+        machines = [self._machine("m-1", name="other"), self._machine("m-2", name="n1")]
+        assert reconcile_assignments(["n1", "n2"], {}, machines) == {"m-1": "n2", "m-2": "n1"}
+
+    def test_a_terminal_machine_does_not_keep_its_name(self):
+        machines = [
+            self._machine("m-1", MachineStatus.TERMINATED, name="n1"),
+            self._machine("m-2"),
+        ]
+        assert reconcile_assignments(["n1"], {}, machines) == {"m-2": "n1"}

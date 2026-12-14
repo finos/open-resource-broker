@@ -61,7 +61,15 @@ def reconcile_assignments(
     A machine in a terminal state releases its name, so a replacement inherits
     the slot. An assignment for a machine not in ``machines`` is kept: the
     machine may be recorded by another process that has not written it yet.
-    Live machines without a name take the free names in machine-id order, so the
+
+    A live machine with no assignment that already carries one of the request's
+    node names, as its ``orb:node-name`` tag or else as its ``name``, keeps that
+    name if no other machine holds it. Machines recorded before the assignment
+    map existed were named by provider listing order, and the Slurm hooks have
+    already registered those names, so handing them out again by machine id
+    could swap names between running nodes.
+
+    The remaining live machines take the free names in machine-id order, so the
     result does not depend on the order in which the provider lists machines.
     Machines beyond the number of names keep no assignment.
     """
@@ -79,14 +87,31 @@ def reconcile_assignments(
             continue
         kept[machine_id] = name
 
+    unassigned = [
+        machine_id
+        for machine_id in sorted(by_id)
+        if machine_id not in kept and not by_id[machine_id].status.is_terminal
+    ]
+    for machine_id in unassigned:
+        current = _current_node_name(by_id[machine_id])
+        if current in node_names and current not in kept.values():
+            kept[machine_id] = current
+
     free = [name for name in node_names if name not in kept.values()]
-    for machine_id in sorted(by_id):
+    for machine_id in unassigned:
         if not free:
             break
-        if machine_id in kept or by_id[machine_id].status.is_terminal:
-            continue
-        kept[machine_id] = free.pop(0)
+        if machine_id not in kept:
+            kept[machine_id] = free.pop(0)
     return kept
+
+
+def _current_node_name(machine: Machine) -> Optional[str]:
+    """The node name a machine already carries: its ``orb:node-name`` tag, else its name."""
+    tagged = machine.tags.tags.get(NODE_NAME_TAG)
+    if tagged:
+        return str(tagged)
+    return str(machine.name) if machine.name else None
 
 
 def with_node_name(machine: Machine, name: str) -> Machine:
