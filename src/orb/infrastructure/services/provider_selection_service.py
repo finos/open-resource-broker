@@ -15,29 +15,49 @@ and strategy-lifecycle concerns only.
 
 from typing import Any, List, Optional
 
+from orb.application.services.provider_health_prober import ProviderHealthProber
 from orb.domain.base.ports.provider_config_port import ProviderConfigPort
 from orb.domain.base.ports.provider_registry_port import ProviderRegistryPort
 from orb.domain.base.results import ProviderSelectionResult
 from orb.infrastructure.logging.logger import get_logger
 
 
+class NoHealthyProvidersError(ValueError):
+    """Raised when ``HEALTH_BASED`` selection finds no healthy candidate instance.
+
+    Subclasses ``ValueError`` so callers handling standard provider-selection
+    validation errors handle all-unhealthy failures uniformly.
+    """
+
+    def __init__(self, message: str, *, candidates: Optional[list[str]] = None) -> None:
+        """Initialize error with message and list of checked candidate provider names."""
+        super().__init__(message)
+        self.candidates: list[str] = list(candidates or [])
+
+
 class ProviderSelectionService:
     """Infrastructure service implementing provider-selection and load-balancing policy.
 
-    Constructed with a ProviderRegistryPort (for cached-strategy lookups) and a
-    ProviderConfigPort (for reading active-provider lists and selection policy).
-    Neither port dependency creates a cycle because both are domain-layer abstractions
-    that sit below infrastructure.
+    Constructed with a ProviderRegistryPort (for cached-strategy lookups), a
+    ProviderConfigPort (for reading active-provider lists and selection policy),
+    and an optional shared ProviderHealthProber (for bounded, TTL-cached health
+    checks under ``HEALTH_BASED`` selection).
     """
 
     def __init__(
         self,
         registry: ProviderRegistryPort,
         config_port: ProviderConfigPort,
+        health_prober: Optional[ProviderHealthProber] = None,
     ) -> None:
+        """Initialize selection service with registry, config port, and optional health prober."""
         self._registry = registry
         self._config_port = config_port
         self._logger = get_logger(__name__)
+        self._health_prober = health_prober or ProviderHealthProber(
+            registry=registry,
+            logger=self._logger,
+        )
 
     # ------------------------------------------------------------------
     # Public selection entry points (mirror ProviderRegistryPort contract)
@@ -128,11 +148,12 @@ class ProviderSelectionService:
             filtered = [p for p in active_providers if p.type == type_override]
             if not filtered:
                 raise ValueError(f"No active providers of type '{type_override}'")
-            if len(filtered) == 1:
+            if len(filtered) == 1 and provider_config.selection_policy != "HEALTH_BASED":
                 selected = filtered[0]
+                eligible = filtered
                 reason = f"CLI type override (--provider-type {type_override}) single_active_match"
             else:
-                selected = self._apply_load_balancing_strategy(
+                selected, eligible = self._rank_candidates(
                     filtered, provider_config.selection_policy
                 )
                 reason = (
@@ -148,14 +169,15 @@ class ProviderSelectionService:
                 provider_name=selected.name,
                 selection_reason=reason,
                 confidence=1.0,
-                alternatives=[p.name for p in filtered if p.name != selected.name],
+                alternatives=[p.name for p in eligible if p.name != selected.name],
             )
 
-        if len(active_providers) == 1:
+        if len(active_providers) == 1 and provider_config.selection_policy != "HEALTH_BASED":
             selected = active_providers[0]
+            eligible = active_providers
             reason = "single_active_provider"
         else:
-            selected = self._apply_load_balancing_strategy(
+            selected, eligible = self._rank_candidates(
                 active_providers, provider_config.selection_policy
             )
             reason = f"load_balanced_{provider_config.selection_policy.lower()}"
@@ -165,7 +187,7 @@ class ProviderSelectionService:
             provider_name=selected.name,
             selection_reason=reason,
             confidence=1.0,
-            alternatives=[p.name for p in active_providers if p.name != selected.name],
+            alternatives=[p.name for p in eligible if p.name != selected.name],
         )
 
         if logger:
@@ -224,7 +246,7 @@ class ProviderSelectionService:
         if not instances:
             raise ValueError(f"No enabled instances found for provider type '{provider_type}'")
 
-        selected_instance = self._apply_load_balancing_strategy(instances)
+        selected_instance, eligible_instances = self._rank_candidates(instances)
 
         if logger:
             logger.info(
@@ -238,7 +260,9 @@ class ProviderSelectionService:
             provider_name=selected_instance.name,
             selection_reason=f"Load balanced across {len(instances)} {provider_type} instances",
             confidence=0.9,
-            alternatives=[inst.name for inst in instances if inst.name != selected_instance.name],
+            alternatives=[
+                inst.name for inst in eligible_instances if inst.name != selected_instance.name
+            ],
         )
 
     def _select_by_api_capability(
@@ -250,7 +274,15 @@ class ProviderSelectionService:
         if not compatible_instances:
             raise ValueError(f"No providers support API '{provider_api}'")
 
-        selected_instance = self._select_best_compatible_instance(compatible_instances)
+        provider_config = self._get_provider_config()
+        policy = getattr(provider_config, "selection_policy", None) if provider_config else None
+        if policy == "HEALTH_BASED":
+            selected_instance, eligible_instances = self._rank_candidates(
+                compatible_instances, "HEALTH_BASED"
+            )
+        else:
+            selected_instance = self._select_best_compatible_instance(compatible_instances)
+            eligible_instances = compatible_instances
 
         if logger:
             logger.info(
@@ -265,7 +297,7 @@ class ProviderSelectionService:
             selection_reason=f"Supports required API '{provider_api}'",
             confidence=0.8,
             alternatives=[
-                inst.name for inst in compatible_instances if inst.name != selected_instance.name
+                inst.name for inst in eligible_instances if inst.name != selected_instance.name
             ],
         )
 
@@ -288,8 +320,45 @@ class ProviderSelectionService:
         default_provider_instance: Optional[str] = getattr(
             provider_config, "default_provider_instance", None
         )
+        policy = getattr(provider_config, "selection_policy", None)
 
-        if not default_provider_instance:
+        if policy == "HEALTH_BASED":
+            enabled_instances = [p for p in provider_config.providers if p.enabled]
+            if not enabled_instances:
+                raise ValueError("No enabled providers found in configuration")
+
+            if default_provider_instance:
+                configured_default = next(
+                    (p for p in enabled_instances if p.name == default_provider_instance),
+                    None,
+                )
+                if (
+                    configured_default is not None
+                    and self._health_prober.probe_sync(configured_default.name).status == "healthy"
+                ):
+                    default_provider_type = configured_default.type
+                    default_provider_instance = configured_default.name
+                else:
+                    typed_candidates = (
+                        [p for p in enabled_instances if p.type == default_provider_type]
+                        if default_provider_type
+                        else []
+                    )
+                    candidates = typed_candidates or enabled_instances
+                    selected_default = self._health_based_selection(candidates)
+                    default_provider_type = selected_default.type
+                    default_provider_instance = selected_default.name
+            else:
+                typed_candidates = (
+                    [p for p in enabled_instances if p.type == default_provider_type]
+                    if default_provider_type
+                    else []
+                )
+                candidates = typed_candidates or enabled_instances
+                selected_default = self._health_based_selection(candidates)
+                default_provider_type = selected_default.type
+                default_provider_instance = selected_default.name
+        elif not default_provider_instance:
             enabled_instances = [p for p in provider_config.providers if p.enabled]
             if not enabled_instances:
                 raise ValueError("No enabled providers found in configuration")
@@ -312,22 +381,33 @@ class ProviderSelectionService:
     # Load-balancing helpers
     # ------------------------------------------------------------------
 
-    def _apply_load_balancing_strategy(
+    def _rank_candidates(
         self, instances: list[Any], selection_policy: Optional[str] = None
-    ) -> Any:
-        """Apply load balancing strategy to select instance."""
+    ) -> tuple[Any, list[Any]]:
+        """Select a provider instance and return ``(selected, eligible_candidates)``."""
+        if not instances:
+            raise ValueError("No provider instances available for selection")
+
         provider_config = self._get_provider_config()
         if not selection_policy and provider_config:
             selection_policy = provider_config.selection_policy
 
         if selection_policy == "WEIGHTED_ROUND_ROBIN":
-            return self._weighted_round_robin_selection(instances)
+            return self._weighted_round_robin_selection(instances), instances
         elif selection_policy == "HEALTH_BASED":
-            return self._health_based_selection(instances)
+            healthy_instances = self._filter_healthy_instances(instances)
+            return min(healthy_instances, key=lambda x: x.priority), healthy_instances
         elif selection_policy == "FIRST_AVAILABLE":
-            return instances[0]
+            return instances[0], instances
         else:
-            return min(instances, key=lambda x: x.priority)
+            return min(instances, key=lambda x: x.priority), instances
+
+    def _apply_load_balancing_strategy(
+        self, instances: list[Any], selection_policy: Optional[str] = None
+    ) -> Any:
+        """Apply load balancing strategy to select instance."""
+        selected, _ = self._rank_candidates(instances, selection_policy)
+        return selected
 
     def _weighted_round_robin_selection(self, instances: list[Any]) -> Any:
         """Select instance using priority-first, then weighted selection."""
@@ -357,9 +437,47 @@ class ProviderSelectionService:
         )
         return selected
 
+    def _filter_healthy_instances(self, instances: list[Any]) -> list[Any]:
+        """Return candidate instances whose bounded, cached health probe reports ``healthy``.
+
+        Raises ``NoHealthyProvidersError`` (a ``ValueError`` subclass) when no
+        candidate is healthy so ``HEALTH_BASED`` never silently picks an
+        unhealthy provider.
+        """
+        if not instances:
+            raise ValueError("No provider instances available for selection")
+
+        snapshots = self._health_prober.probe_many_sync([inst.name for inst in instances])
+        healthy: list[Any] = []
+        statuses: dict[str, str] = {}
+
+        for instance in instances:
+            snapshot = snapshots.get(instance.name)
+            status = snapshot.status if snapshot is not None else "unknown"
+            statuses[instance.name] = status
+            if status == "healthy":
+                healthy.append(instance)
+            else:
+                self._logger.warning(
+                    "Excluding provider instance '%s' from HEALTH_BASED selection (status=%s)",
+                    instance.name,
+                    status,
+                )
+
+        if not healthy:
+            summary = ", ".join(f"{inst.name} ({statuses[inst.name]})" for inst in instances)
+            raise NoHealthyProvidersError(
+                "No healthy provider instances available under HEALTH_BASED selection policy "
+                f"(checked: {summary})",
+                candidates=[inst.name for inst in instances],
+            )
+
+        return healthy
+
     def _health_based_selection(self, instances: list[Any]) -> Any:
-        """Select instance based on health status."""
-        return min(instances, key=lambda x: x.priority)
+        """Exclude unhealthy instances and select the lowest-priority healthy candidate."""
+        healthy_instances = self._filter_healthy_instances(instances)
+        return min(healthy_instances, key=lambda x: x.priority)
 
     # ------------------------------------------------------------------
     # API-compatibility helpers

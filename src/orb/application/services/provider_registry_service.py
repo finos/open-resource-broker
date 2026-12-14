@@ -1,12 +1,13 @@
 """Application service interface for provider registry access."""
 
-import asyncio
-import concurrent.futures
-import threading
-import time
-from dataclasses import dataclass
 from typing import Any, Optional
 
+from orb.application.services.provider_health_prober import (
+    HEALTH_PROBE_TIMEOUT_SECONDS,
+    HEALTH_PROBE_TTL_SECONDS,
+    ProviderHealthProber,
+    ProviderHealthSnapshot,
+)
 from orb.domain.base.exceptions import OperationNotSupportedError, ProviderNotReadyError
 from orb.domain.base.ports.logging_port import LoggingPort
 from orb.domain.base.ports.provider_registry_port import ProviderRegistryPort
@@ -14,28 +15,13 @@ from orb.domain.base.results import ProviderSelectionResult, ValidationResult
 from orb.domain.services.template_validation_domain_service import TemplateValidationDomainService
 from orb.domain.template.template_aggregate import Template
 
-HEALTH_PROBE_TIMEOUT_SECONDS = 5.0
-HEALTH_PROBE_TTL_SECONDS = 30.0
-
-
-@dataclass(frozen=True)
-class ProviderHealthSnapshot:
-    """Outcome of a provider health probe.
-
-    ``status`` is ``healthy``, ``unhealthy`` (probe failed, timed out, or the
-    provider reported itself unhealthy) or ``unknown`` (no strategy to probe).
-    ``message`` is deliberately generic: provider health text can embed account
-    identifiers or raw exception text, which is logged server-side instead.
-    ``sample_count`` is the number of live probes run for this provider since
-    process start.
-    """
-
-    provider_name: str
-    status: str
-    message: str
-    response_time_ms: Optional[float] = None
-    sample_count: int = 0
-    checked_at: float = 0.0
+__all__ = [
+    "HEALTH_PROBE_TIMEOUT_SECONDS",
+    "HEALTH_PROBE_TTL_SECONDS",
+    "ProviderHealthProber",
+    "ProviderHealthSnapshot",
+    "ProviderRegistryService",
+]
 
 
 class ProviderRegistryService:
@@ -46,18 +32,15 @@ class ProviderRegistryService:
         registry: ProviderRegistryPort,
         validation_service: TemplateValidationDomainService,
         logger: LoggingPort,
+        health_prober: Optional[ProviderHealthProber] = None,
     ):
         self._registry = registry
         self._validation_service = validation_service
         self._logger = logger
-        self._health_cache: dict[str, ProviderHealthSnapshot] = {}
-        self._health_inflight: dict[str, asyncio.Task[ProviderHealthSnapshot]] = {}
-        self._health_samples: dict[str, int] = {}
-        # The blocking check_health call of each provider's probe still running
-        # in its worker thread. A timed-out probe cannot be interrupted, so
-        # while it runs no further probe is started for that provider: thread
-        # use stays at one per provider however often a hung API is polled.
-        self._health_threads: dict[str, concurrent.futures.Future[Any]] = {}
+        self._health_prober = health_prober or ProviderHealthProber(
+            registry=registry,
+            logger=logger,
+        )
 
     def select_provider_for_template(
         self, template: Template, provider_name: str | None = None
@@ -127,123 +110,12 @@ class ProviderRegistryService:
         seconds is reused and concurrent callers share one in-flight probe, so
         frequent polling cannot hammer the provider API. Never raises.
         """
-        cached = self._health_cache.get(provider_id)
-        now = time.monotonic()
-        if cached is not None and now - cached.checked_at < ttl:
-            return cached
-
-        inflight = self._health_inflight.get(provider_id)
-        if inflight is None or inflight.get_loop() is not asyncio.get_running_loop():
-            inflight = asyncio.get_running_loop().create_task(
-                self._run_health_probe(provider_id, timeout)
-            )
-            self._health_inflight[provider_id] = inflight
-        return await asyncio.shield(inflight)
-
-    async def _run_health_probe(self, provider_id: str, timeout: float) -> ProviderHealthSnapshot:
-        try:
-            strategy = self._registry.get_or_create_strategy(provider_id)
-            if strategy is None:
-                return ProviderHealthSnapshot(
-                    provider_name=provider_id,
-                    status="unknown",
-                    message="Provider not found",
-                    checked_at=time.monotonic(),
-                    sample_count=self._health_samples.get(provider_id, 0),
-                )
-            previous = self._health_threads.get(provider_id)
-            if previous is not None and not previous.done():
-                self._logger.warning(
-                    "Health probe for provider %s skipped: the previous probe is still running",
-                    provider_id,
-                )
-                return ProviderHealthSnapshot(
-                    provider_name=provider_id,
-                    status="unhealthy",
-                    message="Provider health check timed out",
-                    sample_count=self._health_samples.get(provider_id, 0),
-                    checked_at=time.monotonic(),
-                )
-            started = time.monotonic()
-            status = "unhealthy"
-            message = "Provider health check failed"
-            try:
-                health = await asyncio.wait_for(
-                    asyncio.wrap_future(self._start_health_probe(provider_id, strategy)),
-                    timeout,
-                )
-                if health is not None and getattr(health, "is_healthy", False):
-                    status = "healthy"
-                    message = "Provider is healthy"
-                else:
-                    self._logger.warning(
-                        "Provider %s reported unhealthy: %s",
-                        provider_id,
-                        getattr(health, "status_message", None),
-                    )
-            except asyncio.TimeoutError:
-                message = "Provider health check timed out"
-                self._logger.warning(
-                    "Health probe for provider %s timed out after %.1fs", provider_id, timeout
-                )
-            except Exception as exc:
-                self._logger.warning("Health probe for provider %s failed: %s", provider_id, exc)
-            elapsed_ms = (time.monotonic() - started) * 1000
-            self._health_samples[provider_id] = self._health_samples.get(provider_id, 0) + 1
-            snapshot = ProviderHealthSnapshot(
-                provider_name=provider_id,
-                status=status,
-                message=message,
-                response_time_ms=round(elapsed_ms, 1),
-                sample_count=self._health_samples[provider_id],
-                checked_at=time.monotonic(),
-            )
-            self._health_cache[provider_id] = snapshot
-            return snapshot
-        except Exception as exc:
-            self._logger.warning("Health probe for provider %s errored: %s", provider_id, exc)
-            return ProviderHealthSnapshot(
-                provider_name=provider_id,
-                status="unknown",
-                message="Provider health could not be determined",
-                checked_at=time.monotonic(),
-            )
-        finally:
-            self._health_inflight.pop(provider_id, None)
-
-    def _start_health_probe(
-        self, provider_id: str, strategy: Any
-    ) -> "concurrent.futures.Future[Any]":
-        """Run ``strategy.check_health`` in its own daemon thread.
-
-        A dedicated thread (not the shared default executor) keeps a hung
-        provider API from starving other thread-offloaded work, and being a
-        daemon it never delays process exit.
-        """
-        future: concurrent.futures.Future[Any] = concurrent.futures.Future()
-
-        def _run() -> None:
-            if not future.set_running_or_notify_cancel():
-                return
-            try:
-                future.set_result(strategy.check_health())
-            except Exception as exc:  # delivered to the awaiting probe
-                future.set_exception(exc)
-
-        self._health_threads[provider_id] = future
-        future.add_done_callback(
-            lambda done: (
-                self._health_threads.pop(provider_id, None)
-                if self._health_threads.get(provider_id) is done
-                else None
-            )
-        )
-        threading.Thread(target=_run, name=f"orb-health-probe-{provider_id}", daemon=True).start()
-        return future
+        return await self._health_prober.probe_async(provider_id, timeout=timeout, ttl=ttl)
 
     def update_provider_health(self, provider_name: str, health_data: dict) -> None:
-        """Persist health state for a provider into the registry."""
+        """Persist health state for a provider into the registry and evict cached probes."""
         self._registry.update_provider_health(provider_name, health_data)
+        self._health_prober.invalidate(provider_name)
 
     def resolve_api_alias(self, provider_id: str, raw_api: str) -> str:
         """Resolve a provider API name to its canonical form via the named strategy.
