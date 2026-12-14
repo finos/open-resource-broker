@@ -17,7 +17,7 @@ from orb.providers.k8s.configuration.config import K8sProviderConfig
 from orb.providers.k8s.infrastructure.handlers.pod_handler import K8sPodHandler
 from orb.providers.k8s.services.instance_tagging_service import K8sInstanceTaggingService
 from orb.providers.k8s.strategy.k8s_provider_strategy import K8sProviderStrategy
-from orb.providers.k8s.utilities.instance_tag_labels import tags_to_labels
+from orb.providers.k8s.utilities.instance_tag_labels import labels_to_orb_tags, tags_to_labels
 
 POD_A = "orb-1a2b3c4d-0000"
 POD_B = "orb-1a2b3c4d-0001"
@@ -118,12 +118,36 @@ class TestTagsToLabels:
         labels, _ = tags_to_labels({"orb:node-name": "k8s-001"}, "hpc.example.com")
         assert labels == {"hpc.example.com/node-name": "k8s-001"}
 
-    def test_valid_label_keys_pass_through(self) -> None:
-        labels, skipped = tags_to_labels(
-            {"team": "risk", "example.com/cost-centre": "42"}, "orb.io"
-        )
-        assert labels == {"team": "risk", "example.com/cost-centre": "42"}
+    def test_keys_under_the_label_prefix_pass_through(self) -> None:
+        labels, skipped = tags_to_labels({"orb.io/team": "risk"}, "orb.io")
+        assert labels == {"orb.io/team": "risk"}
         assert skipped == {}
+
+    @pytest.mark.parametrize(
+        "key",
+        [
+            "team",
+            "app",
+            "job-name",
+            "pod-template-hash",
+            "kubernetes.io/hostname",
+            "app.kubernetes.io/name",
+            "example.com/cost-centre",
+            "hpc.example.com/node-name",
+        ],
+    )
+    def test_keys_outside_the_label_prefix_are_skipped(self, key: str) -> None:
+        # Controllers and Services select pods by labels such as these; writing
+        # them could detach a pod from its Deployment, StatefulSet or Job.
+        labels, skipped = tags_to_labels({key: "x"}, "orb.io")
+        assert labels == {}
+        assert "outside" in skipped[key]
+
+    def test_the_legacy_request_id_label_is_not_overwritten(self) -> None:
+        key = "symphony/open-resource-broker-reqid"
+        labels, skipped = tags_to_labels({key: "req-x"}, "orb.io")
+        assert labels == {}
+        assert "reserved" in skipped[key]
 
     def test_invalid_keys_are_skipped_with_a_reason(self) -> None:
         labels, skipped = tags_to_labels(
@@ -154,6 +178,55 @@ class TestTagsToLabels:
         labels, skipped = tags_to_labels({"orb:a": "", "orb:b": "a" * 63}, "orb.io")
         assert labels == {"orb.io/a": "", "orb.io/b": "a" * 63}
         assert skipped == {}
+
+
+class TestLabelsToOrbTags:
+    def test_labels_under_the_prefix_are_reported_as_orb_tags_too(self) -> None:
+        assert labels_to_orb_tags({"orb.io/node-name": "k8s-001", "app": "web"}, "orb.io") == {
+            "orb.io/node-name": "k8s-001",
+            "orb:node-name": "k8s-001",
+            "app": "web",
+        }
+
+    def test_round_trip_returns_the_tag_sent(self) -> None:
+        labels, _ = tags_to_labels({"orb:node-name": "k8s-001"}, "hpc.example.com")
+        tags = labels_to_orb_tags(labels, "hpc.example.com")
+        assert tags["orb:node-name"] == "k8s-001"
+
+    def test_identity_labels_are_not_mapped_back(self) -> None:
+        tags = labels_to_orb_tags({"orb.io/managed": "true", "orb.io/request-id": "r"}, "orb.io")
+        assert tags == {"orb.io/managed": "true", "orb.io/request-id": "r"}
+
+    def test_another_prefix_is_not_mapped(self) -> None:
+        assert labels_to_orb_tags({"other.io/node-name": "n1"}, "orb.io") == {
+            "other.io/node-name": "n1"
+        }
+
+
+def test_handler_reports_node_name_label_as_orb_tag() -> None:
+    config = _config()
+    pod = MagicMock()
+    pod.metadata.name = POD_A
+    pod.metadata.labels = {"orb.io/managed": "true", "orb.io/node-name": "k8s-001"}
+    pod.status.phase = "Running"
+
+    instance = _handler(config, MagicMock())._instance_dict_for_pod(pod, namespace="orb-test")
+
+    assert instance["tags"]["orb:node-name"] == "k8s-001"
+    assert instance["tags"]["orb.io/node-name"] == "k8s-001"
+    assert "orb:managed" not in instance["tags"]
+
+
+def test_capabilities_omit_tag_instances_without_a_pod_handler() -> None:
+    from orb.providers.k8s.infrastructure.handlers.deployment_handler import (
+        K8sDeploymentHandler,
+    )
+
+    class DeploymentsOnly(K8sProviderStrategy):
+        _HANDLER_CLASSES = {"Deployment": K8sDeploymentHandler}
+
+    strategy = DeploymentsOnly(config=_config(), logger=MagicMock())
+    assert not strategy.get_capabilities().supports_operation(ProviderOperationType.TAG_INSTANCES)
 
 
 # ---------------------------------------------------------------------------

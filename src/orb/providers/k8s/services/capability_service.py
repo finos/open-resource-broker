@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING, Any, Optional
 
 from orb.domain.base.ports import LoggingPort
 from orb.providers.base.strategy import ProviderCapabilities, ProviderOperationType
-from orb.providers.k8s.value_objects import K8S_PROVIDER_APIS
+from orb.providers.k8s.value_objects import K8S_PROVIDER_APIS, KubernetesProviderApi
 
 if TYPE_CHECKING:  # pragma: no cover
     from orb.providers.k8s.configuration.config import K8sProviderConfig
@@ -113,7 +113,13 @@ class K8sCapabilityService:
                 ProviderOperationType.STOP_INSTANCES,
                 # Writes machine tags onto pods as labels (``orb:node-name`` ->
                 # ``<label_prefix>/node-name``); see instance_tagging_service.
-                ProviderOperationType.TAG_INSTANCES,
+                # The service patches pods through the Pod handler, so a
+                # provider type without one does not offer it.
+                *(
+                    [ProviderOperationType.TAG_INSTANCES]
+                    if KubernetesProviderApi.POD.value in self._supported_apis
+                    else []
+                ),
             ],
             supported_apis=list(self._supported_apis),
             features={

@@ -35,11 +35,21 @@ def _machines(request_id: str) -> list[Any]:
 
 
 @pytest.mark.asyncio
-async def test_pods_are_labelled_with_their_node_name(buses, kmock_k8s) -> None:
+async def test_pods_are_labelled_with_their_node_name(buses, kmock_k8s, monkeypatch) -> None:
     import kmock
 
     from orb.application.dto.commands import CreateRequestCommand
     from orb.application.dto.queries import SyncAndGetRequestQuery
+    from orb.providers.k8s.infrastructure.handlers.pod_handler import K8sPodHandler
+
+    patched: list[str] = []
+    real_patch = K8sPodHandler.patch_pod_labels
+
+    async def counting_patch(self, *, namespace, pod_name, labels):
+        patched.append(pod_name)
+        return await real_patch(self, namespace=namespace, pod_name=pod_name, labels=labels)
+
+    monkeypatch.setattr(K8sPodHandler, "patch_pod_labels", counting_patch)
 
     command_bus, query_bus, _ = buses
     command = CreateRequestCommand(
@@ -62,3 +72,9 @@ async def test_pods_are_labelled_with_their_node_name(buses, kmock_k8s) -> None:
         if key[0] == pods and key[2] in names
     }
     assert labels == names
+    assert sorted(patched) == sorted(names)
+
+    # The pods now report the label back as orb:node-name, so a second sync
+    # finds nothing missing and patches no pod again.
+    await query_bus.execute(SyncAndGetRequestQuery(request_id=request_id))
+    assert sorted(patched) == sorted(names)

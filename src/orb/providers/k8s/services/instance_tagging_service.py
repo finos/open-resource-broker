@@ -1,6 +1,6 @@
 """Kubernetes TAG_INSTANCES: write ORB machine tags onto pods as labels.
 
-ORB sends ``TAG_INSTANCES`` with ``parameters["instance_tags"]`` mapping each
+ORB sends ``TAG_INSTANCES`` with ``instance_tags`` mapping each
 machine id to the tags to apply.  For AWS the tags become EC2 tags; here they
 become labels on the pod, which is the machine for every Kubernetes handler.
 The main consumer is Slurm: ``orb:node-name`` lands as
@@ -25,8 +25,11 @@ manages:
   lookup of an ORB-managed pod with that name.
 
 Labels on a pod that a controller later recreates are not carried over to the
-new pod.  ORB pushes the node name again only when it names a new machine, so
-a StatefulSet pod recreated under the same name loses the label.
+new pod.  The handlers report ``<label_prefix>/<name>`` labels back as
+``orb:<name>`` tags, so a pod that kept its label is not patched again, and
+while the request is in progress the next status sync labels a recreated pod
+again.  Once the request has finished its node names are no longer
+reconciled, so a StatefulSet pod recreated after that loses the label.
 
 Result
 ======
