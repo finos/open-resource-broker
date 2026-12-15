@@ -94,7 +94,7 @@ orb init --non-interactive \
 
 `--subnet-ids`, `--security-group-ids`, and `--fleet-role` are only used with `--non-interactive`. In interactive mode ORB discovers these from your AWS account automatically.
 
-This page uses AWS for its examples, but the same `orb init --provider-type <type>` flow applies to every provider — see the [Azure Provider Guide](../providers/azure/index.md), the [Google Cloud Provider Guide](../providers/gcp/index.md), and the [Kubernetes Provider Guide](../providers/k8s/index.md).
+The examples on this page use AWS. For `orb init --provider-type <type>` instructions for other providers, see [Azure](../providers/azure/index.md), [Google Cloud](../providers/gcp/index.md), [Kubernetes](../providers/k8s/index.md), and [OCI](../providers/oci/compute.md).
 
 ## Basic Usage
 
