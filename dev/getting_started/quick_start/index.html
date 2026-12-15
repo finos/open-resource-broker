@@ -6962,7 +6962,7 @@ unavailable or the desired resource is not shown. If GCP project listing returns
 <p>A running server can be initialised over REST with <code>POST /api/v1/admin/init</code>; it builds
 the same provider configuration and verifies the credentials first (see the
 <a href="../../user_guide/api_reference/#initialise-orb">API reference</a>).</p>
-<p>This guide uses AWS, but the same <code>orb init --provider-type &lt;type&gt;</code> flow sets up Azure, Google Cloud, and Kubernetes — see the <a href="../../providers/azure/">Azure Provider Guide</a>, the <a href="../../providers/gcp/">Google Cloud Provider Guide</a>, and the <a href="../../providers/k8s/">Kubernetes Provider Guide</a>.</p>
+<p>This guide uses AWS. The same <code>orb init --provider-type &lt;type&gt;</code> flow works for <a href="../../providers/azure/">Azure</a>, <a href="../../providers/gcp/">Google Cloud</a>, <a href="../../providers/k8s/">Kubernetes</a>, and <a href="../../providers/oci/compute/">OCI</a>.</p>
 <h2 id="step-2-generate-templates">Step 2: Generate templates<a class="headerlink" href="#step-2-generate-templates" title="Permanent link">&para;</a></h2>
 <p>Generate example templates for your configured provider:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>orb<span class="w"> </span>templates<span class="w"> </span>generate

@@ -6870,7 +6870,7 @@
 <h1 id="multi-provider-design">Multi-Provider Design<a class="headerlink" href="#multi-provider-design" title="Permanent link">&para;</a></h1>
 <h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
 <p>Open Resource Broker (ORB) provisions compute capacity across multiple cloud and
-scheduler backends — AWS, Azure, Google Cloud, and Kubernetes — through a single
+scheduler backends — AWS, Azure, Google Cloud, Kubernetes, and OCI — through a single
 plugin architecture. Each provider is a self-contained Python package under
 <code>src/orb/providers/&lt;name&gt;/</code> that registers itself with shared infrastructure at
 startup. The core (CLI, REST API, scheduler integration, DI container) never
@@ -6894,6 +6894,7 @@ provider package layout from a developer's perspective, see
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">azure</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;orb.providers.azure.provider_plugin:AzurePlugin.register_plugin&quot;</span>
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="n">gcp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;orb.providers.gcp.provider_plugin:GCPPlugin.register_plugin&quot;</span>
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="n">k8s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;orb.providers.k8s.provider_plugin:K8sPlugin.register_plugin&quot;</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="n">oci</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;orb.providers.oci.provider_plugin:OCIPlugin.register_plugin&quot;</span>
 </code></pre></div>
 <p>Each entry point points at a zero-argument, idempotent classmethod. At startup,
 <code>discover_provider_plugins()</code> (in <code>src/orb/providers/registration.py</code>) walks
@@ -6980,11 +6981,11 @@ Only calling the strategy at runtime requires the actual dependency.</p>
 <p><code>src/orb/providers/base/strategy/provider_strategy.py</code> defines
 <code>ProviderStrategy</code>, the abstract class each provider's strategy implements
 (for example <code>AWSProviderStrategy</code>, <code>AzureProviderStrategy</code>,
-<code>GCPProviderStrategy</code>, <code>K8sProviderStrategy</code>). It is constructed with the
+<code>GCPProviderStrategy</code>, <code>K8sProviderStrategy</code>, <code>OCIProviderStrategy</code>). It is constructed with the
 provider's typed config and exposes:</p>
 <ul>
 <li><code>provider_type</code> (property) — the provider type identifier (<code>"aws"</code>,
-  <code>"azure"</code>, <code>"gcp"</code>, <code>"k8s"</code>).</li>
+  <code>"azure"</code>, <code>"gcp"</code>, <code>"k8s"</code>, <code>"oci"</code>).</li>
 <li><code>initialize() -&gt; bool</code> — cheap, synchronous setup; validate config, no I/O
   or background tasks.</li>
 <li><code>execute_operation(operation: ProviderOperation) -&gt; ProviderResult</code> — the
@@ -7046,7 +7047,7 @@ provider strategies can be registered and used simultaneously.</p>
 into <code>ProviderRegistry</code>. It depends only on <code>ProviderRegistryPort</code> and
 <code>ConfigurationPort</code>, so it has no dependency on any specific provider — the
 same selection logic applies whether the configured instances are AWS, Azure,
-Google Cloud, or Kubernetes.</p>
+Google Cloud, Kubernetes, or OCI.</p>
 <p><code>select_provider_for_template(template, provider_name=None, logger=None)</code>
 resolves a provider for a template request using this precedence:</p>
 <ol>
@@ -7105,12 +7106,10 @@ instance.</p>
 <code>weight</code> (must be positive), <code>capabilities</code>, <code>handlers</code> /
 <code>handler_overrides</code> (merged with the provider type's defaults via
 <code>get_effective_handlers</code>), <code>template_defaults</code>, <code>extensions</code>, and
-<code>health_check</code>. None of these fields are AWS-specific — the same schema backs
-Azure, Google Cloud, and Kubernetes instances; the example above uses two AWS instances
-because multi-instance load balancing is most commonly exercised with
-multiple regions of one provider type, but an installation can equally define
-multiple named instances of <code>azure</code>, <code>gcp</code>, or <code>k8s</code>, or mix provider types
-under one <code>selection_policy</code>.</p>
+<code>health_check</code>. The two AWS instances above illustrate how to balance requests
+across regions. Azure, Google Cloud, Kubernetes, and OCI use the same schema.
+A deployment can configure several instances of one provider or mix provider
+types under one <code>selection_policy</code>.</p>
 <h2 id="template-extensions-defaults-and-field-mapping">Template extensions, defaults, and field mapping<a class="headerlink" href="#template-extensions-defaults-and-field-mapping" title="Permanent link">&para;</a></h2>
 <p>Three registries let each provider contribute provider-specific behaviour to
 shared template and scheduler code without that code knowing about any
@@ -7121,8 +7120,8 @@ specific provider:</p>
   provider type to a Pydantic model class (the plugin's
   <code>template_dto_config()</code>) so <code>TemplateDTO</code> can deserialize provider-specific
   template fields. AWS and Kubernetes expose this as a
-  <code>&lt;name&gt;_template_dto_config.py</code> module under <code>domain/template/</code>; Azure and
-  Google Cloud expose an equivalent <code>TemplateExtensionConfig</code> class under
+  <code>&lt;name&gt;_template_dto_config.py</code> module under <code>domain/template/</code>. Azure,
+  Google Cloud, and OCI define their extension models in
   <code>configuration/template_extension.py</code>.</li>
 <li><strong><code>DefaultsLoaderRegistry</code></strong>
   (<code>src/orb/providers/registry/defaults_loader_registry.py</code>) maps a provider
@@ -7177,6 +7176,8 @@ genuinely optional and declared as separate extras in <code>pyproject.toml</code
 <a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="n">gcp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;google-cloud-compute&gt;=1.14.0&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;google-auth&gt;=2.23.0&quot;</span><span class="p">]</span>
 <a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="n">all-providers</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;orb-py[aws]&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;orb-py[azure]&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;orb-py[k8s]&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;orb-py[gcp]&quot;</span><span class="p">]</span>
 </code></pre></div>
+<p>The <a href="../../providers/oci/compute/">OCI Compute provider</a> invokes the OCI CLI.
+Install the CLI separately on the broker and make <code>oci</code> available on <code>PATH</code>.</p>
 <p>Each <code>provider_plugin.py</code> module imports only <code>ProviderPlugin</code> at module
 level; every satellite accessor defers its real import (the provider's
 strategy class, config class, CLI spec, and so on) to inside the method body,

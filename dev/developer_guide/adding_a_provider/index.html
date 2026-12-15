@@ -6909,7 +6909,7 @@
 
 
 <h1 id="adding-a-provider">Adding a Provider<a class="headerlink" href="#adding-a-provider" title="Permanent link">&para;</a></h1>
-<p>This guide explains how to add a new provider to the Open Resource Broker. It is aimed at developers who are already familiar with the overall architecture and want a concrete checklist of required steps and extension points. The AWS, Azure, Google Cloud, and Kubernetes provider packages serve as reference implementations throughout this guide.</p>
+<p>This guide explains how to add a new provider to the Open Resource Broker. It is aimed at developers who are already familiar with the overall architecture and want a concrete checklist of required steps and extension points. The AWS, Azure, Google Cloud, Kubernetes, and OCI provider packages serve as reference implementations throughout this guide.</p>
 <h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
 <p>Before reading this guide, review:</p>
 <ul>
@@ -6925,7 +6925,7 @@
 <li><code>src/orb/providers/&lt;name&gt;/</code> — your provider package (all provider logic lives here)</li>
 <li>One line in <code>[project.entry-points."orb.providers"]</code> in <code>pyproject.toml</code></li>
 </ul>
-<p>The AWS provider (<code>src/orb/providers/aws/provider_plugin.py</code>), the Azure provider (<code>src/orb/providers/azure/provider_plugin.py</code>), the Google Cloud provider (<code>src/orb/providers/gcp/provider_plugin.py</code>), and the Kubernetes provider (<code>src/orb/providers/k8s/provider_plugin.py</code>) are the canonical reference implementations.</p>
+<p>The AWS provider (<code>src/orb/providers/aws/provider_plugin.py</code>), the Azure provider (<code>src/orb/providers/azure/provider_plugin.py</code>), the Google Cloud provider (<code>src/orb/providers/gcp/provider_plugin.py</code>), the Kubernetes provider (<code>src/orb/providers/k8s/provider_plugin.py</code>), and the OCI provider (<code>src/orb/providers/oci/provider_plugin.py</code>) are the canonical reference implementations.</p>
 <h3 id="provider-package-layout">Provider package layout<a class="headerlink" href="#provider-package-layout" title="Permanent link">&para;</a></h3>
 <p>Mirror the AWS structure:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>src/orb/providers/&lt;name&gt;/

@@ -2268,6 +2268,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#oci-srcorbprovidersoci" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OCI (src/orb/providers/oci/)
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -6765,6 +6776,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#oci-srcorbprovidersoci" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OCI (src/orb/providers/oci/)
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -6802,7 +6824,7 @@
 
 
 <h1 id="provider-system">Provider System<a class="headerlink" href="#provider-system" title="Permanent link">&para;</a></h1>
-<p>ORB's provider system lets AWS, Azure, Google Cloud, and Kubernetes plug into
+<p>ORB's provider system lets AWS, Azure, Google Cloud, Kubernetes, and OCI plug into
 the same core (CLI, REST API, scheduler integration, DI container) without
 that core importing any provider-specific code. Each provider is a
 self-contained package under <code>src/orb/providers/&lt;name&gt;/</code> that registers its
@@ -6837,8 +6859,8 @@ provider, see <a href="../adding_a_provider/">Adding a Provider</a>.</p>
 <a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>    services/                 # Provider-scoped domain services (health checks, provisioning, capability checks, ...)
 </code></pre></div>
 <p>AWS and Kubernetes additionally expose a <code>&lt;name&gt;_template_dto_config.py</code> under
-<code>domain/template/</code>; Azure and Google Cloud expose the equivalent extension model as
-<code>TemplateExtensionConfig</code> in <code>configuration/template_extension.py</code>. Either
+<code>domain/template/</code>. Azure, Google Cloud, and OCI define their extension models
+in <code>configuration/template_extension.py</code>. Either
 shape is returned from the plugin's <code>template_dto_config()</code> accessor and
 registered with <code>TemplateExtensionRegistry</code> so <code>TemplateDTO</code> can parse
 provider-specific template fields.</p>
@@ -6858,7 +6880,7 @@ provider-specific template fields.</p>
   auth strategies and DynamoDB/Aurora storage backends from here).</li>
 <li><strong><code>strategy/&lt;name&gt;_provider_strategy.py</code></strong> — the <code>ProviderStrategy</code>
   implementation (<code>AWSProviderStrategy</code>, <code>AzureProviderStrategy</code>,
-  <code>GCPProviderStrategy</code>, <code>K8sProviderStrategy</code>). All provisioning,
+  <code>GCPProviderStrategy</code>, <code>K8sProviderStrategy</code>, <code>OCIProviderStrategy</code>). All provisioning,
   termination, status, validation, and health-check operations are dispatched
   through its <code>execute_operation(ProviderOperation) -&gt; ProviderResult</code> method.
   It is registered with the global <code>ProviderRegistry</code> (type-level) or as a
@@ -6926,6 +6948,10 @@ centralizing the shared factory protocols used by both <code>registration.py</co
 collection) packages supporting its reconciler-based operating model, plus a
 <code>native_spec_resolver.py</code> for resolving native Kubernetes manifests from
 templates. Install with <code>pip install orb-py[k8s]</code>.</p>
+<h3 id="oci-srcorbprovidersoci">OCI (<code>src/orb/providers/oci/</code>)<a class="headerlink" href="#oci-srcorbprovidersoci" title="Permanent link">&para;</a></h3>
+<p><code>OCIProviderStrategy</code> delegates instance operations to <code>OCIComputeHandler</code>.
+The handler uses the OCI CLI, which must be on the broker's <code>PATH</code>.
+See the <a href="../../providers/oci/compute/">OCI Compute guide</a> for setup and template examples.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../../architecture/multi-provider-design/">Multi-Provider Design</a> — the
