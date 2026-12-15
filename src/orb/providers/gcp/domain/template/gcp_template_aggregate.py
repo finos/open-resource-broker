@@ -59,6 +59,9 @@ class GCPTemplate(Template):
     model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
     provider_api: GCPProviderApi = GCPProviderApi.MIG
+    # HostFactory ``attributes`` (ncpus, nram, type) as the operator stored them;
+    # listed as written because a GCP machine type does not derive them.
+    attributes: Optional[dict[str, list[str]]] = None
     machine_type: str = Field(
         default=..., validation_alias=AliasChoices("machine_type", "instance_type")
     )

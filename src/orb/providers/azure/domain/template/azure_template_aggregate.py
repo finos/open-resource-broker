@@ -72,6 +72,10 @@ class AzureTemplate(Template):
     # ------------------------------------------------------------------
     provider_api: AzureProviderApi = AzureProviderApi.VMSS
 
+    # HostFactory ``attributes`` (ncpus, nram, type) as the operator stored them;
+    # listed as written because an Azure VM size does not derive them.
+    attributes: Optional[dict[str, list[str]]] = None
+
     # ------------------------------------------------------------------
     # Resource group & location
     # ------------------------------------------------------------------

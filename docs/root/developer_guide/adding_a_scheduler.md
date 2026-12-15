@@ -65,7 +65,7 @@ For REST calls, a header and a query parameter that name different formats, or a
 
 Strategies that exchange templates in a foreign field vocabulary use a field mapper. `SchedulerFieldMapper` (`src/orb/infrastructure/scheduler/base/field_mapper.py`) defines the contract: a `field_mappings` property (external name to internal name), `map_input_fields`, `map_output_fields` and `format_for_generation`. Subclasses may override `_apply_output_transformations` to adjust the output after renaming.
 
-The HostFactory strategy adds a second layer for provider-specific fields. `FieldMappingPort` (`src/orb/infrastructure/scheduler/hostfactory/field_mapping_port.py`) is a protocol with `get_mappings`, `apply_defaults` and `derive_attributes`. A provider implements it under `providers/<name>/scheduler/` and registers the instance with `FieldMappingRegistry` (`field_mapping_registry.py` in the same directory), keyed by provider type. The AWS implementation is `AWSFieldMapping` in `src/orb/providers/aws/scheduler/hostfactory_field_mapping.py`.
+The HostFactory strategy adds a second layer for provider-specific fields. `FieldMappingPort` (`src/orb/infrastructure/scheduler/hostfactory/field_mapping_port.py`) is a protocol with `get_mappings`, `apply_defaults`, `derive_attributes`, `get_output_mappings` and `derive_native_names`. A provider implements it under `providers/<name>/scheduler/` and registers the instance with `FieldMappingRegistry` (`field_mapping_registry.py` in the same directory), keyed by provider type. The AWS implementation is `AWSFieldMapping` in `src/orb/providers/aws/scheduler/hostfactory_field_mapping.py`.
 
 ## Built-in strategies
 

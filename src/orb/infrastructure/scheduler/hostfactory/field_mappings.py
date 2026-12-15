@@ -108,6 +108,7 @@ class HostFactoryFieldMappings:
             # Container entrypoint override
             "command": "command",
             "args": "args",
+            "userDataScript": "machine_bootstrap",
             # Image pull
             "imagePullSecret": "image_pull_secret",
             # Raw partial pod-spec override

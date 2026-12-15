@@ -79,6 +79,10 @@ class TemplateDTO(BaseDTO):
     tags: dict[str, Any] = Field(default_factory=dict)
     metadata: dict[str, Any] = Field(default_factory=dict)
 
+    # HostFactory ``attributes`` as the operator stored them, for providers whose
+    # machine type does not derive them.
+    attributes: Optional[dict[str, list[str]]] = None
+
     # Typed provider-specific configuration, populated via TemplateExtensionRegistry
     provider_config: Optional[BaseModel] = None
 

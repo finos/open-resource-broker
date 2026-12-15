@@ -97,6 +97,12 @@ class TemplateDTOFactory(TemplateDTOFactoryPort):
             # Tags and metadata (cross-provider opaque data only)
             tags=getattr(template, "tags", {}),
             metadata=getattr(template, "metadata", {}),
+            # Only a template model that declares ``attributes`` keeps them.
+            attributes=(
+                getattr(template, "attributes", None)
+                if "attributes" in type(template).model_fields
+                else None
+            ),
             # Typed provider-specific configuration (populated via registry)
             provider_config=_provider_config,
             provider_data=getattr(template, "provider_data", {}),

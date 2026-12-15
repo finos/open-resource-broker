@@ -359,7 +359,7 @@ def register_auth_strategies(self, logger=None) -> None:
 
 **How to implement:**
 
-Implement the `FieldMappingPort` protocol (`src/orb/infrastructure/scheduler/hostfactory/field_mapping_port.py`) on your mapping class. It has three methods: `get_mappings()` returns the provider-specific HostFactory-field to internal-field entries merged on top of the shared table; `apply_defaults(mapped)` applies provider-specific defaults to the mapped template; and `derive_attributes(machine_type)` returns the HostFactory `attributes` object for a machine type, or `None` when the provider cannot derive CPU and RAM.
+Implement the `FieldMappingPort` protocol (`src/orb/infrastructure/scheduler/hostfactory/field_mapping_port.py`) on your mapping class. It has five methods: `get_mappings()` returns the provider-specific HostFactory-field to internal-field entries merged on top of the shared table; `apply_defaults(mapped)` applies provider-specific defaults to the mapped template; and `derive_attributes(machine_type)` returns the HostFactory `attributes` object for a machine type, or `None` when the provider cannot derive CPU and RAM. `get_output_mappings()` returns internal-to-HostFactory names emitted on output only, and `derive_native_names(mapped)` fills the provider's native fields from the canonical ones; both return an empty dict or the input unchanged when there is nothing to add.
 
 ```python
 # src/orb/providers/azure/scheduler/hostfactory_field_mapping.py
@@ -367,6 +367,8 @@ class AzureFieldMapping:
     def get_mappings(self) -> dict[str, str]: ...
     def apply_defaults(self, mapped: dict) -> dict: ...
     def derive_attributes(self, machine_type: str | None) -> dict[str, list[str]] | None: ...
+    def get_output_mappings(self) -> dict[str, str]: ...
+    def derive_native_names(self, mapped: dict) -> dict: ...
 ```
 
 **AWS reference:** `src/orb/providers/aws/scheduler/hostfactory_field_mapping.py`.

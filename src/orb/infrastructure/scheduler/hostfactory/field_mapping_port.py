@@ -44,3 +44,20 @@ class FieldMappingPort(Protocol):
             the provider does not support cpu/ram attribute derivation.
         """
         pass
+
+    def get_output_mappings(self) -> dict[str, str]:
+        """Return internal → HF-field names emitted on output only.
+
+        Use this for native internal fields that have no input mapping because
+        input resolves to the canonical names.  Entries from the input tables win
+        on conflict.  Adapters with nothing to add return an empty dict.
+        """
+        return {}
+
+    def derive_native_names(self, mapped: dict) -> dict:
+        """Fill the provider's native fields from the canonical ones.
+
+        Values already present are never overwritten.  Adapters with no native
+        names to derive return *mapped* unchanged.
+        """
+        return mapped

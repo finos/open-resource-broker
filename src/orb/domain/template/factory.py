@@ -4,7 +4,7 @@ from abc import ABC, abstractmethod
 from typing import Any, Optional, Protocol
 
 from orb.domain.base.ports.logging_port import LoggingPort
-from orb.domain.template.template_aggregate import Template
+from orb.domain.template.template_aggregate import _DEPRECATED_ALIASES, Template
 
 
 class TemplateFactoryPort(Protocol):
@@ -106,6 +106,13 @@ class TemplateFactory(BaseTemplateFactory):
         if provider_type and provider_type in self._provider_template_classes:
             try:
                 template_class = self._provider_template_classes[provider_type]
+                # A deprecated alias next to its canonical key is a duplicate; strict
+                # provider templates reject it as an extra input.
+                template_data = {
+                    k: v
+                    for k, v in template_data.items()
+                    if not (k in _DEPRECATED_ALIASES and _DEPRECATED_ALIASES[k] in template_data)
+                }
                 template = template_class(**template_data)
 
                 if self._logger:
