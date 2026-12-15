@@ -13,6 +13,7 @@ record attribute. Formatters that want the identifiers read ``CORRELATION_ATTR``
 
 from __future__ import annotations
 
+import importlib
 import logging
 from typing import Any, Callable
 
@@ -56,6 +57,23 @@ _STANDARD_ATTRS = frozenset(
 )
 
 
+def _logging_handler_class() -> Any:
+    """Return OpenTelemetry's ``LoggingHandler`` from whichever package ships it.
+
+    Current releases ship it with the logging instrumentation; older SDK releases
+    only have it in ``opentelemetry.sdk._logs``, and newer ones removed it there.
+    """
+    for module_name in (
+        "opentelemetry.instrumentation.logging.handler",
+        "opentelemetry.sdk._logs",
+    ):
+        try:
+            return importlib.import_module(module_name).LoggingHandler
+        except (ImportError, AttributeError):
+            continue
+    raise ImportError("OpenTelemetry LoggingHandler is not available")
+
+
 def attach_log_export(logger_provider: Any) -> logging.Handler:
     """Send root-logger records to ``logger_provider`` and return the handler added.
 
@@ -66,14 +84,9 @@ def attach_log_export(logger_provider: Any) -> logging.Handler:
     """
     import copy
 
-    try:
-        from opentelemetry.sdk._logs import LoggingHandler
-    except ImportError:  # Newer SDK releases ship the handler with the logging instrumentation.
-        from opentelemetry.instrumentation.logging.handler import (  # type: ignore[import-not-found,no-redef]  # optional dependency, absent in some installs
-            LoggingHandler,
-        )
+    LoggingHandler = _logging_handler_class()
 
-    class _AllowlistedLoggingHandler(LoggingHandler):  # type: ignore[misc,valid-type]  # LoggingHandler is imported from one of two packages depending on the SDK release
+    class _AllowlistedLoggingHandler(LoggingHandler):
         def emit(self, record: logging.LogRecord) -> None:
             if record.name == _AUDIT_LOGGER or record.name.startswith(_AUDIT_LOGGER + "."):
                 return
