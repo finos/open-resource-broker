@@ -44,8 +44,10 @@ class AuthState(rx.State):
             data = await api.login(password)
         except UnauthorizedError:
             self.login_error = "Invalid credentials"
+            return None
         except Exception:
             self.login_error = "Login is unavailable, try again"
+            return None
         else:
             self._session_token = str(data.get("token") or "")
             self._csrf_token = str(data.get("csrf_token") or "")
@@ -54,7 +56,6 @@ class AuthState(rx.State):
             return rx.redirect("/")
         finally:
             self.login_busy = False
-        return None
 
     @rx.event
     async def logout(self):
