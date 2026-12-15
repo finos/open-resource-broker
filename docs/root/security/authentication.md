@@ -224,3 +224,24 @@ role. Dashboard logins come from the dashboard backend, so all dashboard users s
 login bucket for that address; a caller on the login page can use it up. Direct API logins
 use their own address. The stream is reopened when the session ends, and a rejected session returns to the
 login page. When `local_login` is off, the dashboard behaves as before.
+
+## Upgrading
+
+Existing configurations behave as before unless `server.auth.local_login` or one of the
+strategies `service_account_jwt`, `oidc`, `api_key` or `client_cert` is enabled.
+
+- **https only.** `jwks_url` (`service_account_jwt` and `provider_auth.cognito`), the `oidc`
+  `issuer` and `jwks_uri_override` must use `https://`. Config validation rejects any other
+  scheme. A `provider_auth.cognito.jwks_url` that points at a local `http://` mock endpoint
+  fails with an error on `auth.provider_auth.cognito.jwks_url`.
+- **Cognito is deprecated.** The `cognito` strategy still works, logs a warning at startup
+  and will be replaced by `oidc`. Use the user pool's issuer URL as the `oidc` issuer.
+- **`GET /api/v1/me`.** `permissions` now also lists permissions carried by the token, and
+  the response has `permissions_advisory: true`. Access is still decided by the role. A
+  cookie session also gets `csrf_token`.
+- **Failed bearer attempts.** `bearer_token` now throttles rejected tokens per client
+  address, 20 per minute by default. Set `bearer_token.failed_attempts_per_minute: 0` to turn
+  it off. See [Failed bearer attempts](#failed-bearer-attempts).
+- **`/metrics`.** With authentication enabled, `/metrics` requires credentials, as in
+  earlier releases. Configure Prometheus scrapes with a credential the enabled strategy
+  accepts.
