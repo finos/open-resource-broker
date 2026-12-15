@@ -454,6 +454,9 @@ class AzureTemplate(Template):
             return data
 
         data = dict(data)
+        # A HostFactory row carries a stored ``attributes`` object; the output
+        # derives it from the machine type, so the model does not keep it.
+        data.pop("attributes", None)
         provider_data = data.pop("provider_data", None)
         if provider_data:
             raise ValueError(

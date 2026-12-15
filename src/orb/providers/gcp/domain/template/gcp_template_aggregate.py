@@ -128,6 +128,9 @@ class GCPTemplate(Template):
             data["labels"] = data["tags"]
         data.pop("provider_data", None)
         data.pop("version", None)
+        # A HostFactory row carries a stored ``attributes`` object; the output
+        # derives it from the machine type, so the model does not keep it.
+        data.pop("attributes", None)
 
         raw_provider_config = data.pop("provider_config", None)
         if raw_provider_config is not None:

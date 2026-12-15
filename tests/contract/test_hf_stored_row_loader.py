@@ -34,6 +34,14 @@ INSTANCES = {
 }
 
 
+# What ``templates generate`` and IBM HostFactory write into every stored row.
+_STORED_ATTRIBUTES = {
+    "type": ["String", "X86_64"],
+    "ncpus": ["Numeric", "1"],
+    "nram": ["Numeric", "1024"],
+}
+
+
 def _load(provider: str, row: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]], Any]:
     """The mapped row, the templates getAvailableTemplates lists, and the manager."""
     with _bootstrapped() as (registry, _factory):
@@ -58,7 +66,7 @@ def _load(provider: str, row: dict[str, Any]) -> tuple[dict[str, Any], list[dict
 
 @pytest.mark.parametrize("provider", ["azure", "gcp"])
 def test_azure_and_gcp_rows_load_and_are_listed_with_the_hostfactory_shape(provider: str) -> None:
-    row = ROWS[provider]
+    row = {**ROWS[provider], "attributes": _STORED_ATTRIBUTES}
     _mapped, listed, (manager, _errors) = _load(provider, row)
     assert manager._rejections == {}
     assert len(listed) == 1
