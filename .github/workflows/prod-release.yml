@@ -111,32 +111,12 @@ jobs:
           --version "$RELEASE_VERSION" --sha "$RELEASE_SHA" --ref "$RUN_REF" \
           --bootstrap-sdk "$BOOTSTRAP_SDK" --run-id "$RUN_ID"
 
-    - name: Release flags
-      id: flags
-      env:
-        RELEASE_VERSION: ${{ inputs.version }}
-        RELEASE_SHA: ${{ inputs.sha }}
-      run: |
-        set -euo pipefail
-        if [[ -n "$RELEASE_SHA" ]]; then
-          echo "release=true" >> "$GITHUB_OUTPUT"
-          echo "sha=${RELEASE_SHA}" >> "$GITHUB_OUTPUT"
-        else
-          echo "release=false" >> "$GITHUB_OUTPUT"
-          echo "sha=" >> "$GITHUB_OUTPUT"
-        fi
-        if [[ "$RELEASE_VERSION" == *-* ]]; then
-          echo "prerelease=true" >> "$GITHUB_OUTPUT"
-        else
-          echo "prerelease=false" >> "$GITHUB_OUTPUT"
-        fi
-
     # From here the tree is the verified release commit.
     - name: Checkout release commit
-      if: ${{ steps.flags.outputs.release == 'true' }}
+      if: ${{ inputs.sha != '' }}
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       with:
-        ref: ${{ steps.flags.outputs.sha }}
+        ref: ${{ inputs.sha }}
         persist-credentials: false
 
     - name: Get project configuration
@@ -181,6 +161,26 @@ jobs:
         if problems:
             sys.exit("Release commit does not carry " + version + ": " + "; ".join(problems))
         PY
+
+    - name: Release flags
+      id: flags
+      env:
+        RELEASE_VERSION: ${{ inputs.version }}
+        RELEASE_SHA: ${{ inputs.sha }}
+      run: |
+        set -euo pipefail
+        if [[ -n "$RELEASE_SHA" ]]; then
+          echo "release=true" >> "$GITHUB_OUTPUT"
+          echo "sha=${RELEASE_SHA}" >> "$GITHUB_OUTPUT"
+        else
+          echo "release=false" >> "$GITHUB_OUTPUT"
+          echo "sha=" >> "$GITHUB_OUTPUT"
+        fi
+        if [[ "$RELEASE_VERSION" == *-* ]]; then
+          echo "prerelease=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "prerelease=false" >> "$GITHUB_OUTPUT"
+        fi
 
   # Build the wheel and UI bundle exactly once so prod-containers, prod-pypi,
   # and github-assets all publish the identical artefact.
