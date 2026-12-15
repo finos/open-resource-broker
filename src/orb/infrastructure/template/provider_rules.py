@@ -11,6 +11,9 @@ from pydantic import ValidationError as PydanticValidationError
 
 from orb.domain.base.ports.logging_port import LoggingPort
 from orb.infrastructure.scheduler.base.canonical_fields import machine_types_from_hostfactory
+from orb.infrastructure.scheduler.hostfactory.deprecated_field_aliases import (
+    CANONICAL_TO_DEPRECATED_FIELDS,
+)
 
 # Provider types whose rules a template must satisfy to load.
 _ENFORCED_AT_LOAD = frozenset({"aws", "azure", "gcp", "k8s", "oci"})
@@ -170,7 +173,13 @@ class ProviderTemplateRules:
         adapter = FieldMappingRegistry.get_or_none(provider_type)
         # Adapters written before this hook need not define it.
         derive = getattr(adapter, "derive_native_names", None)
-        return derive(mapped) if derive else mapped
+        mapped = derive(mapped) if derive else mapped
+        # A loaded row also carries each canonical name under its deprecated alias
+        # (the template seam); the provider models take only the canonical one.
+        for canonical, deprecated in CANONICAL_TO_DEPRECATED_FIELDS.items():
+            if canonical in mapped:
+                mapped.pop(deprecated, None)
+        return mapped
 
     def _enabled_instances(self) -> list[Any]:
         """Enabled provider instances from configuration; empty when unreadable."""
