@@ -1448,23 +1448,6 @@ wheels = [
 ]
 
 [[package]]
-name = "git-changelog"
-version = "2.10.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "jinja2" },
-    { name = "packaging" },
-    { name = "platformdirs" },
-    { name = "semver" },
-    { name = "tomli", marker = "python_full_version < '3.11'" },
-    { name = "typing-extensions", marker = "python_full_version < '3.13'" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/24/13/7c5ef6f683868f632f47aa0b7f0e2d755031b0558fe7af7988185deffab3/git_changelog-2.10.0.tar.gz", hash = "sha256:1b6a7d6a12561919be598c3bf4beb2b42a403fb26724b61b810dd58276eb22da", size = 95025, upload-time = "2026-09-26T14:15:43.666Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/c9/a6/1200fadeff6d02100afe4606cc1f92417844c44f0f2807395aefb164ef3d/git_changelog-2.10.0-py3-none-any.whl", hash = "sha256:fca6bdaaa966a9cdda11076891a39291ef15fdf38d33820b6f16057e365d1ab5", size = 41598, upload-time = "2026-09-26T14:15:42.39Z" },
-]
-
-[[package]]
 name = "gitdb"
 version = "4.0.12"
 source = { registry = "https://pypi.org/simple" }
@@ -3964,7 +3947,6 @@ dev = [
     { name = "fastapi" },
     { name = "filelock", version = "4.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "filelock", version = "4.4.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
-    { name = "git-changelog" },
     { name = "gitpython" },
     { name = "google-api-core" },
     { name = "google-auth" },
@@ -4203,6 +4185,7 @@ ci = [
     { name = "pytest-mock" },
     { name = "pytest-timeout" },
     { name = "pytest-xdist" },
+    { name = "python-semantic-release" },
     { name = "requests-mock" },
     { name = "responses" },
     { name = "ruff" },
@@ -4226,7 +4209,6 @@ dev = [
     { name = "fastapi" },
     { name = "filelock", version = "4.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "filelock", version = "4.4.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
-    { name = "git-changelog" },
     { name = "gitpython" },
     { name = "httpx" },
     { name = "httpx2" },
@@ -4353,6 +4335,7 @@ test = [
     { name = "pytest-mock" },
     { name = "pytest-timeout" },
     { name = "pytest-xdist" },
+    { name = "python-semantic-release" },
     { name = "requests-mock" },
     { name = "responses" },
     { name = "tenacity" },
@@ -4401,7 +4384,6 @@ requires-dist = [
     { name = "filelock", marker = "python_full_version >= '3.11' and extra == 'test-k8s'", specifier = ">=4.3.0" },
     { name = "filelock", marker = "python_full_version < '3.11' and extra == 'dev'", specifier = ">=4.1.0,<4.2" },
     { name = "filelock", marker = "python_full_version < '3.11' and extra == 'test-k8s'", specifier = ">=4.1.0,<4.2" },
-    { name = "git-changelog", marker = "extra == 'dev'", specifier = ">=2.6.0,<3.0.0" },
     { name = "gitpython", marker = "extra == 'dev'", specifier = ">=3.1.62" },
     { name = "google-api-core", marker = "extra == 'gcp'", specifier = ">=2.46.0" },
     { name = "google-auth", marker = "extra == 'gcp'", specifier = ">=2.63.5" },
@@ -4581,6 +4563,7 @@ ci = [
     { name = "pytest-mock", specifier = ">=3.12.0,<4.0.0" },
     { name = "pytest-timeout", specifier = ">=2.2.0,<3.0.0" },
     { name = "pytest-xdist", specifier = ">=3.3.1,<4.0.0" },
+    { name = "python-semantic-release", specifier = ">=10.0.0,<11.0.0" },
     { name = "requests-mock", specifier = ">=1.11.0,<2.0.0" },
     { name = "responses", specifier = ">=0.24.0,<1.0.0" },
     { name = "ruff", specifier = ">=0.17.7" },
@@ -4604,7 +4587,6 @@ dev = [
     { name = "fastapi", specifier = ">=0.128.0" },
     { name = "filelock", marker = "python_full_version < '3.11'", specifier = ">=4.1.0,<4.2" },
     { name = "filelock", marker = "python_full_version >= '3.11'", specifier = ">=4.3.0" },
-    { name = "git-changelog", specifier = ">=2.6.0,<3.0.0" },
     { name = "gitpython", specifier = ">=3.1.62" },
     { name = "httpx", specifier = ">=0.29.0" },
     { name = "httpx2", specifier = ">=2.13,<3" },
@@ -4728,6 +4710,7 @@ test = [
     { name = "pytest-mock", specifier = ">=3.12.0,<4.0.0" },
     { name = "pytest-timeout", specifier = ">=2.2.0,<3.0.0" },
     { name = "pytest-xdist", specifier = ">=3.3.1,<4.0.0" },
+    { name = "python-semantic-release", specifier = ">=10.0.0,<11.0.0" },
     { name = "requests-mock", specifier = ">=1.11.0,<2.0.0" },
     { name = "responses", specifier = ">=0.24.0,<1.0.0" },
     { name = "tenacity", specifier = ">=9.0.0" },
@@ -6719,15 +6702,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/1c/03/e834bcd866f2f8a49a85eaff47340affa3bfa391ee9912a952a1faa68c7b/secretstorage-3.5.0.tar.gz", hash = "sha256:f04b8e4689cbce351744d5537bf6b1329c6fc68f91fa666f60a380edddcd11be", size = 19884, upload-time = "2025-11-23T19:02:53.191Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/b7/46/f5af3402b579fd5e11573ce652019a67074317e18c1935cc0b4ba9b35552/secretstorage-3.5.0-py3-none-any.whl", hash = "sha256:0ce65888c0725fcb2c5bc0fdb8e5438eece02c523557ea40ce0703c266248137", size = 15554, upload-time = "2025-11-23T19:02:51.545Z" },
-]
-
-[[package]]
-name = "semver"
-version = "3.1.3"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/15/53/9a5ad827127982b7d8e4a5b9d95fcc50c9eb5dec06a4990a9455c77236c8/semver-3.1.3.tar.gz", hash = "sha256:87c113ec65f76e40fa471cce41041382cecf8516240d97e0d8b29d866a0557d1", size = 294258, upload-time = "2026-11-26T09:59:26.013Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/6c/9b/62a54478970a9a56b08cef0fb95d8fd1ae22f4859565bcb3fea0395ed92d/semver-3.1.3-py3-none-any.whl", hash = "sha256:3d0612c1d1e7fd52371329f466b0de4a84ffb57fc082b546b9d90657ce77b835", size = 19835, upload-time = "2026-11-26T09:59:24.707Z" },
 ]
 
 [[package]]

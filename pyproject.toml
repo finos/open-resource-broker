@@ -368,7 +368,6 @@ dev = [
     "radon>=6.0.1,<7.0.0",
     "pip-tools>=7.3.0,<8.0.0",
     "twine>=4.0.0",
-    "git-changelog>=2.6.0,<3.0.0",
 ]
 
 [dependency-groups]
@@ -447,6 +446,8 @@ test = [
     # Security overrides for vulnerable transitive deps pulled in by test tooling
     "joserfc>=1.6.1",
     "werkzeug>=3.1.6",
+    # The release bump rules are tested against the real tool (tests/unit/dev_tools/test_release_psr_rules.py).
+    "python-semantic-release>=10.0.0,<11.0.0",
     # Security override for python-semantic-release's vulnerable gitpython
     # (GHSA-956x-8gvw-wg5v, GHSA-2f96-g7mh-g2hx, GHSA-v396-v7q4-x2qj argument
     # injection; GHSA-rwj8-pgh3-r573 os.path.expandvars in polish_url)
@@ -547,7 +548,6 @@ dev = [
     "radon>=6.0.1,<7.0.0",
     "pip-tools>=7.3.0,<8.0.0",
     "twine>=4.0.0",
-    "git-changelog>=2.6.0,<3.0.0",
 ]
 [project.scripts]
 orb = "orb.run:cli_main"
@@ -881,17 +881,6 @@ venv = ".venv"
 [tool.semantic_release]
 version_toml = ["pyproject.toml:project.version"]
 version_variables = [".project.yml:version"]
-build_command = "make semantic-release-build"
-# Extra files to fold into the tagged release commit.  The build_command
-# (make semantic-release-build) stamps these to NEW_VERSION before PSR stages
-# and commits, so the vX.Y.Z tag is self-contained: it carries the bumped Go SDK
-# MinCompatibleVersion and the version-stamped OpenAPI spec.  This is what lets
-# `go get .../sdk/go@vX.Y.Z` resolve a version.go that matches the tag, with no
-# separate post-tag chore(sdk/go) commit polluting the next release's range.
-assets = [
-    "sdk/go/orb/version.go",
-    "sdk/spec/openapi.json",
-]
 major_on_zero = true
 allow_zero_version = true
 tag_format = "v{version}"
@@ -902,24 +891,16 @@ match = "(main|master)"
 prerelease_token = "rc"
 prerelease = false
 
-[tool.semantic_release.branches.release]
-match = "release/.*"
-prerelease_token = "rc"
-prerelease = false
-
-[tool.semantic_release.branches.feature]
-match = "fix/.*|feature/.*"
-prerelease_token = "alpha"
-prerelease = true
-
 [tool.semantic_release.changelog]
+insertion_flag = "<!-- insertion marker -->"
 exclude_commit_patterns = [
     '''chore(?:\([^)]*?\))?:.+''',
     '''ci(?:\([^)]*?\))?:.+''',
+    '''docs(?:\([^)]*?\))?:.+''',
     '''refactor(?:\([^)]*?\))?:.+''',
     '''style(?:\([^)]*?\))?:.+''',
     '''test(?:\([^)]*?\))?:.+''',
-    '''build\((?!deps\):.+)''',
+    '''build(?:\([^)]*?\))?:.+''',
     '''Initial [Cc]ommit.*''',
 ]
 
@@ -930,16 +911,10 @@ output_format = "md"
 [tool.semantic_release.commit_parser_options]
 minor_tags = ["feat"]
 patch_tags = ["fix", "perf"]
-# Major bumps come from a "!" or a BREAKING CHANGE footer (conventional-commit
-# rule). The conventional parser has no major_tags option; a "release:" commit
-# is a trigger marker only and contributes nothing to the computed bump — the
-# size is decided by the feat/fix/breaking commits in the range.
-default_bump_level = 2
+# Level 0: only feat (minor), fix and perf (patch) and breaking changes (major, from "!" or a BREAKING CHANGE footer) bump the version; every other type is no release.
+default_bump_level = 0
 
 [tool.semantic_release.remote]
 name = "origin"
 type = "github"
 
-[tool.semantic_release.publish]
-dist_glob_patterns = ["dist/*"]
-upload_to_vcs_release = true

@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
 <!-- insertion marker -->
-## Unreleased
+## Earlier 1.x releases, hand-written notes
 
 ### BREAKING CHANGES
 
@@ -569,7 +569,6 @@ and will be removed in the next major release:
 - remove marketing language from workflow descriptions ([f80b9bd](https://github.com/awslabs/open-resource-broker/commit/f80b9bd115f3294c64405d3b4ca5bebb7e9b9c0c) by Flamur Gogolli).
 - remove marketing language from development scripts ([409b6c1](https://github.com/awslabs/open-resource-broker/commit/409b6c12f60cd54fbeea889c8941a6b0dd96d868) by Flamur Gogolli).
 
-<!-- insertion marker -->
 ## [v0.1.0rc0](https://github.com/awslabs/open-resource-broker/releases/tag/v0.1.0rc0) - 2025-07-21
 
 <small>[Compare with v0.1.0a1](https://github.com/awslabs/open-resource-broker/compare/v0.1.0a1...v0.1.0rc0)</small>

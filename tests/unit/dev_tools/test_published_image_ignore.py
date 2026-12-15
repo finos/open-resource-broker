@@ -432,6 +432,26 @@ class TestIssue:
         pii.manage_issue("finos/open-resource-broker", [], "body", run)
         assert len(calls) == 1
 
+    def test_returns_the_number_of_the_open_issue(self):
+        run, _ = self.gh([self.bot_issue(3)])
+        assert pii.manage_issue("finos/open-resource-broker", self.ROWS, "body", run) == 3
+        run, _ = self.gh([self.bot_issue(3)])
+        assert pii.manage_issue("finos/open-resource-broker", [], "body", run) is None
+
+    def test_returns_the_number_of_a_created_issue(self):
+        run, calls = self.gh([])
+        inner = run
+
+        def create(argv):
+            result = inner(argv)
+            if argv[:3] == ["gh", "issue", "create"]:
+                return type(
+                    "R", (), {"stdout": "https://github.com/finos/open-resource-broker/issues/77\n"}
+                )()
+            return result
+
+        assert pii.manage_issue("finos/open-resource-broker", self.ROWS, "body", create) == 77
+
     def test_user_created_issue_with_same_title_is_not_touched(self):
         foreign = {**self.bot_issue(9), "author": {"login": "someone"}}
         run, calls = self.gh([foreign])
@@ -465,6 +485,61 @@ class TestSummarizeCommand:
         ]
         monkeypatch.setattr(sys, "argv", [*argv, "--manage-issue"])
         return pii.main(), calls
+
+    def test_outputs_report_whether_a_release_is_needed(self, monkeypatch, tmp_path):
+        out = tmp_path / "out.txt"
+        monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+        report = tmp_path / "r.json"
+        report.write_text(
+            json.dumps(
+                {
+                    "Results": [
+                        {
+                            "Vulnerabilities": [
+                                {
+                                    "VulnerabilityID": "CVE-1",
+                                    "PkgName": "zlib1g",
+                                    "InstalledVersion": "1",
+                                    "FixedVersion": "2",
+                                    "Severity": "HIGH",
+                                }
+                            ]
+                        }
+                    ]
+                }
+            )
+        )
+        main = tmp_path / "main.yaml"
+        main.write_text("vulnerabilities: []\n")
+        monkeypatch.setattr(
+            pii, "read_release_ignore", lambda run, version: {"vulnerabilities": [{"id": "CVE-1"}]}
+        )
+        monkeypatch.setattr(pii, "manage_issue", lambda *a, **k: 12)
+        monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+        monkeypatch.setattr(
+            sys,
+            "argv",
+            [
+                "x",
+                "summarize",
+                "--report",
+                str(report),
+                "--main-file",
+                str(main),
+                "--release",
+                "1.9.2",
+                "--manage-issue",
+            ],
+        )
+        assert pii.main() == 0
+        text = out.read_text()
+        assert "needed=true" in text and "issue=12" in text
+
+    def test_unreadable_release_file_reports_nothing_needed(self, monkeypatch, tmp_path):
+        out = tmp_path / "out.txt"
+        monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+        self.invoke(monkeypatch, tmp_path, None)
+        assert "needed=false" in out.read_text()
 
     def test_unreadable_release_file_leaves_the_issue_alone(self, monkeypatch, tmp_path, capsys):
         code, calls = self.invoke(monkeypatch, tmp_path, None)
