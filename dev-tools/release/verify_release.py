@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import release_changelog as changelog
 import release_guard as guard
 from release_common import Api, ApiError, Red, error, pypi_version, summary
+from release_state import check_ghcr_drift, check_settings_drift, http_get
 
 PASS, FAIL, SKIPPED = "PASS", "FAIL", "SKIPPED"
 NOT_CONFIGURED, NOT_APPLICABLE, WITH_NOTE = "NOT CONFIGURED", "NOT APPLICABLE", "PASS-WITH-NOTE"
@@ -342,7 +343,6 @@ def item_2(ctx: Ctx) -> list[Result]:
     try:
         text = ctx.api.raw("contents/CHANGELOG.md", ref=f"v{v}")
     except ApiError as exc:
-        text = ""
         out.append(Result("2b", FAIL, f"cannot read CHANGELOG.md at v{v}: {exc}"))
     else:
         section = changelog.extract_section(text, v)
@@ -914,10 +914,8 @@ def item_13(ctx: Ctx) -> list[Result]:
 
 def item_14(ctx: Ctx) -> list[Result]:
     """Item 14: no repository setting or published image tag has drifted from the required state."""
-    import release_watch as watch
-
-    problems = [f.text for f in watch.check_settings_drift(ctx.api)]
-    problems += [f.text for f in watch.check_ghcr_drift(ctx.run, ctx.version)]
+    problems = [f.text for f in check_settings_drift(ctx.api)]
+    problems += [f.text for f in check_ghcr_drift(ctx.run, ctx.version)]
     return [Result("14", FAIL if problems else PASS, "; ".join(problems)[:600])]
 
 
@@ -1040,8 +1038,6 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--wait", default="0")
     args = ap.parse_args(argv)
     api = Api(args.repo or os.environ["GITHUB_REPOSITORY"])
-    from release_watch import http_get
-
     try:
         if args.cmd == "docs":
             wait = (

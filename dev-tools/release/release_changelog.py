@@ -250,7 +250,7 @@ def main(argv: list[str] | None = None) -> int:
             if HISTORICAL_HEADING not in base:
                 # The base still has the hand-written layout: this change is the one that
                 # introduces the generated region, so there is nothing yet to freeze.
-                print("base changelog has no generated region yet; nothing to freeze")
+                emit("base changelog has no generated region yet; nothing to freeze")
                 return 0
             if generated_region(base) != generated_region(text):
                 raise Red(

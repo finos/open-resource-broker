@@ -368,7 +368,7 @@ def stamp_lock(text: str, version: str) -> str:
 
 
 def lock_diff_problems(diff: str, version: str) -> list[str]:
-    """Problems with a unified diff of uv.lock; empty when it is exactly the orb-py version line."""
+    """Problems with a git diff of uv.lock; empty when it is exactly the orb-py version line."""
     removed = [ln[1:] for ln in diff.split("\n") if ln.startswith("-") and not ln.startswith("---")]
     added = [ln[1:] for ln in diff.split("\n") if ln.startswith("+") and not ln.startswith("+++")]
     if len(removed) != 1 or len(added) != 1:

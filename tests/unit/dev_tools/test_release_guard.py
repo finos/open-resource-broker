@@ -1031,6 +1031,25 @@ def test_workflow_drift_is_reported_not_raised():
     assert rg.workflow_drift(api, "m40") == [".github/workflows/a.yml"]
 
 
+def test_provenance_cli_warns_when_the_workflow_comparison_cannot_be_read(
+    monkeypatch, tmp_path, capsys
+):
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    monkeypatch.setenv("GITHUB_REPOSITORY", "o/r")
+    monkeypatch.setattr(rg, "provenance", lambda api, **kw: [])
+
+    def unreadable(api, sha):
+        raise ApiError(502, "bad gateway", "git/trees/main")
+
+    monkeypatch.setattr(rg, "workflow_drift", unreadable)
+    argv = ["provenance", "--version", "1.12.0", "--sha", "abc", "--ref", "refs/heads/main"]
+    assert rg.main(argv) == 0
+    text = summary.read_text()
+    assert "- ok" in text
+    assert "warning: the workflow comparison with main could not be read" in text
+
+
 # --------------------------------------------------------------------------- tags and release body
 def test_ensure_tags_creates_an_annotated_release_tag_and_a_lightweight_go_tag():
     api = FakeApi(

@@ -341,7 +341,6 @@ def find_check_commit(api: Api, merge: str) -> str:
     cmp = api.compare(merge, "main")
     commits = {c["sha"]: c for c in cmp["commits"]}
     chain: list[str] = []
-    cur = cmp["commits"][-1]["sha"] if cmp["commits"] else None
     tip = api.get("git/ref/heads/main")["object"]["sha"]
     cur = tip
     while cur in commits:
@@ -1005,15 +1004,18 @@ def _run(args: argparse.Namespace, fallback: str) -> int:
             run_id=args.run_id,
         )
         drift: list[str] = []
+        drift_unread = ""
         try:
             drift = workflow_drift(api, args.sha)
-        except ApiError:
-            pass
+        except ApiError as exc:
+            drift_unread = f"the workflow comparison with main could not be read: {exc}"
         lines = (
             ["### Release provenance", ""]
             + [f"- FAIL: {p}" for p in problems]
             + (["- ok"] if not problems else [])
         )
+        if drift_unread:
+            lines.append(f"- warning: {drift_unread}")
         if drift:
             lines.append(
                 f"- warning: workflows or actions differ between {args.sha[:9]} and main: {', '.join(drift[:10])}"
