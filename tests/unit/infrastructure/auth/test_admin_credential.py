@@ -306,3 +306,17 @@ class TestPasswordHandoff:
         monkeypatch.setattr(cred, "get_work_location", lambda: work)
 
         assert cred.write_password_handoff("pw") == work / cred.HANDOFF_FILE_NAME
+
+    def test_path_names_the_file_the_write_produces(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("ORB_CONFIG_DIR", str(tmp_path))
+
+        assert cred.password_handoff_path() == cred.write_password_handoff("pw")
+
+    def test_interrupted_write_leaves_no_temp_file(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("ORB_CONFIG_DIR", str(tmp_path))
+
+        with patch.object(cred.os, "replace", side_effect=KeyboardInterrupt):
+            with pytest.raises(KeyboardInterrupt):
+                cred.write_password_handoff("pw")
+
+        assert not list(tmp_path.rglob(".admin_password.*"))

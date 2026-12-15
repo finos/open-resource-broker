@@ -84,13 +84,15 @@ def _provision_admin_credential(server_config: Any) -> None:
 
     from orb.infrastructure.auth.admin_credential import (
         ensure_admin_credential,
+        password_handoff_path,
         write_password_handoff,
     )
 
     local_login = getattr(getattr(server_config, "auth", None), "local_login", None)
     generated = ensure_admin_credential(local_login) if local_login is not None else None
     if generated:
-        location = write_password_handoff(generated)
+        write_password_handoff(generated)
+        location = password_handoff_path()
         print(
             f"ORB local login: the generated admin password is in {location} (mode 0600).\n"
             "Read it, run `orb auth set-password`, then delete the file.",

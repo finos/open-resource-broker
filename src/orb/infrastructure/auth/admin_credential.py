@@ -214,47 +214,64 @@ def write_credential(password_hash: str) -> Credential:
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         fd, temp_name = tempfile.mkstemp(dir=path.parent, prefix=".admin_credential.")
-        try:
-            os.fchmod(fd, 0o600)
-            with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                json.dump(_encode(credential), handle)
-            os.replace(temp_name, path)
-        except BaseException:
-            Path(temp_name).unlink(missing_ok=True)
-            raise
+        _write_private_file(fd, temp_name, path, json.dumps(_encode(credential)))
     except OSError as exc:
         raise ConfigurationError(f"Cannot write the admin credential to {path}: {exc}") from exc
     return credential
 
 
-def write_password_handoff(generated: str) -> Path:
-    """Write a generated admin password to a mode 0600 file and return its path.
+def _write_private_file(fd: int, temp_name: str, target: Path, content: str) -> None:
+    """Write *content* to the open temp file as mode 0600 and move it onto *target*.
+
+    The temp file is removed unless the move completed, including on KeyboardInterrupt.
+    """
+    done = False
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(content)
+        os.replace(temp_name, target)
+        done = True
+    finally:
+        if not done:
+            Path(temp_name).unlink(missing_ok=True)
+
+
+def password_handoff_path() -> Path:
+    """Return where the generated admin password file goes, creating its directory.
 
     The file goes next to the credential, or in the work directory when the config
-    directory is not writable.  It replaces any earlier hand-over file.  Delete it
-    once the password is saved or changed with ``orb auth set-password``.
+    directory is not writable.
 
     Raises:
         ConfigurationError: Neither directory is writable.
     """
-    last_error: Optional[OSError] = None
     for directory in (get_config_location(), get_work_location()):
-        target = directory / HANDOFF_FILE_NAME
         try:
             directory.mkdir(parents=True, exist_ok=True)
-            fd, temp_name = tempfile.mkstemp(dir=directory, prefix=".admin_password.")
-            try:
-                os.fchmod(fd, 0o600)
-                with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                    handle.write(generated + "\n")
-                os.replace(temp_name, target)
-            except BaseException:
-                Path(temp_name).unlink(missing_ok=True)
-                raise
-            return target
-        except OSError as exc:
-            last_error = exc
-    raise ConfigurationError(f"Cannot write the generated admin password: {last_error}")
+        except OSError:
+            continue
+        if os.access(directory, os.W_OK):
+            return directory / HANDOFF_FILE_NAME
+    raise ConfigurationError("Cannot write the generated admin password: no writable directory")
+
+
+def write_password_handoff(generated: str) -> Path:
+    """Write a generated admin password to a mode 0600 file and return its path.
+
+    The file is at :func:`password_handoff_path` and replaces any earlier hand-over
+    file.  Delete it once the password is saved or changed with ``orb auth set-password``.
+
+    Raises:
+        ConfigurationError: The directory is not writable.
+    """
+    target = password_handoff_path()
+    try:
+        fd, temp_name = tempfile.mkstemp(dir=target.parent, prefix=".admin_password.")
+        _write_private_file(fd, temp_name, target, generated + "\n")
+    except OSError as exc:
+        raise ConfigurationError(f"Cannot write the generated admin password: {exc}") from exc
+    return target
 
 
 def ensure_admin_credential(local_login: Any) -> Optional[str]:
