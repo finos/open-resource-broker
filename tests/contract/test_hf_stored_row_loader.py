@@ -57,8 +57,8 @@ def _load(provider: str, row: dict[str, Any]) -> tuple[dict[str, Any], list[dict
             patch.object(strategy, "_get_provider_name", return_value=INSTANCES[provider].name),
         ):
             mapped = strategy._map_template_fields(row)
-        loaded = manager._convert_template_dicts([dict(mapped)])
-        listed = strategy.format_templates_response(loaded)["templates"] if loaded else []
+            loaded = manager._convert_template_dicts([dict(mapped)])
+            listed = strategy.format_templates_response(loaded)["templates"] if loaded else []
         rules = ProviderTemplateRules(registry, manager.config_manager, manager.logger)
         create_errors = rules.errors(row, allow_single_instance=False)
         return mapped, listed, (manager, create_errors)
@@ -98,3 +98,23 @@ def test_k8s_row_keeps_user_data_script() -> None:
     mapped, listed, _ = _load("k8s", ROWS["k8s"])
     assert mapped["machine_bootstrap"] == "echo hi"
     assert listed[0]["userDataScript"] == "echo hi"
+
+
+_SIZED_ATTRIBUTES = {
+    "type": ["String", "X86_64"],
+    "ncpus": ["Numeric", "8"],
+    "nram": ["Numeric", "32768"],
+}
+
+
+@pytest.mark.parametrize("provider", ["azure", "gcp"])
+def test_stored_attributes_are_listed_as_written(provider: str) -> None:
+    row = {**ROWS[provider], "attributes": _SIZED_ATTRIBUTES}
+    _mapped, listed, _ = _load(provider, row)
+    assert listed[0]["attributes"] == _SIZED_ATTRIBUTES
+
+
+@pytest.mark.parametrize("provider", ["azure", "gcp"])
+def test_row_without_attributes_gets_the_placeholder(provider: str) -> None:
+    _mapped, listed, _ = _load(provider, ROWS[provider])
+    assert listed[0]["attributes"] == _STORED_ATTRIBUTES

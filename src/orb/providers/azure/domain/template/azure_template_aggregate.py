@@ -72,6 +72,10 @@ class AzureTemplate(Template):
     # ------------------------------------------------------------------
     provider_api: AzureProviderApi = AzureProviderApi.VMSS
 
+    # HostFactory ``attributes`` (ncpus, nram, type) as the operator stored them;
+    # listed as written because an Azure VM size does not derive them.
+    attributes: Optional[dict[str, list[str]]] = None
+
     # ------------------------------------------------------------------
     # Resource group & location
     # ------------------------------------------------------------------
@@ -454,9 +458,6 @@ class AzureTemplate(Template):
             return data
 
         data = dict(data)
-        # A HostFactory row carries a stored ``attributes`` object; the output
-        # derives it from the machine type, so the model does not keep it.
-        data.pop("attributes", None)
         provider_data = data.pop("provider_data", None)
         if provider_data:
             raise ValueError(

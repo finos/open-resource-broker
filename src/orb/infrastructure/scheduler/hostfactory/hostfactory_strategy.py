@@ -478,12 +478,12 @@ class HostFactorySchedulerStrategy(BaseSchedulerStrategy):
 
             # Ensure attributes object is always present (required by IBM HF spec)
             if "attributes" not in formatted_template:
-                instance_type = (
+                machine_type = (
                     formatted_template.get("vmType")
                     or formatted_template.get("instance_type")
                     or "t2.micro"
                 )
-                formatted_template["attributes"] = self._build_hf_attributes(instance_type)
+                formatted_template["attributes"] = self._build_hf_attributes(machine_type, template)
 
             formatted_template = {k: v for k, v in formatted_template.items() if v is not None}
             formatted_templates.append(formatted_template)
@@ -556,12 +556,14 @@ class HostFactorySchedulerStrategy(BaseSchedulerStrategy):
             return True
         return os.environ.get("HF_CALLER_SCRIPT", "").startswith("getReturnRequests")
 
-    def _build_hf_attributes(self, instance_type: str) -> dict[str, list[str]]:
+    def _build_hf_attributes(self, instance_type: str, template: Any = None) -> dict[str, Any]:
         """Build IBM HF attributes dict from an instance type string.
 
         Delegates to the per-provider ``FieldMappingPort.derive_attributes``
-        via the registry.  Falls back to a minimal placeholder so callers
-        always receive a valid attributes object.
+        via the registry.  When the provider cannot derive them, the attributes
+        stored on the ``template`` row are kept (HostFactory sizes demand from
+        ncpus and nram), else a minimal placeholder, so callers always get a
+        valid attributes object.
         """
         from orb.infrastructure.scheduler.hostfactory.field_mapping_registry import (
             FieldMappingRegistry,
@@ -575,7 +577,7 @@ class HostFactorySchedulerStrategy(BaseSchedulerStrategy):
                 return result
 
         # Fallback: return a minimal attributes object so HF spec is still satisfied.
-        return {
+        return getattr(template, "attributes", None) or {
             "type": ["String", "X86_64"],
             "ncpus": ["Numeric", "1"],
             "nram": ["Numeric", "1024"],

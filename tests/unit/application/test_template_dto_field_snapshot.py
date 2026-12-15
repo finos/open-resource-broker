@@ -15,6 +15,7 @@ from orb.application.dto.template import TemplateDTO
 _TEMPLATE_DTO_FIELDS = [
     "allocation_strategy",
     "allocation_strategy_on_demand",
+    "attributes",
     "created_at",
     "description",
     "encryption_key",
