@@ -56,7 +56,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup UV
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
 
       - name: Install dependencies
         # Only python-semantic-release is needed, not the SPA bundle.
@@ -165,7 +165,7 @@ jobs:
       - name: ORB CICD App token
         id: app
         if: (steps.stamp.outcome == 'success' || steps.next.outputs.version == '') && inputs.dry_run != true
-        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1  # v3
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3
         with:
           client-id: ${{ secrets.GH_APP_CLIENT_ID }}
           private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
