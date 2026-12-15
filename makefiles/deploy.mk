@@ -91,27 +91,6 @@ build-with-version: clean dev-install  ## Build package with explicit version (s
 	@sed -i.bak "s/^version = .*/version = \"$$VERSION\"/" pyproject.toml && rm -f pyproject.toml.bak
 	@BUILD_ARGS="$(BUILD_ARGS)" ./dev-tools/package/build.sh
 
-semantic-release-build:  ## Build package for semantic-release (runs inside the action's container; bypasses run_tool.sh)
-	# Stamp the Go SDK version.go + spec info.version to the version PSR is about
-	# to commit+tag.  PSR injects NEW_VERSION into this hook's environment and runs
-	# it BEFORE it stages+commits+tags, and sdk/go/orb/version.go + sdk/spec/openapi.json
-	# are listed in [tool.semantic_release] assets — so both files land in the tagged
-	# vX.Y.Z release commit.  Guard on NEW_VERSION so a plain `make semantic-release-build`
-	# outside PSR (or PSR --noop, which does not set it) is a no-op for the stamp.
-	@if [ -n "$$NEW_VERSION" ]; then \
-		echo "Stamping Go SDK + spec to $$NEW_VERSION for the release commit..."; \
-		$(MAKE) sdk-go-stamp-version VERSION="$$NEW_VERSION"; \
-	fi
-	rm -rf dist/ build/ ./*.egg-info/
-	python3 -m pip install --quiet build
-	# Let `build` create its own isolated env satisfying pyproject's
-	# [build-system].requires (setuptools, wheel). The python:3.14-slim
-	# container does not ship setuptools, so --no-isolation would fail
-	# with "Backend 'setuptools.build_meta' is not available".
-	python3 -m build
-	@echo "SUCCESS: Package built. Files:"
-	@ls -1 dist/
-
 build-test: build  ## Build and test package installation
 	@echo "Testing package installation..."
 	make test-install
@@ -135,35 +114,6 @@ test-install-only:  ## Test package installation without rebuilding
 	/tmp/test-install-env/bin/python -c "import $(PYTHON_MODULE); print('Package installed successfully')"
 	rm -rf /tmp/test-install-env
 
-# @SECTION Release Management
-release: dev-install ## Unified release command (forward/historical/analysis)
-	@./dev-tools/release/release_dispatcher.py $(filter-out $@,$(MAKECMDGOALS))
-
-release-historical: ## Historical release (usage: make release-historical COMMIT=abc123 VERSION=0.0.5)
-	@if [ -z "$(COMMIT)" ] || [ -z "$(VERSION)" ]; then \
-		echo "ERROR: Both COMMIT and VERSION are required"; \
-		echo "Usage: make release-historical COMMIT=abc123 VERSION=0.0.5"; \
-		exit 1; \
-	fi
-	@$(MAKE) release COMMIT=$(COMMIT) VERSION=$(VERSION)
-
-release-analysis: ## RC readiness analysis
-	@$(MAKE) release MODE=analysis
-
-release-dry-run: dev-install ## Dry run release (replaces old dry_run_release.sh)
-	@echo "Running semantic-release dry run..."
-	@$(call run-tool,semantic-release,--noop version)
-
-# Scheduled release targets (used by workflows)
-release-alpha-if-needed: ## Create alpha release if there are new commits since last alpha
-	@./dev-tools/release/conditional_release.sh alpha
-
-release-beta-if-needed: ## Create beta release if there are new alphas to promote
-	@./dev-tools/release/conditional_release.sh beta
-
-release-rc-if-needed: ## Create RC release if there are new betas to promote
-	@./dev-tools/release/conditional_release.sh rc
-
 # Version management targets
 version-show:  ## Show current version from project config
 	@echo "Current version: $(VERSION)"
@@ -182,11 +132,3 @@ get-container-tags:  ## Calculate container tags for current context
 
 get-container-tags-env:  ## Export container tags as environment variables
 	@./dev-tools/container/calculate_tags.sh | sed 's/^/export /'
-
-version-bump:  ## Show version bump help
-	@echo "Version Management Commands:"
-	@echo "  make version-show         - Show current version"
-	@echo "  make release              - Create new release"
-	@echo "  make release-dry-run      - Test release process"
-	@echo ""
-	@echo "Current version: $(VERSION)"

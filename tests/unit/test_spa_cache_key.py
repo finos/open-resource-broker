@@ -42,5 +42,5 @@ def test_spa_keys_use_the_reflex_version_not_uv_lock():
         assert step["uses"] == "./.github/actions/reflex-version", path.name
 
 
-def test_four_sites_define_the_key():
-    assert len(_spa_keys()) == 4
+def test_three_sites_define_the_key():
+    assert len(_spa_keys()) == 3
