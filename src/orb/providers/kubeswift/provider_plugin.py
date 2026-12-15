@@ -101,11 +101,11 @@ class KubeSwiftPlugin(ProviderPlugin):
     def field_mapping(self) -> Any:
         """Return the HostFactory field mapping."""
         try:
-            # The HostFactory field mapping is the Kubernetes provider's: the
-            # generic template fields map the same way.
-            from orb.providers.k8s.scheduler.hostfactory_field_mapping import K8sFieldMapping
+            from orb.providers.kubeswift.scheduler.hostfactory_field_mapping import (
+                KubeSwiftFieldMapping,
+            )
 
-            return K8sFieldMapping()
+            return KubeSwiftFieldMapping()
         except ImportError:
             return None
 

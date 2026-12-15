@@ -37,8 +37,9 @@ registered in `src/orb/infrastructure/scheduler/hostfactory/field_mapping_regist
 
 Each provider registers its own HostFactory table in
 `src/orb/providers/<provider>/scheduler/hostfactory_field_mapping.py`
-(`aws`, `azure`, `gcp`, `k8s`, `oci`). The same concept maps to different
-internal names:
+(`aws`, `azure`, `gcp`, `k8s`, `kubeswift`, `oci`). The same concept maps to
+different internal names (`kubeswift` extends the `k8s` table and matches its
+column):
 
 | Concept | Generic (HostFactory) | AWS | Azure | GCP | OCI | Kubernetes |
 |---------|-----------------------|-----|-------|-----|-----|------------|
