@@ -1,13 +1,21 @@
 name: Release Pipeline
 
+# Started by release-tag.yml from main after the release App has created the
+# tags and the GitHub release for a merged, approved release PR. It is never
+# started by a release event: environment policies only admit the main ref, so
+# the release commit arrives as an input and is verified before anything runs
+# from it.
 on:
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version (e.g., 1.0.0)'
+        description: 'Release version (e.g., 1.0.0 or 1.1.0-rc.1)'
         required: true
+        type: string
+      sha:
+        description: 'Release commit to publish; empty publishes nothing'
+        required: false
+        default: ''
         type: string
       # One-off SDK bootstrap: publish a single SDK to a single registry
       # WITHOUT cutting a release. Used to seed a package name on a public
@@ -40,11 +48,18 @@ on:
         type: choice
         options: [trusted, token]
 
+# The run title says what the run is: a release, a rehearsal or a bootstrap.
+run-name: >-
+  ${{ inputs.bootstrap_sdk != 'none' && format('Bootstrap {0} {1} {2}', inputs.bootstrap_sdk, inputs.bootstrap_destination, inputs.version)
+  || (inputs.sha != '' && format('Release {0}', inputs.version) || 'Release rehearsal') }}
+
 permissions:
   contents: read
 
+# A release run is keyed on version and commit, so a rehearsal, a bootstrap or a
+# dispatch for another commit can never replace a pending release run.
 concurrency:
-  group: production-release-${{ github.event.release.tag_name || inputs.version }}
+  group: production-release-${{ inputs.sha != '' && format('{0}-{1}', inputs.version, inputs.sha) || format('other-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
@@ -52,6 +67,9 @@ jobs:
     name: Get Configuration
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
     outputs:
       python-versions: ${{ steps.config.outputs.python-versions }}
       default-python-version: ${{ steps.config.outputs.default-python-version }}
@@ -65,13 +83,104 @@ jobs:
       npm-targets: ${{ steps.config.outputs.npm-targets }}
       maven-targets: ${{ steps.config.outputs.maven-targets }}
       nuget-targets: ${{ steps.config.outputs.nuget-targets }}
+      release: ${{ steps.flags.outputs.release }}
+      sha: ${{ steps.flags.outputs.sha }}
+      prerelease: ${{ steps.flags.outputs.prerelease }}
     steps:
-    - name: Checkout code
+    # Main HEAD (the dispatch ref). It is the only tree used until the release
+    # commit is verified, so a candidate commit cannot supply its own checks.
+    - name: Checkout main
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Verify release provenance
+      if: ${{ inputs.sha != '' }}
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        GITHUB_REPOSITORY: ${{ github.repository }}
+        RELEASE_BOT: ${{ vars.RELEASE_BOT || 'open-resource-broker-cicd[bot]' }}
+        RELEASE_VERSION: ${{ inputs.version }}
+        RELEASE_SHA: ${{ inputs.sha }}
+        RUN_REF: ${{ github.ref }}
+        BOOTSTRAP_SDK: ${{ inputs.bootstrap_sdk }}
+        RUN_ID: ${{ github.run_id }}
+      run: |
+        set -euo pipefail
+        python3 dev-tools/release/release_guard.py provenance \
+          --version "$RELEASE_VERSION" --sha "$RELEASE_SHA" --ref "$RUN_REF" \
+          --bootstrap-sdk "$BOOTSTRAP_SDK" --run-id "$RUN_ID"
+
+    # From here the tree is the verified release commit.
+    - name: Checkout release commit
+      if: ${{ inputs.sha != '' }}
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        ref: ${{ inputs.sha }}
+        persist-credentials: false
 
     - name: Get project configuration
       id: config
       uses: ./.github/actions/get-config
+      with:
+        release: ${{ inputs.sha != '' }}
+        expected-version: ${{ inputs.version }}
+
+    - name: Check the release commit carries the release version
+      if: ${{ inputs.sha != '' }}
+      env:
+        RELEASE_VERSION: ${{ inputs.version }}
+        PACKAGE_VERSION: ${{ steps.config.outputs.package-version }}
+        IS_RELEASE: ${{ steps.config.outputs.is-release }}
+      run: |
+        set -euo pipefail
+        python3 - <<'PY'
+        import os
+        import re
+        import sys
+
+        try:
+            import tomllib
+        except ModuleNotFoundError:
+            import tomli as tomllib
+
+        version = os.environ["RELEASE_VERSION"]
+        with open("pyproject.toml", "rb") as handle:
+            pyproject = tomllib.load(handle)["project"]["version"]
+        project_yml = re.search(r"^\s+version:\s*(\S+)", open(".project.yml").read(), re.M).group(1)
+        problems = []
+        if os.environ["PACKAGE_VERSION"] != version:
+            problems.append(f"package version {os.environ['PACKAGE_VERSION']}")
+        if os.environ["IS_RELEASE"] != "true":
+            problems.append("get-config did not resolve a release")
+        # pyproject and uv.lock carry the PEP 440 spelling of a pre-release.
+        if pyproject.replace("-", "") != version.replace("-", "").replace(".rc", "rc").replace(".beta", "b").replace(".alpha", "a") and pyproject != version:
+            problems.append(f"pyproject.toml has {pyproject}")
+        if project_yml != version:
+            problems.append(f".project.yml has {project_yml}")
+        if problems:
+            sys.exit("Release commit does not carry " + version + ": " + "; ".join(problems))
+        PY
+
+    - name: Release flags
+      id: flags
+      env:
+        RELEASE_VERSION: ${{ inputs.version }}
+        RELEASE_SHA: ${{ inputs.sha }}
+      run: |
+        set -euo pipefail
+        if [[ -n "$RELEASE_SHA" ]]; then
+          echo "release=true" >> "$GITHUB_OUTPUT"
+          echo "sha=${RELEASE_SHA}" >> "$GITHUB_OUTPUT"
+        else
+          echo "release=false" >> "$GITHUB_OUTPUT"
+          echo "sha=" >> "$GITHUB_OUTPUT"
+        fi
+        if [[ "$RELEASE_VERSION" == *-* ]]; then
+          echo "prerelease=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "prerelease=false" >> "$GITHUB_OUTPUT"
+        fi
 
   # Build the wheel and UI bundle exactly once so prod-containers, prod-pypi,
   # and github-assets all publish the identical artefact.
@@ -85,6 +194,8 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        ref: ${{ needs.config.outputs.sha || github.sha }}
 
     - name: Build the wheel
       uses: ./.github/actions/build-release-wheel
@@ -101,18 +212,19 @@ jobs:
     uses: ./.github/workflows/release-smoke.yml
     with:
       artifact-name: release-wheel-${{ needs.config.outputs.package-version }}
+      sha: ${{ needs.config.outputs.sha }}
 
   prod-containers:
     name: Build Production Containers
     needs: [config, build-wheel, release-smoke]
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    # Only push/sign/attest images on a real GitHub Release.
-    # Manual workflow_dispatch would build DEV-versioned images (1.x.y.devN)
-    # and push+sign them to the prod GHCR registry, polluting it with
-    # non-release artefacts.  The release gate here mirrors prod-manifests,
-    # prod-pypi, and github-assets.
-    if: github.event_name == 'release'
+    # Only push/sign/attest images for a verified release commit. A dispatch
+    # without a release commit (a rehearsal or a bootstrap) would build
+    # DEV-versioned images (1.x.y.devN) and push+sign them to the prod GHCR
+    # registry, polluting it with non-release artefacts.  The release gate here
+    # mirrors prod-manifests, prod-pypi, and github-assets.
+    if: needs.config.outputs.release == 'true'
     strategy:
       # Each python-version variant scans, builds, and signs independently.
       # fail-fast: false ensures that one variant's CVE gate failure does not
@@ -137,6 +249,8 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        ref: ${{ needs.config.outputs.sha || github.sha }}
 
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4
@@ -306,9 +420,9 @@ jobs:
     needs: [config, prod-containers]
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # Only repoint `latest` / version manifests on a real GitHub Release.
-    # Manual workflow_dispatch builds images for testing but must not move prod tags.
-    if: github.event_name == 'release'
+    # Only repoint `latest` / version manifests for a verified release commit.
+    # A rehearsal builds nothing and must not move prod tags.
+    if: needs.config.outputs.release == 'true'
     permissions:
       contents: read
       packages: write
@@ -319,6 +433,8 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        ref: ${{ needs.config.outputs.sha || github.sha }}
 
     - name: Log in to Container Registry
       uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4
@@ -441,9 +557,9 @@ jobs:
     needs: [config, build-wheel, release-smoke]
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Only publish to production PyPI on a real GitHub Release.
-    # Manual dispatch must not push a dev-build version to prod PyPI.
-    if: github.event_name == 'release'
+    # Only publish to production PyPI for a verified release commit.
+    # A rehearsal must not push a dev-build version to prod PyPI.
+    if: needs.config.outputs.release == 'true'
     environment: pypi
     permissions:
       contents: read
@@ -452,6 +568,8 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        ref: ${{ needs.config.outputs.sha || github.sha }}
 
     - name: Setup Python and UV
       uses: ./.github/actions/setup-uv-cached
@@ -472,53 +590,99 @@ jobs:
         verbose: true
         attestations: true
 
-  prod-docs:
-    name: Deploy Production Documentation
+  # Pushes the release docs to gh-pages. gh-pages accepts pushes from the
+  # release App alone, so the App token is minted after every install step and
+  # reaches only the final push line of mike_deploy.sh. Pre-releases leave the
+  # docs site on the last stable release.
+  prod-docs-publish:
+    name: Publish Production Documentation
     needs: config
-    if: github.event_name == 'release'
+    if: needs.config.outputs.release == 'true' && needs.config.outputs.prerelease != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    environment: orb-cicd
     permissions:
-      contents: write
-      pages: write
-      id-token: write
+      contents: read
 
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       with:
+        ref: ${{ needs.config.outputs.sha || github.sha }}
         fetch-depth: 0
+        persist-credentials: false
 
     - name: Setup Python and UV
       uses: ./.github/actions/setup-uv-cached
       with:
         cache-key: prod-docs-${{ needs.config.outputs.package-version }}
+        group: docs
         fail-on-cache-miss: false
 
     - name: Compute minor version
       id: version
+      env:
+        PACKAGE_VERSION: ${{ needs.config.outputs.package-version }}
       run: |
-        VERSION_MINOR=$(echo "${{ needs.config.outputs.package-version }}" | cut -d. -f1,2)
+        VERSION_MINOR=$(echo "$PACKAGE_VERSION" | cut -d. -f1,2)
         echo "minor=${VERSION_MINOR}" >> "$GITHUB_OUTPUT"
 
-    - name: Deploy versioned docs via mike
-      run: bash dev-tools/docs/mike_deploy.sh release "${{ steps.version.outputs.minor }}" --push
-
-    - name: Upload Pages artifact
-      id: upload
-      uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5
+    - name: ORB CICD App token
+      id: app
+      uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3
       with:
-        path: docs/site
+        client-id: ${{ secrets.GH_APP_CLIENT_ID }}
+        private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+        repositories: ${{ github.event.repository.name }}
+        permission-contents: write
 
-    - name: Deploy to GitHub Pages
-      id: deployment
-      uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5
+    - name: Deploy versioned docs via mike
+      env:
+        APP_TOKEN: ${{ steps.app.outputs.token }}
+        VERSION_MINOR: ${{ steps.version.outputs.minor }}
+      run: |
+        set -euo pipefail
+        PUSH_AUTH_HEADER="Authorization: basic $(printf 'x-access-token:%s' "$APP_TOKEN" | base64 -w0)"
+        echo "::add-mask::${PUSH_AUTH_HEADER#Authorization: basic }"
+        export PUSH_AUTH_HEADER
+        bash dev-tools/docs/mike_deploy.sh release "$VERSION_MINOR" --push
 
-    - name: Smoke-check deployed site
-      run: bash dev-tools/docs/smoke_check_pages.sh "${{ steps.deployment.outputs.page_url }}"
+  # Republishes Pages from the gh-pages tip through docs.yml (the only Pages
+  # deployer) and checks that the live site converged on this release.
+  prod-docs:
+    name: Deploy Production Documentation
+    needs: [config, prod-docs-publish]
+    if: needs.config.outputs.release == 'true' && needs.config.outputs.prerelease != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: write
+
+    steps:
+    - name: Checkout release scripts
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        ref: ${{ needs.config.outputs.sha || github.sha }}
+        sparse-checkout: dev-tools/release
+        persist-credentials: false
+
+    - name: Dispatch the Pages deployment
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        GITHUB_REPOSITORY: ${{ github.repository }}
+      run: |
+        set -euo pipefail
+        gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" --ref main -f pages_only=true
+
+    - name: Wait for the live site to serve this release
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        GITHUB_REPOSITORY: ${{ github.repository }}
+        PACKAGE_VERSION: ${{ needs.config.outputs.package-version }}
+      run: |
+        set -euo pipefail
+        python3 dev-tools/release/verify_release.py docs --version "$PACKAGE_VERSION" --wait 25m
 
   github-assets:
     name: Upload GitHub Release Assets
@@ -530,10 +694,9 @@ jobs:
     needs: [config, build-wheel, release-smoke, prod-pypi]
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Only upload assets and create gh release upload on a real GitHub Release.
-    # Manual dispatch would compute a dev version tag (1.x.y.devN) and fail on
-    # `gh release upload` because that tag doesn't exist as a release.
-    if: github.event_name == 'release'
+    # Only upload assets for a verified release commit; the GitHub release is
+    # created by release-tag.yml before this pipeline starts.
+    if: needs.config.outputs.release == 'true'
     permissions:
       contents: write
       id-token: write    # required by actions/attest-build-provenance (Sigstore OIDC)
@@ -542,6 +705,8 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        ref: ${{ needs.config.outputs.sha || github.sha }}
 
     - name: Setup Python and UV
       uses: ./.github/actions/setup-uv-cached
@@ -555,8 +720,22 @@ jobs:
         name: release-wheel-${{ needs.config.outputs.package-version }}
         path: dist/
 
+    - name: Install syft
+      id: syft
+      uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56  # v0.24.4
+
     - name: Generate SBOM
-      run: make sbom-generate
+      env:
+        SYFT_CMD: ${{ steps.syft.outputs.cmd }}
+      run: |
+        set -euo pipefail
+        mkdir -p "${RUNNER_TEMP}/syft-bin"
+        ln -sf "$SYFT_CMD" "${RUNNER_TEMP}/syft-bin/syft"
+        export PATH="${RUNNER_TEMP}/syft-bin:${PATH}"
+        make sbom-generate
+
+    - name: Check SBOMs
+      run: python3 dev-tools/release/check_sboms.py
 
     - name: Attest build provenance for release artifacts
       # Generates a Sigstore in-toto provenance attestation for the wheel and
@@ -602,13 +781,10 @@ jobs:
         # Upload SBOM files if present.
         # sbom-generate produces: python-sbom-cyclonedx.json (CycloneDX),
         # python-sbom.json (pip-audit JSON), and python-sbom-spdx.json (SPDX).
-        # syft is installed by the sbom-generate make target, so all three
-        # should be present; the -f guard makes the step resilient to partial
-        # runs.
+        # check_sboms.py has already failed the job unless all three exist and
+        # parse, so none is skipped here.
         for f in python-sbom-cyclonedx.json python-sbom.json python-sbom-spdx.json; do
-          if [[ -f "$f" ]]; then
-            gh release upload "$RELEASE_TAG" "$f" --clobber
-          fi
+          gh release upload "$RELEASE_TAG" "$f" --clobber
         done
 
         # Upload the Sigstore attestation bundle as a .intoto.jsonl release asset
@@ -627,13 +803,11 @@ jobs:
   # Go SDK distribution note:
   #   Go distribution is tag-based: the Go module proxy (proxy.golang.org) serves
   #   the SDK at github.com/finos/open-resource-broker/sdk/go when the git tag
-  #   sdk/go/vX.Y.Z exists on the default branch.  The sdk-publish-go job inside
-  #   reusable-sdk-publish.yml creates and pushes this tag (make sdk-go-tag) on
-  #   the release channel, pointing at the vX.Y.Z release commit, whose contents
-  #   already include the bumped sdk/go/orb/version.go (stamped in the
-  #   semantic-release build hook).  It pushes the tag with GITHUB_TOKEN
-  #   (contents: write); tag refs are not covered by the branch rulesets on main.
-  #   This used to be the "Tag Go SDK module" step in semantic-release.yml.
+  #   sdk/go/vX.Y.Z exists.  release-tag.yml creates that tag together with the
+  #   vX.Y.Z tag, on the release commit, before this pipeline starts (tags can
+  #   only be created by the release App).  The sdk-publish-go job inside
+  #   reusable-sdk-publish.yml only verifies that both tags exist and point at
+  #   the release commit, then checks that the proxy serves the version.
   # ---------------------------------------------------------------------------
 
   # Gate the SDK publish caller on a passing static spec-conformance check for
@@ -647,12 +821,14 @@ jobs:
     needs: config
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    if: github.event_name == 'release'
+    if: needs.config.outputs.release == 'true'
     permissions:
       contents: read
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        ref: ${{ needs.config.outputs.sha || github.sha }}
 
     - name: Check parity scenario against the OpenAPI spec
       run: python3 dev-tools/quality/validate_sdk_spec_conformance.py
@@ -664,7 +840,7 @@ jobs:
   # caller forwards the release version and the per-language destination arrays
   # computed by get-config (.project.yml -> npm/maven/nuget targets).
   #
-  # Gating: only on a real GitHub Release (mirrors prod-pypi) and only AFTER the
+  # Gating: only for a verified release commit (mirrors prod-pypi) and only AFTER the
   # sdk-spec-conformance gate passes for THIS release commit — the reusable
   # workflow deliberately does NOT re-run that static gate, so the release
   # caller enforces it here via needs.
@@ -672,7 +848,7 @@ jobs:
   sdk-publish:
     name: Publish SDKs (release)
     needs: [config, github-assets, sdk-spec-conformance]
-    if: github.event_name == 'release'
+    if: needs.config.outputs.release == 'true'
     permissions:
       contents: write
       packages: write
@@ -682,6 +858,7 @@ jobs:
     with:
       channel: release
       version: ${{ needs.config.outputs.package-version }}
+      sha: ${{ needs.config.outputs.sha }}
       npm-targets: ${{ needs.config.outputs.npm-targets }}
       maven-targets: ${{ needs.config.outputs.maven-targets }}
       nuget-targets: ${{ needs.config.outputs.nuget-targets }}
@@ -698,9 +875,39 @@ jobs:
   # other two get '[]' so their matrices are empty and those jobs no-op.
   # Reuses the exact same publish logic as the release channel.
   # ---------------------------------------------------------------------------
+  # A maintainer other than the dispatcher approves each bootstrap in the
+  # sdk-bootstrap environment first; this job publishes nothing itself.
+  bootstrap-approval:
+    name: Approve SDK bootstrap
+    needs: config
+    if: ${{ inputs.bootstrap_sdk != 'none' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: sdk-bootstrap
+    permissions:
+      contents: read
+    steps:
+    - name: Checkout release scripts
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        ref: ${{ needs.config.outputs.sha || github.sha }}
+        sparse-checkout: dev-tools/release
+        persist-credentials: false
+
+    # A deleted or renamed environment is recreated on first use with no
+    # protection. Fail closed unless required reviewers are still configured.
+    - name: Check the approval environment is still protected
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        GITHUB_REPOSITORY: ${{ github.repository }}
+      run: |
+        set -euo pipefail
+        python3 dev-tools/release/release_decision.py settings-check --sdk-bootstrap
+
   sdk-bootstrap:
     name: Bootstrap one SDK (${{ github.event.inputs.bootstrap_sdk }} -> ${{ github.event.inputs.bootstrap_destination }})
-    if: github.event_name == 'workflow_dispatch' && github.event.inputs.bootstrap_sdk != 'none'
+    needs: [config, bootstrap-approval]
+    if: ${{ inputs.bootstrap_sdk != 'none' }}
     permissions:
       contents: write
       packages: write
@@ -735,15 +942,17 @@ jobs:
     needs: [config, github-assets]
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Mirror github-assets: only attach on a real GitHub Release (gh release
-    # upload needs the release tag to exist).
-    if: github.event_name == 'release'
+    # Mirror github-assets: only attach for a verified release commit (gh
+    # release upload needs the release tag to exist).
+    if: needs.config.outputs.release == 'true'
     permissions:
       contents: write    # gh release upload
 
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        ref: ${{ needs.config.outputs.sha || github.sha }}
 
     - name: Set up Node.js 24
       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
@@ -848,10 +1057,12 @@ jobs:
       - prod-containers
       - prod-manifests
       - prod-pypi
+      - prod-docs-publish
       - prod-docs
       - github-assets
       - sdk-spec-conformance
       - sdk-publish
+      - bootstrap-approval
       - sdk-bootstrap
       - sdk-assets
 
@@ -870,10 +1081,12 @@ jobs:
           echo "| prod-containers | ${{ needs.prod-containers.result }} |"
           echo "| prod-manifests | ${{ needs.prod-manifests.result }} |"
           echo "| prod-pypi | ${{ needs.prod-pypi.result }} |"
+          echo "| prod-docs-publish | ${{ needs.prod-docs-publish.result }} |"
           echo "| prod-docs | ${{ needs.prod-docs.result }} |"
           echo "| github-assets | ${{ needs.github-assets.result }} |"
           echo "| sdk-spec-conformance | ${{ needs.sdk-spec-conformance.result }} |"
           echo "| sdk-publish | ${{ needs.sdk-publish.result }} |"
+          echo "| bootstrap-approval | ${{ needs.bootstrap-approval.result }} |"
           echo "| sdk-bootstrap | ${{ needs.sdk-bootstrap.result }} |"
           echo "| sdk-assets | ${{ needs.sdk-assets.result }} |"
         } >> "$GITHUB_STEP_SUMMARY"
@@ -881,7 +1094,7 @@ jobs:
     - name: Fail if any release job failed or was cancelled
       # Single source of truth for the release outcome.  alls-green fails when
       # any listed job's result is 'failure' or 'cancelled'; 'skipped' jobs
-      # (destinations gated off in .project.yml, or manual-dispatch-gated jobs)
+      # (destinations gated off in .project.yml, or dispatch-gated jobs)
       # are permitted.
       uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35  # v1.3.0
       with:
@@ -890,8 +1103,8 @@ jobs:
         # the smoke fails the publish jobs are skipped, and the failure must still
         # fail this gate.
         #
-        # sdk-bootstrap is an ALLOWED SKIP: on a normal release it never runs
-        # (dispatch-gated), so it must not fail the gate. alls-green still fails
+        # sdk-bootstrap and bootstrap-approval are ALLOWED SKIPS: on a normal
+        # release they never run (dispatch-gated), so they must not fail the gate. alls-green still fails
         # on a 'failure' result regardless of allowed-skips, so a dispatch where
         # the bootstrap actually runs and FAILS still fails the release gate.
-        allowed-skips: prod-containers, prod-manifests, prod-pypi, prod-docs, github-assets, sdk-spec-conformance, sdk-publish, sdk-bootstrap, sdk-assets
+        allowed-skips: prod-containers, prod-manifests, prod-pypi, prod-docs-publish, prod-docs, github-assets, sdk-spec-conformance, sdk-publish, bootstrap-approval, sdk-bootstrap, sdk-assets

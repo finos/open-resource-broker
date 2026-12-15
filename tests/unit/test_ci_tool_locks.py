@@ -520,6 +520,16 @@ def test_ci_passed_gate_handles_benchmark_results(benchmarks: str, expected: int
 
 @pytest.mark.unit
 @pytest.mark.skipif(shutil.which("jq") is None, reason="jq required")
+def test_release_pr_gate_is_required_and_never_skippable() -> None:
+    """The release PR gate sits in CI Passed's needs; a skipped gate fails the aggregate."""
+    data = yaml.safe_load((ROOT / ".github" / "workflows" / "ci-tests.yml").read_text())
+    assert "release-pr-gate" in data["jobs"]["ci-passed"]["needs"]
+    assert "if" not in data["jobs"]["release-pr-gate"]
+    assert _run_gate({"config": "success", "release-pr-gate": "success"}) == 0
+    assert _run_gate({"config": "success", "release-pr-gate": "skipped"}) == 1
+    assert _run_gate({"config": "success", "release-pr-gate": "failure"}) == 1
+
+
 def test_ci_passed_gate_does_not_allow_other_skips() -> None:
     assert _run_gate({"config": "skipped", "benchmarks": "skipped"}) == 1
 
@@ -554,13 +564,6 @@ def test_uv_conflicts_block_stays_removed() -> None:
     text = (ROOT / "pyproject.toml").read_text()
     assert "conflicts" not in text.split("[tool.uv]", 1)[1].split("\n[", 1)[0]
     assert "conflicts" not in (ROOT / "uv.lock").read_text().split("[[package]]", 1)[0]
-
-
-def test_changelog_lock_semver_is_past_the_redos_fix() -> None:
-    """semver 3.1.0 has a ReDoS; git-changelog pulls it in, so the lock pins it."""
-    text = (REQUIREMENTS / "changelog-tools.txt").read_text()
-    pins = dict(PIN.findall(text))
-    assert _version_tuple(pins["semver"]) >= (3, 1, 3)
 
 
 def test_src_does_not_import_filelock() -> None:

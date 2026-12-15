@@ -1,12 +1,19 @@
 name: Release PR
 
 # Computes the next version with python-semantic-release, stamps the version
-# files and opens (or refreshes) a single `chore(release): vX.Y.Z` pull request
-# from the `chore/release-next` branch. Merging that PR through the normal
-# review and merge queue is what releases; release-tag.yml reacts to the merge.
-# Nothing is pushed to main from here.
+# files and the changelog, and opens (or refreshes) the single
+# `chore(release): vX.Y.Z` pull request from the `chore/release-next` branch.
+# A code owner's approval of that pull request is the only human gate: merging
+# it through the merge queue is what releases, and release-tag.yml reacts to
+# the merge. Nothing is pushed to main from here.
+#
+# Runs on the first Monday of each month, when the weekly image scan finds
+# fixes worth publishing, and on demand.
 
 on:
+  schedule:
+    # Days 1-7 at 08:00 UTC; the gate job keeps only the Monday.
+    - cron: '0 8 1-7 * *'
   workflow_dispatch:
     inputs:
       force_level:
@@ -20,34 +27,130 @@ on:
           - minor
           - patch
           - prerelease
+      prerelease_token:
+        description: 'Pre-release token used with force_level=prerelease'
+        required: false
+        default: 'rc'
+        type: choice
+        options:
+          - rc
+          - beta
+          - alpha
       dry_run:
         description: 'Stamp the files and upload the diff as an artifact; open no PR'
+        required: false
+        default: false
+        type: boolean
+      origin:
+        description: 'manual, or scan when started by the weekly image scan'
+        required: false
+        default: 'manual'
+        type: choice
+        options:
+          - manual
+          - scan
+      scan_issue:
+        description: 'Open issue that tracks the scan finding (scan origin only)'
+        required: false
+        default: ''
+        type: string
+      scan_run_id:
+        description: 'Run id of the scan run that dispatched this run (scan origin only)'
+        required: false
+        default: ''
+        type: string
+      probe_app_token:
+        description: 'Mint the App token with the permissions this workflow uses, then stop'
         required: false
         default: false
         type: boolean
 
 permissions:
   contents: read
+  pull-requests: read
+  actions: read
 
 concurrency:
   group: release-pr
   cancel-in-progress: false
 
+env:
+  RELEASE_BRANCH: chore/release-next
+
 jobs:
+  gate:
+    name: Schedule gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      issues: read
+    outputs:
+      proceed: ${{ steps.gate.outputs.proceed }}
+      requester: ${{ steps.requester.outputs.requester }}
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      EVENT: ${{ github.event_name }}
+      ACTOR: ${{ github.actor }}
+      TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+      RUN_ATTEMPT: ${{ github.run_attempt }}
+      RUN_SHA: ${{ github.sha }}
+      SCAN_ISSUE: ${{ inputs.scan_issue }}
+      SCAN_RUN_ID: ${{ inputs.scan_run_id }}
+    steps:
+      # Only the release scripts are needed; nothing is installed before the
+      # staleness check below.
+      - name: Checkout release scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          sparse-checkout: dev-tools/release
+          persist-credentials: false
+
+      - name: Schedule gate and freshness
+        id: gate
+        run: |
+          set -euo pipefail
+          python3 dev-tools/release/release_decision.py gate \
+            --event "$EVENT" --sha "$RUN_SHA" --scan-issue "$SCAN_ISSUE"
+
+      - name: Requester
+        id: requester
+        run: |
+          set -euo pipefail
+          python3 dev-tools/release/release_decision.py requester \
+            --event "$EVENT" --actor "$ACTOR" --triggering-actor "$TRIGGERING_ACTOR" \
+            --run-attempt "$RUN_ATTEMPT" --scan-run-id "$SCAN_RUN_ID"
+
   release-pr:
     name: Open release PR
+    needs: gate
+    if: ${{ needs.gate.outputs.proceed == 'true' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    if: ${{ github.ref == 'refs/heads/main' }}
+    timeout-minutes: 30
     # Holds the ORB CICD App credentials; the environment only deploys from main.
     environment: orb-cicd
     permissions:
       contents: read
+      pull-requests: read
+      actions: read
+    outputs:
+      action: ${{ steps.decision.outputs.action }}
+      version: ${{ steps.decision.outputs.version }}
+      pr_url: ${{ steps.publish.outputs.pr_url }}
     env:
-      RELEASE_BRANCH: chore/release-next
-      FORCE_LEVEL: ${{ inputs.force_level }}
+      UV_FROZEN: "1"
+      ORB_SKIP_UI_BUILD: "1"
       REPO: ${{ github.repository }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      EVENT: ${{ github.event_name }}
+      ORIGIN: ${{ inputs.origin || 'manual' }}
+      FORCE_LEVEL: ${{ inputs.force_level || 'auto' }}
+      PRERELEASE_TOKEN: ${{ inputs.prerelease_token || 'rc' }}
+      SCAN_ISSUE: ${{ inputs.scan_issue }}
+      REQUESTER: ${{ needs.gate.outputs.requester }}
+      DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
+      PROBE: ${{ inputs.probe_app_token == true && 'true' || 'false' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -60,111 +163,169 @@ jobs:
 
       - name: Install dependencies
         # Only python-semantic-release is needed, not the SPA bundle.
-        env:
-          ORB_SKIP_UI_BUILD: "1"
-        run: uv sync --frozen
+        run: uv sync --frozen --no-default-groups --group test
 
-      - name: Compute next version
-        id: next
+      - name: Collect tags and versions
+        id: collect
+        run: python3 dev-tools/release/release_decision.py collect
+
+      - name: Next version, pre-release form
+        id: psr-pre
+        if: ${{ env.FORCE_LEVEL == 'prerelease' }}
         run: |
           set -euo pipefail
-          flag=()
-          if [[ "$FORCE_LEVEL" != "" && "$FORCE_LEVEL" != "auto" ]]; then
-            flag=("--${FORCE_LEVEL}")
-          fi
-          # stderr stays visible so a real failure is diagnosable; set -e stops on it.
-          next=$(uv run semantic-release version --print "${flag[@]}")
-          current=$(uv run python -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
-          echo "current=${current}" >> "$GITHUB_OUTPUT"
-          # --print emits nothing when no commit warrants a bump.
-          if [[ -z "$next" ]]; then
-            echo "No releasable commits."
-            echo "version=" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [[ ! "$next" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Unexpected version output: '${next}'"
-            exit 1
-          fi
-          if [[ "$next" == "$current" ]]; then
-            echo "No releasable commits."
-            echo "version=" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "version=${next}" >> "$GITHUB_OUTPUT"
+          next=$(uv run --frozen semantic-release version --print \
+            --as-prerelease --prerelease-token "$PRERELEASE_TOKEN")
+          echo "next=${next}" >> "$GITHUB_OUTPUT"
 
-      # One flow per version: do nothing when the bump already landed, the tag
-      # exists, or a release PR for this version was already merged.
-      - name: Skip versions that are already released or merged
-        id: guard
-        if: steps.next.outputs.version != ''
-        env:
-          NEXT: ${{ steps.next.outputs.version }}
-          CURRENT: ${{ steps.next.outputs.current }}
+      # A stable release covers everything since the last stable tag, so the
+      # pre-release tags are dropped from this ephemeral checkout first.
+      - name: Drop local pre-release tags
+        if: ${{ env.FORCE_LEVEL != 'prerelease' }}
         run: |
           set -euo pipefail
-          skip=""
-          if [[ "$NEXT" == "$CURRENT" ]]; then
-            skip="pyproject.toml already at ${NEXT}"
-          elif git rev-parse -q --verify "refs/tags/v${NEXT}" >/dev/null; then
-            skip="tag v${NEXT} exists"
-          else
-            merged=$(gh pr list --repo "$REPO" --state merged --head "$RELEASE_BRANCH" \
-              --search "chore(release): v${NEXT} in:title" --json title \
-              --jq "[.[] | select(.title == \"chore(release): v${NEXT}\")] | length")
-            if [[ "$merged" != "0" ]]; then
-              skip="release PR for v${NEXT} already merged"
-            fi
-          fi
-          if [[ -n "$skip" ]]; then
-            echo "Skipping: ${skip}"
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-          fi
+          git tag --list 'v*-*' | while read -r tag; do git tag -d "$tag"; done
 
-      - name: Stamp version files
+      - name: Next version, automatic and forced
+        id: psr
+        if: ${{ env.FORCE_LEVEL != 'prerelease' }}
+        run: |
+          set -euo pipefail
+          auto=$(uv run --frozen semantic-release version --print)
+          forced=""
+          if [[ "$FORCE_LEVEL" != "auto" ]]; then
+            forced=$(uv run --frozen semantic-release version --print "--${FORCE_LEVEL}")
+          elif [[ "$ORIGIN" == "scan" ]]; then
+            forced=$(uv run --frozen semantic-release version --print --patch)
+          fi
+          echo "auto=${auto}" >> "$GITHUB_OUTPUT"
+          echo "forced=${forced}" >> "$GITHUB_OUTPUT"
+
+      - name: Open release PR, if any
+        id: open
+        run: |
+          set -euo pipefail
+          title=$(gh pr list --repo "$REPO" --state open --head "$RELEASE_BRANCH" \
+            --json title --jq '.[0].title // ""')
+          echo "title=${title}" >> "$GITHUB_OUTPUT"
+
+      - name: Decide
+        id: decision
+        env:
+          LATEST: ${{ steps.collect.outputs.latest }}
+          PRE_LATEST: ${{ steps.collect.outputs.pre_latest }}
+          PYPROJECT: ${{ steps.collect.outputs.pyproject }}
+          SINCE_L: ${{ steps.collect.outputs.commits_since_l }}
+          SINCE_P: ${{ steps.collect.outputs.commits_since_p }}
+          PSR_AUTO: ${{ steps.psr.outputs.auto }}
+          PSR_FORCED: ${{ steps.psr.outputs.forced }}
+          PSR_PRE: ${{ steps.psr-pre.outputs.next }}
+          OPEN_TITLE: ${{ steps.open.outputs.title }}
+        run: |
+          set -euo pipefail
+          open_args=()
+          if [[ -n "$OPEN_TITLE" ]]; then
+            open_args=(--open-title "$OPEN_TITLE")
+          fi
+          python3 dev-tools/release/release_decision.py decide \
+            --event "$EVENT" --origin "$ORIGIN" --force "$FORCE_LEVEL" --token "$PRERELEASE_TOKEN" \
+            --latest "$LATEST" --pre-latest "$PRE_LATEST" --pyproject "$PYPROJECT" \
+            --psr-auto "$PSR_AUTO" --psr-forced "$PSR_FORCED" --psr-pre "$PSR_PRE" \
+            --commits-since-l "$SINCE_L" --commits-since-p "$SINCE_P" \
+            "${open_args[@]}"
+
+      - name: Stamp files
         id: stamp
-        if: steps.next.outputs.version != '' && steps.guard.outputs.skip == 'false'
+        if: ${{ steps.decision.outputs.action == 'open' || steps.decision.outputs.action == 'refresh' }}
         env:
-          NEXT: ${{ steps.next.outputs.version }}
+          NEXT: ${{ steps.decision.outputs.version }}
+          PSR_FLAG: ${{ steps.decision.outputs.psr_flag }}
+          LATEST: ${{ steps.collect.outputs.latest }}
+          PRE_LATEST: ${{ steps.collect.outputs.pre_latest }}
         run: |
           set -euo pipefail
-          flag=()
-          if [[ "$FORCE_LEVEL" != "" && "$FORCE_LEVEL" != "auto" ]]; then
-            flag=("--${FORCE_LEVEL}")
-          fi
-          # python-semantic-release stamps pyproject.toml and .project.yml (it
-          # stages them). The Go SDK version and the OpenAPI spec are stamped
-          # explicitly so the result does not depend on the build hook.
-          uv run semantic-release version --no-commit --no-tag --no-push \
-            --no-vcs-release --skip-build "${flag[@]}"
+          # PSR stamps pyproject.toml, .project.yml and CHANGELOG.md. It is the
+          # last uv invocation of the job; everything after it is plain python3.
+          # shellcheck disable=SC2086
+          uv run --frozen semantic-release version --no-commit --no-tag --no-push \
+            --no-vcs-release --skip-build $PSR_FLAG
           make sdk-go-stamp-version VERSION="$NEXT"
-          git status --short
-          # Compare against HEAD: some files are staged, others are not.
-          changed=$(git diff HEAD --name-only | sort)
-          expected=$(printf '%s\n' pyproject.toml .project.yml \
-            sdk/go/orb/version.go sdk/spec/openapi.json | sort)
-          if [[ "$changed" != "$expected" ]]; then
-            echo "::error::Unexpected set of changed files:"
-            echo "$changed"
-            exit 1
+          python3 dev-tools/release/release_decision.py stamp-lock --version "$NEXT"
+          since="v${LATEST}"
+          if [[ "$NEXT" == *-* ]]; then
+            since="v${PRE_LATEST}"
+          else
+            python3 dev-tools/release/release_changelog.py fold-prereleases --version "$NEXT"
           fi
-          git diff HEAD > "${RUNNER_TEMP}/release.diff"
-          echo "diff=${RUNNER_TEMP}/release.diff" >> "$GITHUB_OUTPUT"
+          python3 dev-tools/release/release_changelog.py ensure-entries \
+            --version "$NEXT" --since "$since" --origin "$ORIGIN" --issue "$SCAN_ISSUE"
+          python3 dev-tools/release/release_changelog.py validate --version "$NEXT"
+          python3 dev-tools/release/release_decision.py changed-set --diff-out "${RUNNER_TEMP}/release.diff"
+          git status --short
+
+      # A refresh of an open PR for the same version is skipped when the stamp
+      # produces the same tree.
+      - name: Compare with the open release PR
+        id: tree
+        if: ${{ steps.decision.outputs.check_same_tree == 'true' }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "+refs/heads/${RELEASE_BRANCH}:refs/remotes/origin/${RELEASE_BRANCH}"
+          python3 dev-tools/release/release_decision.py same-tree --against "origin/${RELEASE_BRANCH}"
+
+      - name: Decide again with the tree comparison
+        id: decision2
+        if: ${{ steps.decision.outputs.check_same_tree == 'true' }}
+        env:
+          LATEST: ${{ steps.collect.outputs.latest }}
+          PRE_LATEST: ${{ steps.collect.outputs.pre_latest }}
+          PYPROJECT: ${{ steps.collect.outputs.pyproject }}
+          SINCE_L: ${{ steps.collect.outputs.commits_since_l }}
+          SINCE_P: ${{ steps.collect.outputs.commits_since_p }}
+          PSR_AUTO: ${{ steps.psr.outputs.auto }}
+          PSR_FORCED: ${{ steps.psr.outputs.forced }}
+          PSR_PRE: ${{ steps.psr-pre.outputs.next }}
+          OPEN_TITLE: ${{ steps.open.outputs.title }}
+          SAME_TREE: ${{ steps.tree.outputs.same_tree }}
+        run: |
+          set -euo pipefail
+          python3 dev-tools/release/release_decision.py decide \
+            --event "$EVENT" --origin "$ORIGIN" --force "$FORCE_LEVEL" --token "$PRERELEASE_TOKEN" \
+            --latest "$LATEST" --pre-latest "$PRE_LATEST" --pyproject "$PYPROJECT" \
+            --psr-auto "$PSR_AUTO" --psr-forced "$PSR_FORCED" --psr-pre "$PSR_PRE" \
+            --commits-since-l "$SINCE_L" --commits-since-p "$SINCE_P" \
+            --open-title "$OPEN_TITLE" --same-tree "$SAME_TREE"
+
+      - name: Settled action
+        id: final
+        env:
+          FIRST: ${{ steps.decision.outputs.action }}
+          SECOND: ${{ steps.decision2.outputs.action }}
+          NEXT: ${{ steps.decision.outputs.version }}
+        run: |
+          set -euo pipefail
+          action="${SECOND:-$FIRST}"
+          echo "action=${action}" >> "$GITHUB_OUTPUT"
+          echo "version=${NEXT}" >> "$GITHUB_OUTPUT"
+
+      - name: Settings preconditions
+        if: ${{ env.DRY_RUN != 'true' && (steps.final.outputs.action == 'open' || steps.final.outputs.action == 'refresh') }}
+        run: |
+          set -euo pipefail
+          python3 dev-tools/release/release_decision.py settings-check --ruleset release-branch
 
       - name: Upload dry-run diff
-        if: steps.stamp.outcome == 'success' && inputs.dry_run == true
+        if: ${{ env.DRY_RUN == 'true' && steps.stamp.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
         with:
           name: release-diff
-          path: ${{ steps.stamp.outputs.diff }}
+          path: ${{ runner.temp }}/release.diff
 
       # Mint the App token as late as possible: the steps above run
       # third-party install scripts and must not see it.
       - name: ORB CICD App token
         id: app
-        if: (steps.stamp.outcome == 'success' || steps.next.outputs.version == '') && inputs.dry_run != true
+        if: ${{ env.DRY_RUN != 'true' && (env.PROBE == 'true' || steps.final.outputs.action == 'open' || steps.final.outputs.action == 'refresh') }}
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3
         with:
           client-id: ${{ secrets.GH_APP_CLIENT_ID }}
@@ -173,49 +334,125 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
 
-      - name: Close the release PR when nothing is left to release
-        if: steps.app.outcome == 'success' && steps.next.outputs.version == ''
-        env:
-          GH_TOKEN: ${{ steps.app.outputs.token }}
-        run: |
-          set -euo pipefail
-          number=$(gh pr list --repo "$REPO" --state open --head "$RELEASE_BRANCH" \
-            --json number --jq '.[0].number // empty')
-          if [[ -n "$number" ]]; then
-            gh pr close "$number" --repo "$REPO" --delete-branch \
-              --comment "No releasable changes remain."
-          fi
-
       - name: Push release branch and open or update the PR
-        if: steps.app.outcome == 'success' && steps.stamp.outcome == 'success'
+        id: publish
+        if: ${{ steps.app.outcome == 'success' && env.PROBE != 'true' && steps.stamp.outcome == 'success' && (steps.final.outputs.action == 'open' || steps.final.outputs.action == 'refresh') }}
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           APP_SLUG: ${{ steps.app.outputs.app-slug }}
-          NEXT: ${{ steps.next.outputs.version }}
+          NEXT: ${{ steps.final.outputs.version }}
         run: |
           set -euo pipefail
           title="chore(release): v${NEXT}"
           existing=$(gh pr list --repo "$REPO" --state open --head "$RELEASE_BRANCH" \
-            --json number,title --jq '.[0] // empty')
-          if [[ -n "$existing" ]] && [[ "$(jq -r .title <<<"$existing")" == "$title" ]]; then
-            echo "Release PR for v${NEXT} is already open; leaving it untouched."
-            exit 0
-          fi
+            --json number --jq '.[0].number // empty')
 
           user_id=$(gh api "/users/${APP_SLUG}[bot]" --jq .id)
           git config user.name "${APP_SLUG}[bot]"
           git config user.email "${user_id}+${APP_SLUG}[bot]@users.noreply.github.com"
           git checkout -B "$RELEASE_BRANCH"
-          git add pyproject.toml .project.yml \
+          git add pyproject.toml .project.yml CHANGELOG.md uv.lock \
             sdk/go/orb/version.go sdk/spec/openapi.json
-          git commit -m "$title"
+          git commit -m "$title" -m "Release-Requested-By: ${REQUESTER}"
           git push --force "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" \
             "HEAD:refs/heads/${RELEASE_BRANCH}"
 
-          body="Version bump to v${NEXT}: stamps the version files. Merging this pull request tags and publishes the release."
+          body="Version bump to v${NEXT}: stamps the version files and the changelog. A code owner other than the requester approves it; merging it through the merge queue tags and publishes the release."
           if [[ -n "$existing" ]]; then
-            gh pr edit "$(jq -r .number <<<"$existing")" --repo "$REPO" --title "$title" --body "$body"
+            gh pr edit "$existing" --repo "$REPO" --title "$title" --body "$body"
+            url="https://github.com/${REPO}/pull/${existing}"
           else
-            gh pr create --repo "$REPO" --base main --head "$RELEASE_BRANCH" \
-              --title "$title" --body "$body"
+            url=$(gh pr create --repo "$REPO" --base main --head "$RELEASE_BRANCH" \
+              --title "$title" --body "$body")
           fi
+          echo "pr_url=${url}" >> "$GITHUB_OUTPUT"
+
+  # Proves the release assets can be produced before the release PR merges.
+  sbom-readiness:
+    name: SBOM readiness
+    needs: [gate, release-pr]
+    if: ${{ needs.gate.outputs.proceed == 'true' && needs.release-pr.result == 'success' && needs.release-pr.outputs.action != 'nothing' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      ORB_SKIP_UI_BUILD: "1"
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup UV
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+
+      - name: Install syft
+        id: syft
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56  # v0.24.4
+
+      - name: Generate SBOMs
+        env:
+          SYFT_CMD: ${{ steps.syft.outputs.cmd }}
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/syft-bin"
+          ln -sf "$SYFT_CMD" "${RUNNER_TEMP}/syft-bin/syft"
+          export PATH="${RUNNER_TEMP}/syft-bin:${PATH}"
+          make sbom-generate
+
+      - name: Check SBOMs
+        run: python3 dev-tools/release/check_sboms.py
+
+  link-scan-issue:
+    name: Link scan issue
+    needs: release-pr
+    if: ${{ needs.release-pr.result == 'success' && inputs.scan_issue != '' && needs.release-pr.outputs.pr_url != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      SCAN_ISSUE: ${{ inputs.scan_issue }}
+      PR_URL: ${{ needs.release-pr.outputs.pr_url }}
+      ACTION: ${{ needs.release-pr.outputs.action }}
+    steps:
+      - name: Checkout release scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          sparse-checkout: dev-tools/release
+          persist-credentials: false
+
+      - name: Comment on the scan issue
+        run: |
+          set -euo pipefail
+          python3 dev-tools/release/release_watch.py link \
+            --issue "$SCAN_ISSUE" --pr "$PR_URL" --action "$ACTION"
+
+  report-failure:
+    name: Report failure
+    needs: [gate, release-pr, sbom-readiness, link-scan-issue]
+    if: ${{ failure() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      RUN_ID: ${{ github.run_id }}
+    steps:
+      - name: Checkout release scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          sparse-checkout: dev-tools/release
+          persist-credentials: false
+
+      - name: Post to the tracking issue
+        run: |
+          set -euo pipefail
+          python3 dev-tools/release/release_watch.py report-failure \
+            --label "Release PR" --url "$RUN_URL" --subject "release-pr.yml:${RUN_ID}"

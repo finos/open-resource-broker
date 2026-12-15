@@ -162,3 +162,25 @@ def test_published_image_is_scanned_weekly() -> None:
     checkout = next(s for s in steps if "actions/checkout" in s.get("uses", ""))
     assert checkout["with"]["persist-credentials"] is False
     assert not any("docker" in s.get("run", "") for s in steps)
+
+
+@pytest.mark.unit
+def test_release_pr_dispatch_job_is_narrow() -> None:
+    workflow = _load(SECURITY_CODE)
+    reporting = workflow["jobs"]["published-image-release-needed"]
+    assert {"needed", "issue"} <= set(reporting["outputs"])
+
+    job = workflow["jobs"]["release-pr-dispatch"]
+    assert job["permissions"] == {"actions": "write"}
+    assert job["needs"] == ["published-image-release-needed"]
+    assert job["timeout-minutes"] == 35
+    assert "schedule" in job["if"]
+    assert "rehearse_release_dispatch" in job["if"]
+    assert len(job["steps"]) == 1
+    assert "uses" not in job["steps"][0]
+    run = job["steps"][0]["run"]
+    assert "${{" not in run
+    assert 'gh run watch "' not in run and "gh run watch $" not in run
+    assert "status" in run
+    assert job["env"]["RUN_ID"] == "${{ github.run_id }}"
+    assert "scan_run_id" in run

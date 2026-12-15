@@ -17,7 +17,13 @@ fi
 
 # Determine if this is a release
 IS_RELEASE="${IS_RELEASE:-false}"
-if [[ "$IS_RELEASE" == "true" ]]; then
+if [[ "$IS_RELEASE" == "true" && "$VERSION" == *-* ]]; then
+    # Pre-release (X.Y.Z-rc.N and the like): the version tag only. Never
+    # `latest` and never a floating pythonX.Y tag, so consumers of those tags
+    # stay on the last stable release.
+    PRIMARY_TAGS="$VERSION"
+    PYTHON_TAGS=""
+elif [[ "$IS_RELEASE" == "true" ]]; then
     # Release tags
     PRIMARY_TAGS="latest,$VERSION"
 elif [[ "${GITHUB_REF:-}" == "refs/heads/main" ]]; then

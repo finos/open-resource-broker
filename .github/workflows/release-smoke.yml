@@ -14,6 +14,11 @@ on:
           checksum is read from the artifact named <artifact-name>-sha256.
         required: true
         type: string
+      sha:
+        description: 'Release commit to check out (full sha). Empty uses the commit of the calling run.'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -26,6 +31,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ inputs.sha || github.sha }}
 
       - name: Download wheel
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8

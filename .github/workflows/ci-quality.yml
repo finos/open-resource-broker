@@ -107,6 +107,29 @@ jobs:
       - name: Check code quality
         run: make ci-quality-ruff
 
+      # The lock file is written by the uv in the container images and read back
+      # by the uv pinned here; checking it with this version is what keeps a
+      # hand-edited or stale lock from reaching main.
+      - name: Install the lock-check uv
+        uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990  # v8.3.2
+        with:
+          version: "0.9.6"
+          enable-cache: false
+
+      - name: Assert the lock-check uv version
+        run: |
+          set -euo pipefail
+          test "$(uv --version | awk '{print $2}')" = "0.9.6"
+
+      - name: Check the lock file is current
+        run: uv lock --check
+
+      - name: Check make help renders
+        run: make help > /dev/null
+
+      - name: Check the CI quality target resolves
+        run: make -n ci-quality > /dev/null
+
   lint-ruff-optional:
     name: Ruff (Extended Checks)
     runs-on: ubuntu-latest

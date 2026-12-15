@@ -1,0 +1,256 @@
+name: Release Watch
+
+# Reports release automation that needs a person: a failed release run, a
+# release PR that has gone stale, a missed monthly schedule, a merged release
+# with no tag, settings that drifted from what the release gates expect, and
+# published artifacts that differ from the release. Findings go to one tracking
+# issue, one comment per finding.
+#
+# Release Verify checks every published leg of a finished release.
+
+on:
+  schedule:
+    - cron: '17 14 * * *'
+  workflow_run:
+    workflows: ["Release PR", "Release Tag", "Release Pipeline"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Verify this release version by hand (empty runs the watch only)'
+        required: false
+        default: ''
+        type: string
+      dry_run:
+        description: 'Print findings and verdicts; post nothing'
+        required: false
+        default: false
+        type: boolean
+      expect_fail:
+        description: 'With dry_run: comma list of verifier items that must fail, or negative'
+        required: false
+        default: ''
+        type: string
+      era:
+        description: 'Release era for the verifier: current, or legacy for releases made by the earlier workflow'
+        required: false
+        default: 'current'
+        type: choice
+        options:
+          - current
+          - legacy
+      stale_days:
+        description: 'With dry_run: age in days after which an open release PR is stale'
+        required: false
+        default: '7'
+        type: string
+      assume_latest_tag:
+        description: 'With dry_run: treat this version as the latest tag'
+        required: false
+        default: ''
+        type: string
+      assume_today:
+        description: 'With dry_run: treat this date (YYYY-MM-DD) as today'
+        required: false
+        default: ''
+        type: string
+      assume_no_tag:
+        description: 'With dry_run: treat the latest merged release PR as untagged'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-watch-${{ github.event_name }}-${{ github.event.workflow_run.id || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    name: Watch
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.head_branch == 'main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GITHUB_REPOSITORY: ${{ github.repository }}
+      DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
+      STALE_DAYS: ${{ inputs.stale_days || '7' }}
+      ASSUME_LATEST_TAG: ${{ inputs.assume_latest_tag }}
+      ASSUME_TODAY: ${{ inputs.assume_today }}
+      ASSUME_NO_TAG: ${{ inputs.assume_no_tag == true && 'true' || 'false' }}
+      RELEASE_BOT: ${{ vars.RELEASE_BOT || 'open-resource-broker-cicd[bot]' }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check release automation
+        run: |
+          set -euo pipefail
+          args=(--stale-days "$STALE_DAYS")
+          # The simulation inputs are honoured only for a dry run.
+          if [[ "$DRY_RUN" == "true" ]]; then
+            args+=(--dry-run)
+            [[ -n "$ASSUME_LATEST_TAG" ]] && args+=(--assume-latest-tag "$ASSUME_LATEST_TAG")
+            [[ -n "$ASSUME_TODAY" ]] && args+=(--assume-today "$ASSUME_TODAY")
+            [[ "$ASSUME_NO_TAG" == "true" ]] && args+=(--assume-no-tag)
+          fi
+          python3 dev-tools/release/release_watch.py "${args[@]}" daily
+
+  # Published artifacts against the release they claim to be (images, chart,
+  # package feeds, live docs). Daily only: a difference must persist across two
+  # runs before the docs check alerts, because a deploy in flight is not drift.
+  drift:
+    name: Drift
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+      actions: read
+      packages: read
+      attestations: read
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GITHUB_REPOSITORY: ${{ github.repository }}
+      DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab  # v4.1.4
+
+      - name: Restore the previous pages check
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v5
+        with:
+          path: pages-drift-previous.json
+          key: pages-drift-none
+          restore-keys: pages-drift-
+
+      - name: Check drift
+        run: |
+          set -euo pipefail
+          flags=()
+          if [[ "$DRY_RUN" == "true" ]]; then
+            flags+=(--dry-run)
+          fi
+          status=0
+          for check in ghcr-drift ghpackages-drift release-object-drift settings-drift; do
+            python3 dev-tools/release/release_watch.py "${flags[@]}" "$check" || status=1
+          done
+          python3 dev-tools/release/release_watch.py "${flags[@]}" pages-drift \
+            --previous pages-drift-previous.json --state-out pages-drift-state.json || status=1
+          exit "$status"
+
+      - name: Keep this pages check for the next run
+        if: ${{ always() && hashFiles('pages-drift-state.json') != '' }}
+        run: mv pages-drift-state.json pages-drift-previous.json
+
+      - name: Save the pages check
+        if: ${{ always() && hashFiles('pages-drift-previous.json') != '' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v5
+        with:
+          path: pages-drift-previous.json
+          key: pages-drift-${{ github.run_id }}
+
+  # Checks every published leg of a finished release against the registries.
+  # Starts when the Release Pipeline run on main completes, or by hand.
+  release-verify:
+    name: Release Verify
+    if: >-
+      ${{
+        (github.event_name == 'workflow_run'
+          && github.event.workflow_run.name == 'Release Pipeline'
+          && github.event.workflow_run.head_branch == 'main'
+          && github.event.workflow_run.path == '.github/workflows/prod-release.yml'
+          && github.event.workflow_run.event == 'workflow_dispatch'
+          && github.event.workflow_run.conclusion == 'success')
+        || (github.event_name == 'workflow_dispatch' && inputs.version != '')
+      }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+      packages: read
+      attestations: read
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GITHUB_REPOSITORY: ${{ github.repository }}
+      RUN_TITLE: ${{ github.event.workflow_run.display_title }}
+      VERSION: ${{ inputs.version }}
+      DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
+      EXPECT_FAIL: ${{ inputs.expect_fail }}
+      ERA: ${{ inputs.era || 'current' }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab  # v4.1.4
+
+      - name: Install Helm
+        uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e  # v5.1.0
+
+      - name: Verify the release
+        run: |
+          set -euo pipefail
+          args=(--era "$ERA")
+          if [[ -n "$VERSION" ]]; then
+            args+=(--version "$VERSION")
+          else
+            args+=(--title "$RUN_TITLE")
+          fi
+          if [[ "$DRY_RUN" == "true" ]]; then
+            args+=(--dry-run)
+            if [[ -n "$EXPECT_FAIL" ]]; then
+              args+=(--expect-fail "$EXPECT_FAIL")
+            fi
+          fi
+          python3 dev-tools/release/verify_release.py verify "${args[@]}"
+
+  report-failure:
+    name: Report verification failure
+    needs: [release-verify]
+    if: ${{ failure() && needs.release-verify.result == 'failure' && inputs.dry_run != true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GITHUB_REPOSITORY: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      RUN_ID: ${{ github.run_id }}
+    steps:
+      - name: Checkout release scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          sparse-checkout: dev-tools/release
+          persist-credentials: false
+
+      - name: Post to the tracking issue
+        run: |
+          set -euo pipefail
+          python3 dev-tools/release/release_watch.py report-failure \
+            --label "Release Verify" --url "$RUN_URL" --subject "release-verify:${RUN_ID}"

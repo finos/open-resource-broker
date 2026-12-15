@@ -40,6 +40,8 @@ concurrency:
 jobs:
   prune-pre-release-dev:
     name: Prune Pre-Release Dev Container Tags
+    # A pre-release never prunes; only a stable release or a manual run does.
+    if: ${{ github.event_name == 'workflow_dispatch' || !github.event.release.prerelease }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

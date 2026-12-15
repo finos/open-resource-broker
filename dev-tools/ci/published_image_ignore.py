@@ -269,19 +269,28 @@ def summary_markdown(
     return "\n".join([*lines, ""])
 
 
-def manage_issue(repo: str, rows: list[tuple[str, ...]], body: str, run: Run = _run) -> None:
-    """Create or update the single tracking issue; close it when nothing is pending."""
+def manage_issue(repo: str, rows: list[tuple[str, ...]], body: str, run: Run = _run) -> int | None:
+    """Create or update the single tracking issue; close it when nothing is pending.
+
+    Returns the number of the open tracking issue, or None when none is open.
+    """
     matches = find_audit_issues(repo, ISSUE_TITLE, run=run)
     if rows:
         if matches:
             run(["gh", "issue", "edit", str(matches[0]), "--repo", repo, "--body", body])
-        else:
-            run(["gh", "issue", "create", "--repo", repo, "--title", ISSUE_TITLE, "--body", body])
-    elif matches:
+            return matches[0]
+        created = run(
+            ["gh", "issue", "create", "--repo", repo, "--title", ISSUE_TITLE, "--body", body]
+        )
+        out = getattr(created, "stdout", "") or ""
+        tail = out.strip().rstrip("/").rsplit("/", 1)[-1]
+        return int(tail) if tail.isdigit() else None
+    if matches:
         run(
             ["gh", "issue", "close", str(matches[0]), "--repo", repo, "--comment",
              "The published image now includes the fixes available on main."]
         )  # fmt: skip
+    return None
 
 
 def _append(path: str | None, text: str) -> None:
@@ -321,11 +330,14 @@ def main() -> int:
         _append(os.environ.get("GITHUB_OUTPUT"), f"release={version or ''}")
         return 0
 
+    output = os.environ.get("GITHUB_OUTPUT")
     if not args.release:
         _append(summary, "Release needed: not evaluated because the release was not resolved.\n")
+        _append(output, "needed=false")
         return 0
     if not args.report.exists():
         print("::warning::advisory scan report missing; release-needed check skipped")
+        _append(output, "needed=false")
         return 0
     yaml = _yaml()
     main_doc = yaml.safe_load(args.main_file.read_text())
@@ -336,12 +348,16 @@ def main() -> int:
         _append(
             summary, "Release needed: not evaluated because the release file was unavailable.\n"
         )
+        _append(output, "needed=false")
         return 0
     rows = release_needed(json.loads(args.report.read_text()), main_doc, release_doc)
     text = summary_markdown(rows)
     _append(summary, text)
+    issue = None
     if args.manage_issue:
-        manage_issue(os.environ.get("GITHUB_REPOSITORY", REPO_SLUG), rows, text)
+        issue = manage_issue(os.environ.get("GITHUB_REPOSITORY", REPO_SLUG), rows, text)
+    _append(output, f"needed={'true' if rows else 'false'}")
+    _append(output, f"issue={issue or ''}")
     return 0
 
 

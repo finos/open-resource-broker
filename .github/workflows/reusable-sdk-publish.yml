@@ -7,8 +7,8 @@ name: Reusable SDK Publish
 #                       Called by dev-sdk.yml on every passing main push
 #                       (the SDK equivalent of the TestPyPI wheel).
 #   * RELEASE channel — the enabled public registries + GitHub Packages,
-#                       release-versioned.  Called by prod-release.yml on a
-#                       real GitHub Release.
+#                       release-versioned.  Called by prod-release.yml for a
+#                       verified release commit.
 #
 # The caller controls WHEN this runs (there is no github.event_name gate in
 # here).  The caller also controls WHERE each SDK goes via the *-targets
@@ -52,6 +52,11 @@ on:
         required: false
         type: string
         default: '["github"]'
+      sha:
+        description: 'Release commit to check out (full sha). Empty uses the commit of the calling run.'
+        required: false
+        type: string
+        default: ''
       dry-run:
         description: "When true, run the full generate/build/package path and validate the publish, but push nothing (npm publish --dry-run, dotnet pack without push, gradle publishToMavenLocal, no Go tag). Used on pull requests to exercise the pipeline without shipping."
         required: false
@@ -98,6 +103,9 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        ref: ${{ inputs.sha || github.sha }}
+        persist-credentials: false
 
     - name: Set up Node.js (with npm registry auth)
       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
@@ -280,6 +288,9 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        ref: ${{ inputs.sha || github.sha }}
+        persist-credentials: false
 
     - name: Set up Java (Corretto 17, with GPG signing)
       uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6.3.0
@@ -440,6 +451,9 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        ref: ${{ inputs.sha || github.sha }}
+        persist-credentials: false
 
     - name: Set up Java (Corretto 17, Kotlin runs on JVM)
       uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6.3.0
@@ -593,6 +607,9 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        ref: ${{ inputs.sha || github.sha }}
+        persist-credentials: false
 
     - name: Set up .NET 8
       uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73  # v6.1.0
@@ -723,18 +740,17 @@ jobs:
         fi
 
   # ---------------------------------------------------------------------------
-  # Go SDK — unified into this workflow so all five SDKs publish from one place.
+  # Go SDK — verified here so all five SDKs are checked in one place.
   #
-  # RELEASE channel (inputs.channel == 'release'): create + push the
-  #   submodule-scoped tag sdk/go/vX.Y.Z pointing at the release commit.  The Go
-  #   module proxy (proxy.golang.org) serves
-  #   `go get github.com/finos/open-resource-broker/sdk/go@vX.Y.Z` off this tag.
+  # RELEASE channel (inputs.channel == 'release'): the submodule-scoped tag
+  #   sdk/go/vX.Y.Z already exists. release-tag.yml creates it together with the
+  #   vX.Y.Z tag, on the release commit, before the pipeline starts; only the
+  #   release App can create release tags. This job creates and pushes nothing:
+  #   it fails unless both tags exist and both point at the release commit, then
+  #   waits for the Go module proxy (proxy.golang.org) to serve
+  #   `go get github.com/finos/open-resource-broker/sdk/go@vX.Y.Z`.
   #   The release commit already carries the bumped sdk/go/orb/version.go and the
-  #   version-stamped spec (stamped by the semantic-release build hook), so this
-  #   is TAG-ONLY: no commit, no branch push.  The push targets a possibly
-  #   branch-protected ref, so it authenticates with the ORB CICD App token
-  #   (same reason semantic-release used it) — GITHUB_TOKEN is not in the
-  #   protection bypass list.
+  #   version-stamped spec (stamped in the release PR).
   #
   # TEST channel (inputs.channel == 'test'): NO-OP.  Go's dev distribution needs
   #   nothing published — the module proxy serves pseudo-versions
@@ -743,29 +759,58 @@ jobs:
   #   via the if: below and simply does not run.
   # ---------------------------------------------------------------------------
   sdk-publish-go:
-    name: Tag Go SDK module (sdk/go/vX.Y.Z)
+    name: Verify Go SDK module tag (sdk/go/vX.Y.Z)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     # Release channel only.  On the test channel Go is a no-op (pseudo-versions
     # are served by the module proxy straight off the commit — nothing to
     # publish), and on the bootstrap channel only the single chosen registry SDK
     # is published, so this job does not run there either.
     if: inputs.channel == 'release' && inputs.dry-run != true
     permissions:
-      contents: write    # push the sdk/go/vX.Y.Z tag
+      contents: read
 
     steps:
     - name: Checkout release commit
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       with:
-        ref: ${{ github.sha }}
+        ref: ${{ inputs.sha || github.sha }}
+        persist-credentials: false
 
-    - name: Tag Go SDK module (sdk/go/vX.Y.Z → release commit)
-      # Tag-only: points sdk/go/vX.Y.Z at the checked-out release commit and
-      # pushes it with the job's GITHUB_TOKEN (contents: write). Tag refs are
-      # not covered by the branch rulesets on main.
+    - name: Both tags exist and point at the release commit
       env:
         SDK_VERSION: ${{ inputs.version }}
+        RELEASE_SHA: ${{ inputs.sha }}
       run: |
-        [[ $SDK_VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.dev[0-9]+|-[0-9A-Za-z.]+)?$ ]] || { echo "::error::invalid version"; exit 1; }
-        make sdk-go-tag VERSION="$SDK_VERSION"
+        set -euo pipefail
+        [[ $SDK_VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$ ]] || { echo "::error::invalid version"; exit 1; }
+        [[ $RELEASE_SHA =~ ^[0-9a-f]{40}$ ]] || { echo "::error::release commit is not a full sha"; exit 1; }
+        for tag in "v${SDK_VERSION}" "sdk/go/v${SDK_VERSION}"; do
+          refs=$(git ls-remote origin "refs/tags/${tag}" "refs/tags/${tag}^{}")
+          # An annotated tag lists the commit it points at on the peeled line.
+          target=$(awk '$2 ~ /\^\{\}$/ {print $1; found=1} END {if (!found) exit 1}' <<<"$refs" || awk 'NR==1 {print $1}' <<<"$refs")
+          if [[ "$target" != "$RELEASE_SHA" ]]; then
+            echo "::error::tag ${tag} points at '${target:-nothing}', expected ${RELEASE_SHA}"
+            exit 1
+          fi
+          echo "tag ${tag} -> ${target}"
+        done
+
+    - name: Go module proxy serves the version
+      env:
+        SDK_VERSION: ${{ inputs.version }}
+        GOFLAGS: -mod=mod
+        GOPROXY: https://proxy.golang.org
+      run: |
+        set -euo pipefail
+        scratch=$(mktemp -d)
+        cd "$scratch"
+        for attempt in $(seq 1 20); do
+          if go list -m "github.com/finos/open-resource-broker/sdk/go@v${SDK_VERSION}"; then
+            exit 0
+          fi
+          echo "Not served yet (attempt ${attempt} of 20); waiting..."
+          sleep 30
+        done
+        echo "::error::proxy.golang.org does not serve sdk/go v${SDK_VERSION}"
+        exit 1

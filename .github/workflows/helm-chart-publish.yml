@@ -23,6 +23,9 @@ jobs:
     permissions:
       contents: read
       packages: write
+      # Keyless attestation of the pushed chart (Sigstore OIDC, attestations store).
+      id-token: write
+      attestations: write
     env:
       RELEASE_TAG: ${{ github.event.release.tag_name }}
       REGISTRY_USER: ${{ github.actor }}
@@ -66,7 +69,23 @@ jobs:
           --username "$REGISTRY_USER" --password-stdin
 
     - name: Push the chart
+      id: push
       run: |
         set -euo pipefail
         owner="${GITHUB_REPOSITORY_OWNER,,}"
-        helm push "${RUNNER_TEMP:?}/chart/orb-${CHART_VERSION:?}.tgz" "oci://ghcr.io/${owner}/charts"
+        helm push "${RUNNER_TEMP:?}/chart/orb-${CHART_VERSION:?}.tgz" "oci://ghcr.io/${owner}/charts" \
+          | tee "${RUNNER_TEMP:?}/helm-push.log"
+        digest=$(sed -n 's/^Digest: \(sha256:[0-9a-f]\{64\}\)$/\1/p' "${RUNNER_TEMP:?}/helm-push.log" | head -n 1)
+        if [[ -z "$digest" ]]; then
+          echo "::error::helm push did not report a chart digest"
+          exit 1
+        fi
+        echo "digest=${digest}" >> "$GITHUB_OUTPUT"
+        echo "name=ghcr.io/${owner}/charts/orb" >> "$GITHUB_OUTPUT"
+
+    - name: Attest the chart provenance
+      uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+      with:
+        subject-name: ${{ steps.push.outputs.name }}
+        subject-digest: ${{ steps.push.outputs.digest }}
+        push-to-registry: true
