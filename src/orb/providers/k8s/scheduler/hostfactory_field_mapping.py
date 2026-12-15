@@ -79,9 +79,16 @@ class K8sFieldMapping:
         "nativeSpecPath": "native_spec_path",
     }
 
+    def __init__(self, *, map_user_data_script: bool = True) -> None:
+        # A KubeSwift sandbox has no cloud-init, so it must not receive a bootstrap.
+        self._map_user_data_script = map_user_data_script
+
     def get_mappings(self) -> dict[str, str]:
         """Return the kubernetes-specific HF-field -> internal-field name entries."""
-        return dict(self._PROVIDER_MAPPINGS)
+        mappings = dict(self._PROVIDER_MAPPINGS)
+        if not self._map_user_data_script:
+            mappings.pop("userDataScript", None)
+        return mappings
 
     def apply_defaults(self, mapped: dict) -> dict:
         """Apply kubernetes-specific ``setdefault`` logic after field mapping.

@@ -120,7 +120,6 @@ EXPECTED: dict[str, dict[str, Any]] = {
         "maxNumber": 4,
         "priceType": "ondemand",
         "imageId": "alpine:3.20",
-        "userDataScript": "echo hi",
         "attributes": _PLACEHOLDER_ATTRIBUTES,
     },
 }
