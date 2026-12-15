@@ -21,8 +21,16 @@ on:
       - '*.md'
       - 'pyproject.toml'
       - '.github/workflows/docs.yml'
-  # workflow_dispatch: allows triggering docs builds manually from the Actions UI
+  # workflow_dispatch: allows triggering docs builds manually from the Actions UI.
+  # pages_only republishes the current gh-pages tip without building anything;
+  # the release pipeline uses it after it pushes a release version.
   workflow_dispatch:
+    inputs:
+      pages_only:
+        description: 'Deploy the current gh-pages tip without building or pushing docs'
+        required: false
+        default: false
+        type: boolean
   # NOTE: workflow_run trigger removed.  It fired after "Quality Checks" and
   # "Unit Tests" completed, causing docs to build twice on every main push
   # (once from push: and once from workflow_run:).  The push: trigger is
@@ -31,8 +39,12 @@ on:
 permissions:
   contents: read
 
+# Every run on main shares one group and is serialized, so the one Pages
+# deployer below never races itself. Pull-request runs and dispatches from
+# other refs get their own group: they never deploy, so they must not replace
+# or delay a run on main.
 concurrency:
-  group: "pages"
+  group: ${{ github.ref == 'refs/heads/main' && 'pages' || format('docs-{0}', github.ref) }}
   cancel-in-progress: false
 
 # Belt-and-suspenders: prevent any accidental implicit uv sync from firing
@@ -43,6 +55,7 @@ env:
 jobs:
   config:
     name: Get Configuration
+    if: ${{ github.ref != 'refs/heads/main' || inputs.pages_only != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -50,21 +63,26 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        persist-credentials: false
     - name: Get project configuration
       id: config
       uses: ./.github/actions/get-config
 
+  # Pull requests and dispatches from other refs: strict build, nothing pushed.
   build:
+    if: ${{ github.ref != 'refs/heads/main' }}
     needs: [config]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
-      contents: write   # mike pushes versioned docs to gh-pages
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Python and UV
         uses: ./.github/actions/setup-uv-cached
@@ -74,41 +92,87 @@ jobs:
           fail-on-cache-miss: false
 
       - name: Build documentation
-        env:
-          GIT_REF: ${{ github.ref }}
-        run: |
-          if [ "$GIT_REF" = "refs/heads/main" ]; then
-            # Deploy dev alias via mike, export docs/site for Pages upload.
-            bash dev-tools/docs/mike_deploy.sh dev --push
-          else
-            # PR path: strict build validation only — no versioning, no push.
-            make ci-docs-build
-          fi
+        run: make ci-docs-build
 
-      - name: Upload Pages artifact
-        if: github.ref == 'refs/heads/main'
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5
+  # Main only: push the dev docs to gh-pages. gh-pages accepts pushes from the
+  # release App alone, so the App token is minted after every install step and
+  # reaches only the final push line of mike_deploy.sh.
+  publish:
+    name: Publish dev docs
+    if: ${{ github.ref == 'refs/heads/main' && inputs.pages_only != true }}
+    needs: [config]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: orb-cicd
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          path: docs/site
+          fetch-depth: 0
+          persist-credentials: false
 
+      - name: Setup Python and UV
+        uses: ./.github/actions/setup-uv-cached
+        with:
+          cache-key: deps-py3.12-docs-${{ hashFiles('.project.yml', 'pyproject.toml', 'uv.lock') }}
+          group: docs
+          fail-on-cache-miss: false
+
+      - name: ORB CICD App token
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3
+        with:
+          client-id: ${{ secrets.GH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+
+      - name: Deploy dev docs via mike
+        env:
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          set -euo pipefail
+          PUSH_AUTH_HEADER="Authorization: basic $(printf 'x-access-token:%s' "$APP_TOKEN" | base64 -w0)"
+          echo "::add-mask::${PUSH_AUTH_HEADER#Authorization: basic }"
+          export PUSH_AUTH_HEADER
+          bash dev-tools/docs/mike_deploy.sh dev --push
+
+  # The only job in the repository that deploys Pages. The site is exported from
+  # the gh-pages tip in this job, immediately before the deploy, so what is
+  # published is always what is on the branch.
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (needs.publish.result == 'success' || needs.publish.result == 'skipped') }}
+    needs: [publish]
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    needs: build
     permissions:
+      contents: read
       pages: write
       id-token: write
     steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Export the gh-pages tip
+        run: bash dev-tools/docs/export_pages.sh
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5
+        with:
+          path: docs/site
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5
 
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-
       - name: Smoke-check deployed site
-        run: bash dev-tools/docs/smoke_check_pages.sh "${{ steps.deployment.outputs.page_url }}"
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: bash dev-tools/docs/smoke_check_pages.sh "$PAGE_URL"
