@@ -227,17 +227,17 @@ login page. When `local_login` is off, the dashboard behaves as before.
 
 ## Upgrading
 
-Existing configurations behave as before unless `server.auth.local_login` or one of the
-strategies `service_account_jwt`, `oidc`, `api_key` or `client_cert` is enabled.
+Configurations that use none of `server.auth.local_login`, `service_account_jwt`, `oidc`,
+`api_key` or `client_cert` keep working. The changes below can still affect them.
 
 - **https only.** `jwks_url` (`service_account_jwt` and `provider_auth.cognito`), the `oidc`
   `issuer` and `jwks_uri_override` must use `https://`. Config validation rejects any other
   scheme. A `provider_auth.cognito.jwks_url` that points at a local `http://` mock endpoint
-  fails with an error on `auth.provider_auth.cognito.jwks_url`.
-- **Cognito is deprecated.** The `cognito` strategy still works, logs a warning at startup
-  and will be replaced by `oidc`. Use the user pool's issuer URL as the `oidc` issuer.
-- **`GET /api/v1/me`.** `permissions` now also lists permissions carried by the token, and
-  the response has `permissions_advisory: true`. Access is still decided by the role. A
+  fails with `jwks_url must use https://` on `server.auth.provider_auth.cognito.jwks_url`.
+- **Cognito is deprecated.** The `cognito` strategy still works and logs a warning at
+  startup. Use `oidc` instead, with the user pool's issuer URL as the `oidc` issuer.
+- **`GET /api/v1/me`.** `permissions` now also lists permissions carried by the token when
+  authentication is enabled, and the response has `permissions_advisory: true`. Access is still decided by the role. A
   cookie session also gets `csrf_token`.
 - **Failed bearer attempts.** `bearer_token` now throttles rejected tokens per client
   address, 20 per minute by default. Set `bearer_token.failed_attempts_per_minute: 0` to turn
