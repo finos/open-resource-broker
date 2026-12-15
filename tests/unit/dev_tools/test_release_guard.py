@@ -862,6 +862,8 @@ def prov_world(**over):
             "actions/workflows/prod-release.yml/runs": [],
         }
     )
+    for name, text in six_files("1.12.0").items():
+        api.routes[f"contents/{name}@m40"] = text
     api.routes.update(over)
     return api
 
@@ -960,6 +962,11 @@ def test_provenance_accepts_a_lightweight_tag_and_squash_commit():
         ({"commits/h1": commit("h1", "x\n\nRelease-Requested-By: ???", [], BOT)}, {}, "trailer"),
         ({"commits/h1": commit("h1", MSG, [], "human")}, {}, "authored by"),
         ({"commits/h1": commit("h1", MSG + "\nrelease: now", [], BOT)}, {}, "release:"),
+        (
+            {"contents/pyproject.toml@m40": six_files("1.11.0")["pyproject.toml"]},
+            {},
+            "pyproject.toml has version",
+        ),
         (
             {
                 "actions/workflows/prod-release.yml/runs": [prod_run(head_sha="s")],

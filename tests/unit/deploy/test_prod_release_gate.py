@@ -141,7 +141,7 @@ def test_the_pipeline_is_dispatch_only_with_a_release_commit_input():
     assert "github.event.release" not in WORKFLOW.read_text()
 
 
-def test_config_checks_out_main_verifies_then_checks_out_the_release_commit():
+def test_config_stays_on_main_and_verifies_the_release_commit_through_the_api():
     config = _workflow()["jobs"]["config"]
     assert config["permissions"] == {"contents": "read", "actions": "read"}
     kinds = []
@@ -153,7 +153,7 @@ def test_config_checks_out_main_verifies_then_checks_out_the_release_commit():
             kinds.append("provenance")
         elif "get-config" in uses:
             kinds.append("get-config")
-    assert kinds == ["checkout-main", "provenance", "checkout-sha", "get-config"]
+    assert kinds == ["checkout-main", "provenance", "get-config"]
     steps = {s.get("name"): s for s in config["steps"]}
     assert steps["Verify release provenance"]["if"] == "${{ inputs.sha != '' }}"
     with_ = next(s for s in config["steps"] if "get-config" in str(s.get("uses")))["with"]

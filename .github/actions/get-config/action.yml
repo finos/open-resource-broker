@@ -6,7 +6,7 @@ inputs:
     required: false
     default: 'false'
   expected-version:
-    description: 'Release version the project files must carry; checked only when release is true'
+    description: 'Release version to report as the package version; required when release is true'
     required: false
     default: ''
 outputs:
@@ -92,14 +92,13 @@ runs:
 
         # Centralized version generation using Makefile infrastructure
         if [[ "$RELEASE_INPUT" == "true" ]]; then
-          # The caller has verified the release; the project files must agree
-          # with the version it was asked to publish.
-          PACKAGE_VERSION=$(IS_RELEASE=true make -s get-version)
-          IS_RELEASE="true"
-          if [[ -n "$EXPECTED_VERSION" && "$PACKAGE_VERSION" != "$EXPECTED_VERSION" ]]; then
-            echo "::error::Project version ${PACKAGE_VERSION} does not match the release version ${EXPECTED_VERSION}"
+          # The caller has verified the release commit carries this version.
+          if [[ -z "$EXPECTED_VERSION" ]]; then
+            echo "::error::A release needs the expected-version input"
             exit 1
           fi
+          PACKAGE_VERSION="$EXPECTED_VERSION"
+          IS_RELEASE="true"
         else
           # Everything else is a development build
           PACKAGE_VERSION=$(make -s get-version)

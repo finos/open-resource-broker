@@ -183,7 +183,7 @@ The release flow depends on repository settings that only an administrator can c
 | S3 | Remove the release App from the bypass list of the `main-merge-requirements` ruleset, once a release has been verified. |
 | S4 | Ruleset `release-tags`: tags `refs/tags/v*` and `refs/tags/sdk/go/v*`, active, rules `creation`, `update`, `deletion` and `non_fast_forward`, bypass actor: the release App (always). |
 | S5 | Environment `sdk-bootstrap`: required reviewers (the maintainers team), prevent self-review, deployments from `main` only. |
-| S6 | Deployment policies of `pypi`, `npmjs`, `nuget`, `maven-central`, `github-pages` and `testpypi`: branch `main` only, no tag policy, no reviewers. |
+| S6 | Deployment policies of `pypi`, `npmjs`, `nuget`, `maven-central`, `github-pages`, `testpypi` and `orb-cicd` (which holds the release App key): branch `main` only, no tag policy, no reviewers. |
 | S7 | Registry trusted publishers keep the workflow file name each entry already names (`prod-release.yml` for PyPI; `reusable-sdk-publish.yml` for npm and NuGet), name the environment (`pypi`, `npmjs`, `nuget`) and name no tag ref. |
 | S8 | Ruleset `docs-branch`: branch `refs/heads/gh-pages`, active, rules `creation`, `update`, `deletion` and `non_fast_forward`, bypass actor: the release App (always). |
 | S9 | The release App installation holds `contents: write`, `pull_requests: write` and `metadata: read`, and nothing else. |

@@ -455,7 +455,15 @@ RULESETS: dict[str, dict[str, Any]] = {
     ),
 }
 REQUIRED_CONTEXTS = ["CI Passed", "Ruff (Code Quality)", "Validate Workflow Files", "SDK CI Passed"]
-PUBLISH_ENVIRONMENTS = ["pypi", "npmjs", "nuget", "maven-central", "github-pages", "testpypi"]
+PUBLISH_ENVIRONMENTS = [
+    "pypi",
+    "npmjs",
+    "nuget",
+    "maven-central",
+    "github-pages",
+    "testpypi",
+    "orb-cicd",
+]
 
 
 def fetch_ruleset(api: Api, name: str) -> dict[str, Any]:

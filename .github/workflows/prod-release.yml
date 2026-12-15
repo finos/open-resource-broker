@@ -87,8 +87,8 @@ jobs:
       sha: ${{ steps.flags.outputs.sha }}
       prerelease: ${{ steps.flags.outputs.prerelease }}
     steps:
-    # Main HEAD (the dispatch ref). It is the only tree used until the release
-    # commit is verified, so a candidate commit cannot supply its own checks.
+    # Main HEAD (the dispatch ref): the only tree this job uses, so a candidate
+    # commit cannot supply its own checks or configuration.
     - name: Checkout main
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       with:
@@ -111,56 +111,14 @@ jobs:
           --version "$RELEASE_VERSION" --sha "$RELEASE_SHA" --ref "$RUN_REF" \
           --bootstrap-sdk "$BOOTSTRAP_SDK" --run-id "$RUN_ID"
 
-    # From here the tree is the verified release commit.
-    - name: Checkout release commit
-      if: ${{ inputs.sha != '' }}
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      with:
-        ref: ${{ inputs.sha }}
-        persist-credentials: false
-
+    # The checkout stays on main: the release commit's version files were read
+    # through the API by the provenance step, so its tree is never executed here.
     - name: Get project configuration
       id: config
       uses: ./.github/actions/get-config
       with:
         release: ${{ inputs.sha != '' }}
         expected-version: ${{ inputs.version }}
-
-    - name: Check the release commit carries the release version
-      if: ${{ inputs.sha != '' }}
-      env:
-        RELEASE_VERSION: ${{ inputs.version }}
-        PACKAGE_VERSION: ${{ steps.config.outputs.package-version }}
-        IS_RELEASE: ${{ steps.config.outputs.is-release }}
-      run: |
-        set -euo pipefail
-        python3 - <<'PY'
-        import os
-        import re
-        import sys
-
-        try:
-            import tomllib
-        except ModuleNotFoundError:
-            import tomli as tomllib
-
-        version = os.environ["RELEASE_VERSION"]
-        with open("pyproject.toml", "rb") as handle:
-            pyproject = tomllib.load(handle)["project"]["version"]
-        project_yml = re.search(r"^\s+version:\s*(\S+)", open(".project.yml").read(), re.M).group(1)
-        problems = []
-        if os.environ["PACKAGE_VERSION"] != version:
-            problems.append(f"package version {os.environ['PACKAGE_VERSION']}")
-        if os.environ["IS_RELEASE"] != "true":
-            problems.append("get-config did not resolve a release")
-        # pyproject and uv.lock carry the PEP 440 spelling of a pre-release.
-        if pyproject.replace("-", "") != version.replace("-", "").replace(".rc", "rc").replace(".beta", "b").replace(".alpha", "a") and pyproject != version:
-            problems.append(f"pyproject.toml has {pyproject}")
-        if project_yml != version:
-            problems.append(f".project.yml has {project_yml}")
-        if problems:
-            sys.exit("Release commit does not carry " + version + ": " + "; ".join(problems))
-        PY
 
     - name: Release flags
       id: flags

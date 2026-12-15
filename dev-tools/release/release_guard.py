@@ -272,6 +272,17 @@ def version_files(api: Api, ref: str) -> tuple[dict[str, str], dict[str, str]]:
     return versions, texts
 
 
+def check_versions(api: Api, ref: str, version: str) -> tuple[list[str], dict[str, str]]:
+    """Problems with the version each stamped file carries at ``ref``, and the file texts."""
+    versions, texts = version_files(api, ref)
+    problems = []
+    for name, found in versions.items():
+        want = pypi_version(version) if name == "uv.lock" else version
+        if found != want:
+            problems.append(f"{name} has version {found!r}, expected {want!r}")
+    return problems, texts
+
+
 def check_patch_shape(name: str, patch: str, version: str) -> list[str]:
     """The diff of a stamped file touches only its version line(s)."""
     if name == "CHANGELOG.md":
@@ -314,7 +325,8 @@ def changelog_additions_only(base_text: str, head_text: str, version: str) -> li
 
 
 def _squash(text: str) -> str:
-    return re.sub(r"\n{2,}", "\n\n", text).strip()
+    """Drop blank lines: the stamp adds a blank line after the marker that stripping its section leaves behind."""
+    return "\n".join(line for line in text.splitlines() if line.strip())
 
 
 def check_checks(api: Api, sha: str) -> list[str]:
@@ -412,11 +424,8 @@ def check_release_pr(api: Api, pull: dict[str, Any], *, ref: str, merged: bool) 
         problems.append(f"changed files are {names}, expected exactly {sorted(SIX_FILES)}")
     for f in files:
         problems += check_patch_shape(f["filename"], f.get("patch", ""), version)
-    versions, texts = version_files(api, ref)
-    for name, found in versions.items():
-        want = pypi_version(version) if name == "uv.lock" else version
-        if found != want:
-            problems.append(f"{name} has version {found!r}, expected {want!r}")
+    version_problems, texts = check_versions(api, ref, version)
+    problems += version_problems
     problems += [f"CHANGELOG.md: {p}" for p in changelog.validate(texts["CHANGELOG.md"], version)]
     base_sha = pull["base"]["sha"]
     try:
@@ -875,6 +884,7 @@ def provenance(
         problems.append(f"{sha[:9]} cannot be compared with main: {exc}")
     try:
         problems += check_release_commit(api, sha)
+        problems += [f"the release commit {p}" for p in check_versions(api, sha, version)[0]]
     except ApiError as exc:
         problems.append(f"the release commit cannot be read: {exc}")
     done = [

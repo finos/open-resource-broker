@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 import release_changelog as rc  # type: ignore[import]
+import release_guard as rg  # type: ignore[import]
 
 ROOT = Path(__file__).resolve().parents[3]
 PSR = shutil.which("semantic-release") or str(Path(sys.executable).parent / "semantic-release")
@@ -189,6 +190,15 @@ def test_stamped_section_has_only_release_headings_under_the_marker(repo):  # (h
     assert text.count("<!-- insertion marker -->") == 1
     assert rc.validate(text, "1.1.0") == []
     assert (repo.path / "pyproject.toml").read_text().count('version = "1.1.0"') == 1
+
+
+def test_stamped_changelog_passes_the_release_pr_additions_check(repo):
+    """The marker sits directly above the first heading, as in the repo's CHANGELOG.md."""
+    repo.commit("feat: new thing")
+    base = (repo.path / "CHANGELOG.md").read_text()
+    stamped = repo.stamp()
+    assert rg.changelog_additions_only(base, stamped, "1.1.0") == []
+    assert rg.changelog_additions_only(base, stamped.replace("old", "edited"), "1.1.0")
 
 
 def test_prerelease_versions(repo):  # (i)

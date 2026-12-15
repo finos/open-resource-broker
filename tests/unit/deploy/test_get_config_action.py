@@ -77,19 +77,19 @@ def test_default_is_a_development_build(tmp_path: Path) -> None:
 
 
 @pytest.mark.unit
-def test_release_with_matching_version(tmp_path: Path) -> None:
-    result = _run(tmp_path, RELEASE_INPUT="true", EXPECTED_VERSION="1.2.3")
+def test_release_reports_the_requested_version_not_the_checkout_version(tmp_path: Path) -> None:
+    result = _run(tmp_path, RELEASE_INPUT="true", EXPECTED_VERSION="9.9.9")
     assert result.returncode == 0, result.stderr
     out = _outputs(tmp_path)
     assert out["is-release"] == "true"
-    assert out["package-version"] == "1.2.3"
+    assert out["package-version"] == "9.9.9"
 
 
 @pytest.mark.unit
-def test_release_version_mismatch_fails(tmp_path: Path) -> None:
-    result = _run(tmp_path, RELEASE_INPUT="true", EXPECTED_VERSION="9.9.9")
+def test_release_without_a_version_fails(tmp_path: Path) -> None:
+    result = _run(tmp_path, RELEASE_INPUT="true", EXPECTED_VERSION="")
     assert result.returncode != 0
-    assert "does not match" in result.stdout + result.stderr
+    assert "expected-version" in result.stdout + result.stderr
 
 
 @pytest.mark.unit

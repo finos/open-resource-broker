@@ -78,3 +78,26 @@ def test_pages_drift_alerts_only_on_a_repeat():
     assert w.check_pages_drift("differs", False) == []
     assert w.check_pages_drift("", True) == []
     assert len(w.check_pages_drift("differs", True)) == 1
+
+
+def test_credentialed_environment_is_a_main_only_publish_environment():
+    assert "orb-cicd" in d.PUBLISH_ENVIRONMENTS
+
+
+def test_settings_drift_reports_the_credentialed_environment_on_a_branch_policy_gap():
+    import release_state as s  # type: ignore[import]
+    from release_common import ApiError  # type: ignore[import]
+
+    class FakeApi:
+        def get(self, path):
+            if path.endswith("/deployment-branch-policies"):
+                env = path.split("/")[1]
+                names = ["main", "dev"] if env == "orb-cicd" else ["main"]
+                return {"branch_policies": [{"name": n} for n in names]}
+            if path == "rulesets":
+                return []
+            raise ApiError(404, "", path)
+
+    texts = [f.text for f in s.check_settings_drift(FakeApi())]  # type: ignore[arg-type]
+    assert any("environment orb-cicd policies" in t for t in texts)
+    assert not any("environment pypi policies" in t for t in texts)

@@ -174,7 +174,7 @@ jobs:
         if: ${{ env.FORCE_LEVEL == 'prerelease' }}
         run: |
           set -euo pipefail
-          next=$(uv run --frozen semantic-release version --print \
+          next=$(uv run --frozen --no-sync semantic-release version --print \
             --as-prerelease --prerelease-token "$PRERELEASE_TOKEN")
           echo "next=${next}" >> "$GITHUB_OUTPUT"
 
@@ -191,12 +191,12 @@ jobs:
         if: ${{ env.FORCE_LEVEL != 'prerelease' }}
         run: |
           set -euo pipefail
-          auto=$(uv run --frozen semantic-release version --print)
+          auto=$(uv run --frozen --no-sync semantic-release version --print)
           forced=""
           if [[ "$FORCE_LEVEL" != "auto" ]]; then
-            forced=$(uv run --frozen semantic-release version --print "--${FORCE_LEVEL}")
+            forced=$(uv run --frozen --no-sync semantic-release version --print "--${FORCE_LEVEL}")
           elif [[ "$ORIGIN" == "scan" ]]; then
-            forced=$(uv run --frozen semantic-release version --print --patch)
+            forced=$(uv run --frozen --no-sync semantic-release version --print --patch)
           fi
           echo "auto=${auto}" >> "$GITHUB_OUTPUT"
           echo "forced=${forced}" >> "$GITHUB_OUTPUT"
@@ -247,7 +247,7 @@ jobs:
           # PSR stamps pyproject.toml, .project.yml and CHANGELOG.md. It is the
           # last uv invocation of the job; everything after it is plain python3.
           # shellcheck disable=SC2086
-          uv run --frozen semantic-release version --no-commit --no-tag --no-push \
+          uv run --frozen --no-sync semantic-release version --no-commit --no-tag --no-push \
             --no-vcs-release --skip-build $PSR_FLAG
           make sdk-go-stamp-version VERSION="$NEXT"
           python3 dev-tools/release/release_decision.py stamp-lock --version "$NEXT"
