@@ -27,6 +27,7 @@ from release_common import (
     Api,
     ApiError,
     Red,
+    emit,
     error,
     latest_tags,
     lower,
@@ -53,6 +54,7 @@ def slot_date(event: str, started_at: dt.datetime | None, today: dt.date | None)
 
 
 def parse_iso(text: str) -> dt.datetime:
+    """Parse an ISO 8601 timestamp, including a trailing ``Z``, to an aware datetime."""
     return (
         dt.datetime.fromisoformat(text.replace("Z", "+00:00"))
         .astimezone(dt.timezone.utc)
@@ -75,6 +77,7 @@ def gate(
 
 
 def check_fresh(sha: str, main_tip: str) -> None:
+    """Fail unless the run's checkout is the current tip of main."""
     if sha != main_tip:
         raise Red(
             f"this run's checkout ({sha[:9]}) is not current main ({main_tip[:9]}); dispatch a new run"
@@ -83,6 +86,7 @@ def check_fresh(sha: str, main_tip: str) -> None:
 
 # --------------------------------------------------------------------------- scan issue
 def validate_scan_issue(api: Api, number: str) -> None:
+    """Fail unless ``number`` names an open issue that is not a pull request."""
     if not number.isdigit():
         raise Red(f"scan_issue '{number}' is not an issue number")
     try:
@@ -184,6 +188,8 @@ def classify(subject: str, body: str = "") -> str:
 # --------------------------------------------------------------------------- decide
 @dataclass
 class Decision:
+    """What the decision step tells the workflow to do next."""
+
     action: str  # nothing, keep, open, refresh, stop
     version: str = ""
     psr_flag: str = ""
@@ -211,7 +217,7 @@ def decide(
     event: str,
     origin: str = "manual",
     force: str = "auto",
-    token: str = "rc",
+    pre_kind: str = "rc",
     latest: str,
     pre_latest: str | None = None,
     pyproject: str,
@@ -244,16 +250,16 @@ def decide(
 
     target = ""
     psr_flag = ""
-    L = version_key(latest)
+    latest_key = version_key(latest)
     if force == "prerelease":
-        if token not in {"alpha", "beta", "rc"}:
-            return _stop(f"bad prerelease token {token}")
+        if pre_kind not in {"alpha", "beta", "rc"}:
+            return _stop(f"bad prerelease token {pre_kind}")
         if commits_since_p == 0:
             return Decision("nothing", reason="no commits since the latest tag")
         if not psr_pre:
             return _stop("Unexpected version output from the version tool: empty (prerelease)")
         target = psr_pre
-        psr_flag = f"--as-prerelease --prerelease-token {token}"
+        psr_flag = f"--as-prerelease --prerelease-token {pre_kind}"
         if version_key(target) <= version_key(pre_latest):
             return _stop(f"pre-release target {target} is not above the latest tag v{pre_latest}")
     elif force in {"major", "minor", "patch"}:
@@ -263,14 +269,14 @@ def decide(
             return _stop("Unexpected version output from the version tool: empty (forced)")
         target = psr_forced
         psr_flag = f"--{force}"
-        if version_key(target) <= L:
+        if version_key(target) <= latest_key:
             return _stop(f"forced {force} target {target} is not above v{latest}")
     elif scan:
         if commits_since_l == 0:
             return Decision("nothing", reason="no commits since the latest release")
         if not psr_auto:
             return _stop("Unexpected version output from the version tool: empty")
-        if version_key(psr_auto) > L:
+        if version_key(psr_auto) > latest_key:
             target = psr_auto
         else:
             target = _plus(latest, "patch")
@@ -278,11 +284,11 @@ def decide(
     else:
         if not psr_auto:
             return _stop("Unexpected version output from the version tool: empty")
-        if version_key(psr_auto) <= L:
+        if version_key(psr_auto) <= latest_key:
             return Decision("nothing", reason="no releasable commits")
         target = psr_auto
 
-    if (event == "schedule" or scan) and version_key(target)[0] > L[0]:
+    if (event == "schedule" or scan) and version_key(target)[0] > latest_key[0]:
         return _stop(
             f"v{target} is a major release; a maintainer cuts it by dispatching with origin manual"
         )
@@ -294,7 +300,7 @@ def decide(
         return _stop(f"open release PR title '{open_title}' is not a release title")
     open_version = m.group(1)
     ok, tk = version_key(open_version), version_key(target)
-    if ok <= L:
+    if ok <= latest_key:
         return Decision(
             "refresh", target, psr_flag, reason=f"open PR v{open_version} is not above v{latest}"
         )
@@ -361,6 +367,23 @@ def stamp_lock(text: str, version: str) -> str:
     return "\n".join(lines)
 
 
+def lock_diff_problems(diff: str, version: str) -> list[str]:
+    """Problems with a unified diff of uv.lock; empty when it is exactly the orb-py version line."""
+    removed = [ln[1:] for ln in diff.split("\n") if ln.startswith("-") and not ln.startswith("---")]
+    added = [ln[1:] for ln in diff.split("\n") if ln.startswith("+") and not ln.startswith("+++")]
+    if len(removed) != 1 or len(added) != 1:
+        return [
+            f"uv.lock: expected one removed and one added line, found {len(removed)} and {len(added)}"
+        ]
+    problems = []
+    if not re.fullmatch(r'version = "[^"]+"', removed[0]):
+        problems.append(f"uv.lock: the removed line is not a version line: {removed[0][:80]!r}")
+    wanted = f'version = "{pypi_version(version)}"'
+    if added[0] != wanted:
+        problems.append(f"uv.lock: the added line is {added[0][:80]!r}, expected {wanted!r}")
+    return problems
+
+
 def changed_set(names: list[str]) -> list[str]:
     """Problems with the set of changed files; empty when exactly the six stamped files changed."""
     got, want = sorted(set(names)), sorted(SIX_FILES)
@@ -386,6 +409,7 @@ def check_ruleset(
     require_bypass: int | None = None,
     exclude_empty: bool = True,
 ) -> list[str]:
+    """Problems found when a ruleset differs from the required target, includes and rules."""
     problems = []
     if rs.get("target") != target:
         problems.append(f"target is {rs.get('target')}, expected {target}")
@@ -404,6 +428,7 @@ def check_ruleset(
 
 
 def check_bypass(rs: dict[str, Any], app_id: int) -> list[str]:
+    """Problems with the ruleset's bypass list; only the release App may bypass."""
     actors = rs.get("bypass_actors")
     if actors is None:
         return ["bypass not visible: use an admin credential"]
@@ -434,6 +459,7 @@ PUBLISH_ENVIRONMENTS = ["pypi", "npmjs", "nuget", "maven-central", "github-pages
 
 
 def fetch_ruleset(api: Api, name: str) -> dict[str, Any]:
+    """The named ruleset with its rules, or a failure when it does not exist."""
     for item in api.get("rulesets"):
         if item.get("name") == name:
             return api.get(f"rulesets/{item['id']}")
@@ -441,6 +467,7 @@ def fetch_ruleset(api: Api, name: str) -> dict[str, Any]:
 
 
 def check_required_contexts(rs: dict[str, Any]) -> list[str]:
+    """Problems with the required status check contexts of a ruleset."""
     found: set[str] = set()
     for rule in rs.get("rules", []):
         if rule.get("type") == "required_status_checks":
@@ -456,6 +483,7 @@ def check_required_contexts(rs: dict[str, Any]) -> list[str]:
 
 
 def check_environment_policies(name: str, policies: dict[str, Any]) -> list[str]:
+    """Problems with the deployment branch policies of an environment."""
     items = policies.get("branch_policies", [])
     got = [(p.get("name"), p.get("type", "branch")) for p in items]
     if got != [("main", "branch")]:
@@ -464,6 +492,7 @@ def check_environment_policies(name: str, policies: dict[str, Any]) -> list[str]
 
 
 def check_sdk_bootstrap(env: dict[str, Any]) -> list[str]:
+    """Problems with the required reviewers of the SDK bootstrap environment."""
     rules = env.get("protection_rules", []) or []
     reviewers = [r for r in rules if r.get("type") == "required_reviewers"]
     if not reviewers or not reviewers[0].get("reviewers"):
@@ -474,6 +503,7 @@ def check_sdk_bootstrap(env: dict[str, Any]) -> list[str]:
 
 
 def check_app_permissions(installation: dict[str, Any]) -> list[str]:
+    """Problems with the permissions granted to the release App installation."""
     want = {"contents": "write", "metadata": "read", "pull_requests": "write"}
     got = installation.get("permissions", {})
     problems = [
@@ -486,6 +516,7 @@ def check_app_permissions(installation: dict[str, Any]) -> list[str]:
 
 
 def run_settings_check(api: Api, args: argparse.Namespace) -> list[str]:
+    """Run the settings checks selected by the arguments; returns the problems."""
     problems: list[str] = []
     if args.ruleset == "main-merge-requirements":
         rs = fetch_ruleset(api, "main-merge-requirements")
@@ -538,6 +569,7 @@ def _api(args: argparse.Namespace) -> Api:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the decision or settings-check command; returns the process exit status."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--repo", default="")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -587,6 +619,9 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("changed-set")
     p.add_argument("--diff-out", default="release.diff")
+    p.add_argument(
+        "--version", help="when given, uv.lock must differ only in the orb-py version line"
+    )
 
     p = sub.add_parser("scan-issue")
     p.add_argument("--number", required=True)
@@ -642,7 +677,7 @@ def _dispatch(args: argparse.Namespace) -> int:
         summary(f"Requester: `{value}`")
         return 0
     if args.cmd == "classify":
-        print(classify(args.subject, args.body))
+        emit(classify(args.subject, args.body))
         return 0
     if args.cmd == "collect":
         tags = _git("tag", "--merged", "HEAD").split()
@@ -666,7 +701,7 @@ def _dispatch(args: argparse.Namespace) -> int:
             event=args.event,
             origin=args.origin,
             force=args.force,
-            token=args.token,
+            pre_kind=args.token,
             latest=args.latest,
             pre_latest=args.pre_latest or None,
             pyproject=args.pyproject,
@@ -718,6 +753,8 @@ def _dispatch(args: argparse.Namespace) -> int:
     if args.cmd == "changed-set":
         names = _git("diff", "HEAD", "--name-only").split()
         problems = changed_set(names)
+        if args.version and not problems:
+            problems = lock_diff_problems(_git("diff", "HEAD", "--", "uv.lock"), args.version)
         if problems:
             raise Red("unexpected set of changed files: " + "; ".join(problems))
         Path(args.diff_out).write_text(_git("diff", "HEAD"), encoding="utf-8")
@@ -731,7 +768,7 @@ def _dispatch(args: argparse.Namespace) -> int:
         for item in problems:
             error(item)
         if not problems:
-            print("settings check passed")
+            emit("settings check passed")
         return 1 if problems else 0
     return 2
 

@@ -33,7 +33,8 @@ def patches(version: str = "1.12.0") -> list[dict]:
     old = "1.11.0"
     out = []
     for name in rg.SIX_FILES:
-        patch = "" if name == "CHANGELOG.md" else f"@@\n-version {old}\n+version {version}"
+        want = rg.pypi_version(version) if name == "uv.lock" else version
+        patch = "" if name == "CHANGELOG.md" else f'@@\n-version = "{old}"\n+version = "{want}"'
         out.append({"filename": name, "patch": patch})
     return out
 
@@ -467,6 +468,13 @@ def test_patch_shape_rules():
     )  # more than one line
     assert rg.check_patch_shape("uv.lock", ok.replace("1.12.0", "1.12.0rc2"), "1.12.0-rc.2") == []
     assert rg.check_patch_shape("pyproject.toml", "", "1.12.0")
+    # a lock line that merely mentions a version is not the orb-py version line
+    assert rg.check_patch_shape(
+        "uv.lock", '@@\n-    { name = "x", version = "1.0" }\n+version = "1.12.0"', "1.12.0"
+    )
+    assert rg.check_patch_shape(
+        "uv.lock", '@@\n-version = "1.11.0"\n+    { name = "x", version = "1.12.0" }', "1.12.0"
+    )
 
 
 def test_changelog_may_only_gain_the_new_section_or_lose_its_prereleases():

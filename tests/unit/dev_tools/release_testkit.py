@@ -10,7 +10,7 @@ _RELEASE_TOOLS = str(Path(__file__).resolve().parents[3] / "dev-tools" / "releas
 if _RELEASE_TOOLS not in sys.path:
     sys.path.insert(0, _RELEASE_TOOLS)
 
-from release_common import Api, ApiError  # type: ignore[import]  # noqa: E402
+from release_common import Api, ApiError  # type: ignore[import]
 
 BOT = "open-resource-broker-cicd[bot]"
 REPO = "finos/open-resource-broker"
@@ -101,6 +101,7 @@ def compare_payload(
 
 def pull(
     number: int,
+    *,
     ref: str = "chore/release-next",
     user: str = BOT,
     title: str = "",

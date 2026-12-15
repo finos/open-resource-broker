@@ -50,7 +50,10 @@ class Red(Exception):
 
 
 class ApiError(Exception):
+    """An HTTP error from the GitHub API, with its status and body."""
+
     def __init__(self, status: int, body: str = "", path: str = "") -> None:
+        """Record the status, body and path of the failed request."""
         super().__init__(f"HTTP {status} for {path}: {body[:200]}")
         self.status = status
         self.body = body
@@ -70,10 +73,12 @@ def version_key(version: str) -> tuple[int, int, int, int, int]:
 
 
 def is_version(text: str) -> bool:
+    """True when ``text`` is a release version, with an optional pre-release suffix."""
     return bool(VERSION_RE.match(text))
 
 
 def base_of(version: str) -> tuple[int, int, int]:
+    """The (major, minor, patch) triple of a version."""
     return version_key(version)[:3]
 
 
@@ -109,31 +114,40 @@ def latest_tags(tags: list[str]) -> tuple[str | None, str | None]:
 
 
 def project_version(pyproject_text: str) -> str:
+    """The ``[project] version`` of a pyproject.toml text."""
     return str(tomllib.loads(pyproject_text)["project"]["version"])
 
 
 # --------------------------------------------------------------------------- outputs
+def emit(text: str = "", *, err: bool = False) -> None:
+    """Write one line to stdout, or to stderr when ``err`` is set."""
+    (sys.stderr if err else sys.stdout).write(text + "\n")
+
+
 def set_output(key: str, value: str) -> None:
+    """Write a step output, or print it when not running in Actions."""
     path = os.environ.get("GITHUB_OUTPUT")
     if path:
         with open(path, "a", encoding="utf-8") as fh:
             fh.write(f"{key}={value}\n")
     else:
-        print(f"{key}={value}")
+        emit(f"{key}={value}")
 
 
 def summary(text: str) -> None:
+    """Append text to the step summary and echo it."""
     path = os.environ.get("GITHUB_STEP_SUMMARY")
     if path:
         with open(path, "a", encoding="utf-8") as fh:
             fh.write(text.rstrip("\n") + "\n")
-    print(text)
+    emit(text)
 
 
 def error(message: str) -> None:
-    print(f"::error::{message.splitlines()[0] if message else 'failed'}", file=sys.stderr)
+    """Print an Actions error annotation for the first line of ``message`` and the rest below it."""
+    emit(f"::error::{message.splitlines()[0] if message else 'failed'}", err=True)
     for line in message.splitlines()[1:]:
-        print(line, file=sys.stderr)
+        emit(line, err=True)
 
 
 # --------------------------------------------------------------------------- API client
@@ -143,6 +157,7 @@ class Api:
     def __init__(
         self, repo: str, token: str | None = None, retries: int = 3, sleep: float = 2.0
     ) -> None:
+        """Bind the client to a repository and credential."""
         self.repo = repo
         self.token = (
             token
@@ -169,6 +184,7 @@ class Api:
         params: dict[str, Any] | None = None,
         raw: bool = False,
     ) -> Any:
+        """Send one API request and return the decoded body; retries server errors and dropped connections."""
         headers = {
             "Accept": "application/vnd.github.raw+json" if raw else "application/vnd.github+json",
             "X-GitHub-Api-Version": "2022-11-28",
@@ -179,10 +195,11 @@ class Api:
         data = json.dumps(body).encode() if body is not None else None
         last: ApiError | None = None
         for attempt in range(self.retries):
-            req = urllib.request.Request(
+            req = urllib.request.Request(  # noqa: S310 - the URL is built on the fixed https API base
                 self._url(path, params), data=data, method=method, headers=headers
             )
             try:
+                # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
                 with urllib.request.urlopen(req, timeout=60) as resp:  # noqa: S310
                     text = resp.read().decode("utf-8", "replace")
                     if raw:
@@ -195,19 +212,22 @@ class Api:
             except urllib.error.URLError as exc:
                 last = ApiError(0, str(exc), path)
             time.sleep(self.sleep * (attempt + 1))
-        assert last is not None
-        raise last
+        raise last if last is not None else ApiError(0, "no attempt was made", path)
 
     def get(self, path: str, **params: Any) -> Any:
+        """GET an API path and decode the JSON body."""
         return self.request("GET", path, params=params or None)
 
     def raw(self, path: str, **params: Any) -> str:
+        """GET an API path and return the body as text."""
         return self.request("GET", path, params=params or None, raw=True)
 
     def post(self, path: str, body: Any = None) -> Any:
+        """POST a JSON body to an API path and decode the reply."""
         return self.request("POST", path, body=body)
 
     def paginate(self, path: str, key: str | None = None, **params: Any) -> list[Any]:
+        """All items of a paginated listing, following every page."""
         out: list[Any] = []
         page = 1
         while True:
@@ -240,14 +260,17 @@ class Api:
 
 
 def file_text(path: str) -> str:
+    """The text of a file."""
     return Path(path).read_text(encoding="utf-8")
 
 
 def lower(login: str | None) -> str:
+    """A login in lower case; empty for None."""
     return (login or "").lower()
 
 
 def git_trailers(message: str, name: str = TRAILER_NAME) -> list[str]:
+    """The values of the named trailer lines in a commit message."""
     return [
         m.group(1).strip() for m in re.finditer(rf"^{re.escape(name)}:\s*(.*?)\s*$", message, re.M)
     ]

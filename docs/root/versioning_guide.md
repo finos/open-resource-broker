@@ -82,32 +82,23 @@ make docs-delete-version VERSION=0.1.0
 
 ### **Release Workflow:**
 
-#### **When Creating a New Release:**
+#### **When a Release Is Published:**
 
-1. **Update Version in Code:**
-   ```bash
-   # Update src/__init__.py
-   __version__ = "1.0.0"
-   ```
+Nobody deploys release documentation by hand. The Release Pipeline does it:
 
-2. **Deploy Documentation Version:**
-   ```bash
-   # Deploy and make it latest
-   make docs-deploy-version VERSION=1.0.0
-   ```
+1. **The release pull request** carries the new version in the project files. Merging it creates the tags and the GitHub release.
+2. **The Release Pipeline** (`prod-release.yml`, run from `main`) deploys the documentation for the stable `X.Y` version with mike, moves the `latest` alias to it and sets `latest` as the default. A pre-release does not change the site.
+3. **Release Verify** reads the live site and checks that it serves the released version.
 
-3. **Verify Deployment:**
-   ```bash
-   # Check versions
-   make docs-list-versions
-   # Should show: 1.0.0 [latest], 0.1.0
-   ```
+Every push to `main` refreshes the `dev` alias the same way (`docs.yml`).
 
-4. **Test Version Switcher:**
-   ```bash
-   # Serve locally and test version dropdown
-   make docs-serve
-   ```
+To check a deployment locally without pushing:
+
+```bash
+bash dev-tools/docs/mike_deploy.sh release 1.0
+make docs-list-versions
+make docs-serve   # test the version dropdown
+```
 
 ##  Technical Details
 
@@ -196,33 +187,12 @@ mike retitle 1.0.0 "Version 1.0.0 (LTS)"
 
 ##  Integration with CI/CD
 
-### **GitHub Actions Example:**
-```yaml
-# .github/workflows/docs.yml
-name: Deploy Documentation
-on:
-  release:
-    types: [published]
+### **How the Site Is Published:**
 
-jobs:
-  deploy-docs:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@v4
-    - name: Setup Python
-      uses: actions/setup-python@v4
-      with:
-        python-version: '3.11'
-
-    - name: Install dependencies
-      run: |
-        pip install -r requirements-dev.txt
-
-    - name: Deploy documentation
-      run: |
-        cd docs
-        mike deploy --push --update-aliases ${{ github.event.release.tag_name }} latest
-```
+- `docs.yml` builds the documentation for every pull request (strict build, nothing is pushed). On `main` its `publish` job runs `dev-tools/docs/mike_deploy.sh dev --push`, and its `deploy` job is the only job that publishes the exported site to GitHub Pages.
+- `prod-release.yml` runs `dev-tools/docs/mike_deploy.sh release X.Y --push` for a stable release, then starts `docs.yml` with `pages_only` so the single Pages deployer republishes the site.
+- The credential that pushes `gh-pages` is the release App token. It reaches only the final push command; mike and the build run without it.
+- There is no workflow triggered by a `release` event. See the [Release Management Guide](developer_guide/releases.md).
 
 ##  Benefits Achieved
 
@@ -248,7 +218,7 @@ jobs:
 
 1. **Test Version Switcher**: Verify dropdown works correctly
 2. **Create 1.0.0 Release**: Deploy first stable version
-3. **Automate Deployment**: Add to CI/CD pipeline
+3. **Automate Deployment**: Done by the Release Pipeline
 4. **Document Migration**: Create upgrade guides between versions
 5. **Monitor Usage**: Track which versions are most accessed
 

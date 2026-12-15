@@ -260,7 +260,7 @@ jobs:
           python3 dev-tools/release/release_changelog.py ensure-entries \
             --version "$NEXT" --since "$since" --origin "$ORIGIN" --issue "$SCAN_ISSUE"
           python3 dev-tools/release/release_changelog.py validate --version "$NEXT"
-          python3 dev-tools/release/release_decision.py changed-set --diff-out "${RUNNER_TEMP}/release.diff"
+          python3 dev-tools/release/release_decision.py changed-set --version "$NEXT" --diff-out "${RUNNER_TEMP}/release.diff"
           git status --short
 
       # A refresh of an open PR for the same version is skipped when the stamp

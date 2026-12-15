@@ -204,3 +204,17 @@ def test_check_frozen_cli(tmp_path):
     assert rc.main(["check-frozen", "--file", str(head), "--base", str(base)]) == 0
     head.write_text(body.replace("- a", "- sneaky"))
     assert rc.main(["check-frozen", "--file", str(head), "--base", str(base)]) == 1
+
+
+def test_check_frozen_allows_the_change_that_introduces_the_generated_region(tmp_path):
+    base = tmp_path / "base.md"
+    head = tmp_path / "head.md"
+    base.write_text("# Changelog\n\n<!-- insertion marker -->\n## Unreleased\n\n- old\n")
+    head.write_text(
+        "# Changelog\n\n<!-- insertion marker -->\n## Earlier 1.x releases, hand-written notes\n\n- old\n"
+    )
+    assert rc.main(["check-frozen", "--file", str(head), "--base", str(base)]) == 0
+    # once the base has the heading, dropping it is an edit of the generated part
+    base.write_text(head.read_text())
+    head.write_text("# Changelog\n\n<!-- insertion marker -->\n## v1.0.0 (2027-01-04)\n\n- a\n")
+    assert rc.main(["check-frozen", "--file", str(head), "--base", str(base)]) == 1

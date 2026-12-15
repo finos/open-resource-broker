@@ -70,7 +70,7 @@ def _run(repo: Path, tmp_path: Path, *args: str, header: str = "", hook: str = "
     env.pop("CI", None)
     env.pop("GITHUB_ACTIONS", None)
     result = subprocess.run(
-        ["bash", str(SCRIPT), *args], cwd=repo, env=env, capture_output=True, text=True
+        ["bash", str(SCRIPT), *args], cwd=repo, env=env, capture_output=True, text=True, check=False
     )
     return result, (log.read_text() if log.exists() else "")
 

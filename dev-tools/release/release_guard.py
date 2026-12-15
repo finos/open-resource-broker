@@ -35,6 +35,7 @@ from release_common import (
     Red,
     base_of,
     bump_rank,
+    emit,
     error,
     git_trailers,
     latest_tags,
@@ -67,6 +68,7 @@ RELEASE_MERGE_RE = re.compile(
 
 
 def release_bot() -> str:
+    """Login of the account that must author release commits."""
     return os.environ.get("RELEASE_BOT") or DEFAULT_RELEASE_BOT
 
 
@@ -81,24 +83,30 @@ def parse_merge_subject(subject: str) -> int | None:
 
 
 def read_project_version(text: str) -> str:
+    """The project version in a pyproject.toml text."""
     return project_version(text)
 
 
 def subject_of(commit: dict[str, Any]) -> str:
+    """First line of a commit's message."""
     return str(commit["commit"]["message"]).split("\n", 1)[0]
 
 
 def parents_of(commit: dict[str, Any]) -> list[str]:
+    """SHAs of a commit's parents."""
     return [p["sha"] for p in commit.get("parents", [])]
 
 
 def commit_login(commit: dict[str, Any]) -> str:
+    """Login of a commit's author, or empty when unknown."""
     return (commit.get("author") or {}).get("login", "") or ""
 
 
 # --------------------------------------------------------------------------- approvals (1.2)
 @dataclass
 class ApprovalResult:
+    """Whether the release pull request has an acceptable approval, and why not."""
+
     ok: bool
     approvers: list[str] = field(default_factory=list)
     reason: str = ""
@@ -164,6 +172,8 @@ def check_approvals(
 # --------------------------------------------------------------------------- merge group (1.3)
 @dataclass
 class Entry:
+    """One entry of the merge queue group under guard."""
+
     sha: str
     kind: str  # merge or squash
     pr: int
@@ -281,8 +291,13 @@ def check_patch_shape(name: str, patch: str, version: str) -> list[str]:
     want = pypi_version(version) if name == "uv.lock" else version
     if added and not any(want in ln for ln in added):
         problems.append(f"{name}: the added line does not name {want}")
-    if name == "uv.lock" and (len(added) != 1 or len(removed) != 1):
-        problems.append("uv.lock: expected exactly one changed line")
+    if name == "uv.lock":
+        if len(added) != 1 or len(removed) != 1:
+            problems.append("uv.lock: expected exactly one changed line")
+        elif added[0] != f'version = "{want}"' or not re.fullmatch(
+            r'version = "[^"]+"', removed[0]
+        ):
+            problems.append("uv.lock: the change is not the orb-py version line")
     return problems
 
 
@@ -341,6 +356,8 @@ def find_check_commit(api: Api, merge: str) -> str:
 # --------------------------------------------------------------------------- structural check (1.4 steps 1-5)
 @dataclass
 class ReleaseInfo:
+    """What is known about the release pull request behind a merge."""
+
     version: str
     pr: int
     head_sha: str
@@ -421,6 +438,7 @@ def check_release_pr(api: Api, pull: dict[str, Any], *, ref: str, merged: bool) 
 
 # --------------------------------------------------------------------------- late commits (1.5)
 def late_kind(subject: str, body: str = "") -> str | None:
+    """Changelog heading for a commit that landed after the release head, or None."""
     level = classify(subject, body)
     if level == "major":
         return "Breaking Changes"
@@ -434,6 +452,7 @@ def late_kind(subject: str, body: str = "") -> str | None:
 
 
 def late_rank(late: list[dict[str, Any]]) -> int:
+    """Highest bump level among the late commits: 0 none, 1 patch, 2 minor, 3 major."""
     rank = 0
     for c in late:
         message = c["commit"]["message"]
@@ -448,6 +467,7 @@ def late_commits(api: Api, release_head: str, tip: str) -> list[dict[str, Any]]:
 
 
 def check_stale_bump(version: str, latest: str, late: list[dict[str, Any]]) -> None:
+    """Fail when a late commit needs a larger bump than the stamped version."""
     stamped = bump_rank(base_of(version), base_of(latest))
     if late_rank(late) > stamped:
         raise Red(
@@ -456,6 +476,7 @@ def check_stale_bump(version: str, latest: str, late: list[dict[str, Any]]) -> N
 
 
 def render_appendix(late: list[dict[str, Any]]) -> str:
+    """The release-notes appendix listing the late commits by heading."""
     groups: dict[str, list[str]] = {h: [] for h in APPENDIX_ORDER}
     for c in late:
         message = c["commit"]["message"]
@@ -519,6 +540,7 @@ def premerge(
 
 
 def latest_stable(api: Api) -> str:
+    """Version of the latest stable release."""
     tags = [r["ref"].removeprefix("refs/tags/") for r in api.get("git/matching-refs/tags/v")]
     latest, _ = latest_tags(tags)
     if latest is None:
@@ -529,6 +551,8 @@ def latest_stable(api: Api) -> str:
 # --------------------------------------------------------------------------- post-merge guard (1.4)
 @dataclass
 class GuardResult:
+    """The guard's verdict for a merge and the values it hands to later jobs."""
+
     release: bool
     version: str = ""
     sha: str = ""
@@ -594,7 +618,8 @@ def guard(
             raise Red(
                 f"release merged inside a group of {len(entries)} PRs; no tag created; run the recovery dispatch with sha={sha}"
             )
-        assert release is not None
+        if release is None:
+            raise Red("a release verdict without a release entry")
         if release.sha != sha:
             raise Red(
                 f"release merge {release.sha[:9]} is not the tip; run the recovery dispatch with sha={release.sha}"
@@ -757,6 +782,7 @@ def list_runs(api: Api, workflow: str = "prod-release.yml") -> list[dict[str, An
 def release_runs(
     runs: list[dict[str, Any]], version: str, exclude_run_id: int | None = None
 ) -> list[dict[str, Any]]:
+    """Runs titled for ``version``, leaving out one run id."""
     return [
         r
         for r in runs
@@ -765,6 +791,7 @@ def release_runs(
 
 
 def counts_as_started(run: dict[str, Any]) -> bool:
+    """True when a run is active or finished successfully."""
     return run.get("status") in {"queued", "in_progress", "waiting", "pending"} or (
         run.get("status") == "completed" and run.get("conclusion") == "success"
     )
@@ -790,6 +817,7 @@ def check_release_object(release: dict[str, Any], version: str) -> list[str]:
 
 
 def check_release_commit(api: Api, sha: str) -> list[str]:
+    """Problems with the release commit: author, parents and contents."""
     commit = api.get(f"commits/{sha}")
     ps = parents_of(commit)
     r = api.get(f"commits/{ps[1]}") if len(ps) == 2 else commit
@@ -862,6 +890,7 @@ def workflow_drift(api: Api, sha: str) -> list[str]:
     """Workflow and action files that differ between the release SHA and main (a warning, never red)."""
 
     def blobs(ref: str) -> dict[str, str]:
+        """Map of path to blob SHA for a ref."""
         tree = api.get(f"git/trees/{ref}", recursive="1")["tree"]
         return {
             t["path"]: t["sha"]
@@ -884,6 +913,7 @@ def _pr_env() -> dict[str, Any]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the guard command; returns the process exit status."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--repo", default="")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -996,7 +1026,7 @@ def _run(args: argparse.Namespace, fallback: str) -> int:
         runs = list_runs(api, args.workflow)
         if args.version:
             runs = release_runs(runs, args.version, args.exclude_run_id)
-        print(
+        emit(
             json.dumps(
                 [
                     {
@@ -1022,7 +1052,7 @@ def _run(args: argparse.Namespace, fallback: str) -> int:
             "date": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         }
         done = ensure_tags(api, args.version, args.sha, tagger=tagger, message=f"v{args.version}")
-        print("created: " + (", ".join(done) or "nothing (already present)"))
+        emit("created: " + (", ".join(done) or "nothing (already present)"))
         return 0
     if args.cmd == "release-notes":
         text = api.raw("contents/CHANGELOG.md", ref=args.sha)

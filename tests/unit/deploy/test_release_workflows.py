@@ -186,6 +186,12 @@ def test_release_pr_uses_python3_after_the_version_tool(pr_wf):
         assert not re.search(r"\buv (run|sync|lock)\b", step_text(step))
 
 
+def test_release_pr_checks_the_lock_diff_against_the_stamped_version(pr_wf):
+    steps = pr_wf["jobs"]["release-pr"]["steps"]
+    run = step_text(next(s for s in steps if s.get("id") == "stamp"))
+    assert re.search(r'changed-set --version "\$NEXT"', run)
+
+
 def test_release_pr_stamps_all_files_explicitly(pr_wf):
     steps = pr_wf["jobs"]["release-pr"]["steps"]
     run = step_text(next(s for s in steps if s.get("id") == "stamp"))

@@ -29,6 +29,7 @@ from release_common import (
     Api,
     ApiError,
     Red,
+    emit,
     error,
     latest_tags,
     summary,
@@ -51,12 +52,15 @@ PAGES_DEPLOY_GRACE = dt.timedelta(hours=1)
 
 @dataclass
 class Finding:
+    """One drift or staleness finding, reported as an issue comment."""
+
     kind: str
     subject: str
     text: str
     week: bool = False
 
     def key(self, today: dt.date) -> str:
+        """Key that identifies the finding so a repeat is not reported twice."""
         suffix = today.strftime("%G-W%V") if self.week else self.subject
         return f"{self.kind}:{suffix}"
 
@@ -65,10 +69,14 @@ Http = Callable[[str, dict[str, str] | None], "tuple[int, bytes]"]
 
 
 def http_get(url: str, headers: dict[str, str] | None = None) -> tuple[int, bytes]:
-    req = urllib.request.Request(
+    """GET a URL and return (status, body); a failed connection gives status 0."""
+    if not url.startswith("https://"):
+        raise ValueError(f"only https URLs are fetched, got {url.split(':', 1)[0]}")
+    req = urllib.request.Request(  # noqa: S310 - only https URLs reach this point
         url, headers={"User-Agent": "orb-release-tools", **(headers or {})}
     )
     try:
+        # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
         with urllib.request.urlopen(req, timeout=60) as resp:  # noqa: S310
             return resp.status, resp.read()
     except urllib.error.HTTPError as exc:
@@ -78,6 +86,7 @@ def http_get(url: str, headers: dict[str, str] | None = None) -> tuple[int, byte
 
 
 def parse_time(text: str) -> dt.datetime:
+    """Parse an API timestamp to an aware datetime."""
     return dt.datetime.fromisoformat(text.replace("Z", "+00:00")).astimezone(dt.timezone.utc)
 
 
@@ -122,6 +131,7 @@ def check_failed_runs(api: Api, now: dt.datetime, days: int = 7) -> tuple[list[F
 
 
 def check_stale_pr(api: Api, now: dt.datetime, stale_days: int = 7) -> list[Finding]:
+    """Findings for a release pull request open longer than ``stale_days``."""
     out = []
     for pr in api.get("pulls", state="open", head=f"{api.repo.split('/')[0]}:{RELEASE_BRANCH}"):
         age = now - parse_time(pr["created_at"])
@@ -138,6 +148,7 @@ def check_stale_pr(api: Api, now: dt.datetime, stale_days: int = 7) -> list[Find
 
 
 def check_obsolete_pr(api: Api, assume_latest_tag: str = "") -> list[Finding]:
+    """Findings for an open release pull request at or below the latest tag."""
     latest = assume_latest_tag.lstrip("v") or latest_tags(_tags(api))[1]
     out = []
     for pr in api.get("pulls", state="open", head=f"{api.repo.split('/')[0]}:{RELEASE_BRANCH}"):
@@ -181,6 +192,7 @@ def check_missing_schedule(api: Api, today: dt.date) -> list[Finding]:
 def check_unreleased_merge(
     api: Api, now: dt.datetime, assume_no_tag: bool = False
 ) -> list[Finding]:
+    """Findings for a merged release pull request that never produced a tag."""
     pulls = api.get(
         "pulls",
         state="closed",
@@ -209,6 +221,7 @@ def check_unreleased_merge(
 
 
 def check_settings_drift(api: Api) -> list[Finding]:
+    """Findings for rulesets that differ from the required ones."""
     problems: list[str] = []
     for name in ("release-branch", "release-tags", "docs-branch"):
         try:
@@ -242,6 +255,7 @@ def check_settings_drift(api: Api) -> list[Finding]:
 
 # --------------------------------------------------------------------------- published-state checks
 def latest_release_version(api: Api) -> str:
+    """Version of the latest published release."""
     return api.get("releases/latest")["tag_name"].lstrip("v")
 
 
@@ -321,6 +335,7 @@ def check_ghcr_drift(
 
 
 def is_dev_version(version: str) -> bool:
+    """True for a development version string."""
     return bool(DEV_VERSION_RE.search(version))
 
 
@@ -365,6 +380,7 @@ def check_ghpackages_drift(
     http: Http,
     packages: dict[str, list[str]],
     tags: set[str],
+    *,
     token: str,
     known: list[dict[str, str]],
     must_have: str = "",
@@ -415,6 +431,7 @@ def check_pages_drift(mismatch: str, previous_mismatch: bool) -> list[Finding]:
 
 
 def check_release_object_drift(api: Api, http: Http, version: str) -> list[Finding]:
+    """Findings for a published release whose object no longer matches its tag."""
     from verify_release import release_object_problems
 
     return [
@@ -424,6 +441,7 @@ def check_release_object_drift(api: Api, http: Http, version: str) -> list[Findi
 
 
 def check_verify_missing(api: Api, now: dt.datetime) -> list[Finding]:
+    """Findings for a release that was published and never verified."""
     verify = [
         r
         for r in api.paginate(
@@ -455,6 +473,7 @@ def check_verify_missing(api: Api, now: dt.datetime) -> list[Finding]:
 
 # --------------------------------------------------------------------------- tracking issue
 def find_issue(api: Api, create: bool) -> int | None:
+    """Number of the open tracking issue, creating it when ``create`` is set."""
     for issue in api.get("issues", state="open", labels=ISSUE_LABEL):
         if issue["title"] == ISSUE_TITLE and "pull_request" not in issue:
             return int(issue["number"])
@@ -520,6 +539,7 @@ def _packages() -> dict[str, list[str]]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the watch command; returns the process exit status."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--repo", default="")
     ap.add_argument("--dry-run", action="store_true")
@@ -559,7 +579,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "link":
             number = int(args.pr.rstrip("/").rsplit("/", 1)[-1])
             wrote = link_comment(api, args.issue, args.pr, args.action, number)
-            print("linked" if wrote else "already linked")
+            emit("linked" if wrote else "already linked")
             return 0
         if args.cmd == "daily":
             failed, superseded = check_failed_runs(api, now)
@@ -596,10 +616,15 @@ def main(argv: list[str] | None = None) -> int:
                     for package in names:
                         for v in list_feed(http_get, family, package, token):
                             if not is_dev_version(v) and f"v{v}" not in tags:
-                                print(json.dumps({"package": package, "version": v, "reason": ""}))
+                                emit(json.dumps({"package": package, "version": v, "reason": ""}))
                 return 0
             findings += check_ghpackages_drift(
-                http_get, _packages(), tags, token, known, latest_release_version(api)
+                http_get,
+                _packages(),
+                tags,
+                token=token,
+                known=known,
+                must_have=latest_release_version(api),
             )
         elif args.cmd == "release-object-drift":
             findings += check_release_object_drift(api, http_get, latest_release_version(api))

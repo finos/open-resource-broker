@@ -26,7 +26,7 @@ def _group_names(groups: dict, name: str, seen: set[str] | None = None) -> list[
                 seen.add(inc)
                 out += _group_names(groups, inc, seen)
         else:
-            out.append(re.split(r"[<>=!~ ;\[]", item, 1)[0].lower())
+            out.append(re.split(r"[<>=!~ ;\[]", item, maxsplit=1)[0].lower())
     return out
 
 

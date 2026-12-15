@@ -64,12 +64,15 @@ Shell = Callable[[list[str]], "tuple[int, str]"]
 
 @dataclass
 class Result:
+    """Outcome of one verification item."""
+
     id: str
     status: str
     detail: str = ""
 
 
 def required_assets(version: str) -> list[str]:
+    """Names of the assets a release must carry."""
     base = [
         f"orb_py-{version}-py3-none-any.whl",
         f"orb_py-{version}.tar.gz",
@@ -127,6 +130,7 @@ def parse_coordinates(texts: dict[str, str]) -> dict[str, str]:
     """Package coordinates from the SDK files; a missing file or field is an error, never a skip."""
 
     def need(name: str, pattern: str, flags: int = 0) -> str:
+        """The first group of ``pattern`` in the named file, or a failure when it is absent."""
         if name not in texts:
             raise Red(f"cannot read coordinate: {name} is missing")
         m = re.search(pattern, texts[name], flags)
@@ -169,6 +173,7 @@ COORDINATE_FILES = [
 
 
 def read_coordinates(api: Api, ref: str) -> dict[str, str]:
+    """Package coordinates of every distribution, read from a ref through the API."""
     texts = {}
     for name in COORDINATE_FILES:
         try:
@@ -179,6 +184,7 @@ def read_coordinates(api: Api, ref: str) -> dict[str, str]:
 
 
 def read_coordinates_local(root: Path) -> dict[str, str]:
+    """Package coordinates of every distribution, read from a checkout."""
     texts = {
         n: (root / n).read_text(encoding="utf-8") for n in COORDINATE_FILES if (root / n).exists()
     }
@@ -187,10 +193,12 @@ def read_coordinates_local(root: Path) -> dict[str, str]:
 
 # --------------------------------------------------------------------------- helpers
 def sha256(data: bytes) -> str:
+    """Hex SHA-256 digest of ``data``."""
     return hashlib.sha256(data).hexdigest()
 
 
 def get_json(http: Http, url: str, headers: dict[str, str] | None = None) -> Any:
+    """GET a URL and decode the JSON body; a failure raises."""
     status, body = http(url, headers)
     if status != 200:
         raise Red(f"{url} answered HTTP {status}")
@@ -216,6 +224,7 @@ def skip_allowed(name: str, prerelease: bool) -> bool:
 
 
 def job_problems(jobs: list[dict[str, Any]], prerelease: bool) -> list[str]:
+    """Problems with the jobs of the publish run."""
     bad = []
     for j in jobs:
         result = j.get("conclusion")
@@ -227,6 +236,8 @@ def job_problems(jobs: list[dict[str, Any]], prerelease: bool) -> list[str]:
 
 # --------------------------------------------------------------------------- items
 class Ctx:
+    """Everything a verification item needs: clients, version and cached lookups."""
+
     def __init__(
         self,
         api: Api,
@@ -240,6 +251,7 @@ class Ctx:
         wait: float = 0,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
+        """Bind the context to a release and its clients."""
         self.api, self.http, self.run, self.version, self.era, self.token = (
             api,
             http,
@@ -255,17 +267,20 @@ class Ctx:
 
     @property
     def coords(self) -> dict[str, str]:
+        """Package coordinates, read once."""
         if self._coords is None:
             self._coords = read_coordinates(self.api, self.coords_ref)
         return self._coords
 
     @property
     def release(self) -> dict[str, Any]:
+        """The release object, read once."""
         if self._release is None:
             self._release = self.api.get(f"releases/tags/v{self.version}")
         return self._release
 
     def auth(self) -> dict[str, str]:
+        """Authorization headers for registry calls."""
         return {"Authorization": f"Bearer {self.token}"}
 
     def retry(self, fn: Callable[[], str]) -> str:
@@ -279,6 +294,7 @@ class Ctx:
 
 
 def item_1(ctx: Ctx) -> list[Result]:
+    """Item 1: the publish run succeeded and no job was skipped unexpectedly."""
     v = ctx.version
     if ctx.era == "legacy":
         runs = ctx.api.get(
@@ -302,6 +318,7 @@ def item_1(ctx: Ctx) -> list[Result]:
 
 
 def item_2(ctx: Ctx) -> list[Result]:
+    """Item 2: the release notes and changelog section match the version."""
     v = ctx.version
     out: list[Result] = []
     try:
@@ -350,6 +367,7 @@ def item_2(ctx: Ctx) -> list[Result]:
 
 
 def item_2c(ctx: Ctx, rel: dict[str, Any], sha: str) -> Result:
+    """Item 2c: the release-notes appendix lists the late commits exactly."""
     try:
         merge = ctx.api.get(f"commits/{sha}")
     except ApiError as exc:
@@ -378,6 +396,7 @@ def item_2c(ctx: Ctx, rel: dict[str, Any], sha: str) -> Result:
 
 
 def item_3(ctx: Ctx) -> list[Result]:
+    """Item 3: release assets and SBOMs are complete."""
     v = ctx.version
     try:
         assets = {a["name"]: a for a in ctx.release["assets"]}
@@ -426,6 +445,7 @@ def item_3(ctx: Ctx) -> list[Result]:
 
 
 def item_4(ctx: Ctx) -> list[Result]:
+    """Item 4: PyPI lists the sdist and the wheel."""
     v = pypi_version(ctx.version)
     name = ctx.coords["pypi"]
     try:
@@ -480,10 +500,12 @@ def item_4(ctx: Ctx) -> list[Result]:
 
 
 def image_revision_ok(label: str, release_sha: str) -> bool:
+    """True when the image revision label names the release commit."""
     return len(label) >= 7 and release_sha.startswith(label)
 
 
 def item_5(ctx: Ctx) -> list[Result]:
+    """Item 5: the container image tags, labels and attestations."""
     c = ctx.coords
     image = f"{c['registry']}/{c['org']}/{c['image_name']}"
     v = ctx.version
@@ -575,6 +597,7 @@ def item_5(ctx: Ctx) -> list[Result]:
 
 
 def item_6(ctx: Ctx) -> list[Result]:
+    """Item 6: the npm package is published."""
     pkg, v = ctx.coords["npm"], ctx.version
     problems = []
     dest = _destinations(ctx, "npm")
@@ -614,6 +637,7 @@ def _dest_result(id_: str, dest: set[str], problems: list[str]) -> Result:
 
 
 def item_7(ctx: Ctx) -> list[Result]:
+    """Item 7: the Maven artifact is published."""
     c, v = ctx.coords, ctx.version
     dest = _destinations(ctx, "maven")
     problems = []
@@ -625,6 +649,7 @@ def item_7(ctx: Ctx) -> list[Result]:
         if "central" in dest:
 
             def probe(path: str = path, artifact: str = artifact) -> str:
+                """Fetch one artifact path and return a problem text, or empty when it is fine."""
                 status, _ = ctx.http(
                     f"https://repo1.maven.org/maven2/{path}/{v}/{artifact}-{v}.pom", None
                 )
@@ -654,6 +679,7 @@ def item_7(ctx: Ctx) -> list[Result]:
 
 
 def item_8(ctx: Ctx) -> list[Result]:
+    """Item 8: the NuGet package is published."""
     nid, v = ctx.coords["nuget"].lower(), ctx.version
     dest = _destinations(ctx, "nuget")
     problems = []
@@ -681,6 +707,7 @@ def item_8(ctx: Ctx) -> list[Result]:
 
 
 def item_9(ctx: Ctx) -> list[Result]:
+    """Item 9: the Go module tag exists and resolves."""
     v = ctx.version
     a, b = guard.resolve_tag(ctx.api, f"v{v}"), guard.resolve_tag(ctx.api, f"sdk/go/v{v}")
     problems = []
@@ -709,10 +736,12 @@ def item_9(ctx: Ctx) -> list[Result]:
 
 
 def item_10(ctx: Ctx) -> list[Result]:
+    """Item 10: the Helm chart is pulled and attested."""
     v, c = ctx.version, ctx.coords
     chart = f"oci://ghcr.io/{c['org']}/charts/{c['chart']}"
 
     def pull() -> str:
+        """Pull the chart and return a problem text, or empty when it is fine."""
         with tempfile.TemporaryDirectory() as d:
             rc, out = ctx.run(["helm", "pull", chart, "--version", v, "--destination", d])
             if rc != 0:
@@ -727,6 +756,7 @@ def item_10(ctx: Ctx) -> list[Result]:
         return ""
 
     def attest() -> str:
+        """Verify the chart attestation and return a problem text, or empty when it is fine."""
         rc, out = ctx.run(
             [
                 "gh",
@@ -799,6 +829,7 @@ def docs_problems(
 
 
 def item_11(ctx: Ctx) -> list[Result]:
+    """Item 11: the documentation site serves the version."""
     if ctx.prerelease:
         return [Result("11", PASS, "pre-release: docs site unchanged")]
     site = re.search(
@@ -810,6 +841,7 @@ def item_11(ctx: Ctx) -> list[Result]:
     last = [""]
 
     def check() -> str:
+        """Check the docs site once and return a problem text, or empty when it is fine."""
         problems = docs_problems(ctx.api, ctx.http, site.group(1), ctx.version, release_sha=sha)
         last[0] = "; ".join(problems)
         return last[0]
@@ -819,6 +851,7 @@ def item_11(ctx: Ctx) -> list[Result]:
 
 
 def cleanup_log_problems(log: str, version: str) -> list[str]:
+    """Problems found in the cleanup run's log."""
     if re.search(r"No pre-release dev versions found before .*Nothing to do\.", log):
         return []
     kept, delete = (
@@ -839,11 +872,13 @@ def cleanup_log_problems(log: str, version: str) -> list[str]:
 
 
 def item_12(ctx: Ctx) -> list[Result]:
+    """Item 12: the dev container cleanup ran after the release."""
     v = ctx.version
     if ctx.prerelease:
         return [Result("12", PASS, "pre-release: cleanup does not run")]
 
     def find() -> tuple[dict[str, Any] | None, str]:
+        """The cleanup run for the release and a problem text."""
         runs = ctx.api.get(
             "actions/workflows/container-cleanup-on-release.yml/runs", event="release"
         )["workflow_runs"]
@@ -859,6 +894,7 @@ def item_12(ctx: Ctx) -> list[Result]:
     holder: list[Any] = [None]
 
     def check() -> str:
+        """Check the cleanup run once and return a problem text, or empty when it is fine."""
         run, msg = find()
         holder[0] = run
         return msg
@@ -872,10 +908,12 @@ def item_12(ctx: Ctx) -> list[Result]:
 
 
 def item_13(ctx: Ctx) -> list[Result]:
+    """Item 13: informational; the next scan reports what remains."""
     return [Result("13", WITH_NOTE, "informational: the next scan reports what remains")]
 
 
 def item_14(ctx: Ctx) -> list[Result]:
+    """Item 14: no repository setting or published image tag has drifted from the required state."""
     import release_watch as watch
 
     problems = [f.text for f in watch.check_settings_drift(ctx.api)]
@@ -908,6 +946,7 @@ ITEM_IDS = {
 
 
 def run_items(ctx: Ctx) -> list[Result]:
+    """Run every item and collect the results."""
     results: list[Result] = []
     for fn in ITEMS:
         try:
@@ -919,6 +958,7 @@ def run_items(ctx: Ctx) -> list[Result]:
 
 
 def render(results: list[Result]) -> str:
+    """Render the results as a Markdown table."""
     rows = ["| Item | Result | Detail |", "| --- | --- | --- |"] + [
         f"| {r.id} | {r.status} | {r.detail.replace('|', '/')[:300]} |" for r in results
     ]
@@ -927,6 +967,7 @@ def render(results: list[Result]) -> str:
 
 # --------------------------------------------------------------------------- release object drift
 def release_object_problems(api: Api, http: Http, version: str) -> list[str]:
+    """Problems with the release object."""
     ctx = Ctx(
         api, http, lambda a: (1, ""), version, era="current", token="", coords_ref=f"v{version}"
     )
@@ -983,6 +1024,7 @@ def _shell(argv: list[str]) -> tuple[int, str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the verification; returns the process exit status."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--repo", default="")
     sub = ap.add_subparsers(dest="cmd", required=True)

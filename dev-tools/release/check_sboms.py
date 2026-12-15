@@ -21,6 +21,7 @@ FILES = {
 
 
 def check(root: Path) -> list[str]:
+    """Problems found in the three SBOM files under ``root``; empty when all are present and valid."""
     problems = []
     for name, valid in FILES.items():
         path = root / name
@@ -38,12 +39,13 @@ def check(root: Path) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Check the SBOM files in a directory and report problems on stderr."""
     root = Path((argv or sys.argv[1:] or ["."])[0])
     problems = check(root)
     for p in problems:
-        print(f"::error::{p}", file=sys.stderr)
+        sys.stderr.write(f"::error::{p}\n")
     if not problems:
-        print("all three SBOM files are present and valid")
+        sys.stdout.write("all three SBOM files are present and valid\n")
     return 1 if problems else 0
 
 

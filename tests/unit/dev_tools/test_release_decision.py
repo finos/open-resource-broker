@@ -225,7 +225,7 @@ ROWS = [
         dict(
             event="workflow_dispatch",
             force="prerelease",
-            token="alpha",
+            pre_kind="alpha",
             pre_latest="1.12.0-rc.1",
             pyproject="1.12.0-rc.1",
             psr_pre="1.12.0-alpha.1",
@@ -330,7 +330,9 @@ def test_scan_psr_flags_and_forced_flag():
     assert (
         run(event="workflow_dispatch", force="patch", psr_forced="1.11.1").psr_flag == "--patch"
     )  # D6
-    got = run(event="workflow_dispatch", force="prerelease", token="beta", psr_pre="1.12.0-beta.1")
+    got = run(
+        event="workflow_dispatch", force="prerelease", pre_kind="beta", psr_pre="1.12.0-beta.1"
+    )
     assert got.psr_flag == "--as-prerelease --prerelease-token beta"  # D29
 
 
@@ -530,7 +532,7 @@ LOCK = '[[package]]\nname = "other"\nversion = "1.0.0"\n\n[[package]]\nname = "o
 
 def test_stamp_lock_changes_exactly_one_line():
     new = rd.stamp_lock(LOCK, "1.12.0")
-    diff = [(a, b) for a, b in zip(LOCK.split("\n"), new.split("\n")) if a != b]
+    diff = [(a, b) for a, b in zip(LOCK.split("\n"), new.split("\n"), strict=True) if a != b]
     assert diff == [('version = "1.11.0"', 'version = "1.12.0"')]
     assert rd.stamp_lock(new, "1.12.0") == new
 
@@ -551,7 +553,7 @@ def test_stamp_lock_writes_the_pep440_form(v, pep):
 
 def test_stamp_lock_rejects_two_blocks_and_odd_second_line():
     with pytest.raises(Red):
-        rd.stamp_lock(LOCK + LOCK.split("\n\n")[-1], "1.12.0")
+        rd.stamp_lock(LOCK + LOCK.rsplit("\n\n", 1)[-1], "1.12.0")
     with pytest.raises(Red):
         rd.stamp_lock('[[package]]\nname = "orb-py"\nsource = "x"\nversion = "1"\n', "1.12.0")
     with pytest.raises(Red):
@@ -612,6 +614,42 @@ def test_changed_set_cli_rejects_a_changelog_only_change(stamped_repo, monkeypat
     monkeypatch.chdir(stamped_repo)
     (stamped_repo / "CHANGELOG.md").write_text("new\n")
     assert rd.main(["changed-set"]) == 1
+
+
+LOCK_HEAD = "--- a/uv.lock\n+++ b/uv.lock\n@@ -3 +3 @@\n"
+
+
+@pytest.mark.parametrize(
+    ("diff", "version", "ok"),
+    [
+        (LOCK_HEAD + '-version = "1.11.0"\n+version = "1.12.0"\n', "1.12.0", True),
+        (LOCK_HEAD + '-version = "1.11.0"\n+version = "1.12.0rc2"\n', "1.12.0-rc.2", True),
+        (LOCK_HEAD + '-version = "1.11.0"\n+version = "1.12.1"\n', "1.12.0", False),
+        (LOCK_HEAD + '-version = "1.11.0"\n+version = "1.12.0-rc.2"\n', "1.12.0-rc.2", False),
+        (LOCK_HEAD + '-version = "1.11.0"\n+version = "1.12.0"\n-x = 1\n+x = 2\n', "1.12.0", False),
+        (LOCK_HEAD + '+version = "1.12.0"\n', "1.12.0", False),
+        (LOCK_HEAD + "", "1.12.0", False),
+        (LOCK_HEAD + '-name = "orb-py"\n+version = "1.12.0"\n', "1.12.0", False),
+        (LOCK_HEAD + '-version = "1.11.0"\n+  version = "1.12.0"\n', "1.12.0", False),
+    ],
+)
+def test_lock_diff_is_exactly_the_orb_py_version_line(diff, version, ok):
+    assert (rd.lock_diff_problems(diff, version) == []) is ok
+
+
+def test_changed_set_cli_checks_the_lock_diff_when_given_a_version(stamped_repo, monkeypatch):
+    monkeypatch.chdir(stamped_repo)
+    (stamped_repo / "uv.lock").write_text(LOCK)
+    _git(stamped_repo, "add", "-A")
+    _git(stamped_repo, "commit", "-qm", "lock")
+    for name in rd.SIX_FILES:
+        if name != "uv.lock":
+            (stamped_repo / name).write_text("new\n")
+    assert rd.main(["stamp-lock", "--version", "1.12.0"]) == 0
+    assert rd.main(["changed-set", "--version", "1.12.0"]) == 0
+    assert rd.main(["changed-set", "--version", "1.13.0"]) == 1
+    (stamped_repo / "uv.lock").write_text(LOCK.replace('"other"', '"another"'))
+    assert rd.main(["changed-set", "--version", "1.12.0"]) == 1
 
 
 def test_stamp_lock_leaves_exactly_the_six_names_and_one_lock_line(stamped_repo, monkeypatch):

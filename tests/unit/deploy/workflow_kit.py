@@ -104,4 +104,4 @@ def evaluate(expression: Any, **contexts: dict[str, Any]) -> Any:
     }
     for name in ("github", "inputs", "needs", "env"):
         scope.setdefault(name, _Ctx())
-    return eval(text, {"__builtins__": {}}, scope)  # noqa: S307
+    return eval(text, {"__builtins__": {}}, scope)

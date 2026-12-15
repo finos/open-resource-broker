@@ -88,7 +88,7 @@ def _strip_legacy_region(path: str, text: str) -> str:
 def test_no_tracked_file_names_a_removed_path() -> None:
     hits: list[str] = []
     for path in _tracked():
-        if path == "CHANGELOG.md" or path == SELF or path.startswith(".claude/"):
+        if path in {"CHANGELOG.md", SELF} or path.startswith(".claude/"):
             continue
         file = ROOT / path
         if not file.is_file():

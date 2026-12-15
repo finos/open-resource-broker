@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from release_common import VERSION_RE, Red, error, version_key
+from release_common import VERSION_RE, Red, emit, error, version_key
 
 MARKER = "<!-- insertion marker -->"
 HISTORICAL_HEADING = "## Earlier 1.x releases"
@@ -57,6 +57,7 @@ def section_bounds(lines: list[str], version: str) -> tuple[int, int] | None:
 
 
 def extract_section(text: str, version: str) -> str | None:
+    """The text of one version's section, or None when the version has no section."""
     lines = text.split("\n")
     bounds = section_bounds(lines, version)
     if bounds is None:
@@ -65,6 +66,7 @@ def extract_section(text: str, version: str) -> str | None:
 
 
 def strip_section(text: str, version: str) -> str:
+    """``text`` with one version's section removed."""
     lines = text.split("\n")
     bounds = section_bounds(lines, version)
     if bounds is None:
@@ -186,6 +188,7 @@ def fold_prereleases(text: str, version: str) -> str:
 
 
 def truncate_body(body: str, link: str, limit: int = BODY_LIMIT) -> str:
+    """``body`` cut to ``limit`` characters with a pointer to the full list at ``link``."""
     if len(body) <= limit:
         return body
     note = f"\n\n... truncated; the full list is at {link}\n"
@@ -210,6 +213,7 @@ def _subjects_since(since: str) -> list[tuple[str, str]]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run one of the changelog subcommands; returns the process exit status."""
     ap = argparse.ArgumentParser(description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("validate")
@@ -239,16 +243,21 @@ def main(argv: list[str] | None = None) -> int:
             for item in problems:
                 error(item)
             if not problems:
-                print("CHANGELOG.md is valid")
+                emit("CHANGELOG.md is valid")
             return 1 if problems else 0
         if args.cmd == "check-frozen":
             base = Path(args.base).read_text(encoding="utf-8")
+            if HISTORICAL_HEADING not in base:
+                # The base still has the hand-written layout: this change is the one that
+                # introduces the generated region, so there is nothing yet to freeze.
+                print("base changelog has no generated region yet; nothing to freeze")
+                return 0
             if generated_region(base) != generated_region(text):
                 raise Red(
                     "the generated part of CHANGELOG.md changed; it is written by the release "
                     "pull request only"
                 )
-            print("generated changelog region unchanged")
+            emit("generated changelog region unchanged")
             return 0
         if args.cmd == "ensure-entries":
             if not VERSION_RE.match(args.version):
@@ -262,7 +271,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             if new != text:
                 path.write_text(new, encoding="utf-8")
-                print(f"filled the empty section for v{args.version}")
+                emit(f"filled the empty section for v{args.version}")
             return 0
         if args.cmd == "fold-prereleases":
             new = fold_prereleases(text, args.version)
