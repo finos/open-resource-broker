@@ -574,7 +574,9 @@ class TestRequestModalSubmit:
         with patch("orb.ui.components.request_modal.api") as api:
             api.request_machines = AsyncMock(return_value={"request_id": "req-77"})
             out = asyncio.run(s.submit())
-        api.request_machines.assert_awaited_once_with({"template_id": "tpl-9", "count": 3})
+        api.request_machines.assert_awaited_once_with(
+            {"template_id": "tpl-9", "count": 3}, session_token=""
+        )
         assert s.last_request_id == "req-77"
         assert s.open is False
         assert s.loading is False
@@ -1143,7 +1145,7 @@ class TestLayoutNavConfig:
 class TestLayoutPage:
     def test_page_default_handlers(self):
         from orb.ui.components import layout
-        from orb.ui.state import AppState
+        from orb.ui.state import AppState, AuthState
 
         captured = {}
         real_box = rx.box
@@ -1153,7 +1155,7 @@ class TestLayoutPage:
                 captured["handlers"] = kwargs["on_mount"]
             return real_box(*args, **kwargs)
 
-        # With no on_mount the page wires exactly the two default handlers.
+        # With no on_mount the page wires exactly the three default handlers.
         with (
             patch.object(layout, "sidebar", return_value="SIDEBAR"),
             patch.object(layout, "topbar", return_value="TOPBAR"),
@@ -1162,6 +1164,7 @@ class TestLayoutPage:
             layout.page("Title")
 
         assert captured["handlers"] == [
+            AuthState.require_login,
             AppState.poll_health,
             AppState.load_provider_schemas,
         ]
@@ -1185,7 +1188,7 @@ class TestLayoutPage:
             layout.page("Title", on_mount="CUSTOM")
 
         assert "CUSTOM" in captured["handlers"]
-        assert len(captured["handlers"]) == 3  # 2 defaults + 1 custom
+        assert len(captured["handlers"]) == 4  # 3 defaults + 1 custom
 
     def test_page_extends_on_mount_handler_list(self):
         from orb.ui.components import layout
@@ -1207,7 +1210,7 @@ class TestLayoutPage:
 
         assert "H1" in captured["handlers"]
         assert "H2" in captured["handlers"]
-        assert len(captured["handlers"]) == 4  # 2 defaults + 2 custom
+        assert len(captured["handlers"]) == 5  # 3 defaults + 2 custom
 
 
 class TestColumnEncoding:

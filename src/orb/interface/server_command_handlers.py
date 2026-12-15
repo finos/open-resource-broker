@@ -74,6 +74,32 @@ def _ui_resolve_static_dir():
 _background_tasks: set[asyncio.Task[Any]] = set()
 
 
+def _provision_admin_credential(server_config: Any) -> None:
+    """Create the admin credential on first start and hand the password over in a file.
+
+    The password goes to a mode 0600 file and only that file's path is shown, so it
+    never reaches the terminal, the logs or the command result.
+    """
+    import sys
+
+    from orb.infrastructure.auth.admin_credential import (
+        ensure_admin_credential,
+        password_handoff_path,
+        write_password_handoff,
+    )
+
+    local_login = getattr(getattr(server_config, "auth", None), "local_login", None)
+    generated = ensure_admin_credential(local_login) if local_login is not None else None
+    if generated:
+        write_password_handoff(generated)
+        location = password_handoff_path()
+        print(
+            f"ORB local login: the generated admin password is in {location} (mode 0600).\n"
+            "Read it, run `orb auth set-password`, then delete the file.",
+            file=sys.stderr,
+        )
+
+
 class ServerHandlers:
     """The ``orb server`` lifecycle commands.
 
@@ -301,6 +327,7 @@ class ServerHandlers:
 
         runtime, server_config, ui_config = self._build_runtime(args)
         pid_file, log_file, working_dir = _resolve_lifecycle_paths(server_config)
+        _provision_admin_credential(server_config)
         foreground = getattr(args, "foreground", False)
         urls = _server_urls(
             server_config,

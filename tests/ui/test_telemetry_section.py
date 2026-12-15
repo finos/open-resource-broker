@@ -68,7 +68,7 @@ def test_http_client_calls_the_correlation_route() -> None:
     with patch.object(api_http, "_get", AsyncMock(return_value={})) as get:
         asyncio.run(api_http.get_request_correlation("req-1"))
 
-    get.assert_awaited_once_with("/requests/req-1/correlation")
+    get.assert_awaited_once_with("/requests/req-1/correlation", session_token=None)
 
 
 def test_ui_api_facade_exports_the_call() -> None:

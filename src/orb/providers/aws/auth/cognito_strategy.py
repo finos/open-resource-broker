@@ -6,15 +6,12 @@ import asyncio
 import base64
 import json
 import re
-import time
-from base64 import urlsafe_b64decode
 from typing import TYPE_CHECKING, Any, Optional
 
 import boto3
 import jwt
-import requests
 from botocore.exceptions import ClientError
-from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicNumbers
+from cryptography.hazmat.primitives.asymmetric.ec import EllipticCurvePublicKey
 
 from orb.config.schemas.server_schema import CognitoAuthSubConfig
 from orb.domain.base.ports import LoggingPort
@@ -24,6 +21,7 @@ from orb.infrastructure.adapters.ports.auth import (
     AuthResult,
     AuthStatus,
 )
+from orb.infrastructure.auth.jwks import JWKSCache
 from orb.infrastructure.auth.token_denylist import InMemoryTokenDenylist, TokenDenylistPort
 from orb.infrastructure.auth.token_fingerprint import fingerprint_token
 from orb.infrastructure.di.injectable import injectable
@@ -37,6 +35,19 @@ if TYPE_CHECKING:
 # Minimal structural check for a JWT: three dot-separated base64url segments with a
 # coarse length bound to reject obvious garbage before a denylist lookup.
 _JWT_STRUCTURAL_RE = re.compile(r"^[A-Za-z0-9_-]{2,}\.[A-Za-z0-9_-]{2,}\.[A-Za-z0-9_-]{2,}$")
+
+
+def _algorithm_for_key(key: Any) -> str:
+    """Return the one algorithm tokens signed by *key* may use.
+
+    Derived from the key, never from the token header; PyJWT rejects a token whose
+    header names any other algorithm.
+    """
+    if isinstance(key, EllipticCurvePublicKey):
+        return {"secp256r1": "ES256", "secp384r1": "ES384", "secp521r1": "ES512"}.get(
+            key.curve.name, "ES256"
+        )
+    return "RS256"
 
 
 @injectable
@@ -175,7 +186,7 @@ class CognitoAuthStrategy(AuthPort):
             payload = jwt.decode(
                 token,
                 public_key,
-                algorithms=["RS256"],
+                algorithms=[_algorithm_for_key(public_key)],
                 audience=self.client_id,
                 issuer=f"https://cognito-idp.{self.region}.amazonaws.com/{self.user_pool_id}",
             )
@@ -413,6 +424,11 @@ class CognitoAuthStrategy(AuthPort):
         except Exception:
             token_denylist = InMemoryTokenDenylist()
 
+        logger.warning(
+            "The cognito auth strategy is deprecated; use auth.strategy=oidc with the "
+            "user pool's issuer URL instead."
+        )
+
         return cls(
             logger=logger,
             user_pool_id=user_pool_id,
@@ -441,53 +457,32 @@ class CognitoAuthStrategy(AuthPort):
         """
         return self.enabled
 
-    @staticmethod
-    def _b64url_to_int(val: str) -> int:
-        """Decode a base64url-encoded string to an integer (used for RSA key fields)."""
-        padded = val + "=" * (-len(val) % 4)
-        return int.from_bytes(urlsafe_b64decode(padded), "big")
-
     async def _get_public_key(self, kid: str) -> Any:
         """
-        Get public key from Cognito JWKS endpoint.
+        Get the public key for ``kid`` from the Cognito JWKS endpoint.
 
-        Fetches the JWKS (using the class-level cache; re-fetches after TTL),
-        locates the entry matching ``kid``, and converts it to a ``cryptography``
-        RSAPublicKey object suitable for use with PyJWT.
-
-        The synchronous ``requests.get`` call is offloaded via
-        ``asyncio.to_thread`` so the event loop is not blocked during the fetch.
-
-        On ``jwt.InvalidTokenError`` (non-RSA key) the cache entry is evicted so
-        that a key rotation does not lock out valid tokens indefinitely.
+        Keys are fetched through the shared JWKS cache (TTL, one forced refetch
+        for an unknown key id, stale copy while the endpoint is down).  Only RSA
+        and EC signing keys are accepted.  When the matching JWK is not
+        acceptable the cache entry is evicted so a key rotation is picked up.
 
         Args:
             kid: Key ID from token header
 
         Returns:
-            RSAPublicKey for token verification, or None if not found
+            Public key for token verification, or None if not found or the
+            endpoint is unavailable
 
         Raises:
-            jwt.InvalidTokenError: If the matched key is not an RSA key
+            jwt.InvalidTokenError: If the matched key is not an acceptable signing key
         """
         try:
-            jwks = await self._fetch_jwks_cached()
-
-            for key in jwks.get("keys", []):
-                if key.get("kid") == kid:
-                    if key.get("kty") != "RSA":
-                        # Evict the cache entry so a subsequent rotation is picked up.
-                        self._jwks_cache.pop(self.jwks_url, None)
-                        raise jwt.InvalidTokenError(
-                            f"Unsupported key type: {key.get('kty')!r}. Only RSA keys are supported."
-                        )
-                    n = self._b64url_to_int(key["n"])
-                    e = self._b64url_to_int(key["e"])
-                    return RSAPublicNumbers(e=e, n=n).public_key()
-
-            return None
-
+            found = await JWKSCache(
+                self._jwks_cache, self._cache_ttl_seconds, logger=self._logger
+            ).get_key(self.jwks_url, kid)
+            return None if found is None else found[0]
         except jwt.InvalidTokenError:
+            self._jwks_cache.pop(self.jwks_url, None)
             raise
         except Exception as e:
             self._logger.error("Failed to get public key: %s", e)
@@ -496,24 +491,12 @@ class CognitoAuthStrategy(AuthPort):
     async def _fetch_jwks_cached(self) -> dict[str, Any]:
         """Return the JWKS document for this strategy's endpoint.
 
-        Serves from the class-level cache when the entry is younger than
-        ``_cache_ttl_seconds``; otherwise fetches fresh via
-        ``asyncio.to_thread`` and repopulates the cache.
+        Served from the class-level cache while the entry is younger than
+        ``_cache_ttl_seconds``; otherwise fetched off the event loop.
         """
-        cached = self._jwks_cache.get(self.jwks_url)
-        if cached is not None:
-            age = time.monotonic() - cached["fetched_at"]
-            if age < self._cache_ttl_seconds:
-                return cached["jwks"]
-
-        def _do_fetch() -> dict[str, Any]:
-            response = requests.get(self.jwks_url, timeout=30)
-            response.raise_for_status()
-            return response.json()
-
-        jwks: dict[str, Any] = await asyncio.to_thread(_do_fetch)
-        self._jwks_cache[self.jwks_url] = {"fetched_at": time.monotonic(), "jwks": jwks}
-        return jwks
+        return await JWKSCache(self._jwks_cache, self._cache_ttl_seconds).get_document(
+            self.jwks_url
+        )
 
     def _map_groups_to_roles(self, groups: list[str]) -> list[str]:
         """

@@ -14,7 +14,7 @@ from ..components.error_callout import error_callout
 from ..components.layout import page
 from ..components.list_grid_view import ColumnDef, list_grid_view
 from ..components.list_page_shell import list_page_shell
-from ..state import AppState
+from ..state import AppState, AuthState
 
 _ORB_BASE_URL = os.getenv("ORB_BASE_URL", "in-process")
 
@@ -24,7 +24,7 @@ _ORB_BASE_URL = os.getenv("ORB_BASE_URL", "in-process")
 # ---------------------------------------------------------------------------
 
 
-class AdminState(rx.State):
+class AdminState(AuthState):
     """State for destructive admin actions on the config page."""
 
     # ── Wipe ──────────────────────────────────────────────────────────────────
@@ -66,7 +66,7 @@ class AdminState(rx.State):
             self.wipe_error = ""
             self.wipe_success = ""
         try:
-            result = await api.wipe_database()
+            result = await api.wipe_database(session_token=self._session_token)
             async with self:
                 rows = result.get("rows_deleted", 0)
                 tables = ", ".join(result.get("tables_truncated", []))
@@ -85,6 +85,10 @@ class AdminState(rx.State):
                 except Exception:
                     self.wipe_error = f"HTTP {exc.response.status_code}: {exc}"
         except Exception as exc:
+            async with self:
+                redirect = self._reject(exc)
+            if redirect is not None:
+                return redirect
             async with self:
                 self.wipe_error = str(exc)
         finally:
@@ -142,7 +146,8 @@ class AdminState(rx.State):
                     "confirm": "INIT",
                     "force": self.init_force,
                     "generate_templates": True,
-                }
+                },
+                session_token=self._session_token,
             )
             async with self:
                 templates_n = result.get("templates_generated", 0)
@@ -170,6 +175,10 @@ class AdminState(rx.State):
                     self.init_error = f"HTTP {exc.response.status_code}: {exc}"
         except Exception as exc:
             async with self:
+                redirect = self._reject(exc)
+            if redirect is not None:
+                return redirect
+            async with self:
                 self.init_error = str(exc)
         finally:
             async with self:
@@ -181,7 +190,7 @@ class AdminState(rx.State):
 # ---------------------------------------------------------------------------
 
 
-class ConfigState(rx.State):
+class ConfigState(AuthState):
     """State for the live configuration editor section."""
 
     config: dict[str, Any] = {}
@@ -358,9 +367,9 @@ class ConfigState(rx.State):
             self.loading = True
             self.error = ""
         try:
-            config_data = await api.get_config()
-            file_data = await api.get_config(source="file")
-            sources = await api.get_config_sources()
+            config_data = await api.get_config(session_token=self._session_token)
+            file_data = await api.get_config(source="file", session_token=self._session_token)
+            sources = await api.get_config_sources(session_token=self._session_token)
             async with self:
                 self.config = config_data
                 self.config_file = file_data if isinstance(file_data, dict) else {}
@@ -369,6 +378,10 @@ class ConfigState(rx.State):
 
                 self.last_reloaded = datetime.datetime.now().strftime("%H:%M:%S")
         except Exception as exc:
+            async with self:
+                redirect = self._reject(exc)
+            if redirect is not None:
+                return redirect
             async with self:
                 self.error = str(exc)
         finally:
@@ -382,17 +395,21 @@ class ConfigState(rx.State):
             self.loading = True
             self.error = ""
         try:
-            result = await api.reload_config()
+            result = await api.reload_config(session_token=self._session_token)
             async with self:
                 self.source_file = result.get("source") or self.source_file
             # Refresh full config after reload
-            config_data = await api.get_config()
+            config_data = await api.get_config(session_token=self._session_token)
             async with self:
                 self.config = config_data
                 import datetime
 
                 self.last_reloaded = datetime.datetime.now().strftime("%H:%M:%S")
         except Exception as exc:
+            async with self:
+                redirect = self._reject(exc)
+            if redirect is not None:
+                return redirect
             async with self:
                 self.error = str(exc)
         finally:
@@ -413,11 +430,15 @@ class ConfigState(rx.State):
             self.error = ""
             self.save_note = ""
         try:
-            result = await api.save_config()
+            result = await api.save_config(session_token=self._session_token)
             async with self:
                 path = result.get("path", "")
                 self.save_note = f"Saved to disk: {path}" if path else "Saved to disk."
         except Exception as exc:
+            async with self:
+                redirect = self._reject(exc)
+            if redirect is not None:
+                return redirect
             async with self:
                 self.error = f"Save failed: {exc}"
         finally:
@@ -466,7 +487,7 @@ class ConfigState(rx.State):
                         # Cast attempt failed — try next type (int → float → keep as string)
                         pass
 
-            result = await api.set_config_value(key, coerced)
+            result = await api.set_config_value(key, coerced, session_token=self._session_token)
             async with self:
                 self.save_note = result.get(
                     "note",
@@ -491,6 +512,10 @@ class ConfigState(rx.State):
                 else:
                     self.config[key] = result.get("value", coerced)
         except Exception as exc:
+            async with self:
+                redirect = self._reject(exc)
+            if redirect is not None:
+                return redirect
             async with self:
                 self.save_note = f"Error: {exc}"
         finally:

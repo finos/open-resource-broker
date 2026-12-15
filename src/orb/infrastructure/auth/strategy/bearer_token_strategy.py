@@ -15,6 +15,7 @@ from orb.infrastructure.adapters.ports.auth import (
     AuthStatus,
 )
 from orb.infrastructure.auth.claims import extract_authz_claims
+from orb.infrastructure.auth.rate_limiter import RateLimiter
 from orb.infrastructure.auth.token_fingerprint import fingerprint_token
 from orb.infrastructure.logging.logger import get_logger
 
@@ -31,6 +32,7 @@ class BearerTokenStrategy(AuthPort):
         algorithm: str = "HS256",
         token_expiry: int = 3600,  # 1 hour
         enabled: bool = True,
+        failed_attempts_per_minute: int = 20,
     ) -> None:
         """
         Initialize bearer token strategy.
@@ -40,6 +42,9 @@ class BearerTokenStrategy(AuthPort):
             algorithm: JWT algorithm to use
             token_expiry: Token expiry time in seconds
             enabled: Whether this strategy is enabled
+            failed_attempts_per_minute: Failed token attempts per client address after
+                which further failures are answered without detail (0 disables). A
+                valid token is accepted regardless.
         """
         if len(secret_key.encode()) < 32:
             raise ValueError("Bearer token secret_key must be at least 32 bytes for security.")
@@ -48,6 +53,11 @@ class BearerTokenStrategy(AuthPort):
         self.token_expiry = token_expiry
         self.enabled = enabled
         self.logger = get_logger(__name__)
+        self._failure_limiter = (
+            RateLimiter(max_attempts=failed_attempts_per_minute, window_seconds=60)
+            if failed_attempts_per_minute > 0
+            else None
+        )
 
     async def authenticate(self, context: AuthContext) -> AuthResult:
         """
@@ -85,7 +95,28 @@ class BearerTokenStrategy(AuthPort):
                 error_message="Invalid token format",
             )
 
-        return await self.validate_token(token)
+        result = await self.validate_token(token)
+        if result.status == AuthStatus.INVALID:
+            return self._throttle_failure(result, context.client_ip)
+        return result
+
+    def _throttle_failure(self, result: AuthResult, client_ip: str | None) -> AuthResult:
+        """Count a rejected token against the caller's address.
+
+        The token has already been validated, so a valid token is never affected.
+        Once the address has used up its failures, further rejections are answered
+        with a generic throttle message. An expired token carries a valid
+        signature and is not a guess, so it is not counted.
+        """
+        limiter = self._failure_limiter
+        if limiter is None or not client_ip:
+            return result
+        if limiter.is_blocked(client_ip):
+            return AuthResult(
+                status=AuthStatus.FAILED, error_message="Too many authentication attempts"
+            )
+        limiter.record_failure(client_ip)
+        return result
 
     async def validate_token(self, token: str) -> AuthResult:
         """
@@ -246,11 +277,13 @@ class BearerTokenStrategy(AuthPort):
             raise ConfigurationError(
                 "Bearer token secret_key must be at least 32 bytes for security."
             )
+        failed_limit = getattr(bearer_cfg, "failed_attempts_per_minute", 20)
         return cls(
             secret_key=secret_key,
             algorithm=getattr(bearer_cfg, "algorithm", "HS256"),
             token_expiry=getattr(bearer_cfg, "token_expiry", 3600),
             enabled=True,
+            failed_attempts_per_minute=failed_limit if isinstance(failed_limit, int) else 20,
         )
 
     def get_strategy_name(self) -> str:

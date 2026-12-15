@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import reflex as rx
 
-from ..state import AppState
+from ..state import AppState, AuthState
 
 NAV_ITEMS = [
     # Ordered along the user's workflow: templates define what to ask
@@ -316,6 +316,10 @@ def topbar(title: str) -> rx.Component:
     return rx.hstack(
         rx.heading(title, size="6"),
         rx.spacer(),
+        rx.cond(
+            AuthState.logged_in,
+            rx.button("Log out", on_click=AuthState.logout, variant="soft", size="2"),
+        ),
         rx.box(
             rx.color_mode.button(),
             aria_label="Toggle color mode",
@@ -332,7 +336,7 @@ def topbar(title: str) -> rx.Component:
 def page(title: str, *children: rx.Component, on_mount=None) -> rx.Component:
     # load_provider_schemas has a single-flight guard (_schemas_loaded) so
     # firing it on every page mount is safe — subsequent calls are no-ops.
-    handlers = [AppState.poll_health, AppState.load_provider_schemas]
+    handlers = [AuthState.require_login, AppState.poll_health, AppState.load_provider_schemas]
     if on_mount is not None:
         if isinstance(on_mount, list):
             handlers.extend(on_mount)

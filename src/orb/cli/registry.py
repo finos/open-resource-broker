@@ -209,6 +209,14 @@ def build_registry() -> None:
     register("server", "logs", _server("logs"))
     register("server", "ui-export", _server("ui_export"))
 
+    # --- auth (local login credential) ---
+    from orb.cli.handler_wiring import register_auth_handlers
+    from orb.interface.auth_command_handlers import AuthHandlers
+
+    register(
+        "auth", "set-password", bind(AuthHandlers, "set_password", group=register_auth_handlers)
+    )
+
     # --- templates ---
     from orb.cli.handler_wiring import register_template_handlers
     from orb.interface.template_command_handlers import (

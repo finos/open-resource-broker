@@ -1,6 +1,7 @@
 """Authentication middleware for FastAPI."""
 
 import posixpath
+from dataclasses import replace
 from typing import Optional
 
 from fastapi import Request, Response, status
@@ -14,6 +15,7 @@ from orb.infrastructure.adapters.ports.auth import (
     AuthResult,
     AuthStatus,
 )
+from orb.infrastructure.auth.roles import expand_permissions
 from orb.infrastructure.logging.logger import AuthAuditLogger, get_logger
 
 
@@ -104,11 +106,17 @@ class AuthMiddleware(BaseHTTPMiddleware):
             if not auth_result.is_authenticated:
                 return self._handle_auth_failure(auth_result, auth_context)
 
+            # Expand roles to permissions once, here, so every consumer sees the same list.
+            permissions = expand_permissions(auth_result.user_roles, auth_result.permissions)
+            # The replacement credential, if any, leaves only through a response header.
+            replacement_token = auth_result.replacement_token
+            auth_result = replace(auth_result, permissions=permissions, replacement_token=None)
+
             # Add authentication info to request state
             request.state.auth_result = auth_result
             request.state.user_id = auth_result.user_id
             request.state.user_roles = auth_result.user_roles
-            request.state.permissions = auth_result.permissions
+            request.state.permissions = permissions
 
             self.logger.info(
                 "Authentication successful for user: %s from IP: %s",
@@ -142,9 +150,12 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 auth_strategy=self._strategy_name(),
             )
 
-        # The token is not echoed back — it was supplied by the client in the
-        # Authorization request header and reflecting it in responses would expose
-        # it to proxy logs, browser devtools, and Referer header leakage.
+        # The token the client presented is not echoed back — reflecting it in responses
+        # would expose it to proxy logs, browser devtools, and Referer header leakage.
+        # Only a freshly issued replacement is sent, and never cached.
+        if replacement_token:
+            response.headers["X-ORB-Replacement-Token"] = replacement_token
+            response.headers["Cache-Control"] = "no-store"
 
         return response
 
@@ -220,6 +231,18 @@ class AuthMiddleware(BaseHTTPMiddleware):
             for k, v in request.headers.items()
         }
 
+        metadata: dict = {
+            "url": str(request.url)[:2000],  # Limit URL length
+            "base_url": str(request.base_url)[:2000],
+        }
+        # The ASGI TLS extension, when the server provides one, names the verified peer
+        # certificate. Only the subject and verification result are carried over.
+        tls = (request.scope.get("extensions") or {}).get("tls")
+        if isinstance(tls, dict) and tls.get("client_cert_name"):
+            metadata["tls"] = {
+                key: tls[key] for key in ("client_cert_name", "client_cert_error") if key in tls
+            }
+
         return AuthContext(
             method=request.method,
             path=request.url.path,
@@ -231,10 +254,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
             # from client_ip.
             direct_client_ip=request.client.host if request.client else None,
             user_agent=request.headers.get("user-agent", "")[:500],  # Limit UA length
-            metadata={
-                "url": str(request.url)[:2000],  # Limit URL length
-                "base_url": str(request.base_url)[:2000],
-            },
+            metadata=metadata,
         )
 
     def _get_client_ip(self, request: Request) -> Optional[str]:

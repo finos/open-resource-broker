@@ -4,6 +4,27 @@ from typing import Any
 
 from orb.config.schemas.server_schema import AuthConfig
 
+_SERVICE_ACCOUNT_JWT_SCHEME: dict[str, Any] = {
+    "type": "http",
+    "scheme": "bearer",
+    "bearerFormat": "JWT",
+    "description": (
+        "Service-account JWT signed by a configured issuer and verified against its JWKS. "
+        "Include the token in the Authorization header as 'Bearer <token>'."
+    ),
+}
+
+
+_OIDC_SCHEME: dict[str, Any] = {
+    "type": "http",
+    "scheme": "bearer",
+    "bearerFormat": "JWT",
+    "description": (
+        "OpenID Connect access token verified against the issuer's published keys. "
+        "Include the token in the Authorization header as 'Bearer <token>'."
+    ),
+}
+
 
 def get_security_schemes(auth_config: AuthConfig) -> dict[str, Any]:
     """
@@ -39,6 +60,12 @@ def get_security_schemes(auth_config: AuthConfig) -> dict[str, Any]:
             "bearerFormat": "JWT",
             "description": "AWS Cognito authentication using Cognito User Pool tokens. Include the Cognito access token in the Authorization header.",
         }
+
+    elif auth_config.strategy == "service_account_jwt":
+        schemes["ServiceAccountJWT"] = _SERVICE_ACCOUNT_JWT_SCHEME
+
+    elif auth_config.strategy == "oidc":
+        schemes["OIDCAuth"] = _OIDC_SCHEME
 
     elif auth_config.strategy == "oauth":
         schemes["OAuth2"] = {
@@ -104,6 +131,8 @@ def get_all_security_scheme_definitions() -> dict[str, Any]:
                 "Include the Cognito access token in the Authorization header."
             ),
         },
+        "ServiceAccountJWT": _SERVICE_ACCOUNT_JWT_SCHEME,
+        "OIDCAuth": _OIDC_SCHEME,
         "ApiKeyAuth": {
             "type": "apiKey",
             "in": "header",
