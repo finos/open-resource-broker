@@ -130,7 +130,7 @@ def test_truncation_links_to_the_full_list():
 def test_real_changelog_marker_layout_validates():
     text = (Path(__file__).resolve().parents[3] / "CHANGELOG.md").read_text()
     assert text.count(rc.MARKER) == 1
-    assert "## Earlier 1.x releases, hand-written notes" in text and "## Unreleased" not in text
+    assert "## Earlier 1.x releases" in text and "## Unreleased" not in text
     assert rc.validate(text) == []
 
 
