@@ -259,15 +259,18 @@ behaves as follows:
   excludes any candidate whose probe status is not `healthy` (`unhealthy` or
   `unknown`), and selects the remaining healthy instance with the lowest
   `priority` number (excluding unhealthy instances from
-  `ProviderSelectionResult.alternatives`). If every candidate is unhealthy,
-  selection fails with `NoHealthyProvidersError` (a `ValueError` subclass
-  naming the checked instances) rather than silently picking an unhealthy
-  provider. Probe outcomes are cached per provider instance for `30 s`
+  `ProviderSelectionResult.alternatives`). If every candidate probes as
+  `unhealthy` or `unknown`, selection logs a warning and fails open to the
+  lowest-`priority` candidate so single-provider or transiently degraded setups
+  remain operable, while machine `stop` and `return` paths skip the health
+  filter altogether (routing to the machine's own provider or the priority
+  pick). Probe outcomes are cached per provider instance for `30 s`
   (`HEALTH_PROBE_TTL_SECONDS`) and shared with `orb providers health`,
   uncached candidates are probed concurrently within one `5 s`
-  (`HEALTH_PROBE_TIMEOUT_SECONDS`) deadline in dedicated daemon threads, and at
-  most one probe thread runs per provider when an upstream API hangs — so
-  selection does not hit provider APIs on every request.
+  (`HEALTH_PROBE_TIMEOUT_SECONDS`) deadline in dedicated daemon threads
+  without blocking the asyncio event loop, and at most one probe thread runs
+  per provider when an upstream API hangs — so selection does not hit provider
+  APIs on every request.
 - **All other policy names** currently fall back to priority-ordered selection
   (lowest `priority` wins).
 

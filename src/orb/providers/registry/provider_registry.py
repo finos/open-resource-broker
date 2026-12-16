@@ -731,6 +731,7 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
         *,
         provider_name: Optional[str] = None,
         provider_type: Optional[str] = None,
+        check_health: bool = True,
     ) -> ProviderSelectionResult:
         """Select active provider instance from configuration.
 
@@ -738,7 +739,10 @@ class ProviderRegistry(BaseRegistry, ProviderRegistryPort):
         precedence rules.
         """
         return self._get_selection_service().select_active_provider(
-            logger, provider_name=provider_name, provider_type=provider_type
+            logger,
+            provider_name=provider_name,
+            provider_type=provider_type,
+            check_health=check_health,
         )
 
     def _create_registration(

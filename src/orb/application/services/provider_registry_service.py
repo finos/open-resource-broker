@@ -52,7 +52,15 @@ class ProviderRegistryService:
         *,
         provider_name: str | None = None,
         provider_type: str | None = None,
+        check_health: bool = True,
     ) -> ProviderSelectionResult:
+        if not check_health:
+            return self._registry.select_active_provider(
+                self._logger,
+                provider_name=provider_name,
+                provider_type=provider_type,
+                check_health=False,
+            )
         return self._registry.select_active_provider(
             self._logger, provider_name=provider_name, provider_type=provider_type
         )

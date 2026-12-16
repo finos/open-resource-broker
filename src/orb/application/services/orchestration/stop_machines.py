@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
+from functools import partial
+
 from orb.application.dto.queries import GetMachineQuery, ListMachinesQuery
 from orb.application.machine.commands import (
     UpdateMachineProviderDataCommand,
@@ -72,33 +75,14 @@ class StopMachinesOrchestrator(OrchestratorBase[StopMachinesInput, StopMachinesO
                 message="No machines to stop",
             )
 
-        # Resolve the effective provider identifier so the command handler can
-        # route the operation to the correct provider strategy.  Preference
-        # order: explicit name > explicit type > active provider from registry.
-        if input.provider_name:
-            strategy_override = input.provider_name
-        elif input.provider_type:
-            strategy_override = input.provider_type
-        else:
-            try:
-                selection = self._provider_registry_service.select_active_provider()
-                strategy_override = selection.provider_name
-            except Exception as exc:
-                self._logger.error(
-                    "StopMachinesOrchestrator: cannot resolve active provider: %s", exc
-                )
-                return StopMachinesOutput(
-                    stopped_machines=[],
-                    failed_machines=list(machine_ids),
-                    success=False,
-                    message=f"Cannot resolve active provider: {exc}",
-                )
-
-        # Fetch per-machine coordinates so provider-specific strategies (e.g.
-        # k8s) can resolve the workload controller rather than treating a pod
-        # name as the target.  Machines whose details cannot be fetched are
-        # attempted with the bare machine_id only.
+        # Fetch per-machine coordinates and recorded provider ownership first so:
+        # 1. Provider-specific strategies (e.g. k8s) can resolve the workload
+        #    controller rather than treating a pod name as the target.
+        # 2. Unpinned stop operations route each machine to its own recorded
+        #    provider (or the non-health-gated priority pick) without stalling
+        #    on or failing closed under HEALTH_BASED when a provider API is flaky.
         machine_provider_data: dict[str, dict] = {}
+        machine_owners: dict[str, str] = {}
         for mid in machine_ids:
             try:
                 dto = await self._query_bus.execute(GetMachineQuery(machine_id=mid))
@@ -109,6 +93,9 @@ class StopMachinesOrchestrator(OrchestratorBase[StopMachinesInput, StopMachinesO
                         "resource_id": dto.resource_id or "",
                         "request_id": dto.request_id or "",
                     }
+                    dto_provider = getattr(dto, "provider_name", None)
+                    if isinstance(dto_provider, str) and dto_provider.strip():
+                        machine_owners[mid] = dto_provider.strip()
             except Exception as exc:
                 self._logger.warning(
                     "StopMachinesOrchestrator: could not fetch machine %s details: %s",
@@ -116,26 +103,68 @@ class StopMachinesOrchestrator(OrchestratorBase[StopMachinesInput, StopMachinesO
                     exc,
                 )
 
-        operation = ProviderOperation(
-            operation_type=ProviderOperationType.STOP_INSTANCES,
-            instance_ids=machine_ids,
-            machine_coordinates=machine_provider_data,
-        )
-        command = ExecuteProviderOperationCommand(
-            operation=operation, strategy_override=strategy_override
-        )
-        await self._dispatch("StopMachines", self._command_bus.execute(command))
-
-        if command.result and command.result.get("success"):
-            stop_results: dict[str, bool] = command.result.get("data", {}).get("results", {})
-            # Per-machine pre-stop replica counts returned by the k8s provider
-            # so start can restore the correct value later.
-            per_machine_replicas: dict[str, int] = (
-                command.result.get("data", {}).get("replicas_before_stop_per_machine") or {}
-            )
+        # Resolve the effective provider per machine: explicit name > explicit
+        # type > machine's own recorded provider > non-health-gated active pick.
+        provider_groups: dict[str, list[str]] = {}
+        if input.provider_name:
+            provider_groups[input.provider_name] = list(machine_ids)
+        elif input.provider_type:
+            provider_groups[input.provider_type] = list(machine_ids)
         else:
-            stop_results = {mid: False for mid in machine_ids}
-            per_machine_replicas = {}
+            fallback_provider: str | None = None
+            for mid in machine_ids:
+                owner = machine_owners.get(mid)
+                if owner is None:
+                    if fallback_provider is None:
+                        try:
+                            selection = await asyncio.to_thread(
+                                partial(
+                                    self._provider_registry_service.select_active_provider,
+                                    check_health=False,
+                                )
+                            )
+                            fallback_provider = selection.provider_name
+                        except Exception as exc:
+                            self._logger.error(
+                                "StopMachinesOrchestrator: cannot resolve active provider: %s", exc
+                            )
+                            return StopMachinesOutput(
+                                stopped_machines=[],
+                                failed_machines=list(machine_ids),
+                                success=False,
+                                message=f"Cannot resolve active provider: {exc}",
+                            )
+                    owner = fallback_provider
+                provider_groups.setdefault(owner, []).append(mid)
+
+        stop_results: dict[str, bool] = {}
+        per_machine_replicas: dict[str, int] = {}
+        for strategy_override, group_ids in provider_groups.items():
+            group_coords = {
+                mid: machine_provider_data[mid] for mid in group_ids if mid in machine_provider_data
+            }
+            operation = ProviderOperation(
+                operation_type=ProviderOperationType.STOP_INSTANCES,
+                instance_ids=group_ids,
+                machine_coordinates=group_coords,
+            )
+            command = ExecuteProviderOperationCommand(
+                operation=operation, strategy_override=strategy_override
+            )
+            await self._dispatch("StopMachines", self._command_bus.execute(command))
+
+            if command.result and command.result.get("success"):
+                group_res: dict[str, bool] = command.result.get("data", {}).get("results", {})
+                stop_results.update(group_res)
+                # Per-machine pre-stop replica counts returned by the k8s provider
+                # so start can restore the correct value later.
+                group_replicas: dict[str, int] = (
+                    command.result.get("data", {}).get("replicas_before_stop_per_machine") or {}
+                )
+                per_machine_replicas.update(group_replicas)
+            else:
+                for mid in group_ids:
+                    stop_results[mid] = False
 
         stopped_machines: list[str] = []
         failed_machines: list[str] = []

@@ -258,7 +258,7 @@ Activated when:
 - `FASTEST_RESPONSE`: Use provider with best response time
 - `HIGHEST_SUCCESS_RATE`: Use provider with best success rate
 - `CAPABILITY_BASED`: Select based on required capabilities
-- `HEALTH_BASED`: Exclude unhealthy instances (using `30 s` TTL-cached, `5 s` bounded health probes) before ranking by priority; fail if no candidate is healthy
+- `HEALTH_BASED`: Exclude unhealthy instances (using `30 s` TTL-cached, `5 s` bounded health probes) before ranking by priority; fail open to the lowest-priority candidate with a warning if none is healthy
 - `RANDOM`: Random provider selection
 
 **Example Configuration:**

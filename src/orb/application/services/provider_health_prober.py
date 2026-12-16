@@ -24,8 +24,9 @@ class ProviderHealthSnapshot:
     provider reported itself unhealthy) or ``unknown`` (no strategy to probe).
     ``message`` is deliberately generic: provider health text can embed account
     identifiers or raw exception text, which is logged server-side instead.
-    ``sample_count`` is the number of live probes run for this provider since
-    process start.
+    ``timed_out`` marks a probe that exceeded its timeout deadline, and
+    ``probe_still_running`` marks a short-circuited probe skipped because an
+    earlier timed-out worker thread for the same provider has not exited yet.
     """
 
     provider_name: str
@@ -34,6 +35,8 @@ class ProviderHealthSnapshot:
     response_time_ms: Optional[float] = None
     sample_count: int = 0
     checked_at: float = 0.0
+    timed_out: bool = False
+    probe_still_running: bool = False
 
 
 @dataclass
@@ -90,16 +93,10 @@ class ProviderHealthProber:
         if cached is not None:
             return cached
 
-        immediate, probe = self._acquire_or_start_probe(provider_id, ttl)
-        if immediate is not None:
-            return immediate
-        if probe is None:
-            return ProviderHealthSnapshot(
-                provider_name=provider_id,
-                status="unknown",
-                message="Provider health could not be determined",
-                checked_at=time.monotonic(),
-            )
+        acquired = self._acquire_or_start_probe(provider_id)
+        if isinstance(acquired, ProviderHealthSnapshot):
+            return acquired
+        probe = acquired
 
         remaining = self._remaining_timeout(probe, timeout)
         try:
@@ -110,14 +107,24 @@ class ProviderHealthProber:
             return self._finalize_probe(provider_id, probe, health=health)
         except asyncio.TimeoutError:
             return self._finalize_probe(provider_id, probe, timed_out=True, timeout_seconds=timeout)
-        except asyncio.CancelledError:
-            with self._lock:
-                current = self._active_probes.get(provider_id)
-                if current is probe and probe.future.done() and probe.snapshot is None:
-                    self._active_probes.pop(provider_id, None)
-            raise
         except Exception as exc:
             return self._finalize_probe(provider_id, probe, error=exc)
+
+    async def probe_many_async(
+        self,
+        provider_ids: Sequence[str],
+        *,
+        timeout: float = HEALTH_PROBE_TIMEOUT_SECONDS,
+        ttl: float = HEALTH_PROBE_TTL_SECONDS,
+    ) -> dict[str, ProviderHealthSnapshot]:
+        """Probe several providers concurrently without blocking the event loop."""
+        unique_ids = list(dict.fromkeys(provider_ids))
+        if not unique_ids:
+            return {}
+        snapshots = await asyncio.gather(
+            *(self.probe_async(pid, timeout=timeout, ttl=ttl) for pid in unique_ids)
+        )
+        return dict(zip(unique_ids, snapshots))
 
     def probe_sync(
         self,
@@ -151,11 +158,11 @@ class ProviderHealthProber:
             if cached is not None:
                 results[provider_id] = cached
                 continue
-            immediate, probe = self._acquire_or_start_probe(provider_id, ttl)
-            if immediate is not None:
-                results[provider_id] = immediate
-            elif probe is not None:
-                pending.append((provider_id, probe))
+            acquired = self._acquire_or_start_probe(provider_id)
+            if isinstance(acquired, ProviderHealthSnapshot):
+                results[provider_id] = acquired
+            else:
+                pending.append((provider_id, acquired))
 
         if not pending:
             return results
@@ -191,97 +198,69 @@ class ProviderHealthProber:
         return max(0.0, timeout - elapsed)
 
     def _check_existing_locked(
-        self, provider_id: str, ttl: float
-    ) -> tuple[bool, Optional[ProviderHealthSnapshot], Optional[_InFlightProbe]]:
-        if ttl > 0:
-            cached = self._cache.get(provider_id)
-            if cached is not None and time.monotonic() - cached.checked_at < ttl:
-                return True, cached, None
-
+        self, provider_id: str
+    ) -> ProviderHealthSnapshot | _InFlightProbe | None:
         existing = self._active_probes.get(provider_id)
-        if existing is not None:
+        if existing is None:
+            return None
+        if not existing.future.done():
             if existing.timed_out:
-                if not existing.future.done():
-                    return (
-                        True,
-                        ProviderHealthSnapshot(
-                            provider_name=provider_id,
-                            status="unhealthy",
-                            message="Provider health check timed out",
-                            sample_count=self._samples.get(provider_id, 0),
-                            checked_at=time.monotonic(),
-                        ),
-                        None,
-                    )
-                self._active_probes.pop(provider_id, None)
-            elif not existing.future.done() or existing.snapshot is None:
-                return True, None, existing
+                return ProviderHealthSnapshot(
+                    provider_name=provider_id,
+                    status="unhealthy",
+                    message="Provider health check timed out",
+                    sample_count=self._samples.get(provider_id, 0),
+                    checked_at=time.monotonic(),
+                    timed_out=True,
+                    probe_still_running=True,
+                )
+            return existing
+        self._active_probes.pop(provider_id, None)
+        return None
 
-        return False, None, None
-
-    def _acquire_or_start_probe(
-        self, provider_id: str, ttl: float
-    ) -> tuple[Optional[ProviderHealthSnapshot], Optional[_InFlightProbe]]:
+    def _acquire_or_start_probe(self, provider_id: str) -> ProviderHealthSnapshot | _InFlightProbe:
         with self._lock:
-            found, snap, existing = self._check_existing_locked(provider_id, ttl)
-        if found:
-            if (
-                snap is not None
-                and snap.message == "Provider health check timed out"
-                and (snap.response_time_ms is None)
-            ):
+            existing = self._check_existing_locked(provider_id)
+        if existing is not None:
+            if isinstance(existing, ProviderHealthSnapshot) and existing.probe_still_running:
                 self._warn(
                     "Health probe for provider %s skipped: the previous probe is still running",
                     provider_id,
                 )
-            return snap, existing
+            return existing
 
         try:
             strategy = self._registry.get_or_create_strategy(provider_id)
         except Exception as exc:
             self._warn("Health probe for provider %s errored: %s", provider_id, exc)
-            return (
-                ProviderHealthSnapshot(
-                    provider_name=provider_id,
-                    status="unknown",
-                    message="Provider health could not be determined",
-                    checked_at=time.monotonic(),
-                ),
-                None,
+            return ProviderHealthSnapshot(
+                provider_name=provider_id,
+                status="unknown",
+                message="Provider health could not be determined",
+                checked_at=time.monotonic(),
             )
 
         if strategy is None:
             with self._lock:
                 samples = self._samples.get(provider_id, 0)
-            return (
-                ProviderHealthSnapshot(
-                    provider_name=provider_id,
-                    status="unknown",
-                    message="Provider not found",
-                    checked_at=time.monotonic(),
-                    sample_count=samples,
-                ),
-                None,
+            return ProviderHealthSnapshot(
+                provider_name=provider_id,
+                status="unknown",
+                message="Provider not found",
+                checked_at=time.monotonic(),
+                sample_count=samples,
             )
 
-        skipped_due_to_hung = False
         with self._lock:
-            found, snap, existing = self._check_existing_locked(provider_id, ttl)
-            if found:
-                skipped_due_to_hung = (
-                    snap is not None
-                    and snap.message == "Provider health check timed out"
-                    and snap.response_time_ms is None
-                )
-            else:
-                existing = self._start_probe_locked(provider_id, strategy)
-
-        if skipped_due_to_hung:
+            existing = self._check_existing_locked(provider_id)
+            if existing is None:
+                return self._start_probe_locked(provider_id, strategy)
+        if isinstance(existing, ProviderHealthSnapshot) and existing.probe_still_running:
             self._warn(
                 "Health probe for provider %s skipped: the previous probe is still running",
                 provider_id,
             )
-        return snap, existing
+        return existing
 
     def _start_probe_locked(self, provider_id: str, strategy: Any) -> _InFlightProbe:
         future: concurrent.futures.Future[Any] = concurrent.futures.Future()
@@ -291,16 +270,13 @@ class ProviderHealthProber:
         def _cleanup(done: concurrent.futures.Future[Any]) -> None:
             with self._lock:
                 current = self._active_probes.get(provider_id)
-                # Keep the probe registered until at least one waiter finalizes and
-                # caches its snapshot; timed-out probes already have a snapshot set.
                 if current is not None and current.future is done and current.snapshot is not None:
                     self._active_probes.pop(provider_id, None)
 
         future.add_done_callback(_cleanup)
 
         def _run() -> None:
-            if not future.set_running_or_notify_cancel():
-                return
+            future.set_running_or_notify_cancel()
             try:
                 future.set_result(strategy.check_health())
             except Exception as exc:
@@ -358,6 +334,7 @@ class ProviderHealthProber:
                 response_time_ms=round(elapsed_ms, 1),
                 sample_count=self._samples[provider_id],
                 checked_at=time.monotonic(),
+                timed_out=timed_out,
             )
             probe.snapshot = snapshot
             self._cache[provider_id] = snapshot

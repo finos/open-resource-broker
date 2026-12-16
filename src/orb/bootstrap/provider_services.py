@@ -39,14 +39,14 @@ def _register_application_services(container: DIContainer) -> None:
         config_port = c.get(ProviderConfigPort)
         registry._config_port = config_port
         registry.container = c
-        if not prober_holder:
-            prober_holder.append(ProviderHealthProber(registry=registry, logger=c.get(LoggingPort)))
+        prober = ProviderHealthProber(registry=registry, logger=c.get(LoggingPort))
+        prober_holder.append(prober)
         # Wire the selection service with the shared health prober so selection
         # and ``orb providers health`` reuse one TTL cache and thread bound.
         registry._selection_service = ProviderSelectionService(
             registry=registry,
             config_port=config_port,
-            health_prober=prober_holder[0],
+            health_prober=prober,
         )
         return registry
 
