@@ -53,6 +53,12 @@ on:
   # as relevant for this event and no other job names it. Only runs on main (or
   # the schedule) maintain the tracking issue; other refs write the job summary.
   workflow_dispatch:
+    inputs:
+      rehearse_release_dispatch:
+        description: 'Dispatch Release PR as a dry run to prove the scan-to-release plumbing'
+        required: false
+        default: false
+        type: boolean
 
 # Per-ref concurrency: a rapid series of pushes to the same branch only runs
 # one security scan at a time; the newer push cancels the older. Pushes to
@@ -606,6 +612,9 @@ jobs:
     permissions:
       contents: read
       issues: write
+    outputs:
+      needed: ${{ steps.summarize.outputs.needed }}
+      issue: ${{ steps.summarize.outputs.issue }}
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -626,6 +635,7 @@ jobs:
         name: published-image-advisory
 
     - name: Report fixes available on main but not in the published image
+      id: summarize
       env:
         GH_TOKEN: ${{ github.token }}
         RELEASE: ${{ needs.published-image-scan.outputs.release }}
@@ -637,6 +647,87 @@ jobs:
           args+=(--manage-issue)
         fi
         python dev-tools/ci/published_image_ignore.py summarize "${args[@]}"
+
+  # Starts a release PR when the weekly scan finds fixes that only a new release
+  # publishes. Holds only `actions: write`, so the one job that can write issues
+  # gains no new power. It waits for the dispatched run: a scan run that had
+  # already finished could not be recognised as the scan that asked for the
+  # release.
+  release-pr-dispatch:
+    name: Release PR Dispatch
+    needs: [published-image-release-needed]
+    if: ${{ !cancelled() && ((needs.published-image-release-needed.outputs.needed == 'true' && github.event_name == 'schedule') || inputs.rehearse_release_dispatch == true) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      actions: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      NEEDED: ${{ needs.published-image-release-needed.outputs.needed }}
+      ISSUE: ${{ needs.published-image-release-needed.outputs.issue }}
+      DRY: ${{ inputs.rehearse_release_dispatch == true && 'true' || 'false' }}
+      RUN_ID: ${{ github.run_id }}
+    steps:
+    - name: Dispatch Release PR and wait for it
+      run: |
+        set -euo pipefail
+        runs_path="repos/${GH_REPO}/actions/workflows/release-pr.yml/runs"
+        before=$(gh api "${runs_path}?per_page=1" --jq '.workflow_runs[0].id // 0')
+        gh workflow run release-pr.yml --repo "$GH_REPO" --ref main \
+          -f origin=scan -f force_level=auto -f scan_issue="$ISSUE" \
+          -f scan_run_id="$RUN_ID" -f dry_run="$DRY"
+
+        run_id=""
+        for _ in $(seq 1 12); do
+          sleep 10
+          run_id=$(gh api "${runs_path}?branch=main&event=workflow_dispatch&per_page=20" \
+            --jq "[.workflow_runs[] | select(.id > ${before})] | sort_by(.id) | .[0].id // empty")
+          if [[ -n "$run_id" ]]; then
+            break
+          fi
+        done
+        if [[ -z "$run_id" ]]; then
+          echo "::error::The Release PR run did not start within 2 minutes."
+          exit 1
+        fi
+        url="https://github.com/${GH_REPO}/actions/runs/${run_id}"
+        echo "Release PR run: ${url}"
+
+        # gh run watch is not used: it can read check-run annotations, which
+        # this job's token cannot.
+        while true; do
+          status=$(gh api "repos/${GH_REPO}/actions/runs/${run_id}" --jq '.status')
+          if [[ "$status" == "completed" ]]; then
+            break
+          fi
+          sleep 30
+        done
+
+        jobs=$(gh api --paginate "repos/${GH_REPO}/actions/runs/${run_id}/jobs" \
+          --jq '.jobs[] | [.name, .conclusion] | @tsv')
+        if [[ -z "$jobs" ]]; then
+          echo "::error::The Release PR run ${url} has no jobs."
+          exit 1
+        fi
+        failed=0
+        while IFS=$'\t' read -r name conclusion; do
+          case "$conclusion" in
+            success|skipped) ;;
+            *)
+              # SBOM readiness checks tools after the release PR was handled; a
+              # network failure there is reported but does not fail the scan.
+              if [[ "$name" == "SBOM readiness" && "$conclusion" == "failure" ]]; then
+                echo "::warning::SBOM readiness failed in ${url}"
+                echo "SBOM readiness failed in ${url}; the release PR itself was handled." >> "$GITHUB_STEP_SUMMARY"
+              else
+                echo "::error::Job '${name}' ended ${conclusion} in ${url}"
+                failed=1
+              fi
+              ;;
+          esac
+        done <<<"$jobs"
+        exit "$failed"
 
   codeql-analysis:
     name: CodeQL Analysis

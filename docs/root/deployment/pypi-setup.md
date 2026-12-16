@@ -29,30 +29,28 @@ Trusted Publishing uses OpenID Connect (OIDC) to authenticate with PyPI without 
 
 ### 3. GitHub Environment Setup
 
-The workflow uses GitHub environments for additional security:
+The publishing job runs in a GitHub environment, and the trusted publisher on PyPI names it:
 
 1. Go to your GitHub repository
 2. Navigate to **Settings** → **Environments**
 3. Create two environments:
    - **Name:** `pypi` (for production)
    - **Name:** `testpypi` (for testing)
-4. Optionally add protection rules (e.g., required reviewers for production)
+4. Restrict each environment to deployments from the `main` branch only (no tag patterns). Do not add required reviewers to `pypi`: the approval of the release pull request is the gate, and a second approval step on the publishing job would only duplicate it.
 
 ## Publishing Workflow
 
-### Automatic Publishing (Recommended)
-- **Trigger:** Creating a GitHub release with tag `v*.*.*`
+### Production releases
+- **Trigger:** merging the release pull request (`chore(release): vX.Y.Z`). The release tag workflow then creates the tag and the GitHub release and starts the **Release Pipeline**, which runs from `main` and publishes to production PyPI with trusted publishing.
 - **Target:** Production PyPI
-- **Process:** Fully automated via GitHub Actions with trusted publishing
+- **Process:** fully automated; see the [Release Management Guide](../developer_guide/releases.md)
 
-### Manual Publishing
+### Test PyPI
 ```bash
-# Test PyPI
 gh workflow run dev-pypi.yml
-
-# Production PyPI (triggered by GitHub release event)
-gh release create v1.6.2 --generate-notes
 ```
+
+Production PyPI is never published by running a command by hand. A version published by the pipeline cannot be replaced on PyPI.
 
 ## Security Benefits
 
@@ -60,7 +58,7 @@ gh release create v1.6.2 --generate-notes
 **OIDC-based authentication** - more secure than static tokens
 **Automatic attestations** - digital signatures for all packages
 **Scoped permissions** - `id-token: write` only in publishing job
-**Environment protection** - optional approval workflows
+**Environment protection** - deployments from `main` only
 
 ## Migration from API Tokens
 
@@ -173,7 +171,7 @@ python -m twine check dist/*
 
 The publish workflow supports:
 - **Environments:** `test-pypi`, `pypi`
-- **Triggers:** Release creation, manual dispatch
+- **Triggers:** dispatched by the release tag workflow from `main` (manual dispatch publishes nothing without a verified release commit)
 - **Features:** SBOM generation, artifact upload, deployment summaries
 
 ### Environment Variables

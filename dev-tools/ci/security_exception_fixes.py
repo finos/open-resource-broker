@@ -55,10 +55,9 @@ WORKFLOW_FILE = ".github/workflows/security-code.yml"
 BRANCH_PREFIX = "automation/security-exceptions-"
 BASE_BRANCH = "main"
 
-# Deliberately not a release-triggering type: semantic-release only bumps the
-# version for the types listed in [tool.semantic_release.commit_parser_options]
-# (feat, fix, perf) and for breaking changes. Removing a suppression changes no
-# shipped code. Squash merges use the PR title, which uses the same type.
+# Deliberately a type that does not trigger a release: only feat, fix, perf and
+# breaking changes bump the version. Removing a suppression changes no shipped
+# code. Squash merges use the PR title, which uses the same type.
 COMMIT_TYPE = "chore(security)"
 SUBJECT = "remove Trivy exceptions for vulnerabilities fixed in Debian trixie"
 COMMIT_SUBJECT = f"{COMMIT_TYPE}: {SUBJECT}"

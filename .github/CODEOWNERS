@@ -24,3 +24,15 @@
 /Dockerfile @finos/open-resource-broker-maintainers @finos/open-resource-broker-contributors
 /deployment/ @finos/open-resource-broker-maintainers @finos/open-resource-broker-contributors
 /dev-tools/container/container_build.sh @finos/open-resource-broker-maintainers @finos/open-resource-broker-contributors
+
+# Files that define the release gate: the release approver pool is the
+# maintainers, so only maintainers own the files that decide what counts as an
+# approval. The last matching pattern wins.
+/.github/CODEOWNERS @finos/open-resource-broker-maintainers
+/.github/workflows/release-pr.yml @finos/open-resource-broker-maintainers
+/.github/workflows/release-tag.yml @finos/open-resource-broker-maintainers
+/.github/workflows/prod-release.yml @finos/open-resource-broker-maintainers
+/.github/workflows/release-watch.yml @finos/open-resource-broker-maintainers
+/.github/workflows/reusable-sdk-publish.yml @finos/open-resource-broker-maintainers
+/.github/actions/get-config/ @finos/open-resource-broker-maintainers
+/dev-tools/release/ @finos/open-resource-broker-maintainers

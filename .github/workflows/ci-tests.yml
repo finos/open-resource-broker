@@ -487,6 +487,51 @@ jobs:
             rerun-*.json
           if-no-files-found: ignore
 
+  # Holds the release pull request to its rules before it can merge: a fresh
+  # approval from a maintainer other than the requester, a release commit that
+  # matches what the release App stamped, no stale version, and no other pull
+  # request in the same merge group. Every other event and pull request passes
+  # at once. It is a `needs` of CI Passed, so it is required on pull requests
+  # and in the merge queue without a settings change, and it is never skipped.
+  release-pr-gate:
+    name: Release PR Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GITHUB_REPOSITORY: ${{ github.repository }}
+      EVENT_NAME: ${{ github.event_name }}
+      HEAD_REF: ${{ github.head_ref }}
+      HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      RELEASE_BOT: ${{ vars.RELEASE_BOT || 'open-resource-broker-cicd[bot]' }}
+      RELEASE_APPROVERS: ${{ vars.RELEASE_APPROVERS }}
+    steps:
+      # On a pull request the scripts come from the default branch, never from
+      # the pull request being judged. In the merge queue the checkout is the
+      # queue's own commit: those files were reviewed and approved by the
+      # maintainers, who alone own them.
+      - name: Checkout release scripts
+        if: ${{ github.event_name == 'merge_group' || github.head_ref == 'chore/release-next' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.repository.default_branch || github.sha }}
+          sparse-checkout: dev-tools/release
+          persist-credentials: false
+
+      - name: Check the release pull request
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" != "merge_group" && "$HEAD_REF" != "chore/release-next" ]]; then
+            echo "Not a release pull request or merge group." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python3 dev-tools/release/release_guard.py premerge
+
   # Single stable required status check for branch protection.  Replaces listing
   # every individual job name (which drifts silently when jobs are renamed).
   # Register "CI Passed" as the sole required check in branch protection.
@@ -508,6 +553,7 @@ jobs:
       - coverage-combine
       - test-report
       - benchmarks
+      - release-pr-gate
     steps:
     # Inline gate instead of a third-party gating action: GitHub can report a
     # needed job's result as "abandoned" (no runner picked it up, e.g. under

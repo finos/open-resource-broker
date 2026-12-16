@@ -624,16 +624,10 @@ def get_requests_by_status(status: str) -> List[Request]:
 
 ### Release Management
 
-The project uses automated release management with semantic versioning:
-
-```bash
-# Create releases
-make release-minor-alpha     # Start new feature
-make promote-stable         # Final release
-
-# Test without changes
-DRY_RUN=true make release-patch
-```
+Releases are prepared as a pull request opened by the **Release PR** workflow
+(monthly, when the weekly image scan finds fixes to publish, or on demand),
+approved by a maintainer and merged through the merge queue. To preview the next
+release, dispatch **Release PR** with `dry_run` enabled.
 
 For complete release documentation, see [Release Management Guide](releases.md).
 

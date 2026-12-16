@@ -183,7 +183,7 @@ def test_calculate_tags_keys_are_shell_identifiers() -> None:
 
 STUB_MAKE = """#!/bin/sh
 case "$*" in
-  "-s get-version") echo "1.2.3" ;;
+  "-s get-version") echo "${STUB_VERSION:-1.2.3}" ;;
   "-s print-PYTHON_VERSIONS") echo "3.12 3.13" ;;
   *) echo "unexpected make target: $*" >&2 ;;
 esac
@@ -200,6 +200,14 @@ exit 0
             {"primary_tags": "latest,1.2.3", "python_tags": "python3.12,python3.13"},
         ),
         (
+            {
+                "IS_RELEASE": "true",
+                "GITHUB_REF": "refs/tags/v1.2.3-rc.1",
+                "STUB_VERSION": "1.2.3-rc.1",
+            },
+            {"primary_tags": "1.2.3-rc.1", "python_tags": ""},
+        ),
+        (
             {"IS_RELEASE": "false", "GITHUB_REF": "refs/heads/main"},
             {"primary_tags": "main,dev", "python_tags": ""},
         ),
@@ -208,7 +216,7 @@ exit 0
             {"primary_tags": "", "python_tags": ""},
         ),
     ],
-    ids=["release", "main", "feature"],
+    ids=["release", "prerelease", "main", "feature"],
 )
 def test_calculate_tags_per_context(
     tmp_path: Path, context: dict[str, str], expected: dict[str, str]

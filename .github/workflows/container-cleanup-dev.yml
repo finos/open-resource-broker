@@ -69,7 +69,7 @@ jobs:
           set -euo pipefail
 
           # A tag is "dev" when it carries a .dev<digits> segment - matches the
-          # version string semantic-release stamps onto every commit on main.
+          # version string the build stamps onto every commit on main.
           is_dev_tag() {
             local tag="$1"
             [[ "$tag" =~ \.dev[0-9]+ ]]

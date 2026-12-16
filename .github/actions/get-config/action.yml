@@ -1,5 +1,14 @@
 name: 'Get Project Configuration'
 description: 'Get project configuration from Makefile'
+inputs:
+  release:
+    description: "'true' to resolve the release version instead of the development form"
+    required: false
+    default: 'false'
+  expected-version:
+    description: 'Release version to report as the package version; required when release is true'
+    required: false
+    default: ''
 outputs:
   python-versions:
     description: 'JSON array of Python versions'
@@ -46,6 +55,9 @@ runs:
     - name: Get configuration from project config
       id: config
       shell: bash
+      env:
+        RELEASE_INPUT: ${{ inputs.release }}
+        EXPECTED_VERSION: ${{ inputs.expected-version }}
       run: |
         # Force tostring so 3.10 is never silently truncated to 3.1 by YAML float parsing
         DEFAULT_PYTHON_VERSION=$(yq '.python.default_version | tostring' .project.yml)
@@ -79,16 +91,20 @@ runs:
         NUGET_TARGETS=$(build_targets ".sdk_publish.nuget" github nuget_org)
 
         # Centralized version generation using Makefile infrastructure
-        if [[ "${{ github.event_name }}" == "release" ]]; then
-          # Only actual release events are treated as releases
-          PACKAGE_VERSION=$(IS_RELEASE=true make -s get-version)
+        if [[ "$RELEASE_INPUT" == "true" ]]; then
+          # The caller has verified the release commit carries this version.
+          if [[ -z "$EXPECTED_VERSION" ]]; then
+            echo "::error::A release needs the expected-version input"
+            exit 1
+          fi
+          PACKAGE_VERSION="$EXPECTED_VERSION"
           IS_RELEASE="true"
         else
-          # All other events are development builds
+          # Everything else is a development build
           PACKAGE_VERSION=$(make -s get-version)
           IS_RELEASE="false"
         fi
-        
+
         {
           echo "default-python-version=$DEFAULT_PYTHON_VERSION"
           echo "python-versions=$PYTHON_VERSIONS"

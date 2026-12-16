@@ -1,14 +1,31 @@
 name: Release Tag
 
 # Runs on every push to main. The guard job decides, from the GitHub API and
-# the merge SHA only, whether the push is the merge of a release PR opened by
-# release-pr.yml. Only then does the tag job run: it sits behind the approval
-# environment and creates the tag and GitHub release, which starts prod-release.
-# Non-release merges end in the guard job and never wait for an approval.
+# the merge SHA only, whether the push is the merge of a code-owner-approved
+# release PR opened by release-pr.yml. Only then does the tag job run: the
+# release App creates the tags and the GitHub release on the merge commit, and
+# start-publish dispatches prod-release from main. Non-release merges end in
+# the guard job.
+#
+# The same workflow can be dispatched by a maintainer to finish a release whose
+# merge was recorded but whose tags, release or publish run are missing. The
+# dispatch is held to the same checks and only completes what a merged and
+# approved release PR already is.
 
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 'Merge commit of the release PR to complete'
+        required: true
+        type: string
+      dry_run:
+        description: 'Run the checks and print the verdict; create nothing'
+        required: false
+        default: true
+        type: boolean
 
 permissions:
   contents: read
@@ -16,7 +33,7 @@ permissions:
 # One group per commit: a shared group keeps a single pending run and cancels
 # the older one when the next push arrives, which would drop a release merge.
 concurrency:
-  group: release-tag-${{ github.sha }}
+  group: release-tag-${{ inputs.sha || github.sha }}
   cancel-in-progress: false
 
 jobs:
@@ -28,112 +45,82 @@ jobs:
       contents: read
       pull-requests: read
       checks: read
+      actions: read
     outputs:
       release: ${{ steps.check.outputs.release }}
       version: ${{ steps.check.outputs.version }}
+      sha: ${{ steps.check.outputs.sha }}
+      approvers: ${{ steps.check.outputs.approvers }}
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      REPO: ${{ github.repository }}
-      SHA: ${{ github.sha }}
-      RELEASE_BRANCH: chore/release-next
+      EVENT_NAME: ${{ github.event_name }}
+      SHA: ${{ inputs.sha || github.sha }}
+      BEFORE: ${{ github.event.before }}
+      DISPATCHER: ${{ github.triggering_actor }}
       # Login of the release App's bot user; set the repository variable
       # RELEASE_BOT when the App slug differs from the default.
       RELEASE_BOT: ${{ vars.RELEASE_BOT || 'open-resource-broker-cicd[bot]' }}
+      # Only used when the permission lookup is refused for the workflow token.
+      RELEASE_APPROVERS: ${{ vars.RELEASE_APPROVERS }}
     steps:
+      - name: Checkout release scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          sparse-checkout: dev-tools/release
+          persist-credentials: false
+
       - name: Check the merge is a release PR
         id: check
         run: |
           set -euo pipefail
-          skip() {
-            echo "::notice::Not releasing: $1"
-            echo "release=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          }
-
-          # 1. The merged PR for this SHA, opened by the release App from the
-          #    release branch of this repository.
-          pr=$(gh api "repos/${REPO}/commits/${SHA}/pulls" \
-            --jq "[.[] | select(.merged_at != null and .merge_commit_sha == \"${SHA}\")] | if length == 1 then .[0].number else empty end")
-          # Merge-queue commits read "Merge pull request #N from ..." (or end in "(#N)" when squashed).
-          if [[ -z "$pr" ]]; then
-            subject=$(gh api "repos/${REPO}/commits/${SHA}" --jq '.commit.message | split("\n")[0]')
-            if [[ "$subject" =~ ^Merge\ pull\ request\ \#([0-9]+)\  ]] || [[ "$subject" =~ \(\#([0-9]+)\)$ ]]; then
-              pr="${BASH_REMATCH[1]}"
-            else
-              skip "no pull request found for ${SHA}"
-            fi
+          recovery=()
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            recovery=(--recovery --dispatcher "$DISPATCHER")
           fi
-          info=$(gh api "repos/${REPO}/pulls/${pr}")
-          field() { jq -r "$1" <<<"$info"; }
-          [[ "$(field .merged)" == "true" ]] || skip "PR #${pr} is not merged"
-          [[ "$(field .merge_commit_sha)" == "$SHA" ]] || skip "PR #${pr} merge commit is not ${SHA}"
-          [[ "$(field .head.ref)" == "$RELEASE_BRANCH" ]] || skip "PR #${pr} head is not ${RELEASE_BRANCH}"
-          [[ "$(field .head.repo.full_name)" == "$(field .base.repo.full_name)" ]] || skip "PR #${pr} head is from a fork"
-          [[ "$(field .user.login)" == "$RELEASE_BOT" ]] || skip "PR #${pr} was not opened by ${RELEASE_BOT} (opened by $(field .user.login))"
-          title=$(field .title)
-
-          # 2. The merged diff touches only the stamped files. CHANGELOG.md is
-          #    allowed (hand-edited release notes) but not required.
-          files=$(gh api --paginate "repos/${REPO}/pulls/${pr}/files" --jq '.[].filename' | sort)
-          allowed=$(printf '%s\n' pyproject.toml .project.yml CHANGELOG.md \
-            sdk/go/orb/version.go sdk/spec/openapi.json | sort)
-          extra=$(comm -23 <(printf '%s\n' "$files") <(printf '%s\n' "$allowed"))
-          [[ -z "$extra" ]] || skip "PR #${pr} touches files outside the release set: ${extra//$'\n'/ }"
-
-          # 3. The title version matches pyproject.toml at the merge SHA, and
-          #    the tag does not exist yet.
-          [[ "$title" =~ ^chore\(release\):\ v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || skip "PR #${pr} title is not a release title"
-          version="${BASH_REMATCH[1]}"
-          pyproject_version=$(gh api -H "Accept: application/vnd.github.raw" \
-            "repos/${REPO}/contents/pyproject.toml?ref=${SHA}" \
-            | awk '/^\[project\]/{p=1;next} /^\[/{p=0} p && /^version *=/{gsub(/[" ]/,""); sub(/^version=/,""); print; exit}')
-          [[ "$pyproject_version" == "$version" ]] || skip "pyproject.toml has ${pyproject_version}, title has ${version}"
-          if gh api "repos/${REPO}/git/ref/tags/v${version}" >/dev/null 2>&1; then
-            skip "tag v${version} already exists"
-          fi
-
-          # 4. The aggregate check runs of the required suites passed on the SHA.
-          runs=$(gh api --paginate "repos/${REPO}/commits/${SHA}/check-runs?per_page=100" \
-            --jq '.check_runs[] | [.name, .conclusion] | @tsv')
-          for name in "CI Passed" "SDK CI Passed"; do
-            grep -qxF "${name}"$'\t'"success" <<<"$runs" || skip "check '${name}' has not succeeded on ${SHA}"
-          done
-
-          echo "Releasing v${version} from PR #${pr}"
-          echo "release=true" >> "$GITHUB_OUTPUT"
-          echo "version=${version}" >> "$GITHUB_OUTPUT"
-
-  approve:
-    name: Approve release
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    needs: guard
-    if: ${{ needs.guard.outputs.release == 'true' }}
-    # Manual approval gate only; it holds no credentials. A job takes a single
-    # environment, so approval and the App secrets (orb-cicd) are separate jobs.
-    environment: release-approval
-    permissions: {}
-    steps:
-      - name: Release approved
-        run: echo "Release approved"
+          python3 dev-tools/release/release_guard.py guard \
+            --sha "$SHA" --before "$BEFORE" "${recovery[@]}"
 
   tag:
-    name: Tag and publish release
+    name: Create tags and release
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [guard, approve]
-    if: ${{ needs.guard.outputs.release == 'true' }}
+    needs: guard
+    if: ${{ needs.guard.outputs.release == 'true' && (github.event_name != 'workflow_dispatch' || inputs.dry_run == false) }}
     # Holds the ORB CICD App credentials; the environment only deploys from main.
     environment: orb-cicd
     permissions:
       contents: read
+      pull-requests: read
+      actions: read
     env:
-      REPO: ${{ github.repository }}
-      SHA: ${{ github.sha }}
+      SHA: ${{ needs.guard.outputs.sha }}
       VERSION: ${{ needs.guard.outputs.version }}
+      APPROVERS: ${{ needs.guard.outputs.approvers }}
+      DISPATCHER: ${{ github.triggering_actor }}
+      EVENT_NAME: ${{ github.event_name }}
     steps:
-      # The release is created with the App token, not GITHUB_TOKEN: events
-      # caused by GITHUB_TOKEN do not start prod-release.
+      - name: Checkout release scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          sparse-checkout: dev-tools/release
+          persist-credentials: false
+
+      - name: Release notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          recovered=()
+          lower=$(tr '[:upper:]' '[:lower:]' <<<"$DISPATCHER")
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]] && [[ ",${APPROVERS}," == *",${lower},"* ]]; then
+            recovered=(--recovery-by "$DISPATCHER")
+          fi
+          python3 dev-tools/release/release_guard.py release-notes \
+            --version "$VERSION" --sha "$SHA" --out "${RUNNER_TEMP}/notes.md" "${recovered[@]}"
+
+      # Tags and the release are created with the App token: the release
+      # tag ruleset lets only the App create them, and events caused by
+      # GITHUB_TOKEN do not start other workflows.
       - name: ORB CICD App token
         id: app
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3
@@ -142,25 +129,106 @@ jobs:
           private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
           repositories: ${{ github.event.repository.name }}
           permission-contents: write
-          permission-pull-requests: read
 
-      - name: Create tag and GitHub release on the merge commit
+      - name: Create tags
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+        run: |
+          set -euo pipefail
+          user_id=$(gh api "/users/${APP_SLUG}[bot]" --jq .id)
+          export TAGGER_NAME="${APP_SLUG}[bot]"
+          export TAGGER_EMAIL="${user_id}+${APP_SLUG}[bot]@users.noreply.github.com"
+          python3 dev-tools/release/release_guard.py ensure-tags --version "$VERSION" --sha "$SHA"
+
+      - name: Create GitHub release
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           set -euo pipefail
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::bad version"; exit 1; }
-          notes=$(mktemp)
-          trap 'rm -f "${notes}"' EXIT
-          gh api -H "Accept: application/vnd.github.raw" \
-            "repos/${REPO}/contents/CHANGELOG.md?ref=${SHA}" \
-            | awk -v v="v${VERSION}" '
-                /^## / { if (found) exit; if (index($0, v) && !match(substr($0, index($0, v) + length(v), 1), /[0-9.]/)) found = 1 }
-                found { print }' > "$notes"
-          if [[ -s "$notes" ]]; then
-            gh release create "v${VERSION}" --repo "$REPO" --target "$SHA" \
-              --title "v${VERSION}" --notes-file "$notes"
-          else
-            gh release create "v${VERSION}" --repo "$REPO" --target "$SHA" \
-              --title "v${VERSION}" --generate-notes
+          tag="v${VERSION}"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release ${tag} already exists; leaving it as is."
+            exit 0
           fi
+          flags=()
+          if [[ "$VERSION" == *-* ]]; then
+            flags=(--prerelease --latest=false)
+          fi
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "$tag" --notes-file "${RUNNER_TEMP}/notes.md" "${flags[@]}"
+
+  start-publish:
+    name: Start publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [guard, tag]
+    if: ${{ needs.guard.outputs.release == 'true' && needs.tag.result == 'success' }}
+    # A workflow_dispatch made with GITHUB_TOKEN does start a run.
+    permissions:
+      contents: read
+      actions: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      SHA: ${{ needs.guard.outputs.sha }}
+      VERSION: ${{ needs.guard.outputs.version }}
+    steps:
+      - name: Checkout release scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          sparse-checkout: dev-tools/release
+          persist-credentials: false
+
+      - name: Dispatch the release pipeline
+        run: |
+          set -euo pipefail
+          counted='[.[] | select(.status != "completed" or .conclusion == "success")] | length'
+          existing=$(python3 dev-tools/release/release_guard.py runs --workflow prod-release.yml --version "$VERSION" | jq "$counted")
+          if [[ "$existing" != "0" ]]; then
+            echo "A release run for ${VERSION} is already queued, running or complete; not dispatching again."
+            exit 0
+          fi
+
+          before=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/prod-release.yml/runs?per_page=1" \
+            --jq '.workflow_runs[0].id // 0')
+          gh workflow run prod-release.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f version="$VERSION" -f sha="$SHA"
+
+          for _ in $(seq 1 12); do
+            sleep 10
+            found=$(python3 dev-tools/release/release_guard.py runs --workflow prod-release.yml --version "$VERSION" \
+              | jq --argjson before "$before" \
+                '[.[] | select(.id > $before and (.status != "completed" or .conclusion == "success"))] | length')
+            if [[ "$found" != "0" ]]; then
+              echo "Release run started."
+              exit 0
+            fi
+          done
+          echo "::error::No release run for ${VERSION} started within 2 minutes."
+          exit 1
+
+  report-failure:
+    name: Report failure
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [guard, tag, start-publish]
+    if: ${{ failure() }}
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      RUN_ID: ${{ github.run_id }}
+    steps:
+      - name: Checkout release scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          sparse-checkout: dev-tools/release
+          persist-credentials: false
+
+      - name: Post to the tracking issue
+        run: |
+          set -euo pipefail
+          python3 dev-tools/release/release_watch.py report-failure \
+            --label "Release Tag" --url "$RUN_URL" --subject "release-tag.yml:${RUN_ID}"

@@ -110,6 +110,9 @@ env:
   # Belt-and-suspenders: prevent any accidental implicit uv sync from firing
   # the SPA build hook (setup.py build_ui.sh) in test jobs.
   ORB_SKIP_UI_BUILD: "1"
+  # The release-rule tests run the real python-semantic-release; a missing tool
+  # must fail the job, never skip the tests.
+  ORB_REQUIRE_PSR: "1"
 
 permissions:
   contents: read
