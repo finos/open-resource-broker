@@ -2312,34 +2312,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../developer_guide/changelog_management/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Changelog Management
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../developer_guide/releases/" class="md-nav__link">
         
   
@@ -2826,10 +2798,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#automatic-publishing-recommended" class="md-nav__link">
+  <a href="#production-releases" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Automatic Publishing (Recommended)
+        Production releases
       
     </span>
   </a>
@@ -2837,10 +2809,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#manual-publishing" class="md-nav__link">
+  <a href="#test-pypi" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Manual Publishing
+        Test PyPI
       
     </span>
   </a>
@@ -6903,10 +6875,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#automatic-publishing-recommended" class="md-nav__link">
+  <a href="#production-releases" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Automatic Publishing (Recommended)
+        Production releases
       
     </span>
   </a>
@@ -6914,10 +6886,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#manual-publishing" class="md-nav__link">
+  <a href="#test-pypi" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Manual Publishing
+        Test PyPI
       
     </span>
   </a>
@@ -7113,35 +7085,32 @@
 <li><strong>Environment name:</strong> <code>testpypi</code></li>
 </ol>
 <h3 id="3-github-environment-setup">3. GitHub Environment Setup<a class="headerlink" href="#3-github-environment-setup" title="Permanent link">&para;</a></h3>
-<p>The workflow uses GitHub environments for additional security:</p>
+<p>The publishing job runs in a GitHub environment, and the trusted publisher on PyPI names it:</p>
 <ol>
 <li>Go to your GitHub repository</li>
 <li>Navigate to <strong>Settings</strong> → <strong>Environments</strong></li>
 <li>Create two environments:</li>
 <li><strong>Name:</strong> <code>pypi</code> (for production)</li>
 <li><strong>Name:</strong> <code>testpypi</code> (for testing)</li>
-<li>Optionally add protection rules (e.g., required reviewers for production)</li>
+<li>Restrict each environment to deployments from the <code>main</code> branch only (no tag patterns). Do not add required reviewers to <code>pypi</code>: the approval of the release pull request is the gate, and a second approval step on the publishing job would only duplicate it.</li>
 </ol>
 <h2 id="publishing-workflow">Publishing Workflow<a class="headerlink" href="#publishing-workflow" title="Permanent link">&para;</a></h2>
-<h3 id="automatic-publishing-recommended">Automatic Publishing (Recommended)<a class="headerlink" href="#automatic-publishing-recommended" title="Permanent link">&para;</a></h3>
+<h3 id="production-releases">Production releases<a class="headerlink" href="#production-releases" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong>Trigger:</strong> Creating a GitHub release with tag <code>v*.*.*</code></li>
+<li><strong>Trigger:</strong> merging the release pull request (<code>chore(release): vX.Y.Z</code>). The release tag workflow then creates the tag and the GitHub release and starts the <strong>Release Pipeline</strong>, which runs from <code>main</code> and publishes to production PyPI with trusted publishing.</li>
 <li><strong>Target:</strong> Production PyPI</li>
-<li><strong>Process:</strong> Fully automated via GitHub Actions with trusted publishing</li>
+<li><strong>Process:</strong> fully automated; see the <a href="../../developer_guide/releases/">Release Management Guide</a></li>
 </ul>
-<h3 id="manual-publishing">Manual Publishing<a class="headerlink" href="#manual-publishing" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># Test PyPI</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>gh<span class="w"> </span>workflow<span class="w"> </span>run<span class="w"> </span>dev-pypi.yml
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="c1"># Production PyPI (triggered by GitHub release event)</span>
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>gh<span class="w"> </span>release<span class="w"> </span>create<span class="w"> </span>v1.6.2<span class="w"> </span>--generate-notes
+<h3 id="test-pypi">Test PyPI<a class="headerlink" href="#test-pypi" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>gh<span class="w"> </span>workflow<span class="w"> </span>run<span class="w"> </span>dev-pypi.yml
 </code></pre></div>
+<p>Production PyPI is never published by running a command by hand. A version published by the pipeline cannot be replaced on PyPI.</p>
 <h2 id="security-benefits">Security Benefits<a class="headerlink" href="#security-benefits" title="Permanent link">&para;</a></h2>
 <p><strong>No API tokens to manage</strong> - eliminates secret rotation concerns
 <strong>OIDC-based authentication</strong> - more secure than static tokens
 <strong>Automatic attestations</strong> - digital signatures for all packages
 <strong>Scoped permissions</strong> - <code>id-token: write</code> only in publishing job
-<strong>Environment protection</strong> - optional approval workflows</p>
+<strong>Environment protection</strong> - deployments from <code>main</code> only</p>
 <h2 id="migration-from-api-tokens">Migration from API Tokens<a class="headerlink" href="#migration-from-api-tokens" title="Permanent link">&para;</a></h2>
 <p>If migrating from API tokens:</p>
 <ol>
@@ -7243,7 +7212,7 @@
 <h2 id="workflow-configuration">Workflow Configuration<a class="headerlink" href="#workflow-configuration" title="Permanent link">&para;</a></h2>
 <p>The publish workflow supports:
 - <strong>Environments:</strong> <code>test-pypi</code>, <code>pypi</code>
-- <strong>Triggers:</strong> Release creation, manual dispatch
+- <strong>Triggers:</strong> dispatched by the release tag workflow from <code>main</code> (manual dispatch publishes nothing without a verified release commit)
 - <strong>Features:</strong> SBOM generation, artifact upload, deployment summaries</p>
 <h3 id="environment-variables">Environment Variables<a class="headerlink" href="#environment-variables" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">env</span><span class="p">:</span>

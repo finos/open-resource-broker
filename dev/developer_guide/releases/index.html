@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://finos.github.io/open-resource-broker/dev/developer_guide/releases/">
       
       
-        <link rel="prev" href="../changelog_management/">
+        <link rel="prev" href="../deprecation/">
       
       
         <link rel="next" href="../testing/">
@@ -2324,34 +2324,6 @@
                 
   
   
-  
-  
-    <li class="md-nav__item">
-      <a href="../changelog_management/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Changelog Management
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
     
   
   
@@ -2415,22 +2387,33 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#release-process-overview" class="md-nav__link">
+  <a href="#overview" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Release Process Overview
+        Overview
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Release Process Overview">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-a-release-is-prepared" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When a release is prepared
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="When a release is prepared">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#cicd-pipeline-flow" class="md-nav__link">
+  <a href="#version-rules" class="md-nav__link">
     <span class="md-ellipsis">
       
-        CI/CD Pipeline Flow
+        Version rules
       
     </span>
   </a>
@@ -2443,33 +2426,22 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#development-workflow" class="md-nav__link">
+  <a href="#reviewing-a-release-pr" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Development Workflow
+        Reviewing a release PR
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Development Workflow">
+    <nav class="md-nav" aria-label="Reviewing a release PR">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#daily-development" class="md-nav__link">
+  <a href="#merging" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Daily Development
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#creating-a-release" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Creating a Release
+        Merging
       
     </span>
   </a>
@@ -2478,6 +2450,128 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-happens-after-the-merge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What happens after the merge
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What happens after the merge">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-the-pipeline-refuses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the pipeline refuses
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#manual-runs-and-recovery" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Manual runs and recovery
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Manual runs and recovery">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rolling-back" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rolling back
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-wedged-release" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A wedged release
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pre-releases" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pre-releases
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#release-notes-and-the-changelog" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Release notes and the changelog
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#monitoring" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Monitoring
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-enforced-and-what-is-only-detected" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is enforced, and what is only detected
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#repository-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Repository settings
+      
+    </span>
+  </a>
   
 </li>
       
@@ -2485,19 +2579,19 @@
   <a href="#artifact-locations" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Artifact Locations
+        Artifact locations
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Artifact Locations">
+    <nav class="md-nav" aria-label="Artifact locations">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#development-artifacts-every-push" class="md-nav__link">
+  <a href="#development-artifacts-every-push-to-main" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Development Artifacts (Every Push)
+        Development artifacts (every push to main)
       
     </span>
   </a>
@@ -2505,10 +2599,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#production-artifacts-on-release" class="md-nav__link">
+  <a href="#production-artifacts-a-release" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Production Artifacts (On Release)
+        Production artifacts (a release)
       
     </span>
   </a>
@@ -2521,49 +2615,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#container-tags" class="md-nav__link">
+  <a href="#version-formats" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Container Tags
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Container Tags">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#development-tags" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Development Tags
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#production-tags" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Production Tags
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#manual-release-emergency" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Manual Release (Emergency)
+        Version formats
       
     </span>
   </a>
@@ -2583,10 +2638,32 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#release-not-created" class="md-nav__link">
+  <a href="#no-release-pr-was-opened" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Release Not Created
+        No release PR was opened
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#release-pr-gate-is-red" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Release PR Gate is red
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-pipeline-did-not-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The pipeline did not start
       
     </span>
   </a>
@@ -2597,7 +2674,7 @@
   <a href="#quality-gates-failing" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Quality Gates Failing
+        Quality gates failing
       
     </span>
   </a>
@@ -2605,10 +2682,21 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#production-pipeline-not-triggered" class="md-nav__link">
+  <a href="#the-release-pr-run-cannot-find-a-tool" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Production Pipeline Not Triggered
+        The release PR run cannot find a tool
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#check-the-current-state" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check the current state
       
     </span>
   </a>
@@ -2621,204 +2709,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#manual-release-commands" class="md-nav__link">
+  <a href="#removed-paths" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Manual Release Commands
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Manual Release Commands">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#local-testing-commands" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Local Testing Commands
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#force-release-creation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Force Release Creation
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#version-increment-options" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Version Increment Options
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#publication-targets" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Publication Targets
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Publication Targets">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#testpypi-testing-environment" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        TestPyPI (Testing Environment)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#pypi-production-environment" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        PyPI (Production Environment)
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#release-schedule" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Release Schedule
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#version-format-specification" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Version Format Specification
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#release-type-definitions" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Release Type Definitions
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#commit-message-requirements" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Commit Message Requirements
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#emergency-release-process" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Emergency Release Process
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#troubleshooting_1" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Troubleshooting
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Troubleshooting">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#check-current-status" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Check Current Status
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#manual-package-build" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Manual Package Build
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#release-validation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Release Validation
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#technical-implementation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Technical Implementation
+        Removed paths
       
     </span>
   </a>
@@ -7005,22 +6899,33 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#release-process-overview" class="md-nav__link">
+  <a href="#overview" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Release Process Overview
+        Overview
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Release Process Overview">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-a-release-is-prepared" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When a release is prepared
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="When a release is prepared">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#cicd-pipeline-flow" class="md-nav__link">
+  <a href="#version-rules" class="md-nav__link">
     <span class="md-ellipsis">
       
-        CI/CD Pipeline Flow
+        Version rules
       
     </span>
   </a>
@@ -7033,33 +6938,22 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#development-workflow" class="md-nav__link">
+  <a href="#reviewing-a-release-pr" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Development Workflow
+        Reviewing a release PR
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Development Workflow">
+    <nav class="md-nav" aria-label="Reviewing a release PR">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#daily-development" class="md-nav__link">
+  <a href="#merging" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Daily Development
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#creating-a-release" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Creating a Release
+        Merging
       
     </span>
   </a>
@@ -7068,6 +6962,128 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-happens-after-the-merge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What happens after the merge
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What happens after the merge">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-the-pipeline-refuses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the pipeline refuses
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#manual-runs-and-recovery" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Manual runs and recovery
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Manual runs and recovery">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rolling-back" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rolling back
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-wedged-release" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A wedged release
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pre-releases" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pre-releases
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#release-notes-and-the-changelog" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Release notes and the changelog
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#monitoring" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Monitoring
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-enforced-and-what-is-only-detected" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is enforced, and what is only detected
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#repository-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Repository settings
+      
+    </span>
+  </a>
   
 </li>
       
@@ -7075,19 +7091,19 @@
   <a href="#artifact-locations" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Artifact Locations
+        Artifact locations
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Artifact Locations">
+    <nav class="md-nav" aria-label="Artifact locations">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#development-artifacts-every-push" class="md-nav__link">
+  <a href="#development-artifacts-every-push-to-main" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Development Artifacts (Every Push)
+        Development artifacts (every push to main)
       
     </span>
   </a>
@@ -7095,10 +7111,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#production-artifacts-on-release" class="md-nav__link">
+  <a href="#production-artifacts-a-release" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Production Artifacts (On Release)
+        Production artifacts (a release)
       
     </span>
   </a>
@@ -7111,49 +7127,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#container-tags" class="md-nav__link">
+  <a href="#version-formats" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Container Tags
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Container Tags">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#development-tags" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Development Tags
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#production-tags" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Production Tags
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#manual-release-emergency" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Manual Release (Emergency)
+        Version formats
       
     </span>
   </a>
@@ -7173,10 +7150,32 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#release-not-created" class="md-nav__link">
+  <a href="#no-release-pr-was-opened" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Release Not Created
+        No release PR was opened
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#release-pr-gate-is-red" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Release PR Gate is red
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-pipeline-did-not-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The pipeline did not start
       
     </span>
   </a>
@@ -7187,7 +7186,7 @@
   <a href="#quality-gates-failing" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Quality Gates Failing
+        Quality gates failing
       
     </span>
   </a>
@@ -7195,10 +7194,21 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#production-pipeline-not-triggered" class="md-nav__link">
+  <a href="#the-release-pr-run-cannot-find-a-tool" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Production Pipeline Not Triggered
+        The release PR run cannot find a tool
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#check-the-current-state" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check the current state
       
     </span>
   </a>
@@ -7211,204 +7221,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#manual-release-commands" class="md-nav__link">
+  <a href="#removed-paths" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Manual Release Commands
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Manual Release Commands">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#local-testing-commands" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Local Testing Commands
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#force-release-creation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Force Release Creation
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#version-increment-options" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Version Increment Options
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#publication-targets" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Publication Targets
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Publication Targets">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#testpypi-testing-environment" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        TestPyPI (Testing Environment)
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#pypi-production-environment" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        PyPI (Production Environment)
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#release-schedule" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Release Schedule
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#version-format-specification" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Version Format Specification
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#release-type-definitions" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Release Type Definitions
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#commit-message-requirements" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Commit Message Requirements
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#emergency-release-process" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Emergency Release Process
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#troubleshooting_1" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Troubleshooting
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Troubleshooting">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#check-current-status" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Check Current Status
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#manual-package-build" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Manual Package Build
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#release-validation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Release Validation
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#technical-implementation" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Technical Implementation
+        Removed paths
       
     </span>
   </a>
@@ -7436,209 +7252,347 @@
 
 
 <h1 id="release-management-guide">Release Management Guide<a class="headerlink" href="#release-management-guide" title="Permanent link">&para;</a></h1>
-<p>This guide covers the release management system for the Open Resource Broker.</p>
-<h2 id="release-process-overview">Release Process Overview<a class="headerlink" href="#release-process-overview" title="Permanent link">&para;</a></h2>
-<p>The project uses semantic-release for automated version management with a quality-gated CI/CD pipeline.</p>
-<h3 id="cicd-pipeline-flow">CI/CD Pipeline Flow<a class="headerlink" href="#cicd-pipeline-flow" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>Push to main → Quality Gates → Development Artifacts → Release Decision → Production Artifacts
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>     ↓              ↓                    ↓                    ↓                ↓
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>  CI Quality    Dev Containers      Semantic Release    Prod Containers    GitHub Release
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>  CI Tests      Dev PyPI Publish    (if &quot;release:&quot;)     Prod PyPI Publish  Release Assets
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>  Security      Dev Docs Deploy                         Prod Docs Deploy   SBOM Upload
+<p>How a release of the Open Resource Broker is prepared, approved, published and checked.</p>
+<h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
+<p>A release is a pull request. Nobody tags a commit by hand and nobody publishes from a laptop.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>commits on main
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>      |
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>      v
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>Release PR workflow  ---&gt;  pull request &quot;chore(release): vX.Y.Z&quot; from chore/release-next
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a> (monthly, scan, manual)    stamps the version files and the changelog
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>      |
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>      v
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>a maintainer other than the requester approves; the merge queue merges it alone
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>      |
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>      v
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>Release Tag workflow  ---&gt;  guard checks the merge, the App creates the tags and the GitHub release
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>      |
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>      v
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>Release Pipeline (prod-release.yml, run from main) ---&gt;  PyPI, containers, docs, SBOMs, SDKs, assets
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>      |
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>      v
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>Release Verify  ---&gt;  checks every published leg of the release
 </code></pre></div>
-<h2 id="development-workflow">Development Workflow<a class="headerlink" href="#development-workflow" title="Permanent link">&para;</a></h2>
-<h3 id="daily-development">Daily Development<a class="headerlink" href="#daily-development" title="Permanent link">&para;</a></h3>
-<p>Every push to <code>main</code> triggers:
-1. <strong>Quality Gates</strong> - Tests, linting, security scans must pass
-2. <strong>Development Artifacts</strong> - If quality passes:
-   - TestPyPI publishing (versions like <code>0.2.3.devXXXXX</code>)
-   - Development containers (<code>main</code>, <code>dev</code> tags)
-   - Development documentation deployment</p>
-<h3 id="creating-a-release">Creating a Release<a class="headerlink" href="#creating-a-release" title="Permanent link">&para;</a></h3>
-<p>When ready to release:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># Make changes with conventional commits</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>git<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">&quot;feat: add new feature&quot;</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>git<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">&quot;fix: resolve critical bug&quot;</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="c1"># Create release commit (triggers semantic-release)</span>
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>git<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">&quot;release: version 1.2.0 with new features and bug fixes&quot;</span>
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>git<span class="w"> </span>push<span class="w"> </span>origin<span class="w"> </span>main
-</code></pre></div>
-<p><strong>What happens:</strong>
-1. Quality gates run first
-2. Development artifacts build
-3. Semantic-release calculates version based on commits:
-   - <code>fix:</code> → patch version (1.0.1)
-   - <code>feat:</code> → minor version (1.1.0)
-   - <code>BREAKING CHANGE:</code> → major version (2.0.0)
-4. GitHub release is created
-5. Production pipeline builds all production artifacts</p>
-<h2 id="artifact-locations">Artifact Locations<a class="headerlink" href="#artifact-locations" title="Permanent link">&para;</a></h2>
-<h3 id="development-artifacts-every-push">Development Artifacts (Every Push)<a class="headerlink" href="#development-artifacts-every-push" title="Permanent link">&para;</a></h3>
-<ul>
-<li><strong>PyPI</strong>: <code>test.pypi.org/project/orb-py</code></li>
-<li><strong>Containers</strong>: <code>ghcr.io/finos/open-resource-broker:main</code></li>
-<li><strong>Documentation</strong>: GitHub Pages (development)</li>
-</ul>
-<h3 id="production-artifacts-on-release">Production Artifacts (On Release)<a class="headerlink" href="#production-artifacts-on-release" title="Permanent link">&para;</a></h3>
-<ul>
-<li><strong>PyPI</strong>: <code>pypi.org/project/orb-py</code></li>
-<li><strong>Containers</strong>: <code>ghcr.io/finos/open-resource-broker:latest</code></li>
-<li><strong>Documentation</strong>: GitHub Pages (production)</li>
-<li><strong>Assets</strong>: GitHub Releases (wheel, source, SBOM)</li>
-</ul>
-<h2 id="container-tags">Container Tags<a class="headerlink" href="#container-tags" title="Permanent link">&para;</a></h2>
-<h3 id="development-tags">Development Tags<a class="headerlink" href="#development-tags" title="Permanent link">&para;</a></h3>
-<ul>
-<li><code>main</code> - Latest main branch build</li>
-<li><code>dev</code> - Alias for main</li>
-<li><code>0.2.3.devXXXXX-python3.12</code> - Specific dev version</li>
-</ul>
-<h3 id="production-tags">Production Tags<a class="headerlink" href="#production-tags" title="Permanent link">&para;</a></h3>
-<ul>
-<li><code>latest</code> - Latest production release</li>
-<li><code>1.0.0</code> - Specific version</li>
-<li><code>python3.12</code> - Latest release with specific Python version</li>
-</ul>
-<h2 id="manual-release-emergency">Manual Release (Emergency)<a class="headerlink" href="#manual-release-emergency" title="Permanent link">&para;</a></h2>
-<p>For emergency releases or specific versions:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># Trigger production pipeline directly</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>gh<span class="w"> </span>workflow<span class="w"> </span>run<span class="w"> </span>prod-release.yml<span class="w"> </span>-f<span class="w"> </span><span class="nv">version</span><span class="o">=</span><span class="m">1</span>.0.1
-</code></pre></div>
-<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
-<h3 id="release-not-created">Release Not Created<a class="headerlink" href="#release-not-created" title="Permanent link">&para;</a></h3>
-<p>Ensure commit message contains "release:" prefix:
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1"># ✅ Correct</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>git<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">&quot;release: add new feature&quot;</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="c1"># ❌ Incorrect  </span>
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>git<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">&quot;feat: add new feature&quot;</span>
-</code></pre></div></p>
-<h3 id="quality-gates-failing">Quality Gates Failing<a class="headerlink" href="#quality-gates-failing" title="Permanent link">&para;</a></h3>
-<p>Development and production artifacts only build after quality gates pass. Check:
-- Test failures in CI Tests workflow
-- Linting errors in CI Quality workflow<br />
-- Security issues in Security Code Scanning workflow</p>
-<h3 id="production-pipeline-not-triggered">Production Pipeline Not Triggered<a class="headerlink" href="#production-pipeline-not-triggered" title="Permanent link">&para;</a></h3>
-<ol>
-<li>Verify semantic-release created a GitHub release</li>
-<li>Check the release is published (not draft)</li>
-<li>Monitor Production Release Pipeline workflow</li>
-</ol>
-<h2 id="manual-release-commands">Manual Release Commands<a class="headerlink" href="#manual-release-commands" title="Permanent link">&para;</a></h2>
-<h3 id="local-testing-commands">Local Testing Commands<a class="headerlink" href="#local-testing-commands" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>make<span class="w"> </span>release-alpha-if-needed<span class="w">    </span><span class="c1"># Check if alpha release needed</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>make<span class="w"> </span>release-beta-if-needed<span class="w">     </span><span class="c1"># Check if beta release needed</span>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>make<span class="w"> </span>release-rc-if-needed<span class="w">       </span><span class="c1"># Check if RC release needed</span>
-</code></pre></div>
-<h3 id="force-release-creation">Force Release Creation<a class="headerlink" href="#force-release-creation" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>make<span class="w"> </span>release-patch-alpha<span class="w">        </span><span class="c1"># Create alpha release</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>make<span class="w"> </span>release-patch-beta<span class="w">         </span><span class="c1"># Create beta release</span>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>make<span class="w"> </span>release-patch-rc<span class="w">           </span><span class="c1"># Create RC release</span>
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>make<span class="w"> </span>release<span class="w">                    </span><span class="c1"># Create stable release</span>
-</code></pre></div>
-<h3 id="version-increment-options">Version Increment Options<a class="headerlink" href="#version-increment-options" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>make<span class="w"> </span>release-patch<span class="w">              </span><span class="c1"># 1.0.0 → 1.0.1</span>
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>make<span class="w"> </span>release-minor<span class="w">              </span><span class="c1"># 1.0.0 → 1.1.0</span>
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>make<span class="w"> </span>release-major<span class="w">              </span><span class="c1"># 1.0.0 → 2.0.0</span>
-</code></pre></div>
-<h2 id="publication-targets">Publication Targets<a class="headerlink" href="#publication-targets" title="Permanent link">&para;</a></h2>
-<h3 id="testpypi-testing-environment">TestPyPI (Testing Environment)<a class="headerlink" href="#testpypi-testing-environment" title="Permanent link">&para;</a></h3>
-<ul>
-<li>Alpha releases: <code>1.0.1-alpha.1</code></li>
-<li>Beta releases: <code>1.0.1-beta.1</code></li>
-<li>RC releases: <code>1.0.1-rc.1</code></li>
-<li>Installation: <code>pip install --index-url https://test.pypi.org/simple/ orb-py</code></li>
-</ul>
-<h3 id="pypi-production-environment">PyPI (Production Environment)<a class="headerlink" href="#pypi-production-environment" title="Permanent link">&para;</a></h3>
-<ul>
-<li>Stable releases: <code>1.0.1</code></li>
-<li>Installation: <code>pip install orb-py</code></li>
-</ul>
-<h2 id="release-schedule">Release Schedule<a class="headerlink" href="#release-schedule" title="Permanent link">&para;</a></h2>
+<p>The approval of the release pull request is the only human gate. It carries the whole decision: the version, the changelog section and the commit to publish.</p>
+<h2 id="when-a-release-is-prepared">When a release is prepared<a class="headerlink" href="#when-a-release-is-prepared" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
-<th>Frequency</th>
-<th>Release Type</th>
-<th>Version Format</th>
-<th>Target</th>
+<th>Trigger</th>
+<th>Behaviour</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Daily 5 AM UTC</td>
-<td>Alpha</td>
-<td><code>1.0.1-alpha.1</code></td>
-<td>TestPyPI</td>
+<td>First Monday of each month, 08:00 UTC</td>
+<td>Opens or refreshes the release PR when releasable commits exist since the last release. Does nothing otherwise. A major version is never opened this way.</td>
 </tr>
 <tr>
-<td>Monday 6 AM UTC</td>
-<td>Beta</td>
-<td><code>1.0.1-beta.1</code></td>
-<td>TestPyPI</td>
+<td>Weekly image scan finds fixes that only a new release publishes</td>
+<td>Opens or keeps a patch release PR (at least a patch, even when no commit would bump the version). The scan's tracking issue gets a link.</td>
 </tr>
 <tr>
-<td>Wednesday 11 AM UTC</td>
-<td>RC</td>
-<td><code>1.0.1-rc.1</code></td>
-<td>TestPyPI</td>
-</tr>
-<tr>
-<td>Manual</td>
-<td>Stable</td>
-<td><code>1.0.1</code></td>
-<td>PyPI</td>
+<td>Manual dispatch of <strong>Release PR</strong></td>
+<td>Any bump level, a dry run, or a pre-release (see below). A major version is cut only this way.</td>
 </tr>
 </tbody>
 </table>
-<h2 id="version-format-specification">Version Format Specification<a class="headerlink" href="#version-format-specification" title="Permanent link">&para;</a></h2>
-<p>All versions follow PEP440 compliance:</p>
+<p>There is at most one open release PR, from the branch <code>chore/release-next</code>. A later run refreshes it (a new commit, so earlier approvals no longer count) or leaves it alone. A manual run never lowers the version of an open release PR; close the PR first to lower it.</p>
+<h3 id="version-rules">Version rules<a class="headerlink" href="#version-rules" title="Permanent link">&para;</a></h3>
+<p>Versions follow the conventional commit types on <code>main</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Commit</th>
+<th>Bump</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>feat:</code></td>
+<td>minor</td>
+</tr>
+<tr>
+<td><code>fix:</code>, <code>perf:</code></td>
+<td>patch</td>
+</tr>
+<tr>
+<td><code>!</code> after the type, or a <code>BREAKING CHANGE:</code> footer</td>
+<td>major</td>
+</tr>
+<tr>
+<td><code>chore</code>, <code>docs</code>, <code>ci</code>, <code>test</code>, <code>refactor</code>, <code>style</code>, <code>build</code> and anything else</td>
+<td>no release by themselves</td>
+</tr>
+</tbody>
+</table>
+<p>The changelog section for a release lists features, bug fixes, performance changes and breaking changes. A release made only to ship dependency or image fixes lists them under <em>Security and Dependency Updates</em>; a release forced over commits that would not bump lists them under <em>Maintenance</em>. A release never has an empty section.</p>
+<h2 id="reviewing-a-release-pr">Reviewing a release PR<a class="headerlink" href="#reviewing-a-release-pr" title="Permanent link">&para;</a></h2>
+<p>The release PR changes exactly six files: <code>pyproject.toml</code>, <code>.project.yml</code>, <code>uv.lock</code> (the <code>orb-py</code> version line only), <code>sdk/go/orb/version.go</code>, <code>sdk/spec/openapi.json</code> and <code>CHANGELOG.md</code> (the new section). The commit carries a <code>Release-Requested-By</code> trailer naming who or what asked for it: <code>schedule</code>, <code>scan</code>, or <code>manual:&lt;login&gt;</code>.</p>
+<p>Checklist for the approving maintainer:</p>
+<ul>
+<li>The version is the one you expect for the commits listed in the changelog section.</li>
+<li>The changelog section reads correctly. It is published as the release notes.</li>
+<li>The <strong>SBOM readiness</strong> job of the release PR run is green. A red one is a blocker.</li>
+<li>The required checks are green, including <strong>Release PR Gate</strong>.</li>
+<li>You did not request this release yourself. A release started with <code>manual:&lt;login&gt;</code> cannot be approved by that person; a different maintainer must.</li>
+</ul>
+<p>Who may approve: a user with the maintain or admin role on the repository, other than the requester. Reviews are bound to the current head of the PR; any refresh dismisses them.</p>
+<h3 id="merging">Merging<a class="headerlink" href="#merging" title="Permanent link">&para;</a></h3>
+<p>The release PR must merge <strong>alone</strong>. If another pull request is queued in the same merge group, <strong>Release PR Gate</strong> fails and the entries are ejected. The operator rule is:</p>
+<ol>
+<li>Hold other merges while the release PR is queued.</li>
+<li>A pull request queued behind the release PR is ejected once and must be queued again after the release merge lands.</li>
+<li>A release PR queued behind another entry is ejected; queue it again after that entry lands.</li>
+</ol>
+<p>A feature or breaking commit that lands after the release PR was stamped, and would change the version, turns the gate red ("release notes and version are stale"). Re-run <strong>Release PR</strong> to refresh it. Fix and performance commits that land late do not block; they are appended to the release notes under <em>Merged after the release notes were prepared</em>.</p>
+<h2 id="what-happens-after-the-merge">What happens after the merge<a class="headerlink" href="#what-happens-after-the-merge" title="Permanent link">&para;</a></h2>
+<ol>
+<li><strong>Release Tag</strong> runs on the push to <code>main</code>. Its guard checks that the merge is a release PR opened by the release App, from this repository, with exactly the six files, matching versions, a valid changelog section, passing <code>CI Passed</code> and <code>SDK CI Passed</code> checks, an independent approval and no stale version. Anything else ends the run without creating anything.</li>
+<li>The <strong>tag</strong> job uses the release App to create the annotated tag <code>vX.Y.Z</code>, the tag <code>sdk/go/vX.Y.Z</code> (both on the merge commit) and the GitHub release, whose body is the changelog section plus the late-commit appendix.</li>
+<li><strong>start-publish</strong> dispatches <strong>Release Pipeline</strong> from <code>main</code> with the version and the release commit.</li>
+<li><strong>Release Pipeline</strong> verifies the release (see below), builds the wheel once, smoke-tests it, then publishes: PyPI, container images and manifests, docs, release assets with SBOMs and attestations, and the SDKs. <strong>Release Complete</strong> is the single signal that the whole train succeeded. A skipped leg is a failure except for the bootstrap jobs, and for the docs jobs of a pre-release.</li>
+<li><strong>Release Verify</strong> starts when the pipeline completes and checks each published leg against the registries.</li>
+</ol>
+<h3 id="what-the-pipeline-refuses">What the pipeline refuses<a class="headerlink" href="#what-the-pipeline-refuses" title="Permanent link">&para;</a></h3>
+<p>The pipeline runs from <code>main</code> only, because the credentialed environments accept <code>main</code> only. The release commit is an input and is verified before anything runs from it. The run fails unless all of these hold:</p>
+<ul>
+<li>the tag <code>vX.Y.Z</code> exists and points at the release commit (annotated or not);</li>
+<li><code>X.Y.Z</code> is the highest version tag;</li>
+<li>the GitHub release exists, is not a draft, was created by the release App, and its pre-release flag matches the version;</li>
+<li>the release commit is on <code>main</code>;</li>
+<li>the release commit came from a release PR: its author is the release App and it carries exactly one <code>Release-Requested-By</code> trailer;</li>
+<li>no earlier run for the same version has already succeeded.</li>
+</ul>
+<p>Releases made before this flow carry no trailer, so an old release cannot be republished through the pipeline.</p>
+<p>A run started with no release commit (a rehearsal) publishes nothing.</p>
+<h2 id="manual-runs-and-recovery">Manual runs and recovery<a class="headerlink" href="#manual-runs-and-recovery" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Need</th>
+<th>Run</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>See what the next release would contain</td>
+<td><strong>Release PR</strong> with <code>dry_run</code>. It stamps the files and uploads the diff; nothing is pushed.</td>
+</tr>
+<tr>
+<td>Cut a specific level</td>
+<td><strong>Release PR</strong> with <code>force_level</code> (<code>patch</code>, <code>minor</code>, <code>major</code>).</td>
+</tr>
+<tr>
+<td>Cut a pre-release</td>
+<td><strong>Release PR</strong> with <code>force_level=prerelease</code> and a <code>prerelease_token</code> (<code>rc</code>, <code>beta</code>, <code>alpha</code>).</td>
+</tr>
+<tr>
+<td>Finish a release whose merge landed but whose tag, release or pipeline run is missing</td>
+<td><strong>Release Tag</strong>, dispatched from <code>main</code> with <code>sha</code> set to the release merge commit and <code>dry_run</code> off.</td>
+</tr>
+<tr>
+<td>Re-check a published release</td>
+<td><strong>Release Watch</strong>, with <code>version</code> set.</td>
+</tr>
+</tbody>
+</table>
+<p>The recovery dispatch is the only fallback. It runs the same guard as the push path and can only complete what a merged, approved release PR already is: it creates a missing tag leg, a missing release, or a missing pipeline run, and nothing else. The maintainer who dispatches it counts as the independent approver when they are not the requester; the release notes record it.</p>
+<p>A run of <strong>Release PR</strong> reads live <code>main</code> at its first step. If <code>main</code> moved after the run was queued, the run stops; dispatch a new one. Re-running an old run does not work for the same reason.</p>
+<h3 id="rolling-back">Rolling back<a class="headerlink" href="#rolling-back" title="Permanent link">&para;</a></h3>
+<p>Revert the release merge commit with <code>git revert -m 1 &lt;merge commit&gt;</code> in a pull request. The tags and the registry versions stay: published versions are immutable. Publish a corrected release after the revert.</p>
+<h3 id="a-wedged-release">A wedged release<a class="headerlink" href="#a-wedged-release" title="Permanent link">&para;</a></h3>
+<p>A release PR that merged without a tag shows up as an <em>unreleased merge</em> finding on the tracking issue. Run the recovery dispatch with the sha named in the finding. If the pipeline run failed part-way, fix the cause and dispatch <strong>Release Tag</strong> with the same sha: every leg is skipped when it already exists, and the pipeline is started again because a failed run does not count.</p>
+<h2 id="pre-releases">Pre-releases<a class="headerlink" href="#pre-releases" title="Permanent link">&para;</a></h2>
+<p><code>X.Y.Z-rc.N</code>, <code>X.Y.Z-beta.N</code> and <code>X.Y.Z-alpha.N</code> go through the same release PR, started by hand. The monthly schedule and the weekly scan never create one.</p>
+<ul>
+<li>Container images get the version tags (<code>X.Y.Z-rc.N</code> and <code>X.Y.Z-rc.N-python3.x</code>) and never <code>latest</code> or a floating <code>pythonX.Y</code> tag.</li>
+<li>PyPI publishes the PEP 440 form (<code>X.Y.ZrcN</code>); npm publishes under the dist-tag <code>next</code>.</li>
+<li>The docs site and its <code>latest</code> alias stay on the last stable release, and old dev images are not pruned.</li>
+<li>The GitHub release is marked as a pre-release and is not <code>latest</code>.</li>
+<li>A later stable release covers everything since the last stable tag, and its changelog section replaces the pre-release sections of the same version.</li>
+</ul>
+<p>The branch-based pre-release lines (alpha from <code>fix/*</code> and <code>feature/*</code>, rc from <code>release/*</code>) no longer exist: a release from a branch cannot publish to a credentialed registry.</p>
+<h2 id="release-notes-and-the-changelog">Release notes and the changelog<a class="headerlink" href="#release-notes-and-the-changelog" title="Permanent link">&para;</a></h2>
+<p><code>CHANGELOG.md</code> is generated. The release PR writes each section between the <code>&lt;!-- insertion marker --&gt;</code> line and the <em>Earlier 1.x releases</em> heading. A pull request that edits that region fails <strong>Changelog Validation</strong>; the hand-written history below it may be edited. The release body is the stamped section, and it is truncated with a link to the file if it would exceed GitHub's limit.</p>
+<p>The allowed headings in a release section are a closed list: Breaking Changes, Features, Bug Fixes, Performance Improvements, Security and Dependency Updates, Maintenance and Additional Release Information. A commit type that renders under another heading turns the release PR red at validation. The fix is to add the heading to the list and its test in one change.</p>
+<h2 id="monitoring">Monitoring<a class="headerlink" href="#monitoring" title="Permanent link">&para;</a></h2>
+<p><strong>Release Watch</strong> runs daily and after each release workflow. It keeps one tracking issue, <em>Release automation needs attention</em>, with one comment per finding:</p>
+<ul>
+<li>a failed Release PR, Release Tag or Release Pipeline run (cancelled runs are listed separately and never alert);</li>
+<li>a release PR open for more than seven days, or whose version is not above the latest tag;</li>
+<li>a first Monday with no scheduled run;</li>
+<li>a release PR merged more than two hours ago with no tag;</li>
+<li>drift in the repository settings below;</li>
+<li>container images, the Helm chart, GitHub Packages and the live docs site that differ from the release;</li>
+<li>release objects (release metadata and asset digests) that differ from what the pipeline published;</li>
+<li>a successful release run with no verification run.</li>
+</ul>
+<h2 id="what-is-enforced-and-what-is-only-detected">What is enforced, and what is only detected<a class="headerlink" href="#what-is-enforced-and-what-is-only-detected" title="Permanent link">&para;</a></h2>
+<p>New tags, and so releases for new versions, are App-only: the release tag ruleset lets only the release App create <code>v*</code> and <code>sdk/go/v*</code> tags, and only the guarded tag job uses it. The four existing tags that have no GitHub release, <code>v0.2.0</code>, <code>v0.2.1</code>, <code>v0.2.2</code> and <code>v0.2.3</code>, stay as they are.</p>
+<p>PyPI, npm, Maven Central, NuGet, the docs branch and the Go tags need the main-ref pipeline: the credentialed environments admit the <code>main</code> branch only, the registries' trusted publishers name the environment, and the docs branch accepts pushes from the release App only.</p>
+<p>GHCR images, the Helm chart, GitHub Packages and release assets are detective only. A user with write access to the repository can push those with the workflow token, can recreate a release object on an existing tag and can upload release assets over existing ones. Release Watch compares them with what the pipeline published and reports a difference.</p>
+<p>Attestations from the pipeline record the workflow <code>prod-release.yml</code> at <code>refs/heads/main</code> and the main commit at dispatch, not the release tag. Verify them against that identity and take the release commit from the tag and the GitHub release:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>oci://ghcr.io/finos/open-resource-broker:X.Y.Z<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>--repo<span class="w"> </span>finos/open-resource-broker<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span>--signer-workflow<span class="w"> </span>finos/open-resource-broker/.github/workflows/prod-release.yml<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span>--source-ref<span class="w"> </span>refs/heads/main
+</code></pre></div>
+<p>The Helm chart is attested by <code>helm-chart-publish.yml</code>, which runs from the release event, so its attestation records the release tag.</p>
+<p>Pipeline runs with an empty release commit and bootstrap runs are never counted as releases. During a release run, hold other merges until <strong>Release Complete</strong> is green: the workflow file runs from <code>main</code> while local actions are read from the release commit, so workflow changes landing in between are reported as a warning.</p>
+<h2 id="repository-settings">Repository settings<a class="headerlink" href="#repository-settings" title="Permanent link">&para;</a></h2>
+<p>The release flow depends on repository settings that only an administrator can change. <strong>Release Watch</strong> reports drift from them.</p>
+<table>
+<thead>
+<tr>
+<th>Id</th>
+<th>Setting</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S1</td>
+<td>Ruleset <code>release-branch</code>: branch <code>refs/heads/chore/release-next</code>, active, rules <code>creation</code>, <code>update</code> and <code>non_fast_forward</code>, bypass actor: the release App (always).</td>
+</tr>
+<tr>
+<td>S2</td>
+<td>Delete the legacy approval environment named in <em>Removed paths</em>, once a release has been verified.</td>
+</tr>
+<tr>
+<td>S3</td>
+<td>Remove the release App from the bypass list of the <code>main-merge-requirements</code> ruleset, once a release has been verified.</td>
+</tr>
+<tr>
+<td>S4</td>
+<td>Ruleset <code>release-tags</code>: tags <code>refs/tags/v*</code> and <code>refs/tags/sdk/go/v*</code>, active, rules <code>creation</code>, <code>update</code>, <code>deletion</code> and <code>non_fast_forward</code>, bypass actor: the release App (always).</td>
+</tr>
+<tr>
+<td>S5</td>
+<td>Environment <code>sdk-bootstrap</code>: required reviewers (the maintainers team), prevent self-review, deployments from <code>main</code> only.</td>
+</tr>
+<tr>
+<td>S6</td>
+<td>Deployment policies of <code>pypi</code>, <code>npmjs</code>, <code>nuget</code>, <code>maven-central</code>, <code>github-pages</code>, <code>testpypi</code> and <code>orb-cicd</code> (which holds the release App key): branch <code>main</code> only, no tag policy, no reviewers.</td>
+</tr>
+<tr>
+<td>S7</td>
+<td>Registry trusted publishers keep the workflow file name each entry already names (<code>prod-release.yml</code> for PyPI; <code>reusable-sdk-publish.yml</code> for npm and NuGet), name the environment (<code>pypi</code>, <code>npmjs</code>, <code>nuget</code>) and name no tag ref.</td>
+</tr>
+<tr>
+<td>S8</td>
+<td>Ruleset <code>docs-branch</code>: branch <code>refs/heads/gh-pages</code>, active, rules <code>creation</code>, <code>update</code>, <code>deletion</code> and <code>non_fast_forward</code>, bypass actor: the release App (always).</td>
+</tr>
+<tr>
+<td>S9</td>
+<td>The release App installation holds <code>contents: write</code>, <code>pull_requests: write</code> and <code>metadata: read</code>, and nothing else.</td>
+</tr>
+<tr>
+<td>S10</td>
+<td>Only where the workflow token cannot read collaborator permissions: the repository variable <code>RELEASE_APPROVERS</code>, listing the maintainers' logins.</td>
+</tr>
+</tbody>
+</table>
+<p>Check a ruleset or the environments with:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>python3<span class="w"> </span>dev-tools/release/release_decision.py<span class="w"> </span>settings-check<span class="w"> </span>--ruleset<span class="w"> </span>release-tags
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>python3<span class="w"> </span>dev-tools/release/release_decision.py<span class="w"> </span>settings-check<span class="w"> </span>--environments
+</code></pre></div>
+<h2 id="artifact-locations">Artifact locations<a class="headerlink" href="#artifact-locations" title="Permanent link">&para;</a></h2>
+<h3 id="development-artifacts-every-push-to-main">Development artifacts (every push to <code>main</code>)<a class="headerlink" href="#development-artifacts-every-push-to-main" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>PyPI</strong>: <code>test.pypi.org/project/orb-py</code> (versions like <code>X.Y.Z.devNNNNN</code>)</li>
+<li><strong>Containers</strong>: <code>ghcr.io/finos/open-resource-broker:main</code>, <code>:dev</code></li>
+<li><strong>Documentation</strong>: the <code>dev</code> version of the docs site</li>
+</ul>
+<h3 id="production-artifacts-a-release">Production artifacts (a release)<a class="headerlink" href="#production-artifacts-a-release" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>PyPI</strong>: <code>pypi.org/project/orb-py</code></li>
+<li><strong>Containers</strong>: <code>ghcr.io/finos/open-resource-broker:latest</code>, <code>:X.Y.Z</code>, <code>:X.Y.Z-python3.x</code>, <code>:python3.x</code></li>
+<li><strong>Documentation</strong>: the docs site, <code>latest</code> alias</li>
+<li><strong>Release assets</strong>: wheel, source archive, OpenAPI spec, SBOMs, attestation bundle, SDK archives with checksums</li>
+<li><strong>SDKs</strong>: npm, Maven Central, NuGet and the Go module <code>sdk/go</code></li>
+</ul>
+<h2 id="version-formats">Version formats<a class="headerlink" href="#version-formats" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Stable: <code>1.0.1</code></li>
-<li>Alpha: <code>1.0.1-alpha.1</code></li>
-<li>Beta: <code>1.0.1-beta.1</code></li>
-<li>RC: <code>1.0.1-rc.1</code></li>
+<li>Pre-release: <code>1.0.1-rc.1</code>, <code>1.0.1-beta.1</code>, <code>1.0.1-alpha.1</code> (PyPI spells them <code>1.0.1rc1</code>, <code>1.0.1b1</code>, <code>1.0.1a1</code>)</li>
 <li>Development: <code>1.0.1.dev123456</code></li>
 </ul>
-<h2 id="release-type-definitions">Release Type Definitions<a class="headerlink" href="#release-type-definitions" title="Permanent link">&para;</a></h2>
-<ul>
-<li><strong>Alpha</strong>: Initial development releases with potential instability</li>
-<li><strong>Beta</strong>: More stable releases suitable for broader testing</li>
-<li><strong>RC</strong>: Release candidates approaching production readiness</li>
-<li><strong>Stable</strong>: Production-ready releases</li>
-</ul>
-<h2 id="commit-message-requirements">Commit Message Requirements<a class="headerlink" href="#commit-message-requirements" title="Permanent link">&para;</a></h2>
-<p>Version increments are determined by commit message format:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>feat:<span class="w"> </span>add<span class="w"> </span>new<span class="w"> </span>feature<span class="w">     </span><span class="c1"># Minor version increment (1.0.0 → 1.1.0)</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>fix:<span class="w"> </span>resolve<span class="w"> </span>bug<span class="w">         </span><span class="c1"># Patch version increment (1.0.0 → 1.0.1)</span>
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>BREAKING<span class="w"> </span>CHANGE:<span class="w"> </span>...<span class="w">     </span><span class="c1"># Major version increment (1.0.0 → 2.0.0)</span>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<h3 id="no-release-pr-was-opened">No release PR was opened<a class="headerlink" href="#no-release-pr-was-opened" title="Permanent link">&para;</a></h3>
+<p>Run <strong>Release PR</strong> with <code>dry_run</code> and read the <strong>Release decision</strong> in the run summary. It names the reason: no releasable commits, an open PR that already covers the target, a major version that needs a manual dispatch, or a settings precondition that failed.</p>
+<h3 id="release-pr-gate-is-red">Release PR Gate is red<a class="headerlink" href="#release-pr-gate-is-red" title="Permanent link">&para;</a></h3>
+<p>The step summary names the rule: a stale version, an approval from the requester or from someone who is not a maintainer, an approval on an older commit, or other entries in the same merge group.</p>
+<h3 id="the-pipeline-did-not-start">The pipeline did not start<a class="headerlink" href="#the-pipeline-did-not-start" title="Permanent link">&para;</a></h3>
+<p>Check the <strong>Release Tag</strong> run: the guard says why a merge was not treated as a release. If the merge was a release PR and the tag job did not run, use the recovery dispatch.</p>
+<h3 id="quality-gates-failing">Quality gates failing<a class="headerlink" href="#quality-gates-failing" title="Permanent link">&para;</a></h3>
+<p>Release artifacts build only after the pull request's required checks passed on <code>main</code>. Check the test, quality and security workflows.</p>
+<h3 id="the-release-pr-run-cannot-find-a-tool">The release PR run cannot find a tool<a class="headerlink" href="#the-release-pr-run-cannot-find-a-tool" title="Permanent link">&para;</a></h3>
+<p>The release PR job installs only the <code>test</code> dependency group (<code>uv sync --frozen --no-default-groups --group test</code>), which carries python-semantic-release and not mkdocs. The documentation tools are in the <code>docs</code> group, so a step that builds or deploys documentation must sync that group itself. A lock change that moves python-semantic-release out of the <code>test</code> group stops the release PR from running.</p>
+<p>The lock file is written by the uv that the container images pin and is read back by uv 0.9.6 in <strong>Ruff (Code Quality)</strong>.</p>
+<h3 id="check-the-current-state">Check the current state<a class="headerlink" href="#check-the-current-state" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>make<span class="w"> </span>version-show
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>git<span class="w"> </span>tag<span class="w"> </span>-l<span class="w"> </span><span class="s2">&quot;v*&quot;</span><span class="w"> </span>--sort<span class="o">=</span>-version:refname<span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-5
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>git<span class="w"> </span>describe<span class="w"> </span>--tags<span class="w"> </span>--abbrev<span class="o">=</span><span class="m">0</span><span class="w"> </span>--match<span class="w"> </span><span class="s1">&#39;v[0-9]*&#39;</span>
 </code></pre></div>
-<h2 id="emergency-release-process">Emergency Release Process<a class="headerlink" href="#emergency-release-process" title="Permanent link">&para;</a></h2>
-<p>For critical production issues:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>git<span class="w"> </span>checkout<span class="w"> </span>-b<span class="w"> </span>hotfix/issue-description
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="c1"># Implement fix</span>
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>git<span class="w"> </span>commit<span class="w"> </span>-m<span class="w"> </span><span class="s2">&quot;fix: critical issue description&quot;</span>
-<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="c1"># Merge to main</span>
-<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>make<span class="w"> </span>release
-</code></pre></div>
-<h2 id="troubleshooting_1">Troubleshooting<a class="headerlink" href="#troubleshooting_1" title="Permanent link">&para;</a></h2>
-<h3 id="check-current-status">Check Current Status<a class="headerlink" href="#check-current-status" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>make<span class="w"> </span>version-show<span class="w">               </span><span class="c1"># Display current version</span>
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>git<span class="w"> </span>tag<span class="w"> </span>-l<span class="w"> </span><span class="s2">&quot;v*&quot;</span><span class="w"> </span>--sort<span class="o">=</span>-version:refname<span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-5<span class="w">  </span><span class="c1"># Show recent tags</span>
-</code></pre></div>
-<h3 id="manual-package-build">Manual Package Build<a class="headerlink" href="#manual-package-build" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>make<span class="w"> </span>build<span class="w">                      </span><span class="c1"># Build package locally</span>
-</code></pre></div>
-<h3 id="release-validation">Release Validation<a class="headerlink" href="#release-validation" title="Permanent link">&para;</a></h3>
-<p>Scheduled releases automatically skip execution when no changes are detected since the last release of that type.</p>
-<h2 id="technical-implementation">Technical Implementation<a class="headerlink" href="#technical-implementation" title="Permanent link">&para;</a></h2>
-<p>The release system uses:
-- Semantic-release for version calculation and tagging
-- GitHub Actions for automation
-- PyPI trusted publishing for secure package distribution
-- Makefile targets for local execution and testing</p>
-<p>All release commands can be executed locally for testing and validation before automated execution.</p>
+<h2 id="removed-paths">Removed paths<a class="headerlink" href="#removed-paths" title="Permanent link">&para;</a></h2>
+<p>The commands and files below no longer exist. Use the release PR flow above instead.</p>
+<!-- legacy-references:start -->
+
+<table>
+<thead>
+<tr>
+<th>Removed</th>
+<th>Replacement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>make release-patch</code>, <code>release-minor</code>, <code>release-major</code> and their <code>-alpha</code>, <code>-beta</code>, <code>-rc</code> forms</td>
+<td>Run <strong>Release PR</strong> with a <code>force_level</code>; for a pre-release use <code>force_level=prerelease</code> and a <code>prerelease_token</code></td>
+</tr>
+<tr>
+<td><code>release-version</code>, <code>release-dry-run</code>, <code>release-historical</code>, <code>release-analysis</code></td>
+<td><strong>Release PR</strong> with <code>dry_run</code></td>
+</tr>
+<tr>
+<td><code>release-alpha-if-needed</code>, <code>release-beta-if-needed</code>, <code>release-rc-if-needed</code>, <code>promote-alpha</code>, <code>promote-beta</code>, <code>promote-rc</code>, <code>promote-stable</code></td>
+<td>Pre-releases are started by hand through <strong>Release PR</strong></td>
+</tr>
+<tr>
+<td><code>version-bump</code>, <code>version-bump-patch</code>, <code>version-bump-minor</code>, <code>version-bump-major</code></td>
+<td>The release PR stamps the version</td>
+</tr>
+<tr>
+<td><code>semantic-release-build</code></td>
+<td>The release PR stamps the Go SDK version and the spec</td>
+</tr>
+<tr>
+<td><code>changelog-generate</code>, <code>changelog-update</code>, <code>changelog-preview</code>, <code>changelog-validate</code>, <code>changelog-regenerate</code>, <code>changelog-delete</code>, <code>changelog-backfill</code>, <code>changelog-sync-check</code>, <code>release-notes-preview</code>, <code>release-notes-generate</code>, <code>release-backfill</code>, <code>git-changelog-since</code>, <code>git-unreleased-commits</code>, <code>git-last-release</code></td>
+<td><code>CHANGELOG.md</code> is generated by the release PR; <code>python3 dev-tools/release/release_changelog.py validate</code> checks it</td>
+</tr>
+<tr>
+<td><code>sdk-go-tag</code></td>
+<td><strong>Release Tag</strong> creates the Go module tag</td>
+</tr>
+<tr>
+<td><code>semantic-release.yml</code></td>
+<td><strong>Release PR</strong> and <strong>Release Tag</strong></td>
+</tr>
+<tr>
+<td>the <code>release-approval</code> environment</td>
+<td>A code owner's approval of the release PR</td>
+</tr>
+<tr>
+<td><code>orb-cicd-app-token</code></td>
+<td>The App token is minted in the workflow that needs it</td>
+</tr>
+<tr>
+<td>a <code>release:</code> commit message that starts a release</td>
+<td>Not used; no workflow reads commit messages for that</td>
+</tr>
+</tbody>
+</table>
+<!-- legacy-references:end -->
 
 
 

@@ -2312,34 +2312,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../developer_guide/changelog_management/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Changelog Management
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../developer_guide/releases/" class="md-nav__link">
         
   
@@ -6729,10 +6701,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#when-creating-a-new-release" class="md-nav__link">
+  <a href="#when-a-release-is-published" class="md-nav__link">
     <span class="md-ellipsis">
       
-        When Creating a New Release:
+        When a Release Is Published:
       
     </span>
   </a>
@@ -6962,10 +6934,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#github-actions-example" class="md-nav__link">
+  <a href="#how-the-site-is-published" class="md-nav__link">
     <span class="md-ellipsis">
       
-        GitHub Actions Example:
+        How the Site Is Published:
       
     </span>
   </a>
@@ -7330,10 +7302,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#when-creating-a-new-release" class="md-nav__link">
+  <a href="#when-a-release-is-published" class="md-nav__link">
     <span class="md-ellipsis">
       
-        When Creating a New Release:
+        When a Release Is Published:
       
     </span>
   </a>
@@ -7563,10 +7535,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#github-actions-example" class="md-nav__link">
+  <a href="#how-the-site-is-published" class="md-nav__link">
     <span class="md-ellipsis">
       
-        GitHub Actions Example:
+        How the Site Is Published:
       
     </span>
   </a>
@@ -7726,46 +7698,31 @@
 <a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>make<span class="w"> </span>docs-delete-version<span class="w"> </span><span class="nv">VERSION</span><span class="o">=</span><span class="m">0</span>.1.0
 </code></pre></div>
 <h3 id="release-workflow"><strong>Release Workflow:</strong><a class="headerlink" href="#release-workflow" title="Permanent link">&para;</a></h3>
-<h4 id="when-creating-a-new-release"><strong>When Creating a New Release:</strong><a class="headerlink" href="#when-creating-a-new-release" title="Permanent link">&para;</a></h4>
+<h4 id="when-a-release-is-published"><strong>When a Release Is Published:</strong><a class="headerlink" href="#when-a-release-is-published" title="Permanent link">&para;</a></h4>
+<p>Nobody deploys release documentation by hand. The Release Pipeline does it:</p>
 <ol>
-<li>
-<p><strong>Update Version in Code:</strong>
-   <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c1"># Update src/__init__.py</span>
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="nv">__version__</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;1.0.0&quot;</span>
-</code></pre></div></p>
-</li>
-<li>
-<p><strong>Deploy Documentation Version:</strong>
-   <div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="c1"># Deploy and make it latest</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>make<span class="w"> </span>docs-deploy-version<span class="w"> </span><span class="nv">VERSION</span><span class="o">=</span><span class="m">1</span>.0.0
-</code></pre></div></p>
-</li>
-<li>
-<p><strong>Verify Deployment:</strong>
-   <div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="c1"># Check versions</span>
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>make<span class="w"> </span>docs-list-versions
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="c1"># Should show: 1.0.0 [latest], 0.1.0</span>
-</code></pre></div></p>
-</li>
-<li>
-<p><strong>Test Version Switcher:</strong>
-   <div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="c1"># Serve locally and test version dropdown</span>
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>make<span class="w"> </span>docs-serve
-</code></pre></div></p>
-</li>
+<li><strong>The release pull request</strong> carries the new version in the project files. Merging it creates the tags and the GitHub release.</li>
+<li><strong>The Release Pipeline</strong> (<code>prod-release.yml</code>, run from <code>main</code>) deploys the documentation for the stable <code>X.Y</code> version with mike, moves the <code>latest</code> alias to it and sets <code>latest</code> as the default. A pre-release does not change the site.</li>
+<li><strong>Release Verify</strong> reads the live site and checks that it serves the released version.</li>
 </ol>
+<p>Every push to <code>main</code> refreshes the <code>dev</code> alias the same way (<code>docs.yml</code>).</p>
+<p>To check a deployment locally without pushing:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>bash<span class="w"> </span>dev-tools/docs/mike_deploy.sh<span class="w"> </span>release<span class="w"> </span><span class="m">1</span>.0
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>make<span class="w"> </span>docs-list-versions
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>make<span class="w"> </span>docs-serve<span class="w">   </span><span class="c1"># test the version dropdown</span>
+</code></pre></div>
 <h2 id="technical-details">Technical Details<a class="headerlink" href="#technical-details" title="Permanent link">&para;</a></h2>
 <h3 id="mike-configuration"><strong>Mike Configuration:</strong><a class="headerlink" href="#mike-configuration" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="c1"># docs/mkdocs.yml</span>
-<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="nt">extra</span><span class="p">:</span>
-<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="w">  </span><span class="nt">version</span><span class="p">:</span>
-<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="w">    </span><span class="nt">provider</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mike</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="c1"># docs/mkdocs.yml</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="nt">extra</span><span class="p">:</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">  </span><span class="nt">version</span><span class="p">:</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">    </span><span class="nt">provider</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mike</span>
 </code></pre></div>
 <h3 id="file-structure"><strong>File Structure:</strong><a class="headerlink" href="#file-structure" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>docs/
-<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>+--- mkdocs.yml          # MkDocs configuration
-<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>+--- docs/               # Documentation source
-<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>+--- site/               # Built documentation (versioned)
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>docs/
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>+--- mkdocs.yml          # MkDocs configuration
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>+--- docs/               # Documentation source
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>+--- site/               # Built documentation (versioned)
 </code></pre></div>
 <h3 id="version-storage"><strong>Version Storage:</strong><a class="headerlink" href="#version-storage" title="Permanent link">&para;</a></h3>
 <ul>
@@ -7774,11 +7731,11 @@
 <li><strong>Version Index</strong>: <code>versions.json</code> tracks all versions</li>
 </ul>
 <h3 id="url-structure"><strong>URL Structure:</strong><a class="headerlink" href="#url-structure" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>https://your-org.github.io/open-resource-broker/
-<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>+--- /                   # Latest version (redirects)
-<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>+--- /0.1.0/            # Version 0.1.0
-<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>+--- /1.0.0/            # Version 1.0.0
-<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a>+--- /latest/           # Latest version (alias)
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>https://your-org.github.io/open-resource-broker/
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>+--- /                   # Latest version (redirects)
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>+--- /0.1.0/            # Version 0.1.0
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>+--- /1.0.0/            # Version 1.0.0
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>+--- /latest/           # Latest version (alias)
 </code></pre></div>
 <h2 id="user-experience">User Experience<a class="headerlink" href="#user-experience" title="Permanent link">&para;</a></h2>
 <h3 id="version-switcher"><strong>Version Switcher:</strong><a class="headerlink" href="#version-switcher" title="Permanent link">&para;</a></h3>
@@ -7796,17 +7753,17 @@
 </ul>
 <h2 id="advanced-usage">Advanced Usage<a class="headerlink" href="#advanced-usage" title="Permanent link">&para;</a></h2>
 <h3 id="multiple-aliases"><strong>Multiple Aliases:</strong><a class="headerlink" href="#multiple-aliases" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="c1"># Create stable and development aliases</span>
-<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>mike<span class="w"> </span>deploy<span class="w"> </span>--update-aliases<span class="w"> </span><span class="m">1</span>.0.0<span class="w"> </span>stable
-<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>mike<span class="w"> </span>deploy<span class="w"> </span>--update-aliases<span class="w"> </span><span class="m">1</span>.1.0-beta<span class="w"> </span>dev
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="c1"># Create stable and development aliases</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>mike<span class="w"> </span>deploy<span class="w"> </span>--update-aliases<span class="w"> </span><span class="m">1</span>.0.0<span class="w"> </span>stable
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>mike<span class="w"> </span>deploy<span class="w"> </span>--update-aliases<span class="w"> </span><span class="m">1</span>.1.0-beta<span class="w"> </span>dev
 </code></pre></div>
 <h3 id="custom-titles"><strong>Custom Titles:</strong><a class="headerlink" href="#custom-titles" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="c1"># Deploy with custom title</span>
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>mike<span class="w"> </span>deploy<span class="w"> </span>--title<span class="w"> </span><span class="s2">&quot;Version 1.0.0 (Stable)&quot;</span><span class="w"> </span><span class="m">1</span>.0.0<span class="w"> </span>stable
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="c1"># Deploy with custom title</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>mike<span class="w"> </span>deploy<span class="w"> </span>--title<span class="w"> </span><span class="s2">&quot;Version 1.0.0 (Stable)&quot;</span><span class="w"> </span><span class="m">1</span>.0.0<span class="w"> </span>stable
 </code></pre></div>
 <h3 id="retitle-versions"><strong>Retitle Versions:</strong><a class="headerlink" href="#retitle-versions" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="c1"># Change version title</span>
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>mike<span class="w"> </span>retitle<span class="w"> </span><span class="m">1</span>.0.0<span class="w"> </span><span class="s2">&quot;Version 1.0.0 (LTS)&quot;</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="c1"># Change version title</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>mike<span class="w"> </span>retitle<span class="w"> </span><span class="m">1</span>.0.0<span class="w"> </span><span class="s2">&quot;Version 1.0.0 (LTS)&quot;</span>
 </code></pre></div>
 <h2 id="best-practices">Best Practices<a class="headerlink" href="#best-practices" title="Permanent link">&para;</a></h2>
 <h3 id="version-naming"><strong>Version Naming:</strong><a class="headerlink" href="#version-naming" title="Permanent link">&para;</a></h3>
@@ -7830,32 +7787,13 @@
 <li><strong>Backup</strong>: Keep local copies of important versions</li>
 </ul>
 <h2 id="integration-with-cicd">Integration with CI/CD<a class="headerlink" href="#integration-with-cicd" title="Permanent link">&para;</a></h2>
-<h3 id="github-actions-example"><strong>GitHub Actions Example:</strong><a class="headerlink" href="#github-actions-example" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="c1"># .github/workflows/docs.yml</span>
-<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Deploy Documentation</span>
-<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="nt">on</span><span class="p">:</span>
-<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="w">  </span><span class="nt">release</span><span class="p">:</span>
-<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a><span class="w">    </span><span class="nt">types</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">published</span><span class="p p-Indicator">]</span>
-<a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a>
-<a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a><span class="nt">jobs</span><span class="p">:</span>
-<a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a><span class="w">  </span><span class="nt">deploy-docs</span><span class="p">:</span>
-<a id="__codelineno-16-9" name="__codelineno-16-9" href="#__codelineno-16-9"></a><span class="w">    </span><span class="nt">runs-on</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ubuntu-latest</span>
-<a id="__codelineno-16-10" name="__codelineno-16-10" href="#__codelineno-16-10"></a><span class="w">    </span><span class="nt">steps</span><span class="p">:</span>
-<a id="__codelineno-16-11" name="__codelineno-16-11" href="#__codelineno-16-11"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions/checkout@v4</span>
-<a id="__codelineno-16-12" name="__codelineno-16-12" href="#__codelineno-16-12"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Setup Python</span>
-<a id="__codelineno-16-13" name="__codelineno-16-13" href="#__codelineno-16-13"></a><span class="w">      </span><span class="nt">uses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">actions/setup-python@v4</span>
-<a id="__codelineno-16-14" name="__codelineno-16-14" href="#__codelineno-16-14"></a><span class="w">      </span><span class="nt">with</span><span class="p">:</span>
-<a id="__codelineno-16-15" name="__codelineno-16-15" href="#__codelineno-16-15"></a><span class="w">        </span><span class="nt">python-version</span><span class="p">:</span><span class="w"> </span><span class="s">&#39;3.11&#39;</span>
-<a id="__codelineno-16-16" name="__codelineno-16-16" href="#__codelineno-16-16"></a>
-<a id="__codelineno-16-17" name="__codelineno-16-17" href="#__codelineno-16-17"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Install dependencies</span>
-<a id="__codelineno-16-18" name="__codelineno-16-18" href="#__codelineno-16-18"></a><span class="w">      </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
-<a id="__codelineno-16-19" name="__codelineno-16-19" href="#__codelineno-16-19"></a><span class="w">        </span><span class="no">pip install -r requirements-dev.txt</span>
-<a id="__codelineno-16-20" name="__codelineno-16-20" href="#__codelineno-16-20"></a>
-<a id="__codelineno-16-21" name="__codelineno-16-21" href="#__codelineno-16-21"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Deploy documentation</span>
-<a id="__codelineno-16-22" name="__codelineno-16-22" href="#__codelineno-16-22"></a><span class="w">      </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">|</span>
-<a id="__codelineno-16-23" name="__codelineno-16-23" href="#__codelineno-16-23"></a><span class="w">        </span><span class="no">cd docs</span>
-<a id="__codelineno-16-24" name="__codelineno-16-24" href="#__codelineno-16-24"></a><span class="w">        </span><span class="no">mike deploy --push --update-aliases ${{ github.event.release.tag_name }} latest</span>
-</code></pre></div>
+<h3 id="how-the-site-is-published"><strong>How the Site Is Published:</strong><a class="headerlink" href="#how-the-site-is-published" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>docs.yml</code> builds the documentation for every pull request (strict build, nothing is pushed). On <code>main</code> its <code>publish</code> job runs <code>dev-tools/docs/mike_deploy.sh dev --push</code>, and its <code>deploy</code> job is the only job that publishes the exported site to GitHub Pages.</li>
+<li><code>prod-release.yml</code> runs <code>dev-tools/docs/mike_deploy.sh release X.Y --push</code> for a stable release, then starts <code>docs.yml</code> with <code>pages_only</code> so the single Pages deployer republishes the site.</li>
+<li>The credential that pushes <code>gh-pages</code> is the release App token. It reaches only the final push command; mike and the build run without it.</li>
+<li>There is no workflow triggered by a <code>release</code> event. See the <a href="../developer_guide/releases/">Release Management Guide</a>.</li>
+</ul>
 <h2 id="benefits-achieved">Benefits Achieved<a class="headerlink" href="#benefits-achieved" title="Permanent link">&para;</a></h2>
 <h3 id="for-users"><strong>For Users:</strong><a class="headerlink" href="#for-users" title="Permanent link">&para;</a></h3>
 <ul>
@@ -7882,7 +7820,7 @@
 <ol>
 <li><strong>Test Version Switcher</strong>: Verify dropdown works correctly</li>
 <li><strong>Create 1.0.0 Release</strong>: Deploy first stable version</li>
-<li><strong>Automate Deployment</strong>: Add to CI/CD pipeline</li>
+<li><strong>Automate Deployment</strong>: Done by the Release Pipeline</li>
 <li><strong>Document Migration</strong>: Create upgrade guides between versions</li>
 <li><strong>Monitor Usage</strong>: Track which versions are most accessed</li>
 </ol>
