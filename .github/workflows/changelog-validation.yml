@@ -2,8 +2,7 @@ name: Changelog Validation
 
 # CHANGELOG.md is generated: the release pull request stamps each release
 # section. This check validates the file's structure and, on any other pull
-# request, rejects edits to the generated part (the hand-written history below
-# it may still be edited).
+# request, rejects edits to everything below the insertion marker.
 
 on:
   pull_request:
@@ -38,7 +37,7 @@ jobs:
     - name: Validate changelog format
       run: python3 dev-tools/release/release_changelog.py validate
 
-    - name: Reject edits to the generated part
+    - name: Reject edits below the insertion marker
       if: ${{ github.event_name == 'pull_request' && github.head_ref != 'chore/release-next' }}
       run: |
         set -euo pipefail

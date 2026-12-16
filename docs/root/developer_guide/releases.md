@@ -134,7 +134,7 @@ The branch-based pre-release lines (alpha from `fix/*` and `feature/*`, rc from 
 
 ## Release notes and the changelog
 
-`CHANGELOG.md` is generated. The release PR writes each section between the `<!-- insertion marker -->` line and the *Earlier 1.x releases* heading. A pull request that edits that region fails **Changelog Validation**; the hand-written history below it may be edited. The release body is the stamped section, and it is truncated with a link to the file if it would exceed GitHub's limit.
+`CHANGELOG.md` is generated. The release PR writes each section directly under the `<!-- insertion marker -->` line, above the previous release. Everything from the marker to the end of the file belongs to the release PR: a pull request that edits it fails **Changelog Validation**. The release body is the stamped section, and it is truncated with a link to the file if it would exceed GitHub's limit.
 
 The allowed headings in a release section are a closed list: Breaking Changes, Features, Bug Fixes, Performance Improvements, Security and Dependency Updates, Maintenance and Additional Release Information. A commit type that renders under another heading turns the release PR red at validation. The fix is to add the heading to the list and its test in one change.
 

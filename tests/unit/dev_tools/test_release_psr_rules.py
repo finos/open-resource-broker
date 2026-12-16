@@ -57,7 +57,7 @@ class Repo:
         )
         (path / ".project.yml").write_text("project:\n  version: 1.0.0\n")
         (path / "CHANGELOG.md").write_text(
-            "# Changelog\n\n<!-- insertion marker -->\n## Earlier 1.x releases, hand-written notes\n\nold\n"
+            "# Changelog\n\n<!-- insertion marker -->\n## v1.11.0 (2026-11-27)\n\n### Bug Fixes\n\n- old\n"
         )
         self.git("add", "-A")
         self.git("commit", "-qm", "chore: Initial commit")

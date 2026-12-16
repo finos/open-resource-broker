@@ -13,7 +13,7 @@ from .release_testkit import BOT, FakeApi, commit, compare_payload, pull
 L = "1.11.0"
 SECTION = "## v1.12.0 (2027-01-04)\n\n### Features\n\n- a thing\n\n"
 HEAD = "# Changelog\n\n<!-- insertion marker -->\n"
-HIST = "## Earlier 1.x releases, hand-written notes\n\nold\n"
+HIST = "## v1.11.0 (2026-11-27)\n\n### Bug Fixes\n\n- old\n"
 TITLE = "chore(release): v1.12.0"
 MSG = f"{TITLE}\n\nRelease-Requested-By: schedule"
 

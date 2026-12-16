@@ -10,7 +10,7 @@ import release_changelog as rc  # type: ignore[import]
 from release_common import Red  # type: ignore[import]
 
 HEAD = "# Changelog\n\n<!-- insertion marker -->\n"
-HIST = "## Earlier 1.x releases, hand-written notes\n\nold\n"
+HIST = "## v1.11.0 (2026-11-27)\n\n### Bug Fixes\n\n- old\n"
 SECTION = "## v1.12.0 (2027-01-04)\n\n### Features\n\n- a thing (abc)\n\n### Bug Fixes\n\n- a fix (def)\n\n"
 
 
@@ -130,7 +130,7 @@ def test_truncation_links_to_the_full_list():
 def test_real_changelog_marker_layout_validates():
     text = (Path(__file__).resolve().parents[3] / "CHANGELOG.md").read_text()
     assert text.count(rc.MARKER) == 1
-    assert "## Earlier 1.x releases" in text and "## Unreleased" not in text
+    assert "## Unreleased" not in text
     assert rc.validate(text) == []
 
 
@@ -188,33 +188,59 @@ def test_cli_ensure_entries_reads_git_history(tmp_path):
     assert "build(deps): bump foo" in f.read_text() and rc.validate(f.read_text(), "1.0.1") == []
 
 
-def test_generated_region_runs_from_the_marker_to_the_historical_heading():
-    text = "# Changelog\n\n<!-- insertion marker -->\n## v1.0.0 (2027-01-04)\n\n- a\n\n## Earlier 1.x releases, hand-written notes\n\nold\n"
-    assert rc.generated_region(text) == "<!-- insertion marker -->\n## v1.0.0 (2027-01-04)\n\n- a\n"
-    assert rc.generated_region(text.replace("old", "edited")) == rc.generated_region(text)
-    assert rc.generated_region(text.replace("- a", "- b")) != rc.generated_region(text)
+def test_generated_region_runs_from_the_marker_to_the_end_of_the_file():
+    text = HEAD + SECTION + HIST
+    assert rc.generated_region(text) == "<!-- insertion marker -->\n" + SECTION + HIST.rstrip("\n")
+    assert rc.generated_region(text.replace("old", "edited")) != rc.generated_region(text)
+    assert rc.generated_region(text.replace("a thing", "b")) != rc.generated_region(text)
+    assert rc.generated_region("# Changelog\n") == ""
 
 
-def test_check_frozen_cli(tmp_path):
+def test_extract_stops_at_the_next_version_heading():
+    text = HEAD + SECTION + HIST
+    assert rc.extract_section(text, "1.12.0") == SECTION.rstrip("\n") + "\n"
+    assert rc.extract_section(text, "1.11.0") == HIST
+    assert rc.extract_section(text, "1.10.0") is None
+
+
+def test_no_boundary_heading_is_required():
+    text = HEAD + SECTION + HIST
+    assert "Earlier" not in text
+    assert rc.validate(text, "1.12.0") == []
+    assert rc.validate(HEAD + HIST) == []
+
+
+def test_release_section_inserted_above_the_previous_release_validates():
+    base = HEAD + HIST
+    stamped = base.replace(rc.MARKER + "\n", rc.MARKER + "\n\n" + SECTION, 1)
+    assert rc.validate(stamped, "1.12.0") == []
+    assert rc.extract_section(stamped, "1.12.0") == SECTION.rstrip("\n") + "\n"
+    assert rc.strip_section(stamped, "1.12.0").replace("\n\n", "\n") == base.replace("\n\n", "\n")
+
+
+def _frozen(tmp_path, base_text, head_text):
     base = tmp_path / "base.md"
     head = tmp_path / "head.md"
-    body = "<!-- insertion marker -->\n## v1.0.0 (2027-01-04)\n\n- a\n\n## Earlier 1.x releases, notes\n\nold\n"
-    base.write_text(body)
-    head.write_text(body.replace("old", "newer history"))
-    assert rc.main(["check-frozen", "--file", str(head), "--base", str(base)]) == 0
-    head.write_text(body.replace("- a", "- sneaky"))
-    assert rc.main(["check-frozen", "--file", str(head), "--base", str(base)]) == 1
+    base.write_text(base_text)
+    head.write_text(head_text)
+    return rc.main(["check-frozen", "--file", str(head), "--base", str(base)])
 
 
-def test_check_frozen_allows_the_change_that_introduces_the_generated_region(tmp_path):
-    base = tmp_path / "base.md"
-    head = tmp_path / "head.md"
-    base.write_text("# Changelog\n\n<!-- insertion marker -->\n## Unreleased\n\n- old\n")
-    head.write_text(
-        "# Changelog\n\n<!-- insertion marker -->\n## Earlier 1.x releases, hand-written notes\n\n- old\n"
-    )
-    assert rc.main(["check-frozen", "--file", str(head), "--base", str(base)]) == 0
-    # once the base has the heading, dropping it is an edit of the generated part
-    base.write_text(head.read_text())
-    head.write_text("# Changelog\n\n<!-- insertion marker -->\n## v1.0.0 (2027-01-04)\n\n- a\n")
-    assert rc.main(["check-frozen", "--file", str(head), "--base", str(base)]) == 1
+def test_check_frozen_rejects_an_edit_to_an_old_release_section(tmp_path):
+    base = HEAD + SECTION + HIST
+    assert _frozen(tmp_path, base, base) == 0
+    assert _frozen(tmp_path, base, base.replace("- old", "- rewritten")) == 1
+    assert _frozen(tmp_path, base, base.replace("a fix", "a sneaky fix")) == 1
+    assert _frozen(tmp_path, base, base + "\n## v0.1.0 (2025-09-04)\n\n- x\n") == 1
+
+
+def test_check_frozen_allows_text_above_the_marker(tmp_path):
+    base = HEAD + SECTION + HIST
+    assert _frozen(tmp_path, base, base.replace("# Changelog", "# Release notes")) == 0
+
+
+def test_check_frozen_allows_the_change_that_introduces_the_release_sections(tmp_path):
+    base = "# Changelog\n\n<!-- insertion marker -->\n## Unreleased\n\n- old\n"
+    assert _frozen(tmp_path, base, HEAD + SECTION + HIST) == 0
+    # once the base has a release section, dropping the marker is an edit of it
+    assert _frozen(tmp_path, HEAD + HIST, "# Changelog\n\n" + HIST) == 1
