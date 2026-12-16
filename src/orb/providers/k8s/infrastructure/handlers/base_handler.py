@@ -41,6 +41,7 @@ from orb.providers.k8s.infrastructure.handlers.shared.pod_state_translator impor
 from orb.providers.k8s.infrastructure.k8s_client import K8sClient
 from orb.providers.k8s.resilience.circuit_breaker import K8sCircuitBreaker
 from orb.providers.k8s.utilities.background_tasks import BackgroundTasks
+from orb.providers.k8s.utilities.instance_tag_labels import labels_to_orb_tags
 from orb.providers.k8s.utilities.pod_spec import request_id_label_selector
 from orb.providers.k8s.utilities.pod_spec_audit import audit_pod_spec
 from orb.providers.k8s.utilities.pod_state import (
@@ -759,27 +760,44 @@ class K8sHandlerBase(ProviderHandlerBase, ABC):
         """Convert a ``V1Pod`` to the per-instance dict shape ORB expects.
 
         Delegates to
-        :func:`~orb.providers.k8s.infrastructure.handlers.shared.pod_state_translator.instance_dict_for_pod`.
+        :func:`~orb.providers.k8s.infrastructure.handlers.shared.pod_state_translator.instance_dict_for_pod`,
+        then reports ``<label_prefix>/<name>`` labels as ``orb:<name>`` tags too.
         """
-        return _instance_dict_for_pod(
-            pod,
-            namespace,
-            provider_api=self.PROVIDER_API,
-            node_state_cache=self._node_state_cache,
-            logger=self._logger,
+        return self._with_orb_tags(
+            _instance_dict_for_pod(
+                pod,
+                namespace,
+                provider_api=self.PROVIDER_API,
+                node_state_cache=self._node_state_cache,
+                logger=self._logger,
+            )
         )
 
     def _instance_dict_for_state(self, state: PodState) -> dict[str, Any]:
         """Convert a cached :class:`PodState` into the instance-dict shape.
 
         Delegates to
-        :func:`~orb.providers.k8s.infrastructure.handlers.shared.pod_state_translator.instance_dict_for_state`.
+        :func:`~orb.providers.k8s.infrastructure.handlers.shared.pod_state_translator.instance_dict_for_state`,
+        then reports ``<label_prefix>/<name>`` labels as ``orb:<name>`` tags too.
         """
-        return _instance_dict_for_state(
-            state,
-            provider_api=self.PROVIDER_API,
-            node_state_cache=self._node_state_cache,
+        return self._with_orb_tags(
+            _instance_dict_for_state(
+                state,
+                provider_api=self.PROVIDER_API,
+                node_state_cache=self._node_state_cache,
+            )
         )
+
+    def _with_orb_tags(self, instance: dict[str, Any]) -> dict[str, Any]:
+        """Report labels written by ``TAG_INSTANCES`` under their ``orb:`` tag key.
+
+        ``orb:node-name`` is written as the label ``<label_prefix>/node-name``.
+        Reporting it back as ``orb:node-name`` lets the node-name reconciler see
+        that the pod already carries its name, so it does not patch it again on
+        every status sync.
+        """
+        instance["tags"] = labels_to_orb_tags(instance.get("tags") or {}, self._config.label_prefix)
+        return instance
 
     def _resolve_namespace_from_provider_data(self, provider_data: dict[str, Any]) -> str:
         """Resolve a namespace from a ``provider_data`` dict.

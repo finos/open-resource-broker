@@ -132,6 +132,52 @@ that id when machines are returned, so returning it scales and deletes nothing. 
 request keeps listing the controller name until it is cancelled or its real pods are
 returned.
 
+## Machine tags as pod labels
+
+The provider supports `TAG_INSTANCES`: when ORB tags a machine (for example with the
+Slurm node name `orb:node-name` after `orb machines request ... --nodes`), it patches the
+tag onto the pod's `metadata.labels`. A container can then read it through the
+downward API; see [Reading the Node Name on Kubernetes](../../slurm/integration_guide.md#reading-the-node-name-on-kubernetes).
+
+A machine id is the pod name for every handler, so this works for the pods of `Pod`,
+`Deployment`, `StatefulSet` and `Job` requests alike. The pod is looked up in the
+provider's `namespace`, or in each entry of `namespaces`; with `namespaces: ["*"]` ORB
+also searches the cluster for an ORB-managed pod with that name.
+
+Tags map to labels as follows (defined in
+`orb.providers.k8s.utilities.instance_tag_labels`):
+
+| Tag key | Label key |
+|---|---|
+| `orb:<name>` | `<label_prefix>/<name>`, e.g. `orb:node-name` -> `orb.io/node-name` |
+| a valid label key under the label prefix (`orb.io/team`) | unchanged |
+| anything else (`team`, `app`, `kubernetes.io/hostname`, `Cost Centre`) | skipped |
+
+Only keys under the provider's `label_prefix` are written. Deployments, StatefulSets,
+Jobs and Services find their pods through label selectors such as `app` or
+`pod-template-hash`, and changing one of those labels could detach a pod from its
+controller, so `TAG_INSTANCES` leaves every label outside ORB's prefix alone.
+
+A tag is also skipped when it would overwrite one of ORB's identity labels
+(`<label_prefix>/managed`, `request-id`, `machine-id`, `provider-api`, `template-id`,
+`orb-instance`, and the legacy `symphony/open-resource-broker-reqid`) or when its value is not a valid label value (at most 63 characters,
+alphanumeric at both ends, `-`, `_` and `.` inside). Values are never truncated or
+rewritten. Skipped tags are logged and reported per machine in the operation result and
+do not fail it. A pod that cannot be found or patched is reported per machine and fails
+the operation with `TAG_OPERATION_FAILED`, as on AWS.
+
+When ORB reads a pod, each `<label_prefix>/<name>` label is also reported as the tag
+`orb:<name>`, so a pod that already carries its node name is not patched again on the
+next status sync. Labels belong to the pod object: a pod that a controller recreates
+starts without them. While its request is still in progress, the next status sync finds
+the name missing and labels it again; once the request has finished, ORB no longer
+reconciles its node names, so a `StatefulSet` pod recreated under the same name after
+that loses its `node-name` label.
+
+RBAC: `patch` on `pods`, already granted by [`rbac.yaml`](rbac.yaml) for the Pod
+handler. `namespaces: ["*"]` also uses the cluster-wide `list` on `pods` that the
+ClusterRole there grants.
+
 ## Cross-handler defaults
 
 All handlers honour the provider-level defaults from
