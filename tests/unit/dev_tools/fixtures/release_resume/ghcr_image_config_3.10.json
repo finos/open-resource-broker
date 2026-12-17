@@ -1,0 +1,16 @@
+{
+ "linux/amd64": {
+  "config": {
+   "Labels": {
+    "org.opencontainers.image.revision": "429020e"
+   }
+  }
+ },
+ "linux/arm64": {
+  "config": {
+   "Labels": {
+    "org.opencontainers.image.revision": "429020e"
+   }
+  }
+ }
+}

@@ -15,6 +15,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import release_guard as guard
@@ -39,6 +40,7 @@ WATCHED_WORKFLOWS = {
     "release-pr.yml": "Release PR",
     "release-tag.yml": "Release Tag",
     "prod-release.yml": "Release Pipeline",
+    "release-rehearsal.yml": "Release Rehearsal",
 }
 UNRELEASED_AFTER = dt.timedelta(hours=2)
 VERIFY_AFTER = dt.timedelta(minutes=30)
@@ -57,6 +59,20 @@ def _tags(api: Api) -> list[str]:
 
 
 # --------------------------------------------------------------------------- workflow checks
+VERIFY_JOB = "Verify the release"
+
+
+def verify_ran(api: Api, run: dict[str, Any]) -> bool:
+    """True when the pipeline's own verify job reached a verdict, so its output already reports the failure."""
+    try:
+        jobs = api.paginate(f"actions/runs/{run['id']}/jobs", key="jobs")
+    except ApiError:
+        return False
+    return any(
+        j.get("name") == VERIFY_JOB and j.get("conclusion") in {"success", "failure"} for j in jobs
+    )
+
+
 def check_failed_runs(api: Api, now: dt.datetime, days: int = 7) -> tuple[list[Finding], list[str]]:
     """(failed-run findings, superseded run URLs). Branch runs never alert; cancelled runs are listed apart."""
     findings: list[Finding] = []
@@ -80,6 +96,15 @@ def check_failed_runs(api: Api, now: dt.datetime, days: int = 7) -> tuple[list[F
             if wf == "prod-release.yml" and not (
                 re.fullmatch(r"Release \d+\.\d+\.\d+(-\w+\.\d+)?", title)
                 or title.startswith("Bootstrap ")
+            ):
+                continue
+            # The pipeline's verify job already reports a failed release run, with the
+            # command that finishes it. A timed-out run, or one whose verify job never
+            # reached a verdict, still alerts here.
+            if (
+                wf == "prod-release.yml"
+                and run.get("conclusion") == "failure"
+                and verify_ran(api, run)
             ):
                 continue
             findings.append(
@@ -415,6 +440,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--label", required=True)
     p.add_argument("--url", required=True)
     p.add_argument("--subject", required=True)
+    p.add_argument("--detail", default="")
+    p = sub.add_parser("report-note")
+    p.add_argument("--kind", required=True)
+    p.add_argument("--subject", required=True)
+    p.add_argument("--text", required=True)
     p = sub.add_parser("link")
     p.add_argument("--issue", type=int, required=True)
     p.add_argument("--pr", required=True)
@@ -448,9 +478,12 @@ def main(argv: list[str] | None = None) -> int:
                     + "\n".join(f"- {u}" for u in superseded)
                 )
         elif args.cmd == "report-failure":
-            findings.append(
-                Finding("failed-run", args.subject, f"{args.label} run failed: {args.url}")
-            )
+            text = f"{args.label} run failed: {args.url}"
+            if args.detail:
+                text += f"\n\n{args.detail}"
+            findings.append(Finding("failed-run", args.subject, text))
+        elif args.cmd == "report-note":
+            findings.append(Finding(args.kind, args.subject, args.text))
         elif args.cmd == "failed-run":
             failed, _ = check_failed_runs(api, now)
             findings += failed

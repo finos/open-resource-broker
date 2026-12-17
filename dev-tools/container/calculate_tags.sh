@@ -3,8 +3,9 @@
 
 set -euo pipefail
 
-# Get version from make
-VERSION=$(make -s get-version)
+# The version comes from the caller when it is given (a job that runs without the
+# release tree), else from make.
+VERSION="${ORB_TAG_VERSION:-$(make -s get-version)}"
 
 # Get Python versions from project config (same source as container build matrix)
 PYTHON_VERSIONS=$(make -s print-PYTHON_VERSIONS 2>/dev/null || echo "3.10 3.11 3.12 3.13")

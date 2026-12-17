@@ -76,30 +76,12 @@ def test_container_build_action_passes_apt_refresh_to_every_build() -> None:
 
 
 @pytest.mark.unit
-def test_prod_release_uses_one_apt_refresh_for_scan_and_push() -> None:
+def test_prod_release_builds_every_image_through_the_shared_action() -> None:
     workflow = _load(PROD_RELEASE)
-    for name, job in workflow["jobs"].items():
-        steps = job.get("steps", [])
-        build_idx = [i for i, s in enumerate(steps) if "docker buildx build" in s.get("run", "")]
-        if not build_idx:
-            continue
-
-        setters = [
-            i
-            for i, s in enumerate(steps)
-            if "APT_REFRESH=" in s.get("run", "") and "GITHUB_ENV" in s["run"]
-        ]
-        assert len(setters) == 1, f"{name}: APT_REFRESH must be set exactly once"
-        setter = steps[setters[0]]
-        assert "if" not in setter, f"{name}: the APT_REFRESH step must run for every matrix entry"
-        assert setters[0] < min(build_idx)
-
-        for i in build_idx:
-            for build in _buildx_commands(steps[i]["run"]):
-                assert '--build-arg "APT_REFRESH=${APT_REFRESH:?}"' in build, (
-                    f"{name}: {steps[i]['name']}"
-                )
-            assert "APT_REFRESH=$(" not in steps[i]["run"]
+    steps = workflow["jobs"]["prod-containers"]["steps"]
+    assert not any("docker buildx build" in s.get("run", "") for s in steps)
+    builds = [s for s in steps if s.get("uses") == "./.github/actions/container-build"]
+    assert len(builds) == 1
 
 
 @pytest.mark.unit

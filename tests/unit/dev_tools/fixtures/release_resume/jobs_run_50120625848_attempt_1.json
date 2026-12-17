@@ -1,0 +1,14 @@
+{
+ "jobs": [
+  {
+   "name": "Get Configuration",
+   "conclusion": "success",
+   "steps": [
+    {
+     "conclusion": "success",
+     "name": "Verify release provenance"
+    }
+   ]
+  }
+ ]
+}

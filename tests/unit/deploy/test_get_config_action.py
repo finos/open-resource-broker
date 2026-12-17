@@ -105,4 +105,7 @@ def test_only_the_release_pipeline_asks_for_a_release() -> None:
         if "actions/get-config" in text:
             callers[path.name] = bool(re.search(r"^\s+release:", text, re.MULTILINE))
     assert callers
-    assert [name for name, asks in callers.items() if asks] == ["prod-release.yml"]
+    assert [name for name, asks in callers.items() if asks] == [
+        "prod-release.yml",
+        "release-rehearsal.yml",
+    ]

@@ -895,6 +895,17 @@ def provenance(
     return problems
 
 
+def rehearsal_plan(*, event: str, head_ref: str, head_repo: str, repo: str) -> bool:
+    """True when the release rehearsal should run.
+
+    A schedule or a manual run always rehearses. A pull request rehearses only when it is
+    the release PR branch of this repository; a fork or any other branch never does.
+    """
+    if event == "pull_request":
+        return head_ref == RELEASE_BRANCH and head_repo == repo
+    return event in {"schedule", "workflow_dispatch"}
+
+
 def workflow_drift(api: Api, sha: str) -> list[str]:
     """Workflow and action files that differ between the release SHA and main (a warning, never red)."""
 
@@ -938,6 +949,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--ref", required=True)
     p.add_argument("--bootstrap-sdk", default="none")
     p.add_argument("--run-id", type=int)
+    sub.add_parser("plan")
     p = sub.add_parser("runs")
     p.add_argument("--workflow", default="prod-release.yml")
     p.add_argument("--version", default="")
@@ -960,6 +972,16 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _run(args: argparse.Namespace, fallback: str) -> int:
+    if args.cmd == "plan":
+        go = rehearsal_plan(
+            event=os.environ.get("EVENT_NAME", ""),
+            head_ref=os.environ.get("HEAD_REF", ""),
+            head_repo=os.environ.get("HEAD_REPO", ""),
+            repo=os.environ.get("GITHUB_REPOSITORY", ""),
+        )
+        set_output("release", "true" if go else "false")
+        summary(f"### Release rehearsal\n\n{'rehearsing' if go else 'nothing to rehearse'}")
+        return 0
     api = _api(args)
     if args.cmd == "premerge":
         event = os.environ["EVENT_NAME"]

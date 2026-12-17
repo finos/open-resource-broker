@@ -280,40 +280,6 @@ def test_release_pr_dispatch_if_evaluation(pr_wf):
     assert not run("true", "refs/heads/topic")
 
 
-def test_sbom_readiness_depends_on_the_gate_and_holds_no_write_power(pr_wf):
-    job = pr_wf["jobs"]["sbom-readiness"]
-    assert {"gate", "release-pr"} <= needs(job)
-    assert "needs.gate.outputs.proceed == 'true'" in job["if"]
-    assert "action != 'nothing'" in job["if"]
-    assert job["permissions"] == {"contents": "read"}
-    assert not env_names(job)
-    assert not any("create-github-app-token" in _uses(s) for s in job["steps"])
-    text = job_text(job)
-    assert "make sbom-generate" in text and "check_sboms.py" in text
-    assert any("download-syft" in _uses(s) for s in job["steps"])
-
-
-@pytest.mark.parametrize(
-    ("proceed", "result", "action", "expected"),
-    [
-        ("true", "success", "open", True),
-        ("true", "success", "nothing", False),
-        ("false", "success", "open", False),
-        ("true", "failure", "open", False),
-    ],
-)
-def test_sbom_readiness_if_rows(pr_wf, proceed, result, action, expected):
-    job = pr_wf["jobs"]["sbom-readiness"]
-    got = evaluate(
-        job["if"],
-        needs={
-            "gate": {"outputs": {"proceed": proceed}},
-            "release-pr": {"result": result, "outputs": {"action": action}},
-        },
-    )
-    assert bool(got) is expected
-
-
 def test_link_and_failure_jobs_hold_only_issue_write(pr_wf):
     assert pr_wf["jobs"]["link-scan-issue"]["permissions"] == {
         "contents": "read",
@@ -415,6 +381,7 @@ def test_release_watch_triggers_and_inputs(watch_wf):
         "Release PR",
         "Release Tag",
         "Release Pipeline",
+        "Release Rehearsal",
     ]
     assert len(watch_wf["on"]["workflow_dispatch"]["inputs"]) <= 10
     assert watch_wf["on"]["schedule"][0]["cron"] == "17 14 * * *"
@@ -595,6 +562,7 @@ ENVIRONMENT_ALLOW_LIST = {
     "reusable-sdk-publish.yml": {"npmjs", "nuget", "maven-central"},
     "docs.yml": {"github-pages", "orb-cicd"},
     "release-pr.yml": {"orb-cicd"},
+    "release-canary.yml": {"orb-cicd"},
     "release-tag.yml": {"orb-cicd"},
     "dev-pypi.yml": {"testpypi"},
 }
@@ -701,6 +669,7 @@ def test_pypi_setup_does_not_publish_through_a_release_event():
 
 
 def test_jobs_running_verify_release_check_out_the_files_it_reads():
+    """verify_release.py reads docs/mkdocs.yml from the working tree, so no job may sparse-check it out."""
     source = (ROOT / "dev-tools/release/verify_release.py").read_text()
     read_from_checkout = re.findall(r'Path\("([\w./-]+)"\)\.read_text', source)
     assert "docs/mkdocs.yml" in read_from_checkout
@@ -710,13 +679,9 @@ def test_jobs_running_verify_release_check_out_the_files_it_reads():
             steps = job.get("steps", [])
             if not any("verify_release.py" in step_text(s) for s in steps):
                 continue
-            for step in steps:
-                sparse = step.get("with", {}).get("sparse-checkout")
-                if "checkout" not in _uses(step) or not sparse:
-                    continue
-                entries = [e.strip().rstrip("/") for e in str(sparse).split("\n") if e.strip()]
-                for rel in read_from_checkout:
-                    covered = any(rel == e or rel.startswith(e + "/") for e in entries)
-                    assert covered, f"{name}:{job_id} sparse-checkout misses {rel}"
-                checked += 1
+            checkouts = [s for s in steps if "checkout" in _uses(s)]
+            assert checkouts, f"{name}:{job_id} runs verify_release.py with no checkout"
+            for step in checkouts:
+                assert not step.get("with", {}).get("sparse-checkout"), f"{name}:{job_id}"
+            checked += 1
     assert checked

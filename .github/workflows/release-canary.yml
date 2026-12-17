@@ -1,0 +1,66 @@
+name: Release Canary
+
+# Weekly check that the credentials the release pipeline needs still work: the
+# release App token can be minted with the permissions the release PR uses, and
+# the publish environments still admit only the main branch. A failure is posted
+# to the tracking issue. Nothing here blocks a release.
+
+on:
+  schedule:
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-canary
+  cancel-in-progress: false
+
+jobs:
+  canary:
+    name: Check release credentials
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: orb-cicd
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GITHUB_REPOSITORY: ${{ github.repository }}
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Check the publish environment policies
+      id: environments
+      continue-on-error: true
+      run: python3 dev-tools/release/release_decision.py settings-check --environments
+
+    - name: Mint the release App token
+      id: app
+      continue-on-error: true
+      uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3
+      with:
+        client-id: ${{ secrets.GH_APP_CLIENT_ID }}
+        private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+        repositories: ${{ github.event.repository.name }}
+        permission-contents: write
+        permission-pull-requests: write
+
+    - name: Report a failed check
+      if: steps.environments.outcome == 'failure' || steps.app.outcome == 'failure'
+      env:
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        RUN_ID: ${{ github.run_id }}
+        ENVIRONMENTS: ${{ steps.environments.outcome }}
+        APP: ${{ steps.app.outcome }}
+      run: |
+        set -euo pipefail
+        python3 dev-tools/release/release_watch.py report-note \
+          --kind release-canary --subject "release-canary:${RUN_ID}" \
+          --text "The weekly release credential check failed (environment policies: ${ENVIRONMENTS}; App token: ${APP}): ${RUN_URL}"

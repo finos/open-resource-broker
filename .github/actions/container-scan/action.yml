@@ -1,0 +1,119 @@
+name: 'Container scan'
+description: >-
+  Scan a container image with Trivy and upload the SARIF, and optionally lint
+  the Dockerfile with Hadolint. With report-only set, every step here is
+  continue-on-error: a scan or an infrastructure failure is reported and never
+  fails the caller. Pull request builds leave report-only off and keep their
+  gates. Hadolint lives in this action, next to the Trivy steps, and runs only
+  when run-hadolint is true.
+
+inputs:
+  python-version:
+    description: 'Python version of the image (names the report files)'
+    required: true
+  registry:
+    description: 'Container registry host'
+    required: true
+  image-name:
+    description: 'Image name within the registry'
+    required: true
+  version:
+    description: 'Package version used for the image tag'
+    required: true
+  image-ref:
+    description: 'Full image reference to scan (a tag or name@digest); empty scans registry/image:version-pythonX'
+    required: false
+    default: ''
+  pull-platform:
+    description: 'When set, pull the image for this platform first (Trivy needs one concrete image)'
+    required: false
+    default: ''
+  scan-level:
+    description: "'full' scans CRITICAL, HIGH and MEDIUM; anything else scans CRITICAL and HIGH"
+    required: false
+    default: 'basic'
+  run-hadolint:
+    description: "'true' to also lint the Dockerfile"
+    required: false
+    default: 'false'
+  report-only:
+    description: "'true' makes every step continue-on-error: findings and scan failures are reported, never fatal"
+    required: false
+    default: 'false'
+  raw-reports:
+    description: "'true' also writes trivy-raw-pyX.json (no ignore file) and trivy-filtered-pyX.json (ignore file applied)"
+    required: false
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - name: Pull the image to scan
+      if: inputs.pull-platform != ''
+      continue-on-error: ${{ inputs.report-only == 'true' }}
+      shell: bash
+      env:
+        PLATFORM: ${{ inputs.pull-platform }}
+        IMAGE_REF: ${{ inputs.image-ref || format('{0}/{1}:{2}-python{3}', inputs.registry, inputs.image-name, inputs.version, inputs.python-version) }}
+      run: docker pull --platform "$PLATFORM" "$IMAGE_REF"
+
+    - name: Run Trivy security scan
+      continue-on-error: ${{ inputs.report-only == 'true' }}
+      uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+      with:
+        image-ref: ${{ inputs.image-ref || format('{0}/{1}:{2}-python{3}', inputs.registry, inputs.image-name, inputs.version, inputs.python-version) }}
+        format: 'sarif'
+        output: 'trivy-results-py${{ inputs.python-version }}.sarif'
+        exit-code: '0'
+        severity: ${{ inputs.scan-level == 'full' && 'CRITICAL,HIGH,MEDIUM' || 'CRITICAL,HIGH' }}
+        limit-severities-for-sarif: true
+        trivyignores: .trivyignore.yaml
+
+    - name: Write the raw Trivy report (no ignore file)
+      if: inputs.raw-reports == 'true'
+      continue-on-error: ${{ inputs.report-only == 'true' }}
+      uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+      with:
+        image-ref: ${{ inputs.image-ref || format('{0}/{1}:{2}-python{3}', inputs.registry, inputs.image-name, inputs.version, inputs.python-version) }}
+        format: 'json'
+        output: 'trivy-raw-py${{ inputs.python-version }}.json'
+        exit-code: '0'
+        severity: 'CRITICAL,HIGH'
+
+    - name: Write the filtered Trivy report (ignore file applied)
+      if: inputs.raw-reports == 'true'
+      continue-on-error: ${{ inputs.report-only == 'true' }}
+      uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+      with:
+        image-ref: ${{ inputs.image-ref || format('{0}/{1}:{2}-python{3}', inputs.registry, inputs.image-name, inputs.version, inputs.python-version) }}
+        format: 'json'
+        output: 'trivy-filtered-py${{ inputs.python-version }}.json'
+        exit-code: '0'
+        severity: 'CRITICAL,HIGH'
+        trivyignores: .trivyignore.yaml
+
+    - name: Upload Trivy scan results
+      # A fork pull request has a read-only token and cannot upload SARIF.
+      # The scan above still runs for those.
+      if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+      continue-on-error: ${{ inputs.report-only == 'true' }}
+      uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370  # v4.39.1
+      with:
+        sarif_file: 'trivy-results-py${{ inputs.python-version }}.sarif'
+
+    - name: Run Hadolint Dockerfile scan
+      if: inputs.run-hadolint == 'true'
+      continue-on-error: ${{ inputs.report-only == 'true' }}
+      uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387  # v3.5.0
+      with:
+        dockerfile: Dockerfile
+        format: sarif
+        output-file: hadolint-dockerfile.sarif
+        no-fail: false
+
+    - name: Upload Hadolint scan results
+      if: always() && inputs.run-hadolint == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+      continue-on-error: ${{ inputs.report-only == 'true' }}
+      uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370  # v4.39.1
+      with:
+        sarif_file: hadolint-dockerfile.sarif

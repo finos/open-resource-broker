@@ -59,7 +59,7 @@ Checklist for the approving maintainer:
 
 - The version is the one you expect for the commits listed in the changelog section.
 - The changelog section reads correctly. It is published as the release notes.
-- The **SBOM readiness** job of the release PR run is green. A red one is a blocker.
+- The **Release Rehearsal** check of the release PR is green. It builds the wheel, the images, the docs, the SBOMs and the SDKs from the tree that would be released, and publishes nothing. It is advisory for now (see *Release rehearsal*); investigate a red one before approving.
 - The required checks are green, including **Release PR Gate**.
 - You did not request this release yourself. A release started with `manual:<login>` cannot be approved by that person; a different maintainer must.
 
@@ -112,6 +112,29 @@ The recovery dispatch is the only fallback. It runs the same guard as the push p
 
 A run of **Release PR** reads live `main` at its first step. If `main` moved after the run was queued, the run stops; dispatch a new one. Re-running an old run does not work for the same reason.
 
+### Finishing a release that stopped part-way
+
+Once the tag exists, every release ships every artifact, and a re-run finishes whatever is missing. Vulnerability findings never block a release: container images are published and signed first, then scanned. The scan result is attached to the release as a report and raised as an issue, and it is never a gate. Pull requests keep their lint and scan gates.
+
+When a run fails after publishing started, the **Verify the release** job prints the exact command to finish it, and the failure alert repeats it:
+
+```
+gh workflow run prod-release.yml --ref main -f version=X.Y.Z -f sha=<release commit>
+```
+
+Dispatch it from `main`. Each leg first checks what is already published and does only what is missing:
+
+- **PyPI** skips files that exist. A file published by an earlier attempt is adopted for the GitHub release only when its provenance verifies against this workflow on `main` and names a run of the same release whose provenance check passed. Anything else is not adopted and the run fails.
+- **Container images** are adopted the same way, by digest. An image that carries an attestation and the expected revision label is not rebuilt. One that is pushed but unattested is signed and attested. One that is missing is built.
+- **Manifests** are created from the recorded digests, which are verified again before use.
+- **Docs** skip the deploy when the site already serves the version.
+- **SDK registries** (npm, NuGet, Maven Central) are probed first and skipped when the version is present. Maven Central is polled after hand-off and reports without failing the leg.
+- **Release assets** are uploaded when absent and never replaced. A published asset is immutable.
+
+A resumed run can ship an image built from a different wheel build, from the same commit, than the one on PyPI.
+
+The check that the pipeline itself succeeded now lives only in the **Release Watch** verification that follows each run.
+
 ### Rolling back
 
 Revert the release merge commit with `git revert -m 1 <merge commit>` in a pull request. The tags and the registry versions stay: published versions are immutable. Publish a corrected release after the revert.
@@ -119,6 +142,12 @@ Revert the release merge commit with `git revert -m 1 <merge commit>` in a pull 
 ### A wedged release
 
 A release PR that merged without a tag shows up as an *unreleased merge* finding on the tracking issue. Run the recovery dispatch with the sha named in the finding. If the pipeline run failed part-way, fix the cause and dispatch **Release Tag** with the same sha: every leg is skipped when it already exists, and the pipeline is started again because a failed run does not count.
+
+## Release rehearsal
+
+**Release Rehearsal** runs the build side of every release leg without credentials, environments or write permissions and publishes nothing. It runs weekly, on demand, and on the release PR branch. It builds the wheel, the images (multi-arch, not pushed), the docs, the SBOMs and the SDKs, and runs the release checks that need no registry. A weekly failure is raised by **Release Watch**. A separate weekly **Release Canary** checks the credentialed settings and reports without failing a release.
+
+The rehearsal is advisory. It becomes a required check on the release PR after it has been green on every release PR and weekly run for a month with no failure caused by the rehearsal itself.
 
 ## Pre-releases
 

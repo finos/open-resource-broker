@@ -107,6 +107,17 @@ jobs:
         ref: ${{ inputs.sha || github.sha }}
         persist-credentials: false
 
+    # Main HEAD (the dispatch ref): the probe script. Only the release channel
+    # probes; a dry run and the test channel always build.
+    - name: Checkout main scripts
+      if: ${{ inputs.channel == 'release' && inputs.dry-run != true }}
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        ref: ${{ github.sha }}
+        path: orb-main
+        sparse-checkout: dev-tools/release
+        persist-credentials: false
+
     - name: Set up Node.js (with npm registry auth)
       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
       with:
@@ -129,26 +140,44 @@ jobs:
         #     publish registry anyway, so `npm publish` still targets it.
         registry-url: ${{ matrix.destination == 'github' && 'https://npm.pkg.github.com' || (inputs.auth-mode == 'token' && 'https://registry.npmjs.org' || '') }}
 
+    - name: Probe npm for this version
+      id: probe
+      if: ${{ inputs.channel == 'release' && inputs.dry-run != true }}
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        GITHUB_REPOSITORY: ${{ github.repository }}
+        NODE_AUTH_TOKEN: ${{ matrix.destination == 'github' && secrets.GITHUB_TOKEN || (inputs.auth-mode == 'token' && secrets.NODE_AUTH_TOKEN || '') }}
+        SDK_VERSION: ${{ inputs.version }}
+        DESTINATION: ${{ matrix.destination }}
+      run: |
+        python3 orb-main/dev-tools/release/release_resume.py probe npm \
+          --version "$SDK_VERSION" --destination "$DESTINATION" --root .
+
     # openapi-generator needs a JVM; generated models are gitignored and MUST be
     # produced here or the published package ships with no model types.
     - name: Set up Java (Corretto 17) — openapi-generator
+      if: steps.probe.outputs.exists != 'true'
       uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6.3.0
       with:
         java-version: '17'
         distribution: 'corretto'
 
     - name: Install openapi-generator-cli
+      if: steps.probe.outputs.exists != 'true'
       uses: ./.github/actions/install-openapi-generator-cli
 
     # REQUIRED: generated models are gitignored (0 committed files). Without this
     # step the published npm package would contain no model types and fail to build.
     - name: Generate TypeScript SDK models
+      if: steps.probe.outputs.exists != 'true'
       run: make sdk-typescript-generate
 
     - name: Install TypeScript SDK dependencies
+      if: steps.probe.outputs.exists != 'true'
       run: cd sdk/typescript && npm ci
 
     - name: Set SDK version
+      if: steps.probe.outputs.exists != 'true'
       # The version may be a PEP 440 dev build (e.g. 1.8.3.dev850) on the test
       # channel; npm/SemVer requires a hyphenated prerelease (1.8.3-dev.850).
       # Release versions (X.Y.Z) pass through unchanged.
@@ -160,6 +189,7 @@ jobs:
         cd sdk/typescript && npm version "$VERSION" --no-git-tag-version
 
     - name: Build TypeScript SDK
+      if: steps.probe.outputs.exists != 'true'
       run: cd sdk/typescript && npm run build
 
     - name: Verify npm CLI supports OIDC trusted publishing (>= 11.5.1)
@@ -171,7 +201,7 @@ jobs:
       # Only needed on the npmjs + trusted path (github uses GITHUB_TOKEN, and
       # the npmjs + token path uses the NODE_AUTH_TOKEN auth line, neither of
       # which needs the newer OIDC-capable npm).
-      if: matrix.destination != 'github' && inputs.auth-mode != 'token'
+      if: steps.probe.outputs.exists != 'true' && (matrix.destination != 'github' && inputs.auth-mode != 'token')
       run: |
         ver=$(npm --version)
         if ! [[ "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -185,6 +215,7 @@ jobs:
         echo "npm $ver"
 
     - name: Verify npm package contents
+      if: steps.probe.outputs.exists != 'true'
       run: |
         cd sdk/typescript
         npm pack --dry-run --json > /tmp/npm-pack.json
@@ -196,6 +227,7 @@ jobs:
         done
 
     - name: Publish to npm (${{ matrix.destination }})
+      if: steps.probe.outputs.exists != 'true'
       # Branch on matrix.destination, then (for npmjs) on inputs.auth-mode:
       #   github — GitHub Packages (https://npm.pkg.github.com), auth via
       #     GITHUB_TOKEN (packages: write); always present, never skips. No
@@ -255,7 +287,7 @@ jobs:
   sdk-publish-maven:
     name: Publish Java SDK to Maven (${{ matrix.destination }})
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     # Scope the public leg to the maven-central environment; other legs resolve
     # to null (no environment).
     environment: ${{ matrix.destination == 'central' && 'maven-central' || null }}
@@ -292,25 +324,51 @@ jobs:
         ref: ${{ inputs.sha || github.sha }}
         persist-credentials: false
 
+    # Main HEAD (the dispatch ref): the probe script. Only the release channel
+    # probes; a dry run and the test channel always build.
+    - name: Checkout main scripts
+      if: ${{ inputs.channel == 'release' && inputs.dry-run != true }}
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        ref: ${{ github.sha }}
+        path: orb-main
+        sparse-checkout: dev-tools/release
+        persist-credentials: false
+
     - name: Set up Java (Corretto 17, with GPG signing)
       uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6.3.0
       with:
         java-version: '17'
         distribution: 'corretto'
 
+    - name: Probe the registry for this version
+      id: probe
+      if: ${{ inputs.channel == 'release' && inputs.dry-run != true }}
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        GITHUB_REPOSITORY: ${{ github.repository }}
+        SDK_VERSION: ${{ inputs.version }}
+        DESTINATION: ${{ matrix.destination }}
+      run: |
+        python3 orb-main/dev-tools/release/release_resume.py probe maven \
+          --family java --version "$SDK_VERSION" --destination "$DESTINATION" --root .
+
     # openapi-generator-cli resolves its jar via the npm package cache; Node is
     # required even though the SDK itself builds with Gradle.
     - name: Set up Node.js 24 (openapi-generator-cli)
+      if: steps.probe.outputs.exists != 'true'
       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
       with:
         node-version: '24'
 
     - name: Install openapi-generator-cli
+      if: steps.probe.outputs.exists != 'true'
       uses: ./.github/actions/install-openapi-generator-cli
 
     # The committed Gradle wrapper launchers are the ones CI tested; verify them
     # against Gradle's published checksums before any ./gradlew call.
     - name: Validate Gradle wrapper checksums
+      if: steps.probe.outputs.exists != 'true'
       uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c  # v6.4.1
       with:
         min-wrapper-count: '2'
@@ -318,13 +376,14 @@ jobs:
     # REQUIRED: generated model classes are gitignored (0 committed files).
     # Without this step the published jar would contain no model types.
     - name: Generate Java SDK models
+      if: steps.probe.outputs.exists != 'true'
       run: make sdk-java-generate
 
     - name: Import GPG key
       # Only needed for the 'central' destination (GitHub Packages accepts
       # unsigned artifacts).  No-ops gracefully when the key is empty; the
       # publish step fails loudly below if 'central' is missing its secrets.
-      if: matrix.destination == 'central'
+      if: steps.probe.outputs.exists != 'true' && (matrix.destination == 'central')
       env:
         MAVEN_GPG_PRIVATE_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
       run: |
@@ -333,6 +392,7 @@ jobs:
         fi
 
     - name: Set SDK version
+      if: steps.probe.outputs.exists != 'true'
       # Normalize a PEP 440 dev build (1.8.3.dev850) to a SemVer prerelease
       # (1.8.3-dev.850) for Maven; release versions pass through unchanged.
       env:
@@ -343,6 +403,7 @@ jobs:
         sed -i "s/^version = .*/version = '$VERSION'/" sdk/java/build.gradle
 
     - name: Verify Java POM metadata
+      if: steps.probe.outputs.exists != 'true'
       run: |
         cd sdk/java
         ./gradlew --no-daemon generatePomFileForMavenPublication
@@ -352,6 +413,7 @@ jobs:
         fi
 
     - name: Publish Java SDK to Maven (${{ matrix.destination }})
+      if: steps.probe.outputs.exists != 'true'
       # Branch on matrix.destination:
       #   github  — ./gradlew publishMavenPublicationToGitHubPackagesRepository,
       #     auth via GITHUB_ACTOR/GITHUB_TOKEN (packages: write). Always present,
@@ -393,7 +455,7 @@ jobs:
       # Maven Central automatically (publishing_type=automatic).  Stale
       # staging repositories left by failed runs are dropped manually in the
       # Portal.
-      if: matrix.destination == 'central' && inputs.dry-run != true
+      if: steps.probe.outputs.exists != 'true' && (matrix.destination == 'central' && inputs.dry-run != true)
       env:
         MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
         MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
@@ -417,10 +479,22 @@ jobs:
           echo "- Version: $SDK_VERSION"
         } >> "$GITHUB_STEP_SUMMARY"
 
+    - name: Wait for Maven Central to serve the version
+      # Central lags behind the hand-off. This only reports; a resumed run
+      # probes again and skips what Central then serves.
+      if: matrix.destination == 'central' && inputs.dry-run != true && steps.probe.outputs.exists != 'true'
+      continue-on-error: true
+      env:
+        GITHUB_REPOSITORY: ${{ github.repository }}
+        SDK_VERSION: ${{ inputs.version }}
+      run: |
+        python3 orb-main/dev-tools/release/release_resume.py probe maven \
+          --family java --version "$SDK_VERSION" --destination central --root . --wait 1500 --require
+
   sdk-publish-gradle-kotlin:
     name: Publish Kotlin SDK to Maven (${{ matrix.destination }})
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     # Scope the public leg to the maven-central environment; other legs resolve
     # to null (no environment).
     environment: ${{ matrix.destination == 'central' && 'maven-central' || null }}
@@ -455,25 +529,51 @@ jobs:
         ref: ${{ inputs.sha || github.sha }}
         persist-credentials: false
 
+    # Main HEAD (the dispatch ref): the probe script. Only the release channel
+    # probes; a dry run and the test channel always build.
+    - name: Checkout main scripts
+      if: ${{ inputs.channel == 'release' && inputs.dry-run != true }}
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        ref: ${{ github.sha }}
+        path: orb-main
+        sparse-checkout: dev-tools/release
+        persist-credentials: false
+
     - name: Set up Java (Corretto 17, Kotlin runs on JVM)
       uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6.3.0
       with:
         java-version: '17'
         distribution: 'corretto'
 
+    - name: Probe the registry for this version
+      id: probe
+      if: ${{ inputs.channel == 'release' && inputs.dry-run != true }}
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        GITHUB_REPOSITORY: ${{ github.repository }}
+        SDK_VERSION: ${{ inputs.version }}
+        DESTINATION: ${{ matrix.destination }}
+      run: |
+        python3 orb-main/dev-tools/release/release_resume.py probe maven \
+          --family kotlin --version "$SDK_VERSION" --destination "$DESTINATION" --root .
+
     # openapi-generator-cli resolves its jar via the npm package cache; Node is
     # required even though the SDK itself builds with Gradle.
     - name: Set up Node.js 24 (openapi-generator-cli)
+      if: steps.probe.outputs.exists != 'true'
       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
       with:
         node-version: '24'
 
     - name: Install openapi-generator-cli
+      if: steps.probe.outputs.exists != 'true'
       uses: ./.github/actions/install-openapi-generator-cli
 
     # The committed Gradle wrapper launchers are the ones CI tested; verify them
     # against Gradle's published checksums before any ./gradlew call.
     - name: Validate Gradle wrapper checksums
+      if: steps.probe.outputs.exists != 'true'
       uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c  # v6.4.1
       with:
         min-wrapper-count: '2'
@@ -481,12 +581,13 @@ jobs:
     # REQUIRED: generated model classes are gitignored (0 committed files).
     # Without this step the published jar would contain no model types.
     - name: Generate Kotlin SDK models
+      if: steps.probe.outputs.exists != 'true'
       run: make sdk-kotlin-generate
 
     - name: Import GPG key
       # Only needed for the 'central' destination (GitHub Packages accepts
       # unsigned artifacts).
-      if: matrix.destination == 'central'
+      if: steps.probe.outputs.exists != 'true' && (matrix.destination == 'central')
       env:
         MAVEN_GPG_PRIVATE_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
       run: |
@@ -495,6 +596,7 @@ jobs:
         fi
 
     - name: Set SDK version
+      if: steps.probe.outputs.exists != 'true'
       # Normalize a PEP 440 dev build (1.8.3.dev850) to a SemVer prerelease
       # (1.8.3-dev.850) for Maven; release versions pass through unchanged.
       env:
@@ -505,6 +607,7 @@ jobs:
         sed -i "s/^version = .*/version = \"$VERSION\"/" sdk/kotlin/build.gradle.kts
 
     - name: Verify Kotlin POM metadata
+      if: steps.probe.outputs.exists != 'true'
       run: |
         cd sdk/kotlin
         ./gradlew --no-daemon generatePomFileForMavenPublication
@@ -514,6 +617,7 @@ jobs:
         fi
 
     - name: Publish Kotlin SDK to Maven (${{ matrix.destination }})
+      if: steps.probe.outputs.exists != 'true'
       # Branch on matrix.destination:
       #   github  — ./gradlew publishMavenPublicationToGitHubPackagesRepository,
       #     auth via GITHUB_ACTOR/GITHUB_TOKEN (packages: write). Never skips.
@@ -554,7 +658,7 @@ jobs:
       # Maven Central automatically (publishing_type=automatic).  Stale
       # staging repositories left by failed runs are dropped manually in the
       # Portal.
-      if: matrix.destination == 'central' && inputs.dry-run != true
+      if: steps.probe.outputs.exists != 'true' && (matrix.destination == 'central' && inputs.dry-run != true)
       env:
         MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
         MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
@@ -577,6 +681,18 @@ jobs:
           echo "- Artifact: org.finos.open-resource-broker:open-resource-broker-kotlin"
           echo "- Version: $SDK_VERSION"
         } >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Wait for Maven Central to serve the version
+      # Central lags behind the hand-off. This only reports; a resumed run
+      # probes again and skips what Central then serves.
+      if: matrix.destination == 'central' && inputs.dry-run != true && steps.probe.outputs.exists != 'true'
+      continue-on-error: true
+      env:
+        GITHUB_REPOSITORY: ${{ github.repository }}
+        SDK_VERSION: ${{ inputs.version }}
+      run: |
+        python3 orb-main/dev-tools/release/release_resume.py probe maven \
+          --family kotlin --version "$SDK_VERSION" --destination central --root . --wait 1500 --require
 
   sdk-publish-nuget:
     name: Publish .NET SDK to NuGet (${{ matrix.destination }})
@@ -611,25 +727,51 @@ jobs:
         ref: ${{ inputs.sha || github.sha }}
         persist-credentials: false
 
+    # Main HEAD (the dispatch ref): the probe script. Only the release channel
+    # probes; a dry run and the test channel always build.
+    - name: Checkout main scripts
+      if: ${{ inputs.channel == 'release' && inputs.dry-run != true }}
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        ref: ${{ github.sha }}
+        path: orb-main
+        sparse-checkout: dev-tools/release
+        persist-credentials: false
+
     - name: Set up .NET 8
       uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73  # v6.1.0
       with:
         dotnet-version: '8.0.x'
+
+    - name: Probe the registry for this version
+      id: probe
+      if: ${{ inputs.channel == 'release' && inputs.dry-run != true }}
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        GITHUB_REPOSITORY: ${{ github.repository }}
+        SDK_VERSION: ${{ inputs.version }}
+        DESTINATION: ${{ matrix.destination }}
+      run: |
+        python3 orb-main/dev-tools/release/release_resume.py probe nuget \
+          --version "$SDK_VERSION" --destination "$DESTINATION" --root .
 
     # openapi-generator needs a JVM + the openapi-generator-cli npm wrapper;
     # generated models are gitignored (0 committed files) and MUST be produced
     # here or the packed nupkg ships with no model types.  Mirrors the npm,
     # maven, and kotlin publish jobs.
     - name: Set up openapi-generator toolchain
+      if: steps.probe.outputs.exists != 'true'
       uses: ./.github/actions/setup-openapi-generator
 
     # REQUIRED: generated model classes are gitignored (0 committed files).
     # Without this step the packed nupkg would contain no model types and the
     # hand-written client would not compile.
     - name: Generate C# SDK models
+      if: steps.probe.outputs.exists != 'true'
       run: make sdk-csharp-generate
 
     - name: Set SDK version
+      if: steps.probe.outputs.exists != 'true'
       # Normalize a PEP 440 dev build (1.8.3.dev850) to a NuGet-valid prerelease
       # (1.8.3-dev.850); release versions pass through unchanged.
       env:
@@ -646,6 +788,7 @@ jobs:
           sdk/csharp/generated/src/OpenResourceBroker.Sdk/OpenResourceBroker.Sdk.csproj
 
     - name: Build and pack .NET SDK
+      if: steps.probe.outputs.exists != 'true'
       # Pack the client project.  Its ProjectReference to the generated model
       # assembly is PrivateAssets="all" + an IncludeGeneratedModelsInPackage
       # target embeds the generated DLL into lib/net8.0/, so the models ship
@@ -656,6 +799,7 @@ jobs:
           --output /tmp/nuget-packages
 
     - name: Verify NuGet package contents
+      if: steps.probe.outputs.exists != 'true'
       run: |
         pkg=$(find /tmp/nuget-packages -name 'FINOS.OpenResourceBroker.*.nupkg' | head -n 1)
         listing=$(unzip -Z1 "$pkg")
@@ -686,13 +830,14 @@ jobs:
       # reusable workflow, so the policy's workflow must be
       # 'reusable-sdk-publish.yml', NOT the caller 'prod-release.yml'.
       # SHA-pinned to NuGet/login v1.2.0 (v1 tag -> 8d19675 at time of writing).
-      if: matrix.destination == 'nuget_org' && inputs.auth-mode != 'token' && inputs.dry-run != true
+      if: steps.probe.outputs.exists != 'true' && (matrix.destination == 'nuget_org' && inputs.auth-mode != 'token' && inputs.dry-run != true)
       id: nuget-login
       uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841  # v1.2.0
       with:
         user: ${{ secrets.NUGET_USER }}
 
     - name: Publish to NuGet (${{ matrix.destination }})
+      if: steps.probe.outputs.exists != 'true'
       # Branch on matrix.destination, then (for nuget_org) on inputs.auth-mode:
       #   github          — dotnet nuget push to
       #     https://nuget.pkg.github.com/finos/index.json with --api-key
