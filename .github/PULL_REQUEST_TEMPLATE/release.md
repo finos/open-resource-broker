@@ -9,7 +9,7 @@ Release v{{version}} of ORB. Previous release: v{{previous}}.
 - [x] Release (version bump and changelog)
 
 ## What's in this release
-The `v{{version}}` section of `CHANGELOG.md`. It is published as the release notes.
+The `v{{version}}` section of `CHANGELOG.md`. The release notes start from this section.
 
 {{changelog}}
 

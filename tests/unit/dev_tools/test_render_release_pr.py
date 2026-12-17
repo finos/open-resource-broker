@@ -148,3 +148,35 @@ def test_unknown_version_section_fails(tmp_path):
         + ["--out", str(tmp_path / "o.md")]
     )
     assert rc == 1
+
+
+@pytest.mark.parametrize(
+    ("raw", "safe"),
+    [
+        ("fixes #12", "fixes `#12`"),
+        ("Closes: #3", "Closes: `#3`"),
+        ("resolved org/repo#7", "resolved `org/repo#7`"),
+        ("closed https://github.com/o/r/issues/9", "closed `https://github.com/o/r/issues/9`"),
+        ("thanks @someone and @org/team", "thanks `@someone` and `@org/team`"),
+        ("mail a@b.com", "mail a@b.com"),
+        ("see #12 and the fix for it", "see #12 and the fix for it"),
+    ],
+)
+def test_neutralise(raw, safe):
+    assert rr.neutralise(raw) == safe
+
+
+def test_changelog_made_inert_but_requester_and_reviewers_still_notify():
+    entries = "- Fix a bug, fixes #12 (thanks @someone)\n"
+    body = rr.render(TEMPLATE.read_text(encoding="utf-8"), values(changelog=entries))
+    assert "fixes `#12` (thanks `@someone`)" in body
+    assert "- **Requested by:** @fgogolli" in body
+    assert "@fgogolli requested this release" in body
+    assert body.rstrip().endswith("@finos/open-resource-broker-maintainers")
+
+
+def test_cut_section_without_room_for_the_note_fails():
+    with pytest.raises(Red, match="no room"):
+        rr.cut_section("x" * 100, 10, "L")
+    with pytest.raises(Red, match="no room"):
+        rr.render("{{changelog}}{{changelog_link}}", values(changelog="x" * 100), limit=5)

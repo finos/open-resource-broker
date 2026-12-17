@@ -20,6 +20,14 @@ from release_common import RELEASE_BRANCH, VERSION_RE, Red, base_of, bump_rank, 
 BODY_LIMIT = 65_000
 PLACEHOLDER_RE = re.compile(r"\{\{(\w+)\}\}")
 LOGIN_RE = re.compile(r"^[a-z0-9][a-z0-9-]*(\[bot\])?$", re.I)
+# Changelog entries are commit subjects. In a pull request description a closing keyword would
+# close issues on merge and a bare @name would notify; both are made inert inside code spans.
+CLOSING_RE = re.compile(
+    r"\b((?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b:?\s+)"
+    r"((?:[\w.-]+/[\w.-]+)?#\d+|https://github\.com/\S+?/issues/\d+)",
+    re.I,
+)
+MENTION_RE = re.compile(r"(?<![\w`/@.])@([A-Za-z0-9][\w-]*(?:/[\w-]+)?)")
 REASONS = {
     3: "major: breaking changes since v{previous}",
     2: "minor: new features since v{previous}",
@@ -61,12 +69,20 @@ def requester_note(value: str) -> str:
     return "This request names no person, so any such maintainer may approve."
 
 
+def neutralise(text: str) -> str:
+    """``text`` with closing-keyword references and @mentions turned into code spans."""
+    text = CLOSING_RE.sub(r"\1`\2`", text)
+    return MENTION_RE.sub(r"`@\1`", text)
+
+
 def cut_section(section: str, budget: int, link: str) -> str:
     """``section`` cut to ``budget`` characters at an entry boundary, with a link to the full text."""
     if len(section) <= budget:
         return section
     note = f"\n\n... truncated; the full list is at {link}\n"
-    cut = section[: max(budget - len(note), 0)]
+    if budget < len(note):
+        raise Red("the release description has no room left for the changelog section")
+    cut = section[: budget - len(note)]
     end = cut.rfind("\n\n")
     cut = cut[:end] if end > 0 else ""
     if cut.count("```") % 2:
@@ -80,7 +96,7 @@ def render(template: str, values: dict[str, str], *, limit: int = BODY_LIMIT) ->
     missing = found - set(values)
     if missing:
         raise Red(f"template placeholders without a value: {', '.join(sorted(missing))}")
-    changelog = values["changelog"]
+    changelog = neutralise(values["changelog"])
     empty = {**values, "changelog": ""}
     fixed = len(PLACEHOLDER_RE.sub(lambda m: empty[m.group(1)], template))
     values = {
