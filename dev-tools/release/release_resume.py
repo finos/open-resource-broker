@@ -595,9 +595,9 @@ def probe_status(status: int, body: bytes, has_version: Callable[[bytes], bool])
         return UNKNOWN
 
 
-        """True when the JSON listing under ``key`` names the version."""
 def _lists(version: str, key: str) -> Callable[[bytes], bool]:
     def has(body: bytes) -> bool:
+        """True when the JSON listing under ``key`` names the version."""
         listed = json.loads(body).get(key) or {}
         return version in listed
 
