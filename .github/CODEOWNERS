@@ -36,3 +36,4 @@
 /.github/workflows/reusable-sdk-publish.yml @finos/open-resource-broker-maintainers
 /.github/actions/get-config/ @finos/open-resource-broker-maintainers
 /dev-tools/release/ @finos/open-resource-broker-maintainers
+/.github/PULL_REQUEST_TEMPLATE/release.md @finos/open-resource-broker-maintainers

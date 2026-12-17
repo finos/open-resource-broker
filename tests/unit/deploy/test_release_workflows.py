@@ -192,6 +192,17 @@ def test_release_pr_checks_the_lock_diff_against_the_stamped_version(pr_wf):
     assert re.search(r'changed-set --version "\$NEXT"', run)
 
 
+def test_release_pr_description_comes_from_the_template_and_keeps_the_title(pr_wf):
+    steps = pr_wf["jobs"]["release-pr"]["steps"]
+    run = step_text(next(s for s in steps if s.get("id") == "publish"))
+    assert 'title="chore(release): v${NEXT}"' in run
+    assert "render_release_pr.py" in run
+    assert run.count('--body-file "${RUNNER_TEMP}/release-pr-body.md"') == 2
+    assert "--body " not in run
+    assert (ROOT / ".github/PULL_REQUEST_TEMPLATE/release.md").is_file()
+    assert (ROOT / ".github/pull_request_template.md").is_file()
+
+
 def test_release_pr_stamps_all_files_explicitly(pr_wf):
     steps = pr_wf["jobs"]["release-pr"]["steps"]
     run = step_text(next(s for s in steps if s.get("id") == "stamp"))
