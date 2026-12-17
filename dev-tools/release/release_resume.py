@@ -615,7 +615,7 @@ def probe_target(
     """(url, headers, version check) of one registry read.
 
     GitHub Packages are read with the same authenticated GETs the release verifier uses.
-    npmjs is read over plain HTTP so a scoped ``.npmrc`` can never redirect the read.
+    npmjs is read with an unauthenticated HTTPS request so a scoped ``.npmrc`` can never redirect the read.
     """
     anywhere: Callable[[bytes], bool] = lambda _b: True  # noqa: E731
     if kind == "npm":

@@ -6,6 +6,7 @@ Standard library only; imported by ``verify_release.py`` and ``release_watch.py`
 from __future__ import annotations
 
 import datetime as dt
+import http.client
 import json
 import sys
 import urllib.error
@@ -38,18 +39,22 @@ class Finding:
 Http = Callable[[str, dict[str, str] | None], "tuple[int, bytes]"]
 
 
+_CREDENTIAL_HEADERS = {"authorization", "proxy-authorization", "cookie"}
+
+
 class _DropAuthOnNewHost(urllib.request.HTTPRedirectHandler):
-    """Follow redirects, but never send credentials to a host other than the one asked."""
+    """Follow redirects, but send no credentials to another host or over anything but https."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]  # noqa: PLR0917
-        """Build the redirected request and strip ``Authorization`` when the host changes."""
+        """Build the redirected request; on a new host or a non-https URL, strip credentials."""
         new = super().redirect_request(req, fp, code, msg, headers, newurl)
-        if (
-            new is not None
-            and urllib.parse.urlparse(newurl).netloc != urllib.parse.urlparse(req.full_url).netloc
-        ):
-            new.headers.pop("Authorization", None)
-            new.unredirected_hdrs.pop("Authorization", None)
+        if new is None:
+            return new
+        target, origin = urllib.parse.urlparse(newurl), urllib.parse.urlparse(req.full_url)
+        if target.scheme != "https" or target.netloc != origin.netloc:
+            for store in (new.headers, new.unredirected_hdrs):
+                for key in [k for k in store if k.lower() in _CREDENTIAL_HEADERS]:
+                    del store[key]
         return new
 
 
@@ -69,7 +74,8 @@ def http_get(url: str, headers: dict[str, str] | None = None) -> tuple[int, byte
             return resp.status, resp.read()
     except urllib.error.HTTPError as exc:
         return exc.code, exc.read()
-    except urllib.error.URLError:
+    except (OSError, http.client.HTTPException):
+        # A refused connection, a timeout (also while reading the body) or a broken response.
         return 0, b""
 
 

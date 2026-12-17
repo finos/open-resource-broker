@@ -782,3 +782,51 @@ def test_the_recorded_image_config_names_its_python():
     assert not rr.python_ok(configs, "3.1")
     assert not rr.python_ok(configs, "3.11")
     assert not rr.python_ok([], "3.10")
+
+
+def _redirect(newurl, origin="https://maven.pkg.github.com/a"):
+    import urllib.request
+
+    import release_state  # type: ignore[import]
+
+    req = urllib.request.Request(
+        origin,
+        headers={"Authorization": "Basic x", "Proxy-Authorization": "Basic y", "Cookie": "s=1"},
+    )
+    return release_state._DropAuthOnNewHost().redirect_request(req, None, 302, "Found", {}, newurl)
+
+
+def test_a_redirect_to_plain_http_on_the_same_host_drops_credentials():
+    new = _redirect("http://maven.pkg.github.com/c")
+    assert new is not None
+    assert not any(new.has_header(h) for h in ("Authorization", "Proxy-authorization", "Cookie"))
+
+
+def test_a_redirect_to_another_host_drops_every_credential():
+    new = _redirect("https://blob.example.net/b?sig=1")
+    assert new is not None
+    assert not any(new.has_header(h) for h in ("Authorization", "Proxy-authorization", "Cookie"))
+
+
+def test_a_same_host_https_redirect_keeps_credentials():
+    new = _redirect("https://maven.pkg.github.com/c")
+    assert new is not None and new.get_header("Authorization") == "Basic x"
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        TimeoutError("timed out"),
+        OSError("reset"),
+        __import__("http.client").client.IncompleteRead(b""),
+    ],
+)
+def test_a_socket_level_failure_reads_as_no_answer(monkeypatch, error):
+    import release_state  # type: ignore[import]
+
+    def boom(*_a, **_k):
+        raise error
+
+    monkeypatch.setattr(release_state._OPENER, "open", boom)
+    assert release_state.http_get("https://example.net/x") == (0, b"")
+    assert rr.probe_status(0, b"", lambda _b: True) == rr.UNKNOWN
