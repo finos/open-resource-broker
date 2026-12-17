@@ -341,11 +341,18 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           APP_SLUG: ${{ steps.app.outputs.app-slug }}
           NEXT: ${{ steps.final.outputs.version }}
+          LATEST: ${{ steps.collect.outputs.latest }}
         run: |
           set -euo pipefail
           title="chore(release): v${NEXT}"
           existing=$(gh pr list --repo "$REPO" --state open --head "$RELEASE_BRANCH" \
             --json number --jq '.[0].number // empty')
+
+          # Rendered before anything is pushed: a bad template stops the run with the branch untouched.
+          python3 dev-tools/release/render_release_pr.py \
+            --version "$NEXT" --previous "$LATEST" --requester "$REQUESTER" \
+            --force "$FORCE_LEVEL" --origin "$ORIGIN" --repo "$REPO" --branch "$RELEASE_BRANCH" \
+            --out "${RUNNER_TEMP}/release-pr-body.md"
 
           user_id=$(gh api "/users/${APP_SLUG}[bot]" --jq .id)
           git config user.name "${APP_SLUG}[bot]"
@@ -357,13 +364,12 @@ jobs:
           git push --force "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" \
             "HEAD:refs/heads/${RELEASE_BRANCH}"
 
-          body="Version bump to v${NEXT}: stamps the version files and the changelog. A code owner other than the requester approves it; merging it through the merge queue tags and publishes the release."
           if [[ -n "$existing" ]]; then
-            gh pr edit "$existing" --repo "$REPO" --title "$title" --body "$body"
+            gh pr edit "$existing" --repo "$REPO" --title "$title" --body-file "${RUNNER_TEMP}/release-pr-body.md"
             url="https://github.com/${REPO}/pull/${existing}"
           else
             url=$(gh pr create --repo "$REPO" --base main --head "$RELEASE_BRANCH" \
-              --title "$title" --body "$body")
+              --title "$title" --body-file "${RUNNER_TEMP}/release-pr-body.md")
           fi
           echo "pr_url=${url}" >> "$GITHUB_OUTPUT"
 

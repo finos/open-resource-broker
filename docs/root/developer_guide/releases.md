@@ -55,6 +55,8 @@ The changelog section for a release lists features, bug fixes, performance chang
 
 The release PR changes exactly six files: `pyproject.toml`, `.project.yml`, `uv.lock` (the `orb-py` version line only), `sdk/go/orb/version.go`, `sdk/spec/openapi.json` and `CHANGELOG.md` (the new section). The commit carries a `Release-Requested-By` trailer naming who or what asked for it: `schedule`, `scan`, or `manual:<login>`.
 
+The description of the PR is rendered from `.github/PULL_REQUEST_TEMPLATE/release.md` by the Release PR workflow: the version, the previous release, the bump level and the reason for it, the requester, the changelog section (cut at an entry boundary with a link to `CHANGELOG.md` on the release branch if it would exceed GitHub's description limit), what merging publishes, the approval rule and the approver checklist. Change the template in a pull request like any other file; it is owned by the maintainers. The title is always `chore(release): vX.Y.Z`.
+
 Checklist for the approving maintainer:
 
 - The version is the one you expect for the commits listed in the changelog section.
