@@ -595,33 +595,6 @@ def test_upload_plan_skips_present_assets_and_never_replaces_a_different_wheel()
 
 
 # ------------------------------------------------------------------ probes
-def test_npm_probe_reads_the_version():
-    seen = []
-
-    def run(argv):
-        seen.append(argv)
-        return 0, "1.12.0\n"
-
-    assert rr.probe_npm(run, "@finos/open-resource-broker", "1.12.0") == rr.PRESENT
-    assert seen[0][:3] == ["npm", "view", "@finos/open-resource-broker@1.12.0"]
-    assert rr.probe_npm(lambda a: (0, ""), "p", "1.12.0") == rr.ABSENT
-
-
-@pytest.mark.parametrize(
-    ("rc", "out", "state"),
-    [
-        (1, "npm error code E404\nnpm error 404 Not Found", rr.ABSENT),
-        (1, "npm error code E401\nnpm error Unable to authenticate", rr.UNKNOWN),
-        (1, "npm error code E403\nnpm error 403 Forbidden", rr.UNKNOWN),
-        (1, "npm error code ENOTFOUND getaddrinfo", rr.UNKNOWN),
-        (1, "npm error code ETIMEDOUT", rr.UNKNOWN),
-        (0, "1.11.0", rr.UNKNOWN),
-    ],
-)
-def test_only_a_404_means_the_npm_version_is_absent(rc, out, state):
-    assert rr.probe_npm(lambda a: (rc, out), "p", "1.12.0", "https://npm.pkg.github.com") == state
-
-
 def test_maven_pom_url():
     assert (
         rr.maven_pom_url(
@@ -631,39 +604,150 @@ def test_maven_pom_url():
     )
 
 
-@pytest.mark.parametrize(
-    ("status", "state"),
-    [
-        (200, rr.PRESENT),
-        (404, rr.ABSENT),
-        (401, rr.UNKNOWN),
-        (403, rr.UNKNOWN),
-        (503, rr.UNKNOWN),
-        (0, rr.UNKNOWN),
-    ],
-)
-def test_only_a_404_means_the_version_is_absent(status, state):
-    assert rr.probe_url(lambda u, h=None: (status, b""), "u") == state
+COORDS = {
+    "npm": "@finos/open-resource-broker",
+    "nuget": "FINOS.OpenResourceBroker",
+    "java_group": "org.finos.open-resource-broker",
+    "java_artifact": "open-resource-broker-java",
+    "kotlin_group": "org.finos.open-resource-broker",
+    "kotlin_artifact": "orb-sdk-kotlin",
+}
+LEGS = [
+    ("npm", "npmjs", "java"),
+    ("npm", "github", "java"),
+    ("maven", "central", "java"),
+    ("maven", "github", "java"),
+    ("maven", "github", "kotlin"),
+    ("nuget", "nuget_org", "java"),
+    ("nuget", "github", "java"),
+]
 
 
-@pytest.mark.parametrize(
-    "log",
-    [
-        "npm error code E409\nnpm error 409 Conflict - Cannot publish over existing version",
-        "Received status code 409 from server: Conflict",
-        "A version with this number already exists",
-        "You cannot publish over the previously published versions: 1.12.0",
-    ],
-)
-def test_a_duplicate_after_publish_counts_as_done(log):
-    assert rr.publish_confirmed(rr.UNKNOWN, log)
-    assert rr.publish_confirmed(rr.ABSENT, log)
+def read_state(kind, destination, family, status, body=b"", tries=None):
+    url, headers, has = rr.probe_target(
+        kind, destination, family=family, version="1.12.0", coords=COORDS, token="tok"
+    )
+    calls = []
+
+    def http(u, h=None):
+        calls.append((u, h))
+        return status, body
+
+    state = rr.probe_retrying(lambda: rr.probe_status(*http(url, headers), has), lambda _d: None)
+    return state, calls
 
 
-def test_a_failed_publish_counts_as_done_only_when_the_version_is_served_or_a_duplicate():
-    assert rr.publish_confirmed(rr.PRESENT, "anything")
-    assert not rr.publish_confirmed(rr.ABSENT, "npm error code E401 Unable to authenticate")
-    assert not rr.publish_confirmed(rr.UNKNOWN, "")
+def listing(kind, destination, version="1.12.0"):
+    if kind == "npm":
+        return json.dumps({"versions": {version: {}}}).encode()
+    if kind == "nuget":
+        return json.dumps({"versions": [version]}).encode()
+    return f"<metadata><versions><version>{version}</version></versions></metadata>".encode()
+
+
+@pytest.mark.parametrize(("kind", "destination", "family"), LEGS)
+def test_a_404_is_absent_and_a_200_listing_the_version_is_present(kind, destination, family):
+    assert read_state(kind, destination, family, 404)[0] == rr.ABSENT
+    assert read_state(kind, destination, family, 200, listing(kind, destination))[0] == rr.PRESENT
+
+
+@pytest.mark.parametrize(("kind", "destination", "family"), LEGS)
+@pytest.mark.parametrize("status", [401, 403, 429, 500, 502, 503, 0])
+def test_an_unclear_answer_is_retried_then_unknown(kind, destination, family, status):
+    state, calls = read_state(kind, destination, family, status)
+    assert state == rr.UNKNOWN
+    assert len(calls) == rr.PROBE_TRIES
+
+
+def test_a_listing_without_the_version_is_absent_and_garbage_is_unknown():
+    assert (
+        read_state("npm", "github", "java", 200, listing("npm", "github", "1.11.0"))[0] == rr.ABSENT
+    )
+    assert read_state("npm", "github", "java", 200, b"<html>")[0] == rr.UNKNOWN
+    assert read_state("maven", "github", "java", 200, listing("maven", "github", "1.11.0"))[0] == (
+        rr.ABSENT
+    )
+
+
+def test_a_clear_answer_is_not_retried():
+    assert len(read_state("npm", "npmjs", "java", 404)[1]) == 1
+
+
+def test_an_answer_that_clears_up_ends_the_retries():
+    answers = iter([(503, b""), (200, listing("npm", "github"))])
+    url, headers, has = rr.probe_target(
+        "npm", "github", family="java", version="1.12.0", coords=COORDS, token="tok"
+    )
+    slept = []
+    state = rr.probe_retrying(lambda: rr.probe_status(*next(answers), has), slept.append)
+    assert state == rr.PRESENT and slept == [5.0]
+
+
+def test_the_registry_reads_use_the_verifier_auth_and_npmjs_is_unauthenticated():
+    def target(kind, destination, family="java"):
+        return rr.probe_target(
+            kind, destination, family=family, version="1.12.0", coords=COORDS, token="tok"
+        )
+
+    url, headers, _ = target("npm", "npmjs")
+    assert url == "https://registry.npmjs.org/@finos%2fopen-resource-broker" and headers is None
+    url, headers, _ = target("npm", "github")
+    assert url.startswith("https://npm.pkg.github.com/") and headers == {
+        "Authorization": "Bearer tok"
+    }
+    basic = "Basic " + base64.b64encode(b"x-access-token:tok").decode()
+    url, headers, _ = target("maven", "github", "kotlin")
+    assert url.startswith("https://maven.pkg.github.com/finos/open-resource-broker/")
+    assert url.endswith("/orb-sdk-kotlin/maven-metadata.xml") and headers == {
+        "Authorization": basic
+    }
+    url, headers, _ = target("nuget", "github")
+    assert url.endswith("/finos.openresourcebroker/index.json") and headers == {
+        "Authorization": basic
+    }
+    assert target("maven", "central")[1] is None and target("nuget", "nuget_org")[1] is None
+
+
+def test_an_unknown_probe_fails_the_leg_before_it_publishes(monkeypatch, tmp_path):
+    outputs = []
+    monkeypatch.setattr(rr, "probe_registry", lambda *a, **k: rr.UNKNOWN)
+    monkeypatch.setattr(rr, "set_output", lambda k, v: outputs.append((k, v)))
+    monkeypatch.setattr(rr, "summary", lambda t: None)
+    args = rr.argparse.Namespace(
+        kind="maven",
+        destination="github",
+        family="java",
+        version="1.12.0",
+        root=str(tmp_path),
+        wait=0,
+        require=False,
+    )
+    with pytest.raises(Red, match="no clear answer"):
+        rr._cmd_probe(args)
+    assert ("exists", "false") in outputs
+
+
+def test_no_log_matching_heuristic_remains():
+    for gone in ("publish_confirmed", "DUPLICATE_RE", "probe_url"):
+        assert not hasattr(rr, gone)
+    assert "--after-failed-publish" not in Path(rr.__file__).read_text()
+
+
+def test_credentials_are_dropped_on_a_redirect_to_another_host():
+    import urllib.request
+
+    import release_state  # type: ignore[import]
+
+    handler = release_state._DropAuthOnNewHost()
+    req = urllib.request.Request(
+        "https://maven.pkg.github.com/a", headers={"Authorization": "Basic x"}
+    )
+    other = handler.redirect_request(
+        req, None, 302, "Found", {}, "https://blob.example.net/b?sig=1"
+    )
+    assert other is not None and not other.has_header("Authorization")
+    same = handler.redirect_request(req, None, 302, "Found", {}, "https://maven.pkg.github.com/c")
+    assert same is not None and same.get_header("Authorization") == "Basic x"
 
 
 def test_poll_waits_until_the_check_passes_or_time_runs_out():

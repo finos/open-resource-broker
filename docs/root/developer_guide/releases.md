@@ -128,7 +128,7 @@ Dispatch it from `main`. Each leg first checks what is already published and doe
 - **Container images** are adopted the same way, by digest. An image that carries an attestation and the expected revision label is not rebuilt. One that is pushed but unattested is signed and attested. One that is missing is built.
 - **Manifests** are created from the recorded digests, which are verified again before use.
 - **Docs** skip the deploy when the site already serves the version.
-- **SDK registries** (npm, NuGet, Maven Central and GitHub Packages) are probed first and skipped when the version is present. Only a 404 means absent. Any other answer (401, 403, a network error) is unclear: the publish runs, and if it fails the leg is checked again and counts as done only when the version is now served or the registry reports it already exists. Maven Central is polled after hand-off and reports without failing the leg.
+- **SDK registries** (npm, NuGet, Maven Central and GitHub Packages) are probed first and skipped when the version is present. A 404 means absent. Any other answer (401, 403, a server error, a network error) is retried three times; if it is still unclear the leg fails before it publishes, and running the finish command again converges.
 - **Release assets** are uploaded when absent and never replaced. A published asset is immutable.
 
 A resumed run can ship an image built from a different wheel build, from the same commit, than the one on PyPI.

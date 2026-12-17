@@ -574,23 +574,33 @@ def upload_plan(existing: dict[str, str], files: dict[str, str]) -> tuple[list[s
 
 # --------------------------------------------------------------------------- registry probes
 PRESENT, ABSENT, UNKNOWN = "present", "absent", "unknown"
-NPMJS = "https://registry.npmjs.org"
-# What a registry says when a publish hits a version that is already there.
-DUPLICATE_RE = re.compile(
-    r"\b409\b|E409|cannot publish over|already exists|previously published|conflict",
-    re.IGNORECASE,
-)
+PROBE_TRIES = 3
+PROBE_BACKOFF = (5.0, 15.0)
 
 
-def probe_npm(run: Shell, package: str, version: str, registry: str = "") -> str:
-    """``present``, ``absent`` (the registry says 404 or has no such version) or ``unknown``."""
-    cmd = ["npm", "view", f"{package}@{version}", "version"]
-    if registry:
-        cmd += ["--registry", registry]
-    rc, out = run(cmd)
-    if rc == 0:
-        return PRESENT if out.strip() == version else ABSENT if not out.strip() else UNKNOWN
-    return ABSENT if re.search(r"\bE404\b|\b404\b", out) else UNKNOWN
+def _basic(token: str) -> dict[str, str]:
+    cred = base64.b64encode(f"x-access-token:{token}".encode()).decode()
+    return {"Authorization": f"Basic {cred}"}
+
+
+def probe_status(status: int, body: bytes, has_version: Callable[[bytes], bool]) -> str:
+    """Only a 404, or a 200 that does not list the version, is ``absent``; the rest is ``unknown``."""
+    if status == 404:
+        return ABSENT
+    if status != 200:
+        return UNKNOWN
+    try:
+        return PRESENT if has_version(body) else ABSENT
+    except (ValueError, AttributeError, TypeError):
+        return UNKNOWN
+
+
+def _lists(version: str, key: str) -> Callable[[bytes], bool]:
+    def has(body: bytes) -> bool:
+        listed = json.loads(body).get(key) or {}
+        return version in listed
+
+    return has
 
 
 def maven_pom_url(base: str, group: str, artifact: str, version: str) -> str:
@@ -598,23 +608,58 @@ def maven_pom_url(base: str, group: str, artifact: str, version: str) -> str:
     return f"{base.rstrip('/')}/{group.replace('.', '/')}/{artifact}/{version}/{artifact}-{version}.pom"
 
 
-def probe_url(http: Http, url: str, headers: dict[str, str] | None = None) -> str:
-    """``present`` on HTTP 200, ``absent`` on 404, ``unknown`` on anything else (401, 403, 5xx, none)."""
-    status, _ = http(url, headers)
-    return PRESENT if status == 200 else ABSENT if status == 404 else UNKNOWN
+def probe_target(
+    kind: str, destination: str, *, family: str, version: str, coords: dict[str, str], token: str
+) -> tuple[str, dict[str, str] | None, Callable[[bytes], bool]]:
+    """(url, headers, version check) of one registry read.
 
-
-def publish_confirmed(state: str, log: str) -> str:
-    """Why a failed publish still counts as done, or empty when it does not.
-
-    The version is served on a second probe, or the registry refused the publish because the
-    version is already there.
+    GitHub Packages are read with the same authenticated GETs the release verifier uses.
+    npmjs is read over plain HTTP so a scoped ``.npmrc`` can never redirect the read.
     """
-    if state == PRESENT:
-        return "the version is served now"
-    if DUPLICATE_RE.search(log):
-        return "the registry reports the version already exists"
-    return ""
+    anywhere: Callable[[bytes], bool] = lambda _b: True  # noqa: E731
+    if kind == "npm":
+        name = coords["npm"].replace("/", "%2f")
+        host = (
+            "https://npm.pkg.github.com"
+            if destination == "github"
+            else "https://registry.npmjs.org"
+        )
+        headers = {"Authorization": f"Bearer {token}"} if destination == "github" else None
+        return f"{host}/{name}", headers, _lists(version, "versions")
+    if kind == "nuget":
+        package = coords["nuget"].lower()
+        if destination == "github":
+            url = f"https://nuget.pkg.github.com/finos/download/{package}/index.json"
+            return url, _basic(token), lambda b: version in (json.loads(b).get("versions") or [])
+        return (
+            f"https://api.nuget.org/v3-flatcontainer/{package}/{version}/{package}.nuspec",
+            None,
+            anywhere,
+        )
+    group, artifact = coords[f"{family}_group"], coords[f"{family}_artifact"]
+    if destination == "central":
+        return (
+            maven_pom_url("https://repo1.maven.org/maven2", group, artifact, version),
+            None,
+            anywhere,
+        )
+    path = f"{group.replace('.', '/')}/{artifact}"
+    return (
+        f"https://maven.pkg.github.com/finos/open-resource-broker/{path}/maven-metadata.xml",
+        _basic(token),
+        lambda b: f"<version>{version}</version>" in b.decode(),
+    )
+
+
+def probe_retrying(read: Callable[[], str], sleep: Callable[[float], None] = time.sleep) -> str:
+    """Run ``read`` up to ``PROBE_TRIES`` times while it answers ``unknown``."""
+    state = read()
+    for delay in PROBE_BACKOFF[: PROBE_TRIES - 1]:
+        if state != UNKNOWN:
+            break
+        sleep(delay)
+        state = read()
+    return state
 
 
 def poll(
@@ -798,53 +843,45 @@ def _cmd_upload_assets(args: argparse.Namespace, api: Api) -> int:
 
 
 def probe_registry(
-    kind: str, *, destination: str, family: str, version: str, root: Path, wait: float
+    kind: str,
+    *,
+    destination: str,
+    family: str,
+    version: str,
+    root: Path,
+    wait: float,
+    http: Http = http_get,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> str:
-    """Probe one registry; any failure to get a clear answer is ``unknown``."""
+    """Probe one registry. ``unknown`` (after bounded retries) means no clear answer."""
     from verify_release import read_coordinates_local
 
-    token = os.environ.get("GH_TOKEN", "")
     try:
-        coords = read_coordinates_local(root)
-        if kind == "npm":
-            registry = "https://npm.pkg.github.com" if destination == "github" else NPMJS
-            return probe_npm(_shell, coords["npm"], version, registry)
-        if kind == "nuget":
-            package = coords["nuget"].lower()
-            if destination == "github":
-                url = f"https://nuget.pkg.github.com/finos/download/{package}/{version}/{package}.{version}.nupkg"
-                basic = base64.b64encode(f"x-access-token:{token}".encode()).decode()
-                headers: dict[str, str] | None = {"Authorization": f"Basic {basic}"}
-            else:
-                url = f"https://api.nuget.org/v3-flatcontainer/{package}/{version}/{package}.nuspec"
-                headers = None
-        else:
-            group, artifact = coords[f"{family}_group"], coords[f"{family}_artifact"]
-            if destination == "central":
-                url = maven_pom_url("https://repo1.maven.org/maven2", group, artifact, version)
-                headers = None
-            else:
-                url = maven_pom_url(
-                    "https://maven.pkg.github.com/finos/open-resource-broker",
-                    group,
-                    artifact,
-                    version,
-                )
-                headers = {"Authorization": f"Bearer {token}"}
-    except (KeyError, OSError, ValueError, Red) as exc:
-        emit(
-            f"::warning::the {kind} probe could not run ({type(exc).__name__}); the state is unknown"
+        url, headers, has_version = probe_target(
+            kind,
+            destination,
+            family=family,
+            version=version,
+            coords=read_coordinates_local(root),
+            token=os.environ.get("GH_TOKEN", ""),
         )
+    except (KeyError, OSError, ValueError, Red) as exc:
+        emit(f"::warning::the {kind} probe could not run ({type(exc).__name__})")
         return UNKNOWN
     state = UNKNOWN
 
+    def read() -> str:
+        """Read the registry once."""
+        status, body = http(url, headers)
+        return probe_status(status, body, has_version)
+
     def check() -> bool:
-        """Probe once and remember the answer."""
+        """Read with retries and remember the answer."""
         nonlocal state
-        state = probe_url(http_get, url, headers)
+        state = probe_retrying(read, sleep)
         return state == PRESENT
 
-    poll(check, wait)
+    poll(check, wait, sleep)
     return state
 
 
@@ -857,20 +894,14 @@ def _cmd_probe(args: argparse.Namespace) -> int:
         root=_main_dir(args),
         wait=args.wait,
     )
-    if state == UNKNOWN:
-        emit("::warning::the registry gave no clear answer; the publish runs and is then confirmed")
     set_output("exists", _bool(state == PRESENT))
     set_output("state", state)
     summary(f"### Probe {args.kind} {args.destination}\n\n{args.version}: {state}")
-    if args.after_failed_publish:
-        log = Path(args.after_failed_publish)
-        why = publish_confirmed(state, log.read_text(errors="replace") if log.exists() else "")
-        if not why:
-            raise Red(
-                f"the {args.kind} publish to {args.destination} failed and the version is not served"
-            )
-        emit(f"::notice::the {args.kind} publish to {args.destination} counts as done: {why}")
-        return 0
+    if state == UNKNOWN:
+        raise Red(
+            f"the {args.kind} registry ({args.destination}) gave no clear answer for {args.version}; "
+            "nothing was published. Run the finish command again."
+        )
     if args.require and state != PRESENT:
         raise Red(f"{args.version} is not served yet")
     return 0
@@ -975,11 +1006,6 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--root", default=".")
     p.add_argument("--wait", type=float, default=0)
     p.add_argument("--require", action="store_true", help="exit 1 unless the version is present")
-    p.add_argument(
-        "--after-failed-publish",
-        default="",
-        help="log of a failed publish; exit 0 only if the version is served or the log shows a duplicate",
-    )
     p = sub.add_parser("probe-all")
     p.add_argument("--version", required=True)
     p.add_argument("--root", default=".")

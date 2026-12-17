@@ -9,6 +9,7 @@ import datetime as dt
 import json
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
@@ -37,6 +38,24 @@ class Finding:
 Http = Callable[[str, dict[str, str] | None], "tuple[int, bytes]"]
 
 
+class _DropAuthOnNewHost(urllib.request.HTTPRedirectHandler):
+    """Follow redirects, but never send credentials to a host other than the one asked."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]  # noqa: PLR0917
+        """Build the redirected request and strip ``Authorization`` when the host changes."""
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if (
+            new is not None
+            and urllib.parse.urlparse(newurl).netloc != urllib.parse.urlparse(req.full_url).netloc
+        ):
+            new.headers.pop("Authorization", None)
+            new.unredirected_hdrs.pop("Authorization", None)
+        return new
+
+
+_OPENER = urllib.request.build_opener(_DropAuthOnNewHost)
+
+
 def http_get(url: str, headers: dict[str, str] | None = None) -> tuple[int, bytes]:
     """GET a URL and return (status, body); a failed connection gives status 0."""
     if not url.startswith("https://"):
@@ -46,7 +65,7 @@ def http_get(url: str, headers: dict[str, str] | None = None) -> tuple[int, byte
     )
     try:
         # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
-        with urllib.request.urlopen(req, timeout=60) as resp:  # noqa: S310
+        with _OPENER.open(req, timeout=60) as resp:
             return resp.status, resp.read()
     except urllib.error.HTTPError as exc:
         return exc.code, exc.read()

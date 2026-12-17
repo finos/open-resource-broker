@@ -65,12 +65,6 @@ jobs:
         [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::unexpected latest release tag"; exit 1; }
         echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
 
-    - name: Set up Node.js (GitHub Packages auth)
-      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
-      with:
-        node-version: '24'
-        registry-url: https://npm.pkg.github.com
-
     # The same read the publish jobs make before they publish. Absent and
     # unknown both fail: a registry that cannot be read is a registry a publish
     # cannot be skipped on.
@@ -78,7 +72,6 @@ jobs:
       id: registries
       continue-on-error: true
       env:
-        NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         VERSION: ${{ steps.latest.outputs.version }}
       run: python3 dev-tools/release/release_resume.py probe-all --version "$VERSION" --root .
 
