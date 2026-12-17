@@ -49,8 +49,14 @@ outputs:
 runs:
   using: 'composite'
   steps:
-    - name: Install yq
-      uses: mikefarah/yq@065b200af9851db0d5132f50bc10b1406ea5c0a8  # v4.50.1
+    - name: Check yq
+      shell: bash
+      run: |
+        # GitHub-hosted Ubuntu runners ship mikefarah yq v4; no image pull needed.
+        if ! yq --version 2>&1 | grep -q 'mikefarah/yq.* version v4\.'; then
+          echo "::error::mikefarah yq v4 is required on the runner (found: $(yq --version 2>&1 || echo none))"
+          exit 1
+        fi
 
     - name: Get configuration from project config
       id: config
