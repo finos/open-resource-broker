@@ -25,10 +25,11 @@ LOGIN_RE = re.compile(r"^[a-z0-9][a-z0-9-]*(\[bot\])?$", re.I)
 # recognise keywords (they can be dressed in Markdown, comments, entities or line breaks), every
 # reference token gets a zero width space after its marker, over the whole text. This is
 # deliberately context-free: no keyword or Markdown parsing, so no input shape can switch it off.
-# The character is invisible and harmless inside code. Entities such as ``&#64;`` are kept.
+# The character is invisible and harmless inside code. An ``&`` that starts an entity is broken
+# too, so ``&#64;bob`` and ``&commat;bob`` render literally instead of decoding to a mention.
 ZWSP = "\u200b"
 REF_MARKER_RE = re.compile(
-    r"(?<!&)#(?=\d)|GH-(?=\d)|/(?:issues|pull)/(?=\d)|@(?=[A-Za-z0-9])", re.I
+    r"#(?=\d)|GH-(?=\d)|/(?:issues|pull)/(?=\d)|@(?=[A-Za-z0-9])|&(?=[#A-Za-z])", re.I
 )
 REASONS = {
     3: "major: breaking changes since v{previous}",

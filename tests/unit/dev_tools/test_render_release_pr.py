@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import re
 import subprocess
 import sys
@@ -158,7 +159,7 @@ def test_cut_section_without_room_for_the_note_fails():
 
 
 Z = "\u200b"
-RAW_REF = re.compile(r"(?<!&)#\d|GH-\d|/issues/\d|/pull/\d|@[A-Za-z0-9]", re.I)
+RAW_REF = re.compile(r"#\d|GH-\d|/issues/\d|/pull/\d|@[A-Za-z0-9]", re.I)
 
 
 @pytest.mark.parametrize(
@@ -172,7 +173,8 @@ RAW_REF = re.compile(r"(?<!&)#\d|GH-\d|/issues/\d|/pull/\d|@[A-Za-z0-9]", re.I)
         ("thanks @someone and @org/team", f"thanks @{Z}someone and @{Z}org/team"),
         ("mail a@b.com", f"mail a@{Z}b.com"),
         ("`fixes #1` `@bob`", f"`fixes #{Z}1` `@{Z}bob`"),
-        ("&#64;bob &#35;1 and a #tag, @ alone, # 5", "&#64;bob &#35;1 and a #tag, @ alone, # 5"),
+        ("&#64;bob &commat;x", f"&{Z}#{Z}64;bob &{Z}commat;x"),
+        ("a #tag, @ alone, # 5, R&D, a & b", f"a #tag, @ alone, # 5, R&{Z}D, a & b"),
     ],
 )
 def test_neutralise(raw, safe):
@@ -181,6 +183,15 @@ def test_neutralise(raw, safe):
 
 
 BYPASS_PROBES = [
+    "&#64;bob",
+    "&#x40;bob",
+    "&#X40;bob",
+    "&#0064;bob",
+    "&commat;bob",
+    "&#35;1",
+    "&#x23;1",
+    "&num;1",
+    "fixes &#35;1",
     "**fixes** #1",
     "fixes (#1)",
     "fixes <!-- -->#1",
@@ -208,6 +219,7 @@ BYPASS_PROBES = [
 def test_no_probe_leaves_a_raw_keyword_or_mention(probe):
     out = rr.neutralise(probe)
     assert not RAW_REF.search(out)
+    assert not RAW_REF.search(html.unescape(out))  # nothing decodes into a reference
     assert out.replace(Z, "") == probe.replace(Z, "")  # only the invisible character was added
 
 
