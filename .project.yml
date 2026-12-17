@@ -6,7 +6,7 @@ project:
   name: open-resource-broker
   pypi_name: orb-py # PyPI distribution name
   short_name: orb # CLI command name
-  version: 1.11.0
+  version: 1.12.0
   description: "Open Resource Broker (ORB) — unified API for orchestrating and provisioning compute capacity"
   author: "Open Resource Broker Maintainers"
   email: "open-resource-broker-maintainers@lists.finos.org"

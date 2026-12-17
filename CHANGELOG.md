@@ -7,6 +7,520 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 <!-- insertion marker -->
 
+## v1.12.0 (2026-12-17)
+
+### Bug Fixes
+
+- Align scheduler field mapper defaults
+  ([`df1966b`](https://github.com/finos/open-resource-broker/commit/df1966bbe3467148914fa30052bb571f32e929fb))
+
+- Classify storage export and import in the help sweep, stop logging the request id, run the column
+  layout probe in CI
+  ([`6aad662`](https://github.com/finos/open-resource-broker/commit/6aad662244c28ab0388c9a7b6fc87e44fbe1ad6c))
+
+- Detect registered SSE router for worker warning
+  ([`cac598b`](https://github.com/finos/open-resource-broker/commit/cac598bdcc62c99d87161f704eeaed985d9625b6))
+
+- Format worker warning test imports
+  ([`5e63cd0`](https://github.com/finos/open-resource-broker/commit/5e63cd0771145b48799f2f70108181fa8befb20f))
+
+- Keep file-size ceilings at their prior values, retry a stuck return-request cancel, rerun the
+  startup reconcile after a lost lease and roll DynamoDB upgrades
+  ([`3a91f5d`](https://github.com/finos/open-resource-broker/commit/3a91f5d0a08aaeae09892c6d7798cf6f665f6999))
+
+- Keep the typed operation fields resolvable for pydantic, log without user text and add missing
+  docstrings
+  ([`61b74f7`](https://github.com/finos/open-resource-broker/commit/61b74f7a386f61495ec9b1f2e63a2a3394ecd6c7))
+
+- Preserve HostFactory output default
+  ([`e279dcd`](https://github.com/finos/open-resource-broker/commit/e279dcd670d0b4a8fbe74a1fa1a051e5fcf99751))
+
+- Preserve OCI launch choices after template reload
+  ([`b1369bb`](https://github.com/finos/open-resource-broker/commit/b1369bb715575eca9bd9a0f52c501bdf2ecf544b))
+
+- Support OCI IMDSv2-only worker launches
+  ([`7e9f2e1`](https://github.com/finos/open-resource-broker/commit/7e9f2e1a2fc2d339b23ef09627664d85cd981932))
+
+- **api**: Return the standard error envelope for an unknown request on the correlation route
+  ([`78d0afa`](https://github.com/finos/open-resource-broker/commit/78d0afad4a8fe5826937571c0b7ef051710d238e))
+
+- **auth**: Clear the CodeQL repeated-import findings and pass the session token in the correlation
+  test
+  ([`bc2fac7`](https://github.com/finos/open-resource-broker/commit/bc2fac74813a0f280c53f0bcc92aab922f349491))
+
+- **auth**: Hand the generated admin password over in a private file instead of printing it
+  ([`aef170e`](https://github.com/finos/open-resource-broker/commit/aef170e72ae49841a6126ef4bd0b6cbdaddcf03a))
+
+- **auth**: Harden JWKS fetching
+  ([`d4d76d4`](https://github.com/finos/open-resource-broker/commit/d4d76d4cd3baccabcf1528ae0d29fee561ebe093))
+
+- **auth**: Keep the generated password out of the data flow that reaches the console message
+  ([`fd4c5f2`](https://github.com/finos/open-resource-broker/commit/fd4c5f290f7784d2a951e041d6e88088a3515a52))
+
+- **auth**: Pass the login field autocomplete hint as a custom attribute, refresh the API spec
+  ([`d2f4254`](https://github.com/finos/open-resource-broker/commit/d2f4254619ab50ed4dae21437e889f38fc6249ab))
+
+- **auth**: Treat a deeply nested session token payload as not a session token
+  ([`0a64353`](https://github.com/finos/open-resource-broker/commit/0a64353315988c324c4986c49d43e733f326841e))
+
+- **auth**: Warn on in-memory logout state and answer a bad credential file with a generic 401
+  ([`19d531c`](https://github.com/finos/open-resource-broker/commit/19d531c56af05cfde035fa4716c513af053ca348))
+
+- **aws**: Alert on skipped request-fleet teardown, restore only the capacity subtracted, cover
+  cancel paths
+  ([`3da49c0`](https://github.com/finos/open-resource-broker/commit/3da49c0ad9827eefd7be68469f9fb08c748559cd))
+
+- **aws**: Break the import cycle between the strategy and health registration
+  ([`fc77e40`](https://github.com/finos/open-resource-broker/commit/fc77e40678812ebae5e79780d2c5eff2321f7e48))
+
+- **aws**: Carry the metrics window and resource tagging flag on typed operation fields
+  ([`85cb626`](https://github.com/finos/open-resource-broker/commit/85cb626e8652fe579784de1ad9c7408f7cc918e5))
+
+- **aws**: Default the image cache provider name to aws when the strategy is unnamed
+  ([`2938946`](https://github.com/finos/open-resource-broker/commit/2938946cfb3e3ad80157d6b515a451ceeba3ec5d))
+
+- **aws**: Keep defaults for config-port stand-ins in the fleet role lookup
+  ([`6b5e84c`](https://github.com/finos/open-resource-broker/commit/6b5e84c50b2311c581bf84d0a30eff169aa04cd4))
+
+- **aws**: Report instances AWS did not accept for termination on the adapter and fleet paths
+  ([`d9c2c2b`](https://github.com/finos/open-resource-broker/commit/d9c2c2b93e837371880ec99c6f9c1201180a82a5))
+
+- **aws**: Report instances the direct terminate call did not stop as failed
+  ([`416aaa4`](https://github.com/finos/open-resource-broker/commit/416aaa40fe1dd5083a52812468d3f23fde2b5828))
+
+- **aws**: Report stale machine metrics as unavailable and do not cache a failed memory lookup
+  ([`3b34c7f`](https://github.com/finos/open-resource-broker/commit/3b34c7f2d3653d1de6f9e788b8ba52a2f82bb92e))
+
+- **aws**: Resolve a single enabled instance for any row and narrow the MicroVM image form
+  ([`79017f5`](https://github.com/finos/open-resource-broker/commit/79017f5a399b8077b5fc41b6aaf348ace23234ac))
+
+- **aws**: Restore the lowered fleet target when the terminate call fails as a whole
+  ([`3be2b0a`](https://github.com/finos/open-resource-broker/commit/3be2b0a34abe4f0c5c910d8c55310be700c64c2c))
+
+- **azure**: Reference an SSH key in the generated VM example templates
+  ([`994df86`](https://github.com/finos/open-resource-broker/commit/994df8607a25da1b579b03c87a83e44c39bbd2b1))
+
+- **azure,gcp**: Accept the attributes object stored in a HostFactory row
+  ([`a869935`](https://github.com/finos/open-resource-broker/commit/a869935f9891f5b9e563d839355f2f8e4be5cdaf))
+
+- **ci**: Batch the request benchmarks above the comparison floor and document the benchmark script
+  ([`f3a2fb9`](https://github.com/finos/open-resource-broker/commit/f3a2fb96bc74c42575e719caeccdab8582b390e2))
+
+- **ci**: Classify the new request commands, export the new routes and keep shellcheck clean
+  ([`7aabd57`](https://github.com/finos/open-resource-broker/commit/7aabd5751879663a733cc8ab71be9791c3602b9c))
+
+- **ci**: Detect unused imports from the AST so the check needs no extra tool
+  ([`ed613f1`](https://github.com/finos/open-resource-broker/commit/ed613f1948a3574043f502a868f209da0fe474c2))
+
+- **ci**: Do not refile security exception issues that already exist
+  ([`cd534a7`](https://github.com/finos/open-resource-broker/commit/cd534a7ce1f10aab12b26edd409215186d5741a9))
+
+- **ci**: Ignore malformed Retry-After headers when retrying licence fetches
+  ([`48c3232`](https://github.com/finos/open-resource-broker/commit/48c3232dd897f44e6a23f97592f36740f4919d9f))
+
+- **ci**: Read project config with the runner's yq instead of a Docker image
+  ([`52c03f4`](https://github.com/finos/open-resource-broker/commit/52c03f428821b89744af9772096a5b1d430267b8))
+
+- **ci**: Read unused imports from Ruff F401 so the check runs without autoflake
+  ([`20f0a33`](https://github.com/finos/open-resource-broker/commit/20f0a33effc1b3b311a780ed2e0926b5661da1b8))
+
+- **ci**: Report SDK licence metadata fetch failures as fetch errors
+  ([`d41ebe4`](https://github.com/finos/open-resource-broker/commit/d41ebe447689095ba81db22bf9b4b8ed3bcd4c0d))
+
+- **ci**: Report unused imports on their own line and correct the local-run docs
+  ([`cc514d5`](https://github.com/finos/open-resource-broker/commit/cc514d50bb27369c77b0ce5b9f95ec225cf76054))
+
+- **ci**: Write audit status lines without print
+  ([`b02ca0a`](https://github.com/finos/open-resource-broker/commit/b02ca0a5046c437e7b4907a053947a3d102fb59d))
+
+- **cli**: Classify providers scaffold in the help sweep and tidy operation mirror
+  ([`9f95310`](https://github.com/finos/open-resource-broker/commit/9f953109adeee89c256a93c679a1f4ebc7e13903))
+
+- **cli**: Write provider and infrastructure changes to the loaded config file
+  ([`2962b7d`](https://github.com/finos/open-resource-broker/commit/2962b7d022e534725309d8a9bf81b5ce9bcb883d))
+
+- **config**: Apply --config to every configuration consumer
+  ([`ce8cfa0`](https://github.com/finos/open-resource-broker/commit/ce8cfa0d9ccc47147a05259c25e9f9eb19586a0a))
+
+- **config**: Honour ORB_CONFIG_FILE when no path is given
+  ([`9ba3a1e`](https://github.com/finos/open-resource-broker/commit/9ba3a1e6ea63e91c4d10e1289bada3297e69e251))
+
+- **config**: Keep the seeded configuration manager when a container build fails
+  ([`94bf052`](https://github.com/finos/open-resource-broker/commit/94bf052aa9c9494a48ee2a5d9805eb1835e08ce7))
+
+- **config**: Leave BUILD_DATE unset in .env.example
+  ([`6148682`](https://github.com/finos/open-resource-broker/commit/6148682fdfc7f84812f1b40ece42ed8604a452c7))
+
+- **csharp**: Bump System.Text.Json to 10.0.16
+  ([`9fe5486`](https://github.com/finos/open-resource-broker/commit/9fe5486f8298270392fc981fa5b5f1c1104be8f5))
+
+- **deps**: Keep the lock diff to the filelock requirement lines
+  ([`fb35a4d`](https://github.com/finos/open-resource-broker/commit/fb35a4d755447f2c192607681969248b1d87c265))
+
+- **deps**: Split the filelock requirement by Python version
+  ([`5cbba2c`](https://github.com/finos/open-resource-broker/commit/5cbba2c5f16dcad84816ef977f261538ccbfe593))
+
+- **deps**: Update semver to 3.2.0 in changelog tool requirements
+  ([`219bc0f`](https://github.com/finos/open-resource-broker/commit/219bc0f4f65c8be0cc4f2c7869b3e98df5836782))
+
+- **docs**: Read the OpenAPI description from the package description, add docstrings to the licence
+  check and merge repeated /me wording
+  ([`961028b`](https://github.com/finos/open-resource-broker/commit/961028bb281744c8aa0adb564d1e2d0ce888d5b1))
+
+- **domain**: Read the capitalised Key/Value shape in ResourceTag.from_dict
+  ([`6b99364`](https://github.com/finos/open-resource-broker/commit/6b993647e51dffddc0de25e23653849c877e1139))
+
+- **domain**: Reject non-ASCII digits and leading-zero octets in CIDR validation
+  ([`de8fb59`](https://github.com/finos/open-resource-broker/commit/de8fb5981534ecf2536d32ef9f4ba4323df6028b))
+
+- **init**: Honour --config and ORB_CONFIG_FILE as the init target
+  ([`a77d273`](https://github.com/finos/open-resource-broker/commit/a77d273895aa58c88821dbac3c757766857d153b))
+
+- **interface**: Use one import style per init handler test module and guard the strategy import
+  cycle
+  ([`60d1672`](https://github.com/finos/open-resource-broker/commit/60d167234b7bbb8ccadb91a997abf3c7dce16977))
+
+- **k8s**: Delete orphan pods with a uid precondition
+  ([`4e6c924`](https://github.com/finos/open-resource-broker/commit/4e6c924f561ff42db18d78ceb6823e16ebe35c62))
+
+- **k8s**: Fail invalid-placement machines in a return without the unreadable wait
+  ([`5bb3436`](https://github.com/finos/open-resource-broker/commit/5bb3436b3dcccab0e920f49ecc0a6450a8dded1d))
+
+- **k8s**: Keep legacy request id lookup on the cancel path
+  ([`4d355c2`](https://github.com/finos/open-resource-broker/commit/4d355c2e3f284b4d5b02518f4588aea7a99de58b))
+
+- **k8s**: List instance-registered handlers in example templates
+  ([`c119632`](https://github.com/finos/open-resource-broker/commit/c119632ed8f0ee92e3a269fa0e62cdf6f644a59e))
+
+- **k8s**: Map userDataScript to machine_bootstrap without replacing the container command
+  ([`deada01`](https://github.com/finos/open-resource-broker/commit/deada0107d13964dc0d887f9583bf04d54548bb1))
+
+- **k8s**: Name invalid-placement machines in the failed return message
+  ([`21facc7`](https://github.com/finos/open-resource-broker/commit/21facc7f06c82bbea11da1a56638f49cd57e42b6))
+
+- **k8s**: Orphan GC review follow-ups from #859 and #858
+  ([`3a32805`](https://github.com/finos/open-resource-broker/commit/3a328053342396f3a3f82d9ec4482edd0ecca20d))
+
+- **k8s**: Pass the cancel request id as a string
+  ([`51094cc`](https://github.com/finos/open-resource-broker/commit/51094cc77e38eb6a17e2aa3a54e80028769ff78e))
+
+- **k8s**: Plain __all__ assignment so CodeQL sees K8S_PROVIDER_APIS exported
+  ([`b2cb03e`](https://github.com/finos/open-resource-broker/commit/b2cb03e4923d0b5221790189465dc10aeefd1195))
+
+- **k8s**: Record invalid placement ids on the failed return request
+  ([`b282970`](https://github.com/finos/open-resource-broker/commit/b2829702c3628fb264dfc786fa5dae6848b5ef0e))
+
+- **k8s**: Report the rejected field of a k8s template dict and limit toleration operators
+  ([`7feb3a1`](https://github.com/finos/open-resource-broker/commit/7feb3a17279ef00a4ec1acfc1a79260304945619))
+
+- **k8s**: Route every last_error write through the helper; warn once per uid-less object
+  ([`a1a58ce`](https://github.com/finos/open-resource-broker/commit/a1a58ce9d5d60febd732b60c0e65d54ef89e9d95))
+
+- **k8s**: Route the restart_policy warning through the handler logger in the Deployment and
+  StatefulSet spec builders
+  ([`aaabc9f`](https://github.com/finos/open-resource-broker/commit/aaabc9f9f905fa2d7f0e5449f9daf3e5d46454e1))
+
+- **k8s**: Skip cancellation when an operation carries no request id
+  ([`702b3c5`](https://github.com/finos/open-resource-broker/commit/702b3c5bf96c48a8de84999a765c53dc88f5b158))
+
+- **k8s**: Test that default tolerations need a string value, and drop a needless lambda in a
+  template test
+  ([`fc34cc9`](https://github.com/finos/open-resource-broker/commit/fc34cc9732a6fb955599754f64ce5a0d195e2fa5))
+
+- **k8s**: Update last_error and the warned set under the GC stats lock
+  ([`dffc835`](https://github.com/finos/open-resource-broker/commit/dffc83505b5f5ecfa8a4847d3ca0ec360ed1941a))
+
+- **kubeswift**: Drop the get_supported_apis override that repeats the base method
+  ([`1a69a50`](https://github.com/finos/open-resource-broker/commit/1a69a50e1af14996ffb396264043aefd09567c1e))
+
+- **kubeswift**: Leave userDataScript unmapped so loading and creating a row agree
+  ([`fa67572`](https://github.com/finos/open-resource-broker/commit/fa67572858eb133043c0f4d58fe419c4cfb87df0))
+
+- **kubeswift**: Review fixes for the sandbox handler
+  ([`f9e8ed1`](https://github.com/finos/open-resource-broker/commit/f9e8ed105235a953c0c21addaae4dca2b35cdc4b))
+
+- **logging**: Load the OpenTelemetry log handler from the package that ships it
+  ([`7253c58`](https://github.com/finos/open-resource-broker/commit/7253c583bd9f30311ea75fb3fb03e6db655f150c))
+
+- **mcp**: Require the operator role for get_provider_config
+  ([`67ada6e`](https://github.com/finos/open-resource-broker/commit/67ada6ef71173840a89d6269e6d414daa0631928))
+
+- **oci**: Reject public IPs on restricted subnets before launch
+  ([`166be0f`](https://github.com/finos/open-resource-broker/commit/166be0f22766211b9964d11d1965569a8476f92b))
+
+- **oci**: Treat an exact 'Out of host capacity' 500 as a capacity failure
+  ([`1a5d5c7`](https://github.com/finos/open-resource-broker/commit/1a5d5c7a671a0e9713c9097d403b16a8e1487ebc))
+
+- **plugins**: Bootstrap an entry-point provider type from its plugin instance
+  ([`79b3cff`](https://github.com/finos/open-resource-broker/commit/79b3cff07e7930b6691e84c03cfcfdcab8ebb3b3))
+
+- **providers**: Break the import cycle between strategy capabilities and value objects
+  ([`257cc8a`](https://github.com/finos/open-resource-broker/commit/257cc8a160d00a54a39d53cd6445300aa1566174))
+
+- **providers**: Log the provider type instead of derived module and function names on registration
+  failure
+  ([`84da7c6`](https://github.com/finos/open-resource-broker/commit/84da7c6fa8ec19f39fc3fb15f1ed15537fe71899))
+
+- **providers**: Resolve the wired container for AWS and Kubernetes strategies
+  ([`068c0d8`](https://github.com/finos/open-resource-broker/commit/068c0d8b7b6f3ae03dd6fa11784a2123ce3363a9))
+
+- **release**: Accept the stamped changelog layout, cover the credentialed environment and keep
+  config on main
+  ([`2f3f674`](https://github.com/finos/open-resource-broker/commit/2f3f6748f63d91c53093df0552f765dcbbc0cf84))
+
+- **release**: Check the stamped lock diff, cover the scan dispatch job and clean the release
+  scripts
+  ([`f70c3b3`](https://github.com/finos/open-resource-broker/commit/f70c3b373b94e1a3451c6cd0599671967acbe03e))
+
+- **scheduler**: Keep native GCP and Azure HostFactory output and validate HostFactory rows
+  ([`2e107d3`](https://github.com/finos/open-resource-broker/commit/2e107d31ffa402614ab778d6624166b06a0a274c))
+
+- **scheduler**: List the stored attributes when a provider cannot derive them
+  ([`a33fb7a`](https://github.com/finos/open-resource-broker/commit/a33fb7a4c7a7c3f83c073d53dcd8038f3b1559ef))
+
+- **scheduler**: Tolerate field adapters without the output and native-name hooks
+  ([`83a247b`](https://github.com/finos/open-resource-broker/commit/83a247b90db19cb8aa7143144a5eb9afc4cbe16e))
+
+- **scripts**: Avoid pipefail grep races and portable cp in shell scripts
+  ([`f9ff9f3`](https://github.com/finos/open-resource-broker/commit/f9ff9f3b52752ba8ac30119fffc5e4e4122fe560))
+
+- **scripts**: Keep the original failure and validation paths in shell scripts
+  ([`e03d52c`](https://github.com/finos/open-resource-broker/commit/e03d52c1c70282eddb75c08531c405e0949c8194))
+
+- **sdk**: Keep the Gradle wrapper batch script on CRLF line endings
+  ([`e7501db`](https://github.com/finos/open-resource-broker/commit/e7501dba4edd4d0990e371ccd4a488c9e0b99e96))
+
+- **sdk**: Raise TypeScript SDK minimatch and cross-spawn overrides above the advisory ranges
+  ([`4617fa7`](https://github.com/finos/open-resource-broker/commit/4617fa7fe4785d8a0add069cce69a090714fbe11))
+
+- **sdk**: Regenerate C# lock file for System.Text.Json 10.0.16
+  ([`90225de`](https://github.com/finos/open-resource-broker/commit/90225de3b3570e1d2598cea2f8a78788136efcc1))
+
+- **sdk**: Update the Go conformance call for the optional stats filters
+  ([`dfd9afa`](https://github.com/finos/open-resource-broker/commit/dfd9afa14cb6941756254646f1b2920cbcbf3333))
+
+- **security**: Pick up patched packages and drop the resolved exceptions
+  ([`5225b40`](https://github.com/finos/open-resource-broker/commit/5225b4033ed06b8685fdcf7bc637c34932d0c8d2))
+
+- **server**: Pass the loaded configuration file to UI child processes
+  ([`c191e7d`](https://github.com/finos/open-resource-broker/commit/c191e7d0f3be39dd5fc58a685122977d494b35d4))
+
+- **server**: Reach the Lease API directly, ignoring proxy and netrc settings
+  ([`90eb203`](https://github.com/finos/open-resource-broker/commit/90eb203c7fde18fb97708d3dac959b9e7199c765))
+
+- **server**: Resolve a relative --config before handing it to the UI child
+  ([`8a6efc5`](https://github.com/finos/open-resource-broker/commit/8a6efc51aacb4b2d4f9563e0a3b28a2e8448673f))
+
+- **storage**: Resolve JSON repository files from storage.json_strategy
+  ([`6646aea`](https://github.com/finos/open-resource-broker/commit/6646aea9c36ced0a2ba17de5bab08ec177b89fde))
+
+- **template**: Validate a loaded row by its canonical field names
+  ([`2c875d4`](https://github.com/finos/open-resource-broker/commit/2c875d4700452fda5ec9433690d7f16d071d3b1d))
+
+- **templates**: Default the template region or location from the provider instance
+  ([`98d6ba6`](https://github.com/finos/open-resource-broker/commit/98d6ba6d4b0dcdfb1383c28314e6df9e287b7a32))
+
+- **templates**: Judge a row naming a Kubernetes or OCI instance by that type in any file
+  ([`9179c12`](https://github.com/finos/open-resource-broker/commit/9179c12cae007b0bf0db21504f06dd356a771b80))
+
+- **templates**: Keep an explicit nested provider_config region over the instance default
+  ([`f481411`](https://github.com/finos/open-resource-broker/commit/f481411abb5f293f45ea8c0058b23c9466d01e9c))
+
+- **templates**: Keep fleet_type a warning on APIs that ignore it and record how rows reach a
+  provider
+  ([`522c7a7`](https://github.com/finos/open-resource-broker/commit/522c7a7d2051954ef7a25af9a359bee72ddecd46))
+
+- **templates**: Look for templates next to an explicitly named config file
+  ([`6ec0d59`](https://github.com/finos/open-resource-broker/commit/6ec0d59b56232be9db4a337d4e61f797c90c179d))
+
+- **templates**: Reject APIs of disabled providers, judge named k8s and OCI rows by their file, and
+  test the GCP MIG rule
+  ([`98d6de5`](https://github.com/finos/open-resource-broker/commit/98d6de5893971733026c50950004b3a1d388b80d))
+
+- **templates**: Reject only Azure and GCP APIs of a disabled provider at load, and test duplicate
+  ids across typed and untyped files
+  ([`3e91f30`](https://github.com/finos/open-resource-broker/commit/3e91f308c7593381b27be41f7308e4167a09dd36))
+
+- **templates**: Warn on untyped k8s and OCI template rows at load
+  ([`51cc6c3`](https://github.com/finos/open-resource-broker/commit/51cc6c35e3797469abf93394f9e119ff49fbc016))
+
+- **tests**: Align the authorization page with the /me permissions wording and run the benchmark
+  floor check outside xdist
+  ([`87b4cfc`](https://github.com/finos/open-resource-broker/commit/87b4cfc30c1c7a091dce710b5b69767bdbb20fcf))
+
+- **ui**: End the dashboard session on a rejected token from every page
+  ([`59b5882`](https://github.com/finos/open-resource-broker/commit/59b588296be5fb48f0d553e2a2f2836e5360ed68))
+
+- **ui**: Fetch drawer telemetry off the poll path and test redaction on correlated logs
+  ([`3de1ec0`](https://github.com/finos/open-resource-broker/commit/3de1ec080da90ee3a970ba51776dae846478d771))
+
+- **ui**: Make column drag work in the browser and keep recorded timeline types stable
+  ([`0bf3479`](https://github.com/finos/open-resource-broker/commit/0bf3479f467a858ea41637af55ae926532dfc399))
+
+- **ui**: Show telemetry lines in the drawer for requests that already finished
+  ([`dd65d73`](https://github.com/finos/open-resource-broker/commit/dd65d73a5e4b52cc34589fa706a8a9eaf3e29cb9))
+
+### Features
+
+- Add optional OCI launch compatibility preflight
+  ([`5d7eee5`](https://github.com/finos/open-resource-broker/commit/5d7eee507a046bde39211dc9b5d9940f97742133))
+
+- Honor explicit OCI public IP assignment
+  ([`27a83d1`](https://github.com/finos/open-resource-broker/commit/27a83d1c8a2dff595ee0012f546169440988c669))
+
+- Support OCI boot volume performance selection
+  ([`b00fe65`](https://github.com/finos/open-resource-broker/commit/b00fe6575c5a8e469865dfe34c2b816a1bd28a11))
+
+- **api**: Serve the request timeline and machine history from the event log
+  ([`cd6281f`](https://github.com/finos/open-resource-broker/commit/cd6281f7323306efa1c564a89352ee717bc0fc7f))
+
+- **auth**: Add a service-account JWT strategy
+  ([`bfa264e`](https://github.com/finos/open-resource-broker/commit/bfa264ef4a9176ec2de909a0eee071e98f4b5d17))
+
+- **auth**: Add an API key strategy
+  ([`8e4d9c5`](https://github.com/finos/open-resource-broker/commit/8e4d9c58bcb54d0d703b4725ecd5a2a24efa55f0))
+
+- **auth**: Add an OIDC strategy with discovery
+  ([`82d2ac7`](https://github.com/finos/open-resource-broker/commit/82d2ac78b05943c5761e36365c038faf29337caf))
+
+- **auth**: Authenticate from a verified client certificate
+  ([`33187b3`](https://github.com/finos/open-resource-broker/commit/33187b33b2ff1b4f002a15f114a0b6b80bc77981))
+
+- **auth**: Bootstrap the admin credential and add orb auth set-password
+  ([`4ffaa94`](https://github.com/finos/open-resource-broker/commit/4ffaa9452bd87d9ab3cd50da53c9ea6bb4348b4d))
+
+- **auth**: Expand roles to permissions at authentication time
+  ([`820d8df`](https://github.com/finos/open-resource-broker/commit/820d8df61ddeedfe1f73054f2eb3c14e6334b240))
+
+- **auth**: Local login with sessions, CSRF protection and login rate limiting
+  ([`0a8b4e0`](https://github.com/finos/open-resource-broker/commit/0a8b4e07fd50409e85e4637895429c022e671dd9))
+
+- **auth**: Rate limit failed bearer token attempts
+  ([`480a047`](https://github.com/finos/open-resource-broker/commit/480a047e397a50dee6139e164892033617249ca3))
+
+- **auth**: Rotate session tokens near expiry and add logout
+  ([`1972f74`](https://github.com/finos/open-resource-broker/commit/1972f74373581a459b1a39241310f685dab2d9a8))
+
+- **aws**: Add register_handler for plugin provider_api handlers
+  ([`72e10a3`](https://github.com/finos/open-resource-broker/commit/72e10a3897b06f389898e7103d26384938208cff))
+
+- **aws**: Score spot placements by availability zone before one-shot launches
+  ([`a7d7c30`](https://github.com/finos/open-resource-broker/commit/a7d7c302269a5389f4dcb7d14e0940a49a0dca69))
+
+- **aws**: Serve machine metrics from CloudWatch
+  ([`dfa78f6`](https://github.com/finos/open-resource-broker/commit/dfa78f60349e0236fb5819dc5b9c71c428af3fff))
+
+- **aws**: Share one tag key set across the AWS provisioning paths and document the capacity split
+  per API
+  ([`a6bdd05`](https://github.com/finos/open-resource-broker/commit/a6bdd05043cf5cbb1c0fcfb89c2b8f098373e187))
+
+- **aws**: Tag fleets, spot requests and RunInstances resources with orb:resource-id
+  ([`6589f26`](https://github.com/finos/open-resource-broker/commit/6589f261e90f4a88ccc3201ea784bdb4108c547f))
+
+- **aws**: Validate AWS templates on the validate path
+  ([`39a9645`](https://github.com/finos/open-resource-broker/commit/39a964585058998f65a565add6c4514ea8ad965b))
+
+- **cli**: Add providers scaffold command
+  ([`78d8a93`](https://github.com/finos/open-resource-broker/commit/78d8a930c91447467125eddf73f81c702c21382d))
+
+- **cli**: Add storage export and import
+  ([`d239fd6`](https://github.com/finos/open-resource-broker/commit/d239fd6c4fd5e06dc3dbeec0e8130a75041e5eec))
+
+- **deploy**: Collector for metrics, traces and logs
+  ([`91ff621`](https://github.com/finos/open-resource-broker/commit/91ff6217b0d62793f81b960f3be429c456ba5dd2))
+
+- **deploy**: Service level objectives, burn-rate alerts, dashboards and runbooks
+  ([`5d3293a`](https://github.com/finos/open-resource-broker/commit/5d3293a9d5e7cc4e76e081489287ca3688d54fdf))
+
+- **events**: Record request and machine lifecycle events in the event log
+  ([`c11f479`](https://github.com/finos/open-resource-broker/commit/c11f479edd37da0618e06af6c2e0dd38f61f4feb))
+
+- **helm**: Accept more than one replica with DynamoDB storage and leader election
+  ([`735a6cb`](https://github.com/finos/open-resource-broker/commit/735a6cb9c16544764def87c513cbb269b88eac25))
+
+- **helm**: KubeSwift templates from provider.kubeswift.templates
+  ([`05c9575`](https://github.com/finos/open-resource-broker/commit/05c9575b0c3c0c53cdddbb7566f7daec0b4fb527))
+
+- **helm**: Support provider.type kubeswift
+  ([`af4c133`](https://github.com/finos/open-resource-broker/commit/af4c1331db50c60762df78c11ddcd20a0d2697aa))
+
+- **k8s**: One supported provider API list, overridable per provider class
+  ([`4c5c183`](https://github.com/finos/open-resource-broker/commit/4c5c183506b673f16611eee8f80286ffd5fe6398))
+
+- **k8s**: Sweep custom resource kinds supplied by the provider type in the orphan GC
+  ([`fd5fdfb`](https://github.com/finos/open-resource-broker/commit/fd5fdfb9d5e9e350d41f510cbc97ec9bb915050c))
+
+- **kubeswift**: KubeSwift provider type for SwiftSandbox microVMs (experimental)
+  ([`f054e7a`](https://github.com/finos/open-resource-broker/commit/f054e7ac1757f40217360ff647087c03c40b6a23))
+
+- **kubeswift**: Orphan cleanup of SwiftSandbox objects
+  ([`ff81f1e`](https://github.com/finos/open-resource-broker/commit/ff81f1ef6a96a5de8979bae3aaf5f6ffd6dcc7fb))
+
+- **observability**: Add provisioning duration statistics
+  ([`e445295`](https://github.com/finos/open-resource-broker/commit/e4452958be72f406546e6af1db94df8d420ec5e8))
+
+- **observability**: Enforce attribute allowlist and document the policy
+  ([`65e7f78`](https://github.com/finos/open-resource-broker/commit/65e7f78d7fcac8fda7ba73b89cf994db5efa5a74))
+
+- **observability**: Export logs over OTLP
+  ([`c7fbb6c`](https://github.com/finos/open-resource-broker/commit/c7fbb6c4c74d8ba12050efd795debf5277d96d2a))
+
+- **observability**: Join a request with its logs, traces and metrics
+  ([`498da0f`](https://github.com/finos/open-resource-broker/commit/498da0fe19d831ba5357c908173003d62eadba60))
+
+- **observability**: Ports for reading back logs, traces and metrics
+  ([`ad00480`](https://github.com/finos/open-resource-broker/commit/ad004806a202c63fa6c3574aa88e4fd8d6ad2b23))
+
+- **observability**: Serve a request with its telemetry on every interface
+  ([`80cd21b`](https://github.com/finos/open-resource-broker/commit/80cd21b6547635471c54f8612099d60f97e123ce))
+
+- **observability**: Tag spans, logs and metrics with request and machine ids
+  ([`449aefe`](https://github.com/finos/open-resource-broker/commit/449aefe1c0b4110fb264603147e03d886045f147))
+
+- **release**: Add release tooling for the release pull request flow
+  ([`fdddf19`](https://github.com/finos/open-resource-broker/commit/fdddf1909c4b29f9a8928aba4e1d434371a942d1))
+
+- **scheduler**: Declare output and native-name hooks on FieldMappingPort
+  ([`9390603`](https://github.com/finos/open-resource-broker/commit/93906038aa3bc8f1f6a95ea9a686ab2c77185282))
+
+- **scheduler**: Map azure, gcp, k8s fields to canonical machine names
+  ([`728af64`](https://github.com/finos/open-resource-broker/commit/728af64e4dc6e36e7a1b40818b7bc29306d8a168))
+
+- **sdk**: Accept provider and template filters on getProvisioningStats
+  ([`e6643c7`](https://github.com/finos/open-resource-broker/commit/e6643c768f41d41d6bf7a4ad3c2875e6853ef331))
+
+- **sdk**: Add getRequestCorrelation and getProvisioningStats to the five SDKs
+  ([`586e7eb`](https://github.com/finos/open-resource-broker/commit/586e7eba6c82ea92a23bbdc28662bf1ca387bb92))
+
+- **server**: Elect the request reconciler leader through a Kubernetes Lease
+  ([`992b249`](https://github.com/finos/open-resource-broker/commit/992b249b7af2934068c4f4018114f876a604bb42))
+
+- **server**: Run the Kubernetes provider's startup reconciler and orphan GC only on the elected
+  leader, and retry stale writes
+  ([`f729e63`](https://github.com/finos/open-resource-broker/commit/f729e63f1325db8984570d0575f4c432b63a5058))
+
+- **storage**: Add a persisted event log for request and machine lifecycle events
+  ([`f2b5bd6`](https://github.com/finos/open-resource-broker/commit/f2b5bd6c27c96271f1932137d5e90c4fd6fbf2bc))
+
+- **storage**: Add backup, restore, wipe and compact commands
+  ([`d752f51`](https://github.com/finos/open-resource-broker/commit/d752f5143ebc96541ff0f5900c3e0d9321c5b9e0))
+
+- **templates**: Judge rows that name no provider by their API or the file they sit in
+  ([`6acdd1f`](https://github.com/finos/open-resource-broker/commit/6acdd1ff1ffc7b586ff9cf3d70fac34ebf407086))
+
+- **templates**: Skip AWS, Azure and GCP templates that break provider rules at load
+  ([`97fbab7`](https://github.com/finos/open-resource-broker/commit/97fbab7c9cabc9128f834850d65edba227078d9a))
+
+- **templates**: Skip k8s and OCI templates that break provider rules at load
+  ([`ff23625`](https://github.com/finos/open-resource-broker/commit/ff2362531ba1e06a1c63c20ebf965db814b97c14))
+
+- **ui**: History lists in the drawers and resizable, reorderable list columns
+  ([`63630bc`](https://github.com/finos/open-resource-broker/commit/63630bc01f1259ddbb8441878f6f8e5de4cba77e))
+
+- **ui**: Per-user dashboard identity from the login session
+  ([`18ed1d5`](https://github.com/finos/open-resource-broker/commit/18ed1d50fdbab7bf47eeb81f68d23831687f8588))
+
+
 ## v1.11.0 (2026-11-27)
 
 ### Bug Fixes
