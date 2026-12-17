@@ -167,6 +167,8 @@ def test_every_registry_leg_probes_first_and_skips_when_present():
             if step.get("name", "").startswith("Wait for Maven Central"):
                 assert step["continue-on-error"] is True
                 continue
+            if step.get("id") == "confirm":
+                continue
             assert "steps.probe.outputs.exists != 'true'" in str(step.get("if")), (
                 name,
                 step.get("name"),
@@ -298,3 +300,53 @@ def test_the_docs_probe_gates_only_the_credentialed_steps(prod):
     assert "docs-probe" in needs(job)
     gated = [s for s in job["steps"] if "docs-probe.outputs.live" in str(s.get("if", ""))]
     assert gated
+
+
+# ------------------------------------------------------- unclear registry answers
+def test_every_publish_leg_confirms_a_failed_publish_after_an_unclear_probe():
+    wf = workflow("reusable-sdk-publish.yml")
+    legs = 0
+    for name, job in wf["jobs"].items():
+        steps = job.get("steps", [])
+        publish = next((i for i, s in enumerate(steps) if s.get("id") == "publish"), None)
+        if publish is None:
+            continue
+        legs += 1
+        step = steps[publish]
+        assert step["continue-on-error"] == "${{ steps.probe.outputs.state == 'unknown' }}", name
+        assert "tee" in step_text(step).splitlines()[0] + step_text(step).splitlines()[1], name
+        confirm = steps[publish + 1]
+        assert confirm["id"] == "confirm", name
+        assert confirm["if"] == (
+            "${{ steps.probe.outputs.state == 'unknown' && steps.publish.outcome == 'failure' }}"
+        )
+        assert "--after-failed-publish" in step_text(confirm)
+        assert "orb-main/dev-tools/release/release_resume.py" in step_text(confirm)
+    assert legs == 4
+
+
+def test_the_canary_reads_every_registry_with_the_publish_tokens_and_fails_on_any_miss():
+    wf = workflow("release-canary.yml")
+    job = wf["jobs"]["canary"]
+    assert job["if"] == "github.ref == 'refs/heads/main'"
+    assert effective_permissions(wf, job)["packages"] == "read"
+    probe = next(s for s in job["steps"] if s.get("id") == "registries")
+    assert "release_resume.py probe-all" in step_text(probe)
+    assert probe["env"]["NODE_AUTH_TOKEN"] == "${{ secrets.GITHUB_TOKEN }}"
+    last = job["steps"][-1]
+    assert "steps.registries.outcome == 'failure'" in last["if"]
+    assert last["run"] == "exit 1"
+
+
+def test_the_provenance_step_the_adoption_check_reads_keeps_its_name(prod):
+    names = [s.get("name") for j in prod["jobs"].values() for s in j.get("steps", [])]
+    assert release_resume.VERIFY_STEP == "Verify release provenance"
+    assert names.count(release_resume.VERIFY_STEP) == 1
+
+
+def test_an_adopted_image_whose_signature_fails_is_signed(prod):
+    steps = prod["jobs"]["prod-containers"]["steps"]
+    check = next(s for s in steps if s.get("id") == "cosign-check")
+    assert check["continue-on-error"] is True
+    sign = next(s for s in steps if s.get("name", "").startswith("Sign container image"))
+    assert "steps.cosign-check.outcome == 'failure'" in sign["if"]

@@ -2,8 +2,10 @@ name: Release Canary
 
 # Weekly check that the credentials the release pipeline needs still work: the
 # release App token can be minted with the permissions the release PR uses, and
-# the publish environments still admit only the main branch. A failure is posted
-# to the tracking issue. Nothing here blocks a release.
+# the publish environments still admit only the main branch, and every registry
+# still serves the latest release when read with the tokens the publish jobs use.
+# A failure is posted to the tracking issue and fails this run. Nothing here
+# blocks a release.
 
 on:
   schedule:
@@ -23,10 +25,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: orb-cicd
+    # The registry probes read GitHub Packages, so this job runs on main only.
+    if: github.ref == 'refs/heads/main'
     permissions:
       contents: read
       actions: read
       issues: write
+      packages: read
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GITHUB_REPOSITORY: ${{ github.repository }}
@@ -52,15 +57,45 @@ jobs:
         permission-contents: write
         permission-pull-requests: write
 
+    - name: Find the latest release
+      id: latest
+      run: |
+        set -euo pipefail
+        tag=$(gh release view --json tagName --jq .tagName)
+        [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::unexpected latest release tag"; exit 1; }
+        echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+
+    - name: Set up Node.js (GitHub Packages auth)
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+      with:
+        node-version: '24'
+        registry-url: https://npm.pkg.github.com
+
+    # The same read the publish jobs make before they publish. Absent and
+    # unknown both fail: a registry that cannot be read is a registry a publish
+    # cannot be skipped on.
+    - name: Check every registry serves the latest release
+      id: registries
+      continue-on-error: true
+      env:
+        NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        VERSION: ${{ steps.latest.outputs.version }}
+      run: python3 dev-tools/release/release_resume.py probe-all --version "$VERSION" --root .
+
     - name: Report a failed check
-      if: steps.environments.outcome == 'failure' || steps.app.outcome == 'failure'
+      if: steps.environments.outcome == 'failure' || steps.app.outcome == 'failure' || steps.registries.outcome == 'failure'
       env:
         RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         RUN_ID: ${{ github.run_id }}
         ENVIRONMENTS: ${{ steps.environments.outcome }}
         APP: ${{ steps.app.outcome }}
+        REGISTRIES: ${{ steps.registries.outcome }}
       run: |
         set -euo pipefail
         python3 dev-tools/release/release_watch.py report-note \
           --kind release-canary --subject "release-canary:${RUN_ID}" \
-          --text "The weekly release credential check failed (environment policies: ${ENVIRONMENTS}; App token: ${APP}): ${RUN_URL}"
+          --text "The weekly release credential check failed (environment policies: ${ENVIRONMENTS}; App token: ${APP}; registries: ${REGISTRIES}): ${RUN_URL}"
+
+    - name: Fail when a check failed
+      if: steps.environments.outcome == 'failure' || steps.app.outcome == 'failure' || steps.registries.outcome == 'failure'
+      run: exit 1

@@ -384,6 +384,7 @@ jobs:
     # An image adopted as fully attested also gets its signature checked.
     # The attestation proof above is the gate; this is a second opinion.
     - name: Check the signature of an adopted image
+      id: cosign-check
       if: steps.adopt.outputs.state == 'proven-full'
       continue-on-error: true
       env:
@@ -398,8 +399,9 @@ jobs:
       # ambient credential.  The Rekor transparency-log entry records the
       # workflow identity, giving consumers a verifiable supply-chain link.
       # A digest that is already fully proven (signed and attested by a passing
-      # release run) is not signed again; one that is only known to be pushed is.
-      if: steps.adopt.outputs.state != 'proven-full'
+      # release run) is not signed again; one that is only known to be pushed is,
+      # and so is a proven image whose signature does not verify.
+      if: steps.adopt.outputs.state != 'proven-full' || steps.cosign-check.outcome == 'failure'
       env:
         DIGEST: ${{ steps.image.outputs.digest }}
       run: cosign sign --yes "$IMAGE@$DIGEST"

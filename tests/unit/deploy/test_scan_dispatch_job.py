@@ -113,22 +113,6 @@ def test_any_non_success_conclusion_fails(tmp_path, conclusion):
     assert f"ended {conclusion}" in result.stdout
 
 
-def test_sbom_readiness_failure_is_a_warning_only(tmp_path):
-    result, _, summary = _run(tmp_path, jobs="Release PR\tsuccess\nSBOM readiness\tfailure\n")
-    assert result.returncode == 0
-    assert (
-        "::warning::SBOM readiness failed in https://github.com/o/r/actions/runs/101"
-        in result.stdout
-    )
-    assert "the release PR itself was handled" in summary.read_text()
-
-
-def test_sbom_readiness_failure_does_not_hide_another_failure(tmp_path):
-    result, _, _ = _run(tmp_path, jobs="SBOM readiness\tfailure\nRelease PR\tfailure\n")
-    assert result.returncode == 1
-    assert "Job 'Release PR' ended failure" in result.stdout
-
-
 def test_a_run_that_never_starts_fails(tmp_path):
     result, _, _ = _run(tmp_path, jobs="", started="")
     assert result.returncode == 1

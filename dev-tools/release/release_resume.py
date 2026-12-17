@@ -367,8 +367,8 @@ def tag_digest(run: Shell, image: str, tag: str) -> str:
     return digest
 
 
-def revision_labels(run: Shell, image: str, digest: str) -> list[str]:
-    """Revision labels of every platform image, read from the config blob of the digest."""
+def image_configs(run: Shell, image: str, digest: str) -> list[dict[str, Any]]:
+    """Config blob of every platform image behind the digest; empty when unreadable."""
     rc, out = run(
         [
             "docker",
@@ -383,10 +383,32 @@ def revision_labels(run: Shell, image: str, digest: str) -> list[str]:
     if rc != 0:
         return []
     try:
-        configs = json.loads(out)
-        return [str(c["config"]["Labels"][REVISION_LABEL]) for c in configs.values()]
-    except (json.JSONDecodeError, KeyError, TypeError, AttributeError):
+        return [dict(c["config"]) for c in json.loads(out).values()]
+    except (json.JSONDecodeError, KeyError, TypeError, AttributeError, ValueError):
         return []
+
+
+def revision_labels(run: Shell, image: str, digest: str) -> list[str]:
+    """Revision labels of every platform image, read from the config blob of the digest."""
+    try:
+        return [str(c["Labels"][REVISION_LABEL]) for c in image_configs(run, image, digest)]
+    except (KeyError, TypeError):
+        return []
+
+
+def python_ok(configs: list[dict[str, Any]], python: str) -> bool:
+    """True when every platform image runs the variant's Python (``PYTHON_VERSION`` in its env)."""
+    found = [
+        e.split("=", 1)[1]
+        for c in configs
+        for e in c.get("Env") or []
+        if e.startswith("PYTHON_VERSION=")
+    ]
+    return (
+        bool(configs)
+        and len(found) == len(configs)
+        and all(v == python or v.startswith(python + ".") for v in found)
+    )
 
 
 def label_ok(labels: list[str], sha: str) -> bool:
@@ -443,6 +465,10 @@ def classify_variant(
     digest = tag_digest(run, image, f"{version}-python{python}")
     if not digest:
         return Variant(STATE_NONE, reason="the variant tag is absent")
+    if not python_ok(image_configs(run, image, digest), python):
+        return Variant(
+            STATE_NONE, digest, f"the image does not run Python {python}, so it is rebuilt"
+        )
     reason = prove_digest(run, repo=repo, image=image, digest=digest, sha=sha, passing=passing)
     if not reason:
         return Variant(STATE_FULL, digest)
@@ -495,19 +521,36 @@ def find_recorded_digest(
     return ""
 
 
+PYTHON_RE = re.compile(r"[0-9]+\.[0-9]+")
+
+
 def verify_records(
-    run: Shell, *, repo: str, image: str, sha: str, records: list[dict[str, str]], passing: set[str]
+    run: Shell,
+    *,
+    repo: str,
+    image: str,
+    sha: str,
+    version: str,
+    records: list[dict[str, str]],
+    passing: set[str],
 ) -> tuple[list[dict[str, str]], list[str]]:
     """(records whose digest verifies now, problems for the rest); a stale record is dropped."""
     good, problems = [], []
     for rec in records:
+        python = str(rec.get("python", ""))
+        if not PYTHON_RE.fullmatch(python):
+            problems.append("a record has a malformed python version")
+            continue
+        if rec.get("version") != version:
+            problems.append(f"python {python}: the record is for another version")
+            continue
         digest = rec.get("digest", "")
         if not DIGEST_RE.fullmatch(digest):
-            problems.append(f"python {rec.get('python')}: malformed digest")
+            problems.append(f"python {python}: malformed digest")
             continue
         reason = prove_digest(run, repo=repo, image=image, digest=digest, sha=sha, passing=passing)
         if reason:
-            problems.append(f"python {rec.get('python')}: {reason}")
+            problems.append(f"python {python}: {reason}")
         else:
             good.append(rec)
     return good, problems
@@ -530,13 +573,24 @@ def upload_plan(existing: dict[str, str], files: dict[str, str]) -> tuple[list[s
 
 
 # --------------------------------------------------------------------------- registry probes
-def probe_npm(run: Shell, package: str, version: str, registry: str = "") -> bool:
-    """True when ``package@version`` is in the registry."""
+PRESENT, ABSENT, UNKNOWN = "present", "absent", "unknown"
+NPMJS = "https://registry.npmjs.org"
+# What a registry says when a publish hits a version that is already there.
+DUPLICATE_RE = re.compile(
+    r"\b409\b|E409|cannot publish over|already exists|previously published|conflict",
+    re.IGNORECASE,
+)
+
+
+def probe_npm(run: Shell, package: str, version: str, registry: str = "") -> str:
+    """``present``, ``absent`` (the registry says 404 or has no such version) or ``unknown``."""
     cmd = ["npm", "view", f"{package}@{version}", "version"]
     if registry:
         cmd += ["--registry", registry]
     rc, out = run(cmd)
-    return rc == 0 and out.strip() == version
+    if rc == 0:
+        return PRESENT if out.strip() == version else ABSENT if not out.strip() else UNKNOWN
+    return ABSENT if re.search(r"\bE404\b|\b404\b", out) else UNKNOWN
 
 
 def maven_pom_url(base: str, group: str, artifact: str, version: str) -> str:
@@ -544,14 +598,23 @@ def maven_pom_url(base: str, group: str, artifact: str, version: str) -> str:
     return f"{base.rstrip('/')}/{group.replace('.', '/')}/{artifact}/{version}/{artifact}-{version}.pom"
 
 
-def probe_url(http: Http, url: str, headers: dict[str, str] | None = None) -> bool:
-    """True on HTTP 200, False on 404; anything else raises (an unknown answer is not "absent")."""
+def probe_url(http: Http, url: str, headers: dict[str, str] | None = None) -> str:
+    """``present`` on HTTP 200, ``absent`` on 404, ``unknown`` on anything else (401, 403, 5xx, none)."""
     status, _ = http(url, headers)
-    if status == 200:
-        return True
-    if status == 404:
-        return False
-    raise Red(f"{url} answered HTTP {status}")
+    return PRESENT if status == 200 else ABSENT if status == 404 else UNKNOWN
+
+
+def publish_confirmed(state: str, log: str) -> str:
+    """Why a failed publish still counts as done, or empty when it does not.
+
+    The version is served on a second probe, or the registry refused the publish because the
+    version is already there.
+    """
+    if state == PRESENT:
+        return "the version is served now"
+    if DUPLICATE_RE.search(log):
+        return "the registry reports the version already exists"
+    return ""
 
 
 def poll(
@@ -677,7 +740,13 @@ def _cmd_verify_records(args: argparse.Namespace, api: Api) -> int:
     records = [json.loads(p.read_text()) for p in sorted(Path(args.dir).rglob("*.json"))]
     passing = passing_run_uris(api, args.version)
     good, problems = verify_records(
-        _shell, repo=api.repo, image=args.image, sha=args.sha, records=records, passing=passing
+        _shell,
+        repo=api.repo,
+        image=args.image,
+        sha=args.sha,
+        version=args.version,
+        records=records,
+        passing=passing,
     )
     conflicts = []
     for rec in good:
@@ -728,50 +797,115 @@ def _cmd_upload_assets(args: argparse.Namespace, api: Api) -> int:
     return 0
 
 
-def _cmd_probe(args: argparse.Namespace) -> int:
+def probe_registry(
+    kind: str, *, destination: str, family: str, version: str, root: Path, wait: float
+) -> str:
+    """Probe one registry; any failure to get a clear answer is ``unknown``."""
     from verify_release import read_coordinates_local
 
-    coords = read_coordinates_local(_main_dir(args))
     token = os.environ.get("GH_TOKEN", "")
-    exists = False
     try:
-        if args.kind == "npm":
-            registry = "https://npm.pkg.github.com" if args.destination == "github" else ""
-            exists = probe_npm(_shell, coords["npm"], args.version, registry)
-        elif args.kind == "maven":
-            group, artifact = coords[f"{args.family}_group"], coords[f"{args.family}_artifact"]
-            if args.destination == "central":
-                url = maven_pom_url("https://repo1.maven.org/maven2", group, artifact, args.version)
+        coords = read_coordinates_local(root)
+        if kind == "npm":
+            registry = "https://npm.pkg.github.com" if destination == "github" else NPMJS
+            return probe_npm(_shell, coords["npm"], version, registry)
+        if kind == "nuget":
+            package = coords["nuget"].lower()
+            if destination == "github":
+                url = f"https://nuget.pkg.github.com/finos/download/{package}/{version}/{package}.{version}.nupkg"
+                basic = base64.b64encode(f"x-access-token:{token}".encode()).decode()
+                headers: dict[str, str] | None = {"Authorization": f"Basic {basic}"}
+            else:
+                url = f"https://api.nuget.org/v3-flatcontainer/{package}/{version}/{package}.nuspec"
+                headers = None
+        else:
+            group, artifact = coords[f"{family}_group"], coords[f"{family}_artifact"]
+            if destination == "central":
+                url = maven_pom_url("https://repo1.maven.org/maven2", group, artifact, version)
                 headers = None
             else:
                 url = maven_pom_url(
                     "https://maven.pkg.github.com/finos/open-resource-broker",
                     group,
                     artifact,
-                    args.version,
+                    version,
                 )
                 headers = {"Authorization": f"Bearer {token}"}
-            exists = poll(lambda: probe_url(http_get, url, headers), args.wait)
-        elif args.kind == "nuget":
-            package = coords["nuget"].lower()
-            if args.destination == "github":
-                url = f"https://nuget.pkg.github.com/finos/download/{package}/{args.version}/{package}.{args.version}.nupkg"
-                basic = base64.b64encode(f"x-access-token:{token}".encode()).decode()
-                headers = {"Authorization": f"Basic {basic}"}
-            else:
-                url = f"https://api.nuget.org/v3-flatcontainer/{package}/{args.version}/{package}.nuspec"
-                headers = None
-            exists = probe_url(http_get, url, headers)
-    except Red as exc:
-        # An answer that is not yes or no must not stop a publish that is safe to retry.
-        emit(f"::warning::{exc}; treating the version as absent")
-    set_output("exists", _bool(exists))
-    summary(
-        f"### Probe {args.kind} {args.destination}\n\n"
-        f"{args.version}: {'present, skipped' if exists else 'absent'}"
+    except (KeyError, OSError, ValueError, Red) as exc:
+        emit(
+            f"::warning::the {kind} probe could not run ({type(exc).__name__}); the state is unknown"
+        )
+        return UNKNOWN
+    state = UNKNOWN
+
+    def check() -> bool:
+        nonlocal state
+        state = probe_url(http_get, url, headers)
+        return state == PRESENT
+
+    poll(check, wait)
+    return state
+
+
+def _cmd_probe(args: argparse.Namespace) -> int:
+    state = probe_registry(
+        args.kind,
+        destination=args.destination,
+        family=args.family,
+        version=args.version,
+        root=_main_dir(args),
+        wait=args.wait,
     )
-    if args.require and not exists:
+    if state == UNKNOWN:
+        emit("::warning::the registry gave no clear answer; the publish runs and is then confirmed")
+    set_output("exists", _bool(state == PRESENT))
+    set_output("state", state)
+    summary(f"### Probe {args.kind} {args.destination}\n\n{args.version}: {state}")
+    if args.after_failed_publish:
+        log = Path(args.after_failed_publish)
+        why = publish_confirmed(state, log.read_text(errors="replace") if log.exists() else "")
+        if not why:
+            raise Red(
+                f"the {args.kind} publish to {args.destination} failed and the version is not served"
+            )
+        emit(f"::notice::the {args.kind} publish to {args.destination} counts as done: {why}")
+        return 0
+    if args.require and state != PRESENT:
         raise Red(f"{args.version} is not served yet")
+    return 0
+
+
+def _cmd_probe_all(args: argparse.Namespace) -> int:
+    """Probe the version in every registry; fail unless each one serves it."""
+    legs = [
+        ("npm", "npmjs", "java"),
+        ("npm", "github", "java"),
+        ("maven", "central", "java"),
+        ("maven", "central", "kotlin"),
+        ("maven", "github", "java"),
+        ("maven", "github", "kotlin"),
+        ("nuget", "nuget_org", "java"),
+        ("nuget", "github", "java"),
+    ]
+    rows, bad = [], []
+    for kind, destination, family in legs:
+        state = probe_registry(
+            kind,
+            destination=destination,
+            family=family,
+            version=args.version,
+            root=_main_dir(args),
+            wait=0,
+        )
+        label = f"{kind} {destination}" + (f" {family}" if kind == "maven" else "")
+        rows.append(f"| {label} | {state} |")
+        if state != PRESENT:
+            bad.append(f"{label}: {state}")
+    summary(
+        f"### Registries, {args.version}\n\n| registry | state |\n| --- | --- |\n" + "\n".join(rows)
+    )
+    if bad:
+        raise Red("not served: " + "; ".join(bad))
     return 0
 
 
@@ -839,7 +973,15 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--family", default="java", choices=["java", "kotlin"])
     p.add_argument("--root", default=".")
     p.add_argument("--wait", type=float, default=0)
-    p.add_argument("--require", action="store_true", help="exit 1 when the version is absent")
+    p.add_argument("--require", action="store_true", help="exit 1 unless the version is present")
+    p.add_argument(
+        "--after-failed-publish",
+        default="",
+        help="log of a failed publish; exit 0 only if the version is served or the log shows a duplicate",
+    )
+    p = sub.add_parser("probe-all")
+    p.add_argument("--version", required=True)
+    p.add_argument("--root", default=".")
     p = sub.add_parser("scan-report")
     p.add_argument("--version", required=True)
     p.add_argument("--dir", required=True)
@@ -854,6 +996,8 @@ def main(argv: list[str] | None = None) -> int:
             return _cmd_write_record(args)
         if args.cmd == "probe":
             return _cmd_probe(args)
+        if args.cmd == "probe-all":
+            return _cmd_probe_all(args)
         if args.cmd == "scan-report":
             return _cmd_scan_report(args)
         api = Api(args.repo or _env("GITHUB_REPOSITORY"))

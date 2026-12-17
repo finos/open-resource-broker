@@ -227,6 +227,9 @@ jobs:
         done
 
     - name: Publish to npm (${{ matrix.destination }})
+      id: publish
+      # An unclear probe answer still publishes; the step after confirms the outcome.
+      continue-on-error: ${{ steps.probe.outputs.state == 'unknown' }}
       if: steps.probe.outputs.exists != 'true'
       # Branch on matrix.destination, then (for npmjs) on inputs.auth-mode:
       #   github — GitHub Packages (https://npm.pkg.github.com), auth via
@@ -247,6 +250,7 @@ jobs:
         NODE_AUTH_TOKEN: ${{ matrix.destination == 'github' && secrets.GITHUB_TOKEN || (inputs.auth-mode == 'token' && secrets.NODE_AUTH_TOKEN || '') }}
         SDK_VERSION: ${{ inputs.version }}
       run: |
+        exec > >(tee "$RUNNER_TEMP/publish.log") 2>&1
         cd sdk/typescript
         # Record the toolchain versions: trusted publishing needs Node >= 22.14
         # and npm >= 11.5.1, and an OIDC failure otherwise surfaces only as an
@@ -283,6 +287,20 @@ jobs:
           npm publish --access public --tag "$NPM_TAG" --provenance
           echo "npm -> npmjs: published (OIDC trusted publishing)"
         fi
+
+    - name: Confirm npm publish
+      id: confirm
+      if: ${{ steps.probe.outputs.state == 'unknown' && steps.publish.outcome == 'failure' }}
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        GITHUB_REPOSITORY: ${{ github.repository }}
+        NODE_AUTH_TOKEN: ${{ matrix.destination == 'github' && secrets.GITHUB_TOKEN || (inputs.auth-mode == 'token' && secrets.NODE_AUTH_TOKEN || '') }}
+        SDK_VERSION: ${{ inputs.version }}
+        DESTINATION: ${{ matrix.destination }}
+      run: |
+        python3 orb-main/dev-tools/release/release_resume.py probe npm \
+          --version "$SDK_VERSION" --destination "$DESTINATION" --root . \
+          --after-failed-publish "$RUNNER_TEMP/publish.log"
 
   sdk-publish-maven:
     name: Publish Java SDK to Maven (${{ matrix.destination }})
@@ -413,6 +431,9 @@ jobs:
         fi
 
     - name: Publish Java SDK to Maven (${{ matrix.destination }})
+      id: publish
+      # An unclear probe answer still publishes; the step after confirms the outcome.
+      continue-on-error: ${{ steps.probe.outputs.state == 'unknown' }}
       if: steps.probe.outputs.exists != 'true'
       # Branch on matrix.destination:
       #   github  — ./gradlew publishMavenPublicationToGitHubPackagesRepository,
@@ -427,6 +448,7 @@ jobs:
         MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
         MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
       run: |
+        exec > >(tee "$RUNNER_TEMP/publish.log") 2>&1
         cd sdk/java
         if [[ "${{ inputs.dry-run }}" == "true" ]]; then
           ./gradlew --no-daemon publishMavenPublicationToMavenLocal
@@ -448,6 +470,19 @@ jobs:
             -Psigning.gnupg.passphrase="$MAVEN_GPG_PASSPHRASE"
           echo "java -> central: staged"
         fi
+
+    - name: Confirm the registry publish
+      id: confirm
+      if: ${{ steps.probe.outputs.state == 'unknown' && steps.publish.outcome == 'failure' }}
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        GITHUB_REPOSITORY: ${{ github.repository }}
+        SDK_VERSION: ${{ inputs.version }}
+        DESTINATION: ${{ matrix.destination }}
+      run: |
+        python3 orb-main/dev-tools/release/release_resume.py probe maven \
+          --family java --version "$SDK_VERSION" --destination "$DESTINATION" --root . \
+          --after-failed-publish "$RUNNER_TEMP/publish.log"
 
     - name: Hand Java upload to the Central Portal
       # The OSSRH staging API only stages the files; this call hands the staged
@@ -617,6 +652,9 @@ jobs:
         fi
 
     - name: Publish Kotlin SDK to Maven (${{ matrix.destination }})
+      id: publish
+      # An unclear probe answer still publishes; the step after confirms the outcome.
+      continue-on-error: ${{ steps.probe.outputs.state == 'unknown' }}
       if: steps.probe.outputs.exists != 'true'
       # Branch on matrix.destination:
       #   github  — ./gradlew publishMavenPublicationToGitHubPackagesRepository,
@@ -630,6 +668,7 @@ jobs:
         MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
         MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
       run: |
+        exec > >(tee "$RUNNER_TEMP/publish.log") 2>&1
         cd sdk/kotlin
         if [[ "${{ inputs.dry-run }}" == "true" ]]; then
           ./gradlew --no-daemon publishMavenPublicationToMavenLocal
@@ -651,6 +690,19 @@ jobs:
             -Psigning.gnupg.passphrase="$MAVEN_GPG_PASSPHRASE"
           echo "kotlin -> central: staged"
         fi
+
+    - name: Confirm the registry publish
+      id: confirm
+      if: ${{ steps.probe.outputs.state == 'unknown' && steps.publish.outcome == 'failure' }}
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        GITHUB_REPOSITORY: ${{ github.repository }}
+        SDK_VERSION: ${{ inputs.version }}
+        DESTINATION: ${{ matrix.destination }}
+      run: |
+        python3 orb-main/dev-tools/release/release_resume.py probe maven \
+          --family kotlin --version "$SDK_VERSION" --destination "$DESTINATION" --root . \
+          --after-failed-publish "$RUNNER_TEMP/publish.log"
 
     - name: Hand Kotlin upload to the Central Portal
       # The OSSRH staging API only stages the files; this call hands the staged
@@ -837,6 +889,9 @@ jobs:
         user: ${{ secrets.NUGET_USER }}
 
     - name: Publish to NuGet (${{ matrix.destination }})
+      id: publish
+      # An unclear probe answer still publishes; the step after confirms the outcome.
+      continue-on-error: ${{ steps.probe.outputs.state == 'unknown' }}
       if: steps.probe.outputs.exists != 'true'
       # Branch on matrix.destination, then (for nuget_org) on inputs.auth-mode:
       #   github          — dotnet nuget push to
@@ -853,6 +908,7 @@ jobs:
         NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
         NUGET_OIDC_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
       run: |
+        exec > >(tee "$RUNNER_TEMP/publish.log") 2>&1
         if [[ "${{ inputs.dry-run }}" == "true" ]]; then
           ls -la /tmp/nuget-packages/*.nupkg
           echo "nuget -> ${{ matrix.destination }}: dry-run OK (packed, nothing pushed)"
@@ -883,6 +939,19 @@ jobs:
             --skip-duplicate
           echo "nuget -> nuget_org: published (OIDC trusted publishing)"
         fi
+
+    - name: Confirm the registry publish
+      id: confirm
+      if: ${{ steps.probe.outputs.state == 'unknown' && steps.publish.outcome == 'failure' }}
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        GITHUB_REPOSITORY: ${{ github.repository }}
+        SDK_VERSION: ${{ inputs.version }}
+        DESTINATION: ${{ matrix.destination }}
+      run: |
+        python3 orb-main/dev-tools/release/release_resume.py probe nuget \
+          --version "$SDK_VERSION" --destination "$DESTINATION" --root . \
+          --after-failed-publish "$RUNNER_TEMP/publish.log"
 
   # ---------------------------------------------------------------------------
   # Go SDK — verified here so all five SDKs are checked in one place.

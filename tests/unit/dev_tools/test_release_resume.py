@@ -362,7 +362,9 @@ class Registry:
         tags: dict[str, str] | None = None,
         attested: dict[str, str] | None = None,
         labels: dict[str, str] | None = None,
+        python: str = "3.10.22",
     ):
+        self.python = python
         self.tags = tags if tags is not None else {"1.12.0-python3.10": DIGEST}
         self.attested = attested if attested is not None else {DIGEST: RUN_URI}
         self.labels = labels if labels is not None else {DIGEST: "429020e"}
@@ -377,7 +379,12 @@ class Registry:
                 label = self.labels.get(digest)
                 if label is None:
                     return 1, "not found"
-                cfg = {"config": {"Labels": {rr.REVISION_LABEL: label}}}
+                cfg = {
+                    "config": {
+                        "Labels": {rr.REVISION_LABEL: label},
+                        "Env": [f"PYTHON_VERSION={self.python}"],
+                    }
+                }
                 return 0, json.dumps({"linux/amd64": cfg, "linux/arm64": cfg})
             tag = ref.split(":")[-1]
             if tag not in self.tags:
@@ -433,6 +440,17 @@ def test_a_valid_attestation_on_an_image_labelled_for_another_commit_is_not_adop
     assert v.state == rr.STATE_NONE and "label" in v.reason
 
 
+def test_an_image_built_for_another_python_is_rebuilt():
+    v = classify(Registry(python="3.12.4"))
+    assert v.state == rr.STATE_NONE and "Python 3.10" in v.reason
+    assert classify(Registry(python="3.10.22")).state == rr.STATE_FULL
+    assert classify(Registry(python="3.100.1")).state == rr.STATE_NONE
+
+
+def test_a_recorded_image_for_another_python_is_not_adopted_for_its_push_either():
+    assert classify(Registry(python="3.11.1", attested={}), recorded=DIGEST).state == rr.STATE_NONE
+
+
 def test_the_label_is_read_from_the_digest_never_from_a_tag():
     reg = Registry()
     classify(reg)
@@ -478,15 +496,39 @@ def test_a_record_is_dropped_when_its_digest_no_longer_verifies():
         repo=REPO,
         image=IMAGE,
         sha=SHA,
+        version="1.12.0",
         records=[
-            {"python": "3.10", "digest": DIGEST},
-            {"python": "3.11", "digest": stale},
-            {"python": "3.12", "digest": "not-a-digest"},
+            {"python": "3.10", "version": "1.12.0", "digest": DIGEST},
+            {"python": "3.11", "version": "1.12.0", "digest": stale},
+            {"python": "3.12", "version": "1.12.0", "digest": "not-a-digest"},
         ],
         passing={RUN_URI},
     )
     assert [r["python"] for r in good] == ["3.10"]
     assert len(problems) == 2
+
+
+@pytest.mark.parametrize(
+    "rec",
+    [
+        {"python": "3.10", "version": "1.11.0", "digest": DIGEST},
+        {"python": "3.10", "digest": DIGEST},
+        {"python": "../3.10", "version": "1.12.0", "digest": DIGEST},
+        {"python": "3.10;rm", "version": "1.12.0", "digest": DIGEST},
+        {"version": "1.12.0", "digest": DIGEST},
+    ],
+)
+def test_a_record_for_another_version_or_with_a_bad_python_is_rejected(rec):
+    good, problems = rr.verify_records(
+        Registry(),
+        repo=REPO,
+        image=IMAGE,
+        sha=SHA,
+        version="1.12.0",
+        records=[rec],
+        passing={RUN_URI},
+    )
+    assert good == [] and len(problems) == 1
 
 
 def test_recorded_digest_is_read_only_from_main_release_runs(tmp_path):
@@ -560,10 +602,24 @@ def test_npm_probe_reads_the_version():
         seen.append(argv)
         return 0, "1.12.0\n"
 
-    assert rr.probe_npm(run, "@finos/open-resource-broker", "1.12.0")
+    assert rr.probe_npm(run, "@finos/open-resource-broker", "1.12.0") == rr.PRESENT
     assert seen[0][:3] == ["npm", "view", "@finos/open-resource-broker@1.12.0"]
-    assert not rr.probe_npm(lambda a: (1, "E404"), "p", "1.12.0")
-    assert not rr.probe_npm(lambda a: (0, "1.11.0"), "p", "1.12.0")
+    assert rr.probe_npm(lambda a: (0, ""), "p", "1.12.0") == rr.ABSENT
+
+
+@pytest.mark.parametrize(
+    ("rc", "out", "state"),
+    [
+        (1, "npm error code E404\nnpm error 404 Not Found", rr.ABSENT),
+        (1, "npm error code E401\nnpm error Unable to authenticate", rr.UNKNOWN),
+        (1, "npm error code E403\nnpm error 403 Forbidden", rr.UNKNOWN),
+        (1, "npm error code ENOTFOUND getaddrinfo", rr.UNKNOWN),
+        (1, "npm error code ETIMEDOUT", rr.UNKNOWN),
+        (0, "1.11.0", rr.UNKNOWN),
+    ],
+)
+def test_only_a_404_means_the_npm_version_is_absent(rc, out, state):
+    assert rr.probe_npm(lambda a: (rc, out), "p", "1.12.0", "https://npm.pkg.github.com") == state
 
 
 def test_maven_pom_url():
@@ -575,11 +631,39 @@ def test_maven_pom_url():
     )
 
 
-def test_probe_url_is_yes_no_or_an_error():
-    assert rr.probe_url(lambda u, h=None: (200, b""), "u")
-    assert not rr.probe_url(lambda u, h=None: (404, b""), "u")
-    with pytest.raises(Red):
-        rr.probe_url(lambda u, h=None: (503, b""), "u")
+@pytest.mark.parametrize(
+    ("status", "state"),
+    [
+        (200, rr.PRESENT),
+        (404, rr.ABSENT),
+        (401, rr.UNKNOWN),
+        (403, rr.UNKNOWN),
+        (503, rr.UNKNOWN),
+        (0, rr.UNKNOWN),
+    ],
+)
+def test_only_a_404_means_the_version_is_absent(status, state):
+    assert rr.probe_url(lambda u, h=None: (status, b""), "u") == state
+
+
+@pytest.mark.parametrize(
+    "log",
+    [
+        "npm error code E409\nnpm error 409 Conflict - Cannot publish over existing version",
+        "Received status code 409 from server: Conflict",
+        "A version with this number already exists",
+        "You cannot publish over the previously published versions: 1.12.0",
+    ],
+)
+def test_a_duplicate_after_publish_counts_as_done(log):
+    assert rr.publish_confirmed(rr.UNKNOWN, log)
+    assert rr.publish_confirmed(rr.ABSENT, log)
+
+
+def test_a_failed_publish_counts_as_done_only_when_the_version_is_served_or_a_duplicate():
+    assert rr.publish_confirmed(rr.PRESENT, "anything")
+    assert not rr.publish_confirmed(rr.ABSENT, "npm error code E401 Unable to authenticate")
+    assert not rr.publish_confirmed(rr.UNKNOWN, "")
 
 
 def test_poll_waits_until_the_check_passes_or_time_runs_out():
@@ -606,3 +690,11 @@ def test_scan_report_counts_only_critical_and_high():
     }
     assert rr.unignored_findings(report) == 2
     assert rr.unignored_findings({}) == 0
+
+
+def test_the_recorded_image_config_names_its_python():
+    configs = [v["config"] for v in load("ghcr_image_config_3.10.json").values()]
+    assert rr.python_ok(configs, "3.10")
+    assert not rr.python_ok(configs, "3.1")
+    assert not rr.python_ok(configs, "3.11")
+    assert not rr.python_ok([], "3.10")

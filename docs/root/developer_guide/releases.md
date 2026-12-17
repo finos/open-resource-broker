@@ -128,7 +128,7 @@ Dispatch it from `main`. Each leg first checks what is already published and doe
 - **Container images** are adopted the same way, by digest. An image that carries an attestation and the expected revision label is not rebuilt. One that is pushed but unattested is signed and attested. One that is missing is built.
 - **Manifests** are created from the recorded digests, which are verified again before use.
 - **Docs** skip the deploy when the site already serves the version.
-- **SDK registries** (npm, NuGet, Maven Central) are probed first and skipped when the version is present. Maven Central is polled after hand-off and reports without failing the leg.
+- **SDK registries** (npm, NuGet, Maven Central and GitHub Packages) are probed first and skipped when the version is present. Only a 404 means absent. Any other answer (401, 403, a network error) is unclear: the publish runs, and if it fails the leg is checked again and counts as done only when the version is now served or the registry reports it already exists. Maven Central is polled after hand-off and reports without failing the leg.
 - **Release assets** are uploaded when absent and never replaced. A published asset is immutable.
 
 A resumed run can ship an image built from a different wheel build, from the same commit, than the one on PyPI.
@@ -145,9 +145,13 @@ A release PR that merged without a tag shows up as an *unreleased merge* finding
 
 ## Release rehearsal
 
-**Release Rehearsal** runs the build side of every release leg without credentials, environments or write permissions and publishes nothing. It runs weekly, on demand, and on the release PR branch. It builds the wheel, the images (multi-arch, not pushed), the docs, the SBOMs and the SDKs, and runs the release checks that need no registry. A weekly failure is raised by **Release Watch**. A separate weekly **Release Canary** checks the credentialed settings and reports without failing a release.
+**Release Rehearsal** runs the build side of every release leg without credentials, environments or write permissions and publishes nothing. It runs weekly, on demand, and on the release PR branch. It builds the wheel, the images (a single platform, built with `--load`, not pushed), the docs, the SBOMs and the SDKs, and runs the release checks that need no registry. A weekly failure is raised by **Release Watch**. A separate weekly **Release Canary** checks the credentialed settings, and that the latest release is served by every registry. It reports and never blocks a release.
 
-The rehearsal is advisory. It becomes a required check on the release PR after it has been green on every release PR and weekly run for a month with no failure caused by the rehearsal itself.
+The rehearsal is advisory. It becomes a required check on the release PR when all of these hold, with the dates recorded:
+
+- at least 4 consecutive weekly runs and 2 release PR runs are green, or green after a retry of an infrastructure failure;
+- its measured p95 duration is under 70% of the merge queue status check timeout;
+- infrastructure failures are under 5% of its runs.
 
 ## Pre-releases
 

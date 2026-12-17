@@ -715,15 +715,8 @@ jobs:
           case "$conclusion" in
             success|skipped) ;;
             *)
-              # SBOM readiness checks tools after the release PR was handled; a
-              # network failure there is reported but does not fail the scan.
-              if [[ "$name" == "SBOM readiness" && "$conclusion" == "failure" ]]; then
-                echo "::warning::SBOM readiness failed in ${url}"
-                echo "SBOM readiness failed in ${url}; the release PR itself was handled." >> "$GITHUB_STEP_SUMMARY"
-              else
-                echo "::error::Job '${name}' ended ${conclusion} in ${url}"
-                failed=1
-              fi
+              echo "::error::Job '${name}' ended ${conclusion} in ${url}"
+              failed=1
               ;;
           esac
         done <<<"$jobs"
