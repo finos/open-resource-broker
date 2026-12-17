@@ -158,32 +158,21 @@ def test_cut_section_without_room_for_the_note_fails():
 
 
 Z = "\u200b"
-RAW_KEYWORD = re.compile(
-    r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b:?\s*\[?(?:[\w.-]+/[\w.-]+)?(?:#|GH-|/issues/)\d",
-    re.I,
-)
-RAW_MENTION = re.compile(r"(?<![\w/@.])@[A-Za-z0-9]")
+RAW_REF = re.compile(r"(?<!&)#\d|GH-\d|/issues/\d|/pull/\d|@[A-Za-z0-9]", re.I)
 
 
 @pytest.mark.parametrize(
     ("raw", "safe"),
     [
         ("fixes #12", f"fixes #{Z}12"),
-        ("Closes: #3", f"Closes: #{Z}3"),
-        ("Fixes:#1", f"Fixes:#{Z}1"),
-        ("Fixes#1", f"Fixes#{Z}1"),
         ("resolved org/repo#7", f"resolved org/repo#{Z}7"),
-        ("fixes GH-4", f"fixes GH-{Z}4"),
-        ("fixes [#1](https://x/1)", f"fixes [#{Z}1](https://x/1)"),
-        (
-            "closed https://github.com/o/r/issues/9",
-            f"closed https://github.com/o/r/issues/{Z}9",
-        ),
+        ("fixes gh-4 and GH-5", f"fixes gh-{Z}4 and GH-{Z}5"),
+        ("https://github.com/o/r/issues/9", f"https://github.com/o/r/issues/{Z}9"),
+        ("https://github.com/o/r/pull/9", f"https://github.com/o/r/pull/{Z}9"),
         ("thanks @someone and @org/team", f"thanks @{Z}someone and @{Z}org/team"),
-        ("mail a@b.com", "mail a@b.com"),
-        ("see #12 and the fix for it", "see #12 and the fix for it"),
-        ("prefix#1 and suffixes #2", "prefix#1 and suffixes #2"),
+        ("mail a@b.com", f"mail a@{Z}b.com"),
         ("`fixes #1` `@bob`", f"`fixes #{Z}1` `@{Z}bob`"),
+        ("&#64;bob &#35;1 and a #tag, @ alone, # 5", "&#64;bob &#35;1 and a #tag, @ alone, # 5"),
     ],
 )
 def test_neutralise(raw, safe):
@@ -192,6 +181,12 @@ def test_neutralise(raw, safe):
 
 
 BYPASS_PROBES = [
+    "**fixes** #1",
+    "fixes (#1)",
+    "fixes <!-- -->#1",
+    "fixes: **#1**",
+    "fixes\u200b #1",
+    "fixes [x](https://github.com/o/r/issues/5)",
     "\\`fixes #1\\`",
     "\\`fixes #1`",
     "`a\\` fixes #1 `b`",
@@ -212,9 +207,8 @@ BYPASS_PROBES = [
 @pytest.mark.parametrize("probe", BYPASS_PROBES)
 def test_no_probe_leaves_a_raw_keyword_or_mention(probe):
     out = rr.neutralise(probe)
-    assert not RAW_KEYWORD.search(out)
-    assert not RAW_MENTION.search(out)
-    assert out.replace(Z, "") == probe  # only the invisible character was added
+    assert not RAW_REF.search(out)
+    assert out.replace(Z, "") == probe.replace(Z, "")  # only the invisible character was added
 
 
 def test_code_text_is_kept_apart_from_the_invisible_character():
@@ -230,4 +224,5 @@ def test_changelog_made_inert_but_requester_and_reviewers_still_notify():
     assert "@fgogolli requested this release" in body
     assert body.rstrip().endswith("@finos/open-resource-broker-maintainers")
     outside = body.replace(entries.replace("#12", f"#{Z}12").replace("@some", f"@{Z}some"), "")
-    assert RAW_MENTION.search(outside) and Z not in outside
+    assert "@fgogolli" in outside and "@finos/open-resource-broker-maintainers" in outside
+    assert Z not in outside

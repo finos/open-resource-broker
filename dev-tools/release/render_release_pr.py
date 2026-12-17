@@ -20,19 +20,16 @@ from release_common import RELEASE_BRANCH, VERSION_RE, Red, base_of, bump_rank, 
 BODY_LIMIT = 65_000
 PLACEHOLDER_RE = re.compile(r"\{\{(\w+)\}\}")
 LOGIN_RE = re.compile(r"^[a-z0-9][a-z0-9-]*(\[bot\])?$", re.I)
-# Changelog entries are commit subjects. In a pull request description a closing keyword followed
-# by an issue reference would close the issue on merge and a bare @name would notify. Both are
-# broken with a zero width space inside the reference token, over the whole text. This is
-# deliberately context-free: no Markdown parsing (code spans, fences, escapes, line breaks), so
-# no input shape can switch it off. Inside code the extra character is invisible and harmless.
+# Changelog entries are commit subjects. In a pull request description an issue reference after a
+# closing keyword would close the issue on merge, and a bare @name would notify. Rather than
+# recognise keywords (they can be dressed in Markdown, comments, entities or line breaks), every
+# reference token gets a zero width space after its marker, over the whole text. This is
+# deliberately context-free: no keyword or Markdown parsing, so no input shape can switch it off.
+# The character is invisible and harmless inside code. Entities such as ``&#64;`` are kept.
 ZWSP = "\u200b"
-CLOSING_RE = re.compile(
-    r"\b((?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b:?\s*\[?)"
-    r"((?:[\w.-]+/[\w.-]+)?#\d+|GH-\d+|https://github\.com/\S+?/issues/\d+)",
-    re.I,
+REF_MARKER_RE = re.compile(
+    r"(?<!&)#(?=\d)|GH-(?=\d)|/(?:issues|pull)/(?=\d)|@(?=[A-Za-z0-9])", re.I
 )
-REF_NUMBER_RE = re.compile(r"(#|GH-|/issues/)(?=\d)")
-MENTION_RE = re.compile(r"(?<![\w/@.])@(?=[A-Za-z0-9])")
 REASONS = {
     3: "major: breaking changes since v{previous}",
     2: "minor: new features since v{previous}",
@@ -75,11 +72,8 @@ def requester_note(value: str) -> str:
 
 
 def neutralise(text: str) -> str:
-    """``text`` with closing-keyword references and @mentions broken by a zero width space."""
-    text = CLOSING_RE.sub(
-        lambda m: m.group(1) + REF_NUMBER_RE.sub(lambda r: r.group(1) + ZWSP, m.group(2)), text
-    )
-    return MENTION_RE.sub("@" + ZWSP, text)
+    """``text`` with every issue reference and @mention broken by a zero width space."""
+    return REF_MARKER_RE.sub(lambda m: m.group(0) + ZWSP, text)
 
 
 def cut_section(section: str, budget: int, link: str) -> str:
