@@ -23,10 +23,12 @@ LOGIN_RE = re.compile(r"^[a-z0-9][a-z0-9-]*(\[bot\])?$", re.I)
 # Changelog entries are commit subjects. In a pull request description a closing keyword would
 # close issues on merge and a bare @name would notify; both are made inert inside code spans.
 CLOSING_RE = re.compile(
-    r"\b((?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b:?\s+)"
-    r"((?:[\w.-]+/[\w.-]+)?#\d+|https://github\.com/\S+?/issues/\d+)",
+    r"\b((?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b:?\s*\[?)"
+    r"((?:[\w.-]+/[\w.-]+)?#\d+|GH-\d+|https://github\.com/\S+?/issues/\d+)",
     re.I,
 )
+# Fenced blocks (an unclosed fence runs to the end) and single-line inline code spans.
+CODE_RE = re.compile(r"^```.*?(?:^```[^\n]*$|\Z)|(?<!`)(`+)(?!`)[^\n]+?(?<!`)\1(?!`)", re.M | re.S)
 MENTION_RE = re.compile(r"(?<![\w`/@.])@([A-Za-z0-9][\w-]*(?:/[\w-]+)?)")
 REASONS = {
     3: "major: breaking changes since v{previous}",
@@ -69,10 +71,21 @@ def requester_note(value: str) -> str:
     return "This request names no person, so any such maintainer may approve."
 
 
-def neutralise(text: str) -> str:
-    """``text`` with closing-keyword references and @mentions turned into code spans."""
+def _inert(text: str) -> str:
     text = CLOSING_RE.sub(r"\1`\2`", text)
     return MENTION_RE.sub(r"`@\1`", text)
+
+
+def neutralise(text: str) -> str:
+    """``text`` with closing-keyword references and @mentions in code spans; code is left as is."""
+    out: list[str] = []
+    pos = 0
+    for m in CODE_RE.finditer(text):
+        out.append(_inert(text[pos : m.start()]))
+        out.append(m.group(0))
+        pos = m.end()
+    out.append(_inert(text[pos:]))
+    return "".join(out)
 
 
 def cut_section(section: str, budget: int, link: str) -> str:

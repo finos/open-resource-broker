@@ -180,3 +180,38 @@ def test_cut_section_without_room_for_the_note_fails():
         rr.cut_section("x" * 100, 10, "L")
     with pytest.raises(Red, match="no room"):
         rr.render("{{changelog}}{{changelog_link}}", values(changelog="x" * 100), limit=5)
+
+
+@pytest.mark.parametrize(
+    ("raw", "safe"),
+    [
+        ("Fixes:#1", "Fixes:`#1`"),
+        ("Fixes#1", "Fixes`#1`"),
+        ("fixes GH-4", "fixes `GH-4`"),
+        ("closes: GH-4", "closes: `GH-4`"),
+        ("fixes [#1](https://x/1)", "fixes [`#1`](https://x/1)"),
+        ("resolves [org/r#2](https://x/2)", "resolves [`org/r#2`](https://x/2)"),
+        ("prefix#1 and suffixes #2", "prefix#1 and suffixes #2"),
+    ],
+)
+def test_neutralise_keyword_forms(raw, safe):
+    assert rr.neutralise(raw) == safe
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "- see `fixes #1` and `@someone` here\n",
+        "- ``closes #2 `x` @a``\n",
+        "```\nfixes #1\n@someone\n```\n",
+        "```sh\nfixes #1\n",
+    ],
+)
+def test_code_is_left_byte_identical(text):
+    assert rr.neutralise(text) == text
+
+
+def test_text_around_code_is_still_neutralised():
+    raw = "- fixes #1 `fixes #2` @a\n\n```\nfixes #3\n```\n\nand closes #4 @b\n"
+    want = "- fixes `#1` `fixes #2` `@a`\n\n```\nfixes #3\n```\n\nand closes `#4` `@b`\n"
+    assert rr.neutralise(raw) == want
