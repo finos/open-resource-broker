@@ -839,6 +839,7 @@ def probe_registry(
     state = UNKNOWN
 
     def check() -> bool:
+        """Probe once and remember the answer."""
         nonlocal state
         state = probe_url(http_get, url, headers)
         return state == PRESENT
