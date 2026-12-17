@@ -23,6 +23,7 @@ from typing import Any, Callable
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import release_changelog as changelog
 import release_guard as guard
+import release_resume as resume
 from release_common import Api, ApiError, Red, error, pypi_version, summary
 from release_state import check_ghcr_drift, check_settings_drift, http_get
 
@@ -157,8 +158,17 @@ def parse_coordinates(texts: dict[str, str]) -> dict[str, str]:
         "registry": need(".project.yml", r"^\s*registry:\s*(\S+)", re.M),
         "org": need(".project.yml", r"^\s*org:\s*(\S+)", re.M),
         "image_name": need(".project.yml", r"^repository:\s*\n(?:.*\n)*?\s+name:\s*(\S+)", re.M),
+        "python_versions": need(".project.yml", r"^\s*versions:\s*\[([^\]]+)\]", re.M),
     }
     return out
+
+
+def python_versions(coords: dict[str, str]) -> list[str]:
+    """The Python versions the images are built for, as listed in the project config."""
+    versions = re.findall(r"\d+\.\d+", coords["python_versions"])
+    if not versions:
+        raise Red("cannot read the python versions from .project.yml")
+    return versions
 
 
 COORDINATE_FILES = [
@@ -509,9 +519,10 @@ def item_5(ctx: Ctx) -> list[Result]:
     c = ctx.coords
     image = f"{c['registry']}/{c['org']}/{c['image_name']}"
     v = ctx.version
-    tags = [v] + [f"{v}-python3.{m}" for m in range(10, 15)]
+    pythons = python_versions(c)
+    tags = [v] + [f"{v}-python{p}" for p in pythons]
     if not ctx.prerelease:
-        tags += ["latest"] + [f"python3.{m}" for m in range(10, 15)]
+        tags += ["latest"] + [f"python{p}" for p in pythons]
     problems = []
     digests: dict[str, str] = {}
     for tag in tags:
@@ -572,7 +583,7 @@ def item_5(ctx: Ctx) -> list[Result]:
                 "buildx",
                 "imagetools",
                 "inspect",
-                f"{image}:{v}-python3.12",
+                f"{image}@{digest}",
                 "--format",
                 "{{json .Image}}",
             ]
@@ -935,7 +946,7 @@ ITEMS: list[Callable[[Ctx], list[Result]]] = [
     item_13,
     item_14,
 ]
-ITEM_IDS = {
+ITEM_IDS: dict[Callable[..., list[Result]], list[str]] = {
     item_1: ["1"],
     item_2: ["2a", "2b", "2c"],
     item_3: ["3a", "3b"],
@@ -943,10 +954,12 @@ ITEM_IDS = {
 }
 
 
-def run_items(ctx: Ctx) -> list[Result]:
-    """Run every item and collect the results."""
+def run_items(ctx: Ctx, skip: frozenset[str] = frozenset()) -> list[Result]:
+    """Run every item (except the skipped ids) and collect the results."""
     results: list[Result] = []
     for fn in ITEMS:
+        if set(ITEM_IDS.get(fn, [fn.__name__.removeprefix("item_")])) <= skip:
+            continue
         try:
             results += fn(ctx)
         except (Red, ApiError, KeyError, ValueError) as exc:
@@ -1033,6 +1046,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--expect-fail", default="")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--wait", type=float, default=1800)
+    p.add_argument(
+        "--skip-item",
+        action="append",
+        default=[],
+        help="item id to leave out (item 1 cannot hold inside the run it checks)",
+    )
     p = sub.add_parser("docs")
     p.add_argument("--version", required=True)
     p.add_argument("--wait", default="0")
@@ -1089,14 +1108,24 @@ def main(argv: list[str] | None = None) -> int:
             coords_ref=coords_ref,
             wait=args.wait,
         )
-        results = run_items(ctx)
+        skip = frozenset(args.skip_item)
+        unknown = skip - set(SUB_IDS)
+        if unknown:
+            raise Red(f"unknown --skip-item id {sorted(unknown)}")
+        results = run_items(ctx, skip)
         problems = judge(results, expect)
+        finish = ""
+        if problems and not args.dry_run:
+            finish = "\n\n" + resume.finish_text(
+                version, guard.resolve_tag(api, f"v{version}") or ""
+            )
         summary(
             "### Release Verify "
             + version
             + "\n\n"
             + render(results)
             + ("\n\n" + "\n".join(f"- {p}" for p in problems) if problems else "")
+            + finish
         )
         return 1 if problems else 0
     except Red as exc:

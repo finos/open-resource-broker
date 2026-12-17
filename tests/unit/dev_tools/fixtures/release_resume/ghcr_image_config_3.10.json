@@ -1,0 +1,22 @@
+{
+  "linux/amd64": {
+    "config": {
+      "Labels": {
+        "org.opencontainers.image.revision": "429020e"
+      },
+      "Env": [
+        "PYTHON_VERSION=3.10.22"
+      ]
+    }
+  },
+  "linux/arm64": {
+    "config": {
+      "Labels": {
+        "org.opencontainers.image.revision": "429020e"
+      },
+      "Env": [
+        "PYTHON_VERSION=3.10.22"
+      ]
+    }
+  }
+}

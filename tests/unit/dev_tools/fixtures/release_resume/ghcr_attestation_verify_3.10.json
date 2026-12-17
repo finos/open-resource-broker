@@ -1,0 +1,32 @@
+[
+ {
+  "verificationResult": {
+   "signature": {
+    "certificate": {
+     "certificateIssuer": "CN=sigstore-intermediate,O=sigstore.dev",
+     "subjectAlternativeName": "https://github.com/finos/open-resource-broker/.github/workflows/prod-release.yml@refs/heads/main",
+     "issuer": "https://token.actions.githubusercontent.com",
+     "githubWorkflowTrigger": "workflow_dispatch",
+     "githubWorkflowSHA": "429020ecce6ebdfe562f476089d513200811cbc7",
+     "githubWorkflowName": "Release Pipeline",
+     "githubWorkflowRepository": "finos/open-resource-broker",
+     "githubWorkflowRef": "refs/heads/main",
+     "buildSignerURI": "https://github.com/finos/open-resource-broker/.github/workflows/prod-release.yml@refs/heads/main",
+     "buildSignerDigest": "429020ecce6ebdfe562f476089d513200811cbc7",
+     "runnerEnvironment": "github-hosted",
+     "sourceRepositoryURI": "https://github.com/finos/open-resource-broker",
+     "sourceRepositoryDigest": "429020ecce6ebdfe562f476089d513200811cbc7",
+     "sourceRepositoryRef": "refs/heads/main",
+     "sourceRepositoryIdentifier": "1017302911",
+     "sourceRepositoryOwnerURI": "https://github.com/finos",
+     "sourceRepositoryOwnerIdentifier": "35377814",
+     "buildConfigURI": "https://github.com/finos/open-resource-broker/.github/workflows/prod-release.yml@refs/heads/main",
+     "buildConfigDigest": "429020ecce6ebdfe562f476089d513200811cbc7",
+     "buildTrigger": "workflow_dispatch",
+     "runInvocationURI": "https://github.com/finos/open-resource-broker/actions/runs/50120625848/attempts/1",
+     "sourceRepositoryVisibilityAtSigning": "public"
+    }
+   }
+  }
+ }
+]

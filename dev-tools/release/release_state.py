@@ -6,9 +6,11 @@ Standard library only; imported by ``verify_release.py`` and ``release_watch.py`
 from __future__ import annotations
 
 import datetime as dt
+import http.client
 import json
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
@@ -37,6 +39,28 @@ class Finding:
 Http = Callable[[str, dict[str, str] | None], "tuple[int, bytes]"]
 
 
+_CREDENTIAL_HEADERS = {"authorization", "proxy-authorization", "cookie"}
+
+
+class _DropAuthOnNewHost(urllib.request.HTTPRedirectHandler):
+    """Follow redirects, but send no credentials to another host or over anything but https."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]  # noqa: PLR0917
+        """Build the redirected request; on a new host or a non-https URL, strip credentials."""
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is None:
+            return new
+        target, origin = urllib.parse.urlparse(newurl), urllib.parse.urlparse(req.full_url)
+        if target.scheme != "https" or target.netloc != origin.netloc:
+            for store in (new.headers, new.unredirected_hdrs):
+                for key in [k for k in store if k.lower() in _CREDENTIAL_HEADERS]:
+                    del store[key]
+        return new
+
+
+_OPENER = urllib.request.build_opener(_DropAuthOnNewHost)
+
+
 def http_get(url: str, headers: dict[str, str] | None = None) -> tuple[int, bytes]:
     """GET a URL and return (status, body); a failed connection gives status 0."""
     if not url.startswith("https://"):
@@ -46,11 +70,12 @@ def http_get(url: str, headers: dict[str, str] | None = None) -> tuple[int, byte
     )
     try:
         # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
-        with urllib.request.urlopen(req, timeout=60) as resp:  # noqa: S310
+        with _OPENER.open(req, timeout=60) as resp:
             return resp.status, resp.read()
     except urllib.error.HTTPError as exc:
         return exc.code, exc.read()
-    except urllib.error.URLError:
+    except (OSError, http.client.HTTPException):
+        # A refused connection, a timeout (also while reading the body) or a broken response.
         return 0, b""
 
 

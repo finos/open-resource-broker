@@ -36,6 +36,10 @@ EXEMPT = {
     "bootstrap-approval": "approval gate of the dispatch-only SDK seed; publishes nothing",
     "sdk-bootstrap": "dispatch-only seed of the SDK registries",
     "sdk-spec-conformance": "checks the SDK spec and publishes nothing",
+    "adopt-wheel": "reads PyPI and builds the file set the publishing jobs take; publishes nothing",
+    "docs-probe": "asks the live docs site whether it serves the release; publishes nothing",
+    "container-scan-report": "attaches the scan reports to the release and alerts; the images are already published",
+    "release-verify": "read-only check of every published leg and the command that finishes the release",
 }
 PIPELINE = {"config", "build-wheel", SMOKE, "release-complete"}
 
@@ -80,22 +84,54 @@ def test_artefact_jobs_wait_for_the_smoke_directly(jobs, name):
 
 STATUS_FUNCTION = re.compile(r"\b(always|cancelled|failure|success)\s*\(")
 WHEEL_ARTIFACT = "release-wheel-${{ needs.config.outputs.package-version }}"
+PUBLISH_ARTIFACT = "publish-wheel-${{ needs.config.outputs.package-version }}"
 
 
-@pytest.mark.parametrize("name", sorted(PUBLISHING))
+# prod-manifests publishes the tags of every leg that shipped even when another leg
+# failed, so it uses !cancelled(); its own conditions are tested separately below.
+@pytest.mark.parametrize("name", sorted(PUBLISHING - {"prod-manifests"}))
 def test_publishing_job_condition_cannot_bypass_its_needs(jobs, name):
     """A status function in ``if:`` lets a job run although a job it needs failed."""
     assert not STATUS_FUNCTION.search(str(jobs[name].get("if", ""))), jobs[name]["if"]
 
 
-@pytest.mark.parametrize("name", ["prod-pypi", "prod-containers", "github-assets"])
-def test_artefact_jobs_publish_the_wheel_the_smoke_checked(jobs, name):
-    downloads = [
+def test_manifests_run_after_a_failed_leg_but_never_cancelled_or_unreleased(jobs):
+    condition = str(jobs["prod-manifests"]["if"])
+    assert "!cancelled()" in condition
+    assert not re.search(r"\balways\s*\(", condition)
+    assert "needs.config.outputs.release == 'true'" in condition
+    assert "needs.prod-containers.result != 'skipped'" in condition
+
+
+def _downloads(job: dict) -> list[str]:
+    return [
         step.get("with", {}).get("name")
-        for step in jobs[name].get("steps", [])
+        for step in job.get("steps", [])
         if "download-artifact" in str(step.get("uses"))
     ]
-    assert WHEEL_ARTIFACT in downloads, downloads
+
+
+def test_the_container_job_publishes_the_wheel_the_smoke_checked(jobs):
+    assert WHEEL_ARTIFACT in _downloads(jobs["prod-containers"])
+
+
+@pytest.mark.parametrize("name", ["prod-pypi", "github-assets"])
+def test_file_jobs_publish_the_set_built_from_the_wheel_the_smoke_checked(jobs, name):
+    assert _downloads(jobs[name]) == [PUBLISH_ARTIFACT]
+    assert "adopt-wheel" in _needs(jobs[name])
+
+
+def test_the_publish_set_is_built_from_the_checked_wheel_and_the_adopted_files(jobs):
+    job = jobs["adopt-wheel"]
+    assert _needs(job) == {"config", "build-wheel"}
+    assert _downloads(job) == [WHEEL_ARTIFACT]
+    run = "\n".join(str(s.get("run", "")) for s in job["steps"])
+    assert "--build-dir build-dist --adopted-dir adopted-dist" in run
+    uploads = {s["with"]["name"] for s in job["steps"] if "upload-artifact" in str(s.get("uses"))}
+    assert uploads == {
+        "adopted-wheel-${{ needs.config.outputs.package-version }}",
+        PUBLISH_ARTIFACT,
+    }
 
 
 def test_smoke_runs_on_the_built_wheel(jobs):
@@ -106,9 +142,21 @@ def test_smoke_runs_on_the_built_wheel(jobs):
 def test_release_outcome_cannot_hide_a_failed_smoke(jobs):
     complete = jobs["release-complete"]
     assert {"build-wheel", SMOKE} <= _needs(complete)
-    gate = next(s for s in complete["steps"] if "allowed-skips" in s.get("with", {}))
-    skips = {s.strip() for s in str(gate["with"]["allowed-skips"]).split(",")}
-    assert not ({"build-wheel", SMOKE} & skips)
+    for release, prerelease in (("true", "false"), ("true", "true"), ("false", "false")):
+        assert not ({"build-wheel", SMOKE} & _allowed_skips(release, prerelease))
+
+
+def _allowed_skips(release: str, prerelease: str) -> set[str]:
+    from tests.unit.deploy.workflow_kit import evaluate
+
+    gate = next(
+        s
+        for s in _workflow()["jobs"]["release-complete"]["steps"]
+        if "allowed-skips" in s.get("with", {})
+    )
+    ctx = {"config": {"outputs": {"release": release, "prerelease": prerelease}}}
+    text = evaluate(gate["with"]["allowed-skips"], needs=ctx)
+    return {s.strip() for s in str(text).split(",")}
 
 
 def test_wheel_checksum_stays_out_of_the_published_artifact(jobs):
@@ -180,14 +228,18 @@ def test_provenance_names_every_condition():
         assert needle in text, needle
 
 
-def test_every_other_checkout_uses_the_verified_commit(jobs):
+VERIFIED_REF = "${{ needs.config.outputs.sha || github.sha }}"
+
+
+def test_every_other_checkout_is_main_or_the_verified_commit(jobs):
+    """A checkout with no ref is main (the dispatch ref); any other ref is the verified commit."""
     for name, job in jobs.items():
         if name == "config":
             continue
         for step in job.get("steps", []):
             if "actions/checkout" in str(step.get("uses")):
                 ref = step.get("with", {}).get("ref")
-                assert ref == "${{ needs.config.outputs.sha || github.sha }}", f"{name}: {ref}"
+                assert ref in {None, VERIFIED_REF}, f"{name}: {ref}"
 
 
 def test_downstream_jobs_wait_for_the_configuration(jobs):
@@ -259,7 +311,10 @@ def _evaluate_jobs(**inputs):
         "prerelease": "true" if prerelease else "false",
         "sha": inputs.get("sha", ""),
     }
-    ctx = {"config": {"outputs": outputs}}
+    ctx = {
+        "config": {"outputs": outputs},
+        "prod-containers": {"result": "success" if release else "skipped"},
+    }
     result = {}
     for name, job in wf["jobs"].items():
         cond = job.get("if")
@@ -283,6 +338,7 @@ def test_a_prerelease_skips_only_the_docs_legs_as_well():
     assert {n for n, v in got.items() if not v} == {
         "sdk-bootstrap",
         "bootstrap-approval",
+        "docs-probe",
         "prod-docs-publish",
         "prod-docs",
     }
@@ -291,6 +347,7 @@ def test_a_prerelease_skips_only_the_docs_legs_as_well():
 def test_a_rehearsal_publishes_nothing():
     got = _evaluate_jobs(version="1.2.3", sha="", bootstrap_sdk="none")
     for name in PUBLISHING | {
+        "docs-probe",
         "prod-docs-publish",
         "prod-docs",
         "sdk-spec-conformance",
@@ -316,15 +373,15 @@ def test_the_bootstrap_waits_for_its_approval_environment():
         jobs["release-complete"]
     ) | {"prod-docs-publish"}
     assert "bootstrap-approval" in _needs(jobs["release-complete"])
-    skips = {
-        s.strip()
-        for s in str(
-            next(
-                s for s in jobs["release-complete"]["steps"] if "allowed-skips" in s.get("with", {})
-            )["with"]["allowed-skips"]
-        ).split(",")
-    }
-    assert {"bootstrap-approval", "sdk-bootstrap", "prod-docs-publish", "prod-docs"} <= skips
+    assert {"bootstrap-approval", "sdk-bootstrap"} == _allowed_skips("true", "false")
+    assert {
+        "bootstrap-approval",
+        "sdk-bootstrap",
+        "docs-probe",
+        "prod-docs-publish",
+        "prod-docs",
+    } == _allowed_skips("true", "true")
+    assert PUBLISHING | {"adopt-wheel"} <= _allowed_skips("false", "false")
     for name, job in jobs.items():
         if name != "bootstrap-approval":
             assert job.get("environment") != "sdk-bootstrap"
@@ -337,6 +394,6 @@ def test_github_assets_checks_the_sboms_before_uploading_them():
     syft = next(i for i, n in enumerate(names) if "download-syft@" in n)
     generate = next(i for i, n in enumerate(names) if "make sbom-generate" in n)
     check = next(i for i, n in enumerate(names) if "check_sboms.py" in n)
-    upload = next(i for i, n in enumerate(names) if "gh release upload" in n and "sbom" in n)
+    upload = next(i for i, n in enumerate(names) if "upload-assets" in n and "sbom" in n)
     assert syft < generate < check < upload
-    assert '-f "$f"' not in names[upload]
+    assert "--clobber" not in names[upload]

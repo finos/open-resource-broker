@@ -384,7 +384,11 @@ def test_csharp_restore_is_not_locked_and_ci_runs_the_guard() -> None:
     assert "check_csharp_lock_selftest.sh" in (GITHUB / "workflows" / "sdk.yml").read_text()
 
 
-NPM_GUARD_IF = "matrix.destination != 'github' && inputs.auth-mode != 'token'"
+# The guard runs only where the probe found the version absent, and only on the OIDC path.
+NPM_GUARD_IF = (
+    "steps.probe.outputs.exists != 'true' && "
+    "(matrix.destination != 'github' && inputs.auth-mode != 'token')"
+)
 GLOBAL_NPM_INSTALL = re.compile(r"\bnpm\s+(install|i|add)\b[^\n]*(\s-g\b|--global\b)")
 
 
@@ -400,8 +404,7 @@ def _npm_guard_step() -> dict:
         step
         for job in data["jobs"].values()
         for step in job.get("steps", [])
-        if "inputs.auth-mode != 'token'" in str(step.get("if", ""))
-        and "matrix.destination != 'github'" in str(step.get("if", ""))
+        if str(step.get("if", "")) == NPM_GUARD_IF
     ]
     assert len(steps) == 1
     return steps[0]

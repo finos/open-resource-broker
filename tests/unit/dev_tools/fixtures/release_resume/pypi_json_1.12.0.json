@@ -1,0 +1,28 @@
+{
+ "info": {
+  "name": "orb-py",
+  "version": "1.12.0"
+ },
+ "urls": [
+  {
+   "filename": "orb_py-1.12.0-py3-none-any.whl",
+   "url": "https://files.pythonhosted.org/packages/6e/c3/d0d443f21d05c824f4a1e8c26adaf80132d1fa11c61e4b6cec2fd039a71e/orb_py-1.12.0-py3-none-any.whl",
+   "digests": {
+    "blake2b_256": "6ec3d0d443f21d05c824f4a1e8c26adaf80132d1fa11c61e4b6cec2fd039a71e",
+    "md5": "8d42db4dad67b7c53118d8eab8ee822b",
+    "sha256": "9339de457a0e20bd45e0764df702db12c57eb0fd86b0396a37cf60e0f8e0bb0b"
+   },
+   "packagetype": "bdist_wheel"
+  },
+  {
+   "filename": "orb_py-1.12.0.tar.gz",
+   "url": "https://files.pythonhosted.org/packages/aa/f4/d6bb09894291b8cce3f846f9796e348d7ad6548d664a175811514a1942ca/orb_py-1.12.0.tar.gz",
+   "digests": {
+    "blake2b_256": "aaf4d6bb09894291b8cce3f846f9796e348d7ad6548d664a175811514a1942ca",
+    "md5": "1276e7df8cddbb3b03f2995bea9c117b",
+    "sha256": "3284b50d132b4397853c5a69b5177162ba6f5291eb8f58a1f9e73ad6d8a052d4"
+   },
+   "packagetype": "sdist"
+  }
+ ]
+}

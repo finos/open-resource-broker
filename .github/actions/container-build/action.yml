@@ -1,9 +1,9 @@
 name: 'Container build and scan'
 description: >-
   Build the container image for one Python version, optionally push it and
-  write the shared build cache, then scan it with Trivy and Hadolint. Registry
-  login, signing and attestation stay in the calling job so that only the
-  publish job needs write permissions.
+  write the shared build cache, then scan it with the container-scan action.
+  Registry login, signing and attestation stay in the calling job so that only
+  the publish job needs write permissions.
 
 inputs:
   python-version:
@@ -40,6 +40,24 @@ inputs:
     description: "'true' to also lint the Dockerfile"
     required: false
     default: 'false'
+  context:
+    description: 'Directory holding the Dockerfile and the build context (a checkout of the commit to build)'
+    required: false
+    default: '.'
+  scan:
+    description: >-
+      'true' scans the image after building it (the container-scan action). A caller that
+      must sign and attest between push and scan sets 'false' and calls container-scan
+      itself, by digest.
+    required: false
+    default: 'true'
+  report-only:
+    description: >-
+      'true' makes the scan, its pull-back, the SARIF upload and Hadolint continue-on-error,
+      so findings and scan infrastructure failures can never fail the build. Release callers
+      set it; pull request CI leaves it off and keeps its gates.
+    required: false
+    default: 'false'
 
 outputs:
   digest:
@@ -67,6 +85,9 @@ runs:
         PYTHON_VERSION: ${{ inputs.python-version }}
         BUILD_PLATFORMS: ${{ inputs.build-platforms }}
         PACKAGE_NAME_SHORT: ${{ inputs.package-name-short }}
+        CONTEXT: ${{ inputs.context }}
+        SCAN: ${{ inputs.scan }}
+        REPORT_ONLY: ${{ inputs.report-only }}
       run: |
         # Trivy cannot scan a multi-arch manifest, it needs one concrete,
         # locally-loaded image. The scan arch is the first entry of
@@ -84,7 +105,7 @@ runs:
         common_args=(
           --build-arg "BUILD_DATE=$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
           --build-arg "VERSION=$VERSION"
-          --build-arg "VCS_REF=$(git rev-parse --short HEAD)"
+          --build-arg "VCS_REF=$(git -C "$CONTEXT" rev-parse --short HEAD)"
           --build-arg "PYTHON_VERSION=$PYTHON_VERSION"
           --build-arg "PACKAGE_NAME_SHORT=$PACKAGE_NAME_SHORT"
           --build-arg "APT_REFRESH=$APT_REFRESH"
@@ -104,8 +125,9 @@ runs:
             --metadata-file metadata.json \
             "${cache_args[@]}" \
             --push \
+            -f "$CONTEXT/Dockerfile" \
             -t "$TAG" \
-            .
+            "$CONTEXT"
 
           # Extract the immutable digest for the signing steps in the caller.
           DIGEST=$(jq -r '."containerimage.digest"' metadata.json)
@@ -115,49 +137,37 @@ runs:
             echo "pushed=true"
           } >> "$GITHUB_OUTPUT"
 
-          # Pull back a single-arch image for local Trivy scanning.
-          docker pull --platform "$SCAN_PLATFORM" "$TAG"
+          # Pull back a single-arch image for local Trivy scanning. A caller that
+          # scans by digest after signing sets scan=false and pulls nothing here,
+          # so a pull failure can never fail a leg that has already pushed.
+          if [[ "$SCAN" == "true" ]]; then
+            if ! docker pull --platform "$SCAN_PLATFORM" "$TAG"; then
+              if [[ "$REPORT_ONLY" != "true" ]]; then
+                exit 1
+              fi
+              echo "::warning::could not pull $TAG back for scanning"
+            fi
+          fi
         else
           docker buildx build \
             --platform "$SCAN_PLATFORM" \
             "${common_args[@]}" \
             "${cache_args[@]}" \
             --load \
+            -f "$CONTEXT/Dockerfile" \
             -t "$TAG" \
-            .
+            "$CONTEXT"
           echo "pushed=false" >> "$GITHUB_OUTPUT"
         fi
 
-    - name: Run Trivy security scan
-      uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+    - name: Scan the image
+      if: inputs.scan == 'true'
+      uses: ./.github/actions/container-scan
       with:
-        image-ref: "${{ inputs.registry }}/${{ inputs.image-name }}:${{ inputs.version }}-python${{ inputs.python-version }}"
-        format: 'sarif'
-        output: 'trivy-results-py${{ inputs.python-version }}.sarif'
-        exit-code: '0'
-        severity: ${{ inputs.scan-level == 'full' && 'CRITICAL,HIGH,MEDIUM' || 'CRITICAL,HIGH' }}
-        limit-severities-for-sarif: true
-        trivyignores: .trivyignore.yaml
-
-    - name: Upload Trivy scan results
-      # A fork pull request has a read-only token and cannot upload SARIF.
-      # The scan above still runs for those.
-      if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-      uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370  # v4.39.1
-      with:
-        sarif_file: 'trivy-results-py${{ inputs.python-version }}.sarif'
-
-    - name: Run Hadolint Dockerfile scan
-      if: inputs.run-hadolint == 'true'
-      uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387  # v3.5.0
-      with:
-        dockerfile: Dockerfile
-        format: sarif
-        output-file: hadolint-dockerfile.sarif
-        no-fail: false
-
-    - name: Upload Hadolint scan results
-      if: always() && inputs.run-hadolint == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-      uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370  # v4.39.1
-      with:
-        sarif_file: hadolint-dockerfile.sarif
+        python-version: ${{ inputs.python-version }}
+        registry: ${{ inputs.registry }}
+        image-name: ${{ inputs.image-name }}
+        version: ${{ inputs.version }}
+        scan-level: ${{ inputs.scan-level }}
+        run-hadolint: ${{ inputs.run-hadolint }}
+        report-only: ${{ inputs.report-only }}

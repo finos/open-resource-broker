@@ -1,0 +1,502 @@
+name: Release Rehearsal
+
+# Runs the build side of the release pipeline on the tree that would be released,
+# with each step done by the same action or script the pipeline uses, so a wiring
+# or build break shows before the merge instead of after the tag. It publishes
+# nothing and holds nothing to publish with: read-only permissions, no
+# environments, no credentials of any kind (no secret references, no inherited secrets, no
+# registry login), and no workflow it calls reads a secret either. The SDK build
+# therefore runs here directly instead of through reusable-sdk-publish.yml.
+#
+# Container, wheel and docs builds pull from public registries without logging
+# in; a rate limit or an outage fails the run, and the fix is to run the check
+# again on the same commit.
+#
+# Advisory for now: the release PR run does not feed the required checks.
+# Failures of the weekly run on main are reported on the tracking issue by
+# release-watch.yml.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 5 * * 2'
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-rehearsal-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: Plan the rehearsal
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      release: ${{ steps.plan.outputs.release }}
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        persist-credentials: false
+
+    # A pull request runs it only for the release PR branch of this repository.
+    # A fork never runs it.
+    - name: Decide whether to rehearse
+      id: plan
+      env:
+        EVENT_NAME: ${{ github.event_name }}
+        HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        GITHUB_REPOSITORY: ${{ github.repository }}
+      run: python3 dev-tools/release/release_guard.py plan
+
+  config:
+    name: Get Configuration
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      python-versions: ${{ steps.config.outputs.python-versions }}
+      default-python-version: ${{ steps.config.outputs.default-python-version }}
+      container-registry: ${{ steps.config.outputs.container-registry }}
+      container-image: ${{ steps.config.outputs.container-image }}
+      package-version: ${{ steps.config.outputs.package-version }}
+      build-platforms: ${{ steps.config.outputs.build-platforms }}
+      short-name: ${{ steps.config.outputs.short-name }}
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Read the version of this tree
+      id: tree
+      run: |
+        set -euo pipefail
+        echo "version=$(python3 -c 'import tomllib;print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')" >> "$GITHUB_OUTPUT"
+
+    - name: Get project configuration
+      id: config
+      uses: ./.github/actions/get-config
+      with:
+        release: true
+        expected-version: ${{ steps.tree.outputs.version }}
+
+  build-wheel:
+    name: Build Release Wheel
+    needs: config
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Build the wheel
+      uses: ./.github/actions/build-release-wheel
+      with:
+        version: ${{ needs.config.outputs.package-version }}
+
+  release-smoke:
+    name: Release Smoke
+    needs: [config, build-wheel]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/release-smoke.yml
+    with:
+      artifact-name: release-wheel-${{ needs.config.outputs.package-version }}
+
+  containers:
+    name: Build Containers
+    needs: [config, build-wheel, release-smoke]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ${{ fromJSON(needs.config.outputs.python-versions) }}
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4
+
+    - name: Download release wheel
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8
+      with:
+        name: release-wheel-${{ needs.config.outputs.package-version }}
+        path: dist/
+
+    # Up to three attempts: a pull from a public registry can fail on a rate
+    # limit or a network blip, which is not a defect of the tree.
+    - name: Build container image (attempt 1)
+      id: build1
+      continue-on-error: true
+      uses: ./.github/actions/container-build
+      with:
+        python-version: ${{ matrix.python-version }}
+        push: 'false'
+        cache-to: 'false'
+        scan: 'false'
+        report-only: 'true'
+        registry: ${{ needs.config.outputs.container-registry }}
+        image-name: ${{ needs.config.outputs.container-image }}
+        version: ${{ needs.config.outputs.package-version }}
+        build-platforms: ${{ needs.config.outputs.build-platforms }}
+        package-name-short: ${{ needs.config.outputs.short-name }}
+
+    - name: Build container image (attempt 2)
+      id: build2
+      if: steps.build1.outcome == 'failure'
+      continue-on-error: true
+      uses: ./.github/actions/container-build
+      with:
+        python-version: ${{ matrix.python-version }}
+        push: 'false'
+        cache-to: 'false'
+        scan: 'false'
+        report-only: 'true'
+        registry: ${{ needs.config.outputs.container-registry }}
+        image-name: ${{ needs.config.outputs.container-image }}
+        version: ${{ needs.config.outputs.package-version }}
+        build-platforms: ${{ needs.config.outputs.build-platforms }}
+        package-name-short: ${{ needs.config.outputs.short-name }}
+
+    - name: Build container image (attempt 3)
+      id: build3
+      if: steps.build1.outcome == 'failure' && steps.build2.outcome == 'failure'
+      uses: ./.github/actions/container-build
+      with:
+        python-version: ${{ matrix.python-version }}
+        push: 'false'
+        cache-to: 'false'
+        scan: 'false'
+        report-only: 'true'
+        registry: ${{ needs.config.outputs.container-registry }}
+        image-name: ${{ needs.config.outputs.container-image }}
+        version: ${{ needs.config.outputs.package-version }}
+        build-platforms: ${{ needs.config.outputs.build-platforms }}
+        package-name-short: ${{ needs.config.outputs.short-name }}
+
+  # The tag arithmetic the manifests job uses, read offline from the same script.
+  tags:
+    name: Container tag arithmetic
+    needs: config
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Calculate the tags
+      env:
+        VERSION: ${{ needs.config.outputs.package-version }}
+        PYTHON_VERSIONS: ${{ needs.config.outputs.python-versions }}
+        IS_RELEASE: "true"
+      run: |
+        set -euo pipefail
+        while IFS= read -r line; do
+          kv="${line#export }"
+          if [[ "$kv" =~ ^([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]]; then
+            declare "${BASH_REMATCH[1]}=${BASH_REMATCH[2]}"
+          fi
+        done < <(ORB_TAG_VERSION="$VERSION" make get-container-tags-env)
+        echo "primary_tags=${primary_tags:-}"
+        echo "python_tags=${python_tags:-}"
+        [[ ",${primary_tags:-}," == *",${VERSION},"* ]] || { echo "::error::the version tag is not among the primary tags"; exit 1; }
+        want=$(jq 'length' <<< "$PYTHON_VERSIONS")
+        if [[ "$VERSION" != *-* ]]; then
+          got=$(awk -F, '{print NF}' <<< "${python_tags:-}")
+          [[ "$got" == "$want" ]] || { echo "::error::expected $want python tags, got $got"; exit 1; }
+        fi
+
+  pypi-check:
+    name: Check distributions
+    needs: [config, build-wheel]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Setup Python and UV
+      uses: ./.github/actions/setup-uv-cached
+      with:
+        cache-key: rehearsal-pypi-${{ needs.config.outputs.package-version }}
+        group: dev
+        fail-on-cache-miss: false
+
+    - name: Download release wheel
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8
+      with:
+        name: release-wheel-${{ needs.config.outputs.package-version }}
+        path: dist/
+
+    - name: Check the distributions
+      run: uv run --frozen --no-sync --group dev python -m twine check --strict dist/*
+
+  docs:
+    name: Build release docs
+    needs: config
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+
+    - name: Setup Python and UV
+      uses: ./.github/actions/setup-uv-cached
+      with:
+        cache-key: rehearsal-docs-${{ needs.config.outputs.package-version }}
+        group: docs
+        fail-on-cache-miss: false
+
+    - name: The docs site URL the release verifier reads is present
+      run: grep -Eq '^site_url:[[:space:]]*[^[:space:]]+' docs/mkdocs.yml
+
+    - name: Build the versioned docs without pushing
+      env:
+        PACKAGE_VERSION: ${{ needs.config.outputs.package-version }}
+      run: |
+        set -euo pipefail
+        bash dev-tools/docs/mike_deploy.sh release "$(echo "$PACKAGE_VERSION" | cut -d. -f1,2)"
+
+  sbom:
+    name: SBOM generation
+    needs: config
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      ORB_SKIP_UI_BUILD: "1"
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Setup UV
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+
+    - name: Install syft
+      id: syft
+      uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56  # v0.24.4
+
+    - name: Generate SBOMs
+      env:
+        SYFT_CMD: ${{ steps.syft.outputs.cmd }}
+      run: |
+        set -euo pipefail
+        mkdir -p "${RUNNER_TEMP}/syft-bin"
+        ln -sf "$SYFT_CMD" "${RUNNER_TEMP}/syft-bin/syft"
+        export PATH="${RUNNER_TEMP}/syft-bin:${PATH}"
+        make sbom-generate
+
+    - name: Check SBOMs
+      run: python3 dev-tools/release/check_sboms.py
+
+  sdk-spec-conformance:
+    name: SDK Spec Conformance Gate
+    needs: config
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Check parity scenario against the OpenAPI spec
+      run: python3 dev-tools/quality/validate_sdk_spec_conformance.py
+
+  # The same generate, version and build steps as the release's SDK archive job,
+  # with no upload.
+  sdk-build:
+    name: Build SDK artifacts
+    needs: [config, sdk-spec-conformance]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Set up Node.js 24
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+      with:
+        node-version: '24'
+
+    - name: Set up Java (Corretto 17)
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6.3.0
+      with:
+        java-version: '17'
+        distribution: 'corretto'
+
+    - name: Set up .NET 8
+      uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73  # v6.1.0
+      with:
+        dotnet-version: '8.0.x'
+
+    - name: Install openapi-generator-cli
+      uses: ./.github/actions/install-openapi-generator-cli
+
+    - name: Validate Gradle wrapper checksums
+      uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c  # v6.4.1
+      with:
+        min-wrapper-count: '2'
+
+    - name: Generate all SDK models
+      run: |
+        make sdk-typescript-generate
+        make sdk-java-generate
+        make sdk-kotlin-generate
+        make sdk-csharp-generate
+
+    - name: Set SDK versions from the tree version
+      env:
+        VERSION: ${{ needs.config.outputs.package-version }}
+      run: |
+        set -euo pipefail
+        cd sdk/typescript && npm version "$VERSION" --no-git-tag-version && cd -
+        sed -i "s/^version = .*/version = '$VERSION'/" sdk/java/build.gradle
+        sed -i "s/^version = .*/version = \"$VERSION\"/" sdk/kotlin/build.gradle.kts
+        sed -i "s|<Version>.*</Version>|<Version>$VERSION</Version>|" \
+          sdk/csharp/src/FINOS.OpenResourceBroker/FINOS.OpenResourceBroker.csproj
+        sed -i "s|<Version>.*</Version>|<Version>$VERSION</Version>|" \
+          sdk/csharp/generated/src/OpenResourceBroker.Sdk/OpenResourceBroker.Sdk.csproj
+
+    - name: Build SDK artifacts (tgz, jars, nupkg)
+      run: |
+        mkdir -p "$RUNNER_TEMP/sdk-assets"
+        cd sdk/typescript && npm ci && npm run build
+        npm pack --pack-destination "$RUNNER_TEMP/sdk-assets"
+        cd -
+        cd sdk/java && ./gradlew --no-daemon build -x test
+        cp build/libs/*.jar "$RUNNER_TEMP/sdk-assets/"
+        cd -
+        cd sdk/kotlin && ./gradlew --no-daemon build -x test
+        cp build/libs/*.jar "$RUNNER_TEMP/sdk-assets/"
+        cd -
+        dotnet pack sdk/csharp/src/FINOS.OpenResourceBroker/FINOS.OpenResourceBroker.csproj \
+          --configuration Release \
+          --output "$RUNNER_TEMP/sdk-assets"
+
+  # Every input the post-release verifier and the resume script read resolves.
+  verify-preflight:
+    name: Verifier preflight
+    needs: config
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Read the package coordinates and the commands
+      run: |
+        set -euo pipefail
+        python3 - <<'PY'
+        import sys
+        from pathlib import Path
+        sys.path.insert(0, "dev-tools/release")
+        import verify_release
+        coords = verify_release.read_coordinates_local(Path("."))
+        print(sorted(coords))
+        print(verify_release.python_versions(coords))
+        PY
+        python3 dev-tools/release/verify_release.py verify --help > /dev/null
+        for cmd in finish-command adopt-wheel combine-wheels adopt-variant write-record verify-records upload-assets probe scan-report; do
+          python3 dev-tools/release/release_resume.py "$cmd" --help > /dev/null
+        done
+
+  result:
+    name: Release Rehearsal
+    needs:
+      - plan
+      - config
+      - build-wheel
+      - release-smoke
+      - containers
+      - tags
+      - pypi-check
+      - docs
+      - sbom
+      - sdk-spec-conformance
+      - sdk-build
+      - verify-preflight
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+    - name: Summarise
+      run: |
+        {
+          echo "## Release Rehearsal"
+          echo ""
+          echo "| Job | Result |"
+          echo "| --- | --- |"
+          echo "| config | ${{ needs.config.result }} |"
+          echo "| build-wheel | ${{ needs.build-wheel.result }} |"
+          echo "| release-smoke | ${{ needs.release-smoke.result }} |"
+          echo "| containers | ${{ needs.containers.result }} |"
+          echo "| tags | ${{ needs.tags.result }} |"
+          echo "| pypi-check | ${{ needs.pypi-check.result }} |"
+          echo "| docs | ${{ needs.docs.result }} |"
+          echo "| sbom | ${{ needs.sbom.result }} |"
+          echo "| sdk-spec-conformance | ${{ needs.sdk-spec-conformance.result }} |"
+          echo "| sdk-build | ${{ needs.sdk-build.result }} |"
+          echo "| verify-preflight | ${{ needs.verify-preflight.result }} |"
+          echo ""
+          echo "A failure here means the release path would break on this tree. If the failing step pulled from a public registry, run the check again on the same commit."
+        } >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Fail if any rehearsed job failed
+      uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35  # v1.3.0
+      with:
+        jobs: ${{ toJSON(needs) }}
+        # Everything is skipped when the plan finds nothing to rehearse (a pull
+        # request that is not the release PR).
+        allowed-skips: config, build-wheel, release-smoke, containers, tags, pypi-check, docs, sbom, sdk-spec-conformance, sdk-build, verify-preflight

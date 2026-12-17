@@ -367,43 +367,6 @@ jobs:
           fi
           echo "pr_url=${url}" >> "$GITHUB_OUTPUT"
 
-  # Proves the release assets can be produced before the release PR merges.
-  sbom-readiness:
-    name: SBOM readiness
-    needs: [gate, release-pr]
-    if: ${{ needs.gate.outputs.proceed == 'true' && needs.release-pr.result == 'success' && needs.release-pr.outputs.action != 'nothing' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    env:
-      ORB_SKIP_UI_BUILD: "1"
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Setup UV
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
-
-      - name: Install syft
-        id: syft
-        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56  # v0.24.4
-
-      - name: Generate SBOMs
-        env:
-          SYFT_CMD: ${{ steps.syft.outputs.cmd }}
-        run: |
-          set -euo pipefail
-          mkdir -p "${RUNNER_TEMP}/syft-bin"
-          ln -sf "$SYFT_CMD" "${RUNNER_TEMP}/syft-bin/syft"
-          export PATH="${RUNNER_TEMP}/syft-bin:${PATH}"
-          make sbom-generate
-
-      - name: Check SBOMs
-        run: python3 dev-tools/release/check_sboms.py
-
   link-scan-issue:
     name: Link scan issue
     needs: release-pr
@@ -433,7 +396,7 @@ jobs:
 
   report-failure:
     name: Report failure
-    needs: [gate, release-pr, sbom-readiness, link-scan-issue]
+    needs: [gate, release-pr, link-scan-issue]
     if: ${{ failure() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

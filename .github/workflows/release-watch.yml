@@ -12,7 +12,7 @@ on:
   schedule:
     - cron: '17 14 * * *'
   workflow_run:
-    workflows: ["Release PR", "Release Tag", "Release Pipeline"]
+    workflows: ["Release PR", "Release Tag", "Release Pipeline", "Release Rehearsal"]
     types: [completed]
   workflow_dispatch:
     inputs:
