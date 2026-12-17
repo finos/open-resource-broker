@@ -20,19 +20,19 @@ from release_common import RELEASE_BRANCH, VERSION_RE, Red, base_of, bump_rank, 
 BODY_LIMIT = 65_000
 PLACEHOLDER_RE = re.compile(r"\{\{(\w+)\}\}")
 LOGIN_RE = re.compile(r"^[a-z0-9][a-z0-9-]*(\[bot\])?$", re.I)
-# Changelog entries are commit subjects. In a pull request description a closing keyword would
-# close issues on merge and a bare @name would notify; both are made inert inside code spans.
+# Changelog entries are commit subjects. In a pull request description a closing keyword followed
+# by an issue reference would close the issue on merge and a bare @name would notify. Both are
+# broken with a zero width space inside the reference token, over the whole text. This is
+# deliberately context-free: no Markdown parsing (code spans, fences, escapes, line breaks), so
+# no input shape can switch it off. Inside code the extra character is invisible and harmless.
+ZWSP = "\u200b"
 CLOSING_RE = re.compile(
     r"\b((?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b:?\s*\[?)"
     r"((?:[\w.-]+/[\w.-]+)?#\d+|GH-\d+|https://github\.com/\S+?/issues/\d+)",
     re.I,
 )
-# Inline code spans on one line. A backslash before a backtick escapes it, so an escaped
-# backtick opens or closes nothing; when in doubt the text is neutralised, never skipped.
-INLINE_CODE_RE = re.compile(r"(?<![`\\])(`+)(?!`)[^\n]+?(?<![`\\])\1(?!`)")
-FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
-FENCE_CLOSE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*$")
-MENTION_RE = re.compile(r"(?<![\w/@.])@([A-Za-z0-9][\w-]*(?:/[\w-]+)?)")
+REF_NUMBER_RE = re.compile(r"(#|GH-|/issues/)(?=\d)")
+MENTION_RE = re.compile(r"(?<![\w/@.])@(?=[A-Za-z0-9])")
 REASONS = {
     3: "major: breaking changes since v{previous}",
     2: "minor: new features since v{previous}",
@@ -74,41 +74,12 @@ def requester_note(value: str) -> str:
     return "This request names no person, so any such maintainer may approve."
 
 
-def _inert(text: str) -> str:
-    text = CLOSING_RE.sub(r"\1`\2`", text)
-    return MENTION_RE.sub(r"`@\1`", text)
-
-
-def _inert_line(text: str) -> str:
-    out: list[str] = []
-    pos = 0
-    for m in INLINE_CODE_RE.finditer(text):
-        out.append(_inert(text[pos : m.start()]))
-        out.append(m.group(0))
-        pos = m.end()
-    out.append(_inert(text[pos:]))
-    return "".join(out)
-
-
 def neutralise(text: str) -> str:
-    """``text`` with closing-keyword references and @mentions in code spans; code is left as is."""
-    out: list[str] = []
-    fence = ""  # the opening run of the fence being read, or empty outside a fence
-    for line in text.splitlines(keepends=True):
-        bare = line.rstrip("\r\n")
-        if fence:
-            m = FENCE_CLOSE_RE.match(bare)
-            if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence):
-                fence = ""
-            out.append(line)
-            continue
-        m = FENCE_OPEN_RE.match(bare)
-        if m and not (m.group(1)[0] == "`" and "`" in m.group(2)):
-            fence = m.group(1)
-            out.append(line)
-            continue
-        out.append(_inert_line(line))
-    return "".join(out)
+    """``text`` with closing-keyword references and @mentions broken by a zero width space."""
+    text = CLOSING_RE.sub(
+        lambda m: m.group(1) + REF_NUMBER_RE.sub(lambda r: r.group(1) + ZWSP, m.group(2)), text
+    )
+    return MENTION_RE.sub("@" + ZWSP, text)
 
 
 def cut_section(section: str, budget: int, link: str) -> str:
