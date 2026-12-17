@@ -18,7 +18,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from release_common import VERSION_RE, Red, emit, error, version_key
 
 MARKER = "<!-- insertion marker -->"
-HISTORICAL_HEADING = "## Earlier 1.x releases"
 HEADING_RE = re.compile(
     r"^## v(\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?) \((\d{4}-\d{2}-\d{2})\)\s*$"
 )
@@ -130,17 +129,13 @@ def validate(text: str, version: str | None = None) -> list[str]:
 
 
 def generated_region(text: str) -> str:
-    """The generated part of the changelog: from the insertion marker to the historical heading."""
+    """The release-owned part of the changelog: from the insertion marker to the end of the file."""
     lines = text.splitlines()
     try:
         start = next(i for i, line in enumerate(lines) if line == MARKER)
     except StopIteration:
         return ""
-    end = next(
-        (i for i in range(start, len(lines)) if lines[i].startswith(HISTORICAL_HEADING)),
-        len(lines),
-    )
-    return "\n".join(lines[start:end])
+    return "\n".join(lines[start:])
 
 
 def dependency_commits(subjects: list[tuple[str, str]]) -> list[str]:
@@ -247,17 +242,17 @@ def main(argv: list[str] | None = None) -> int:
             return 1 if problems else 0
         if args.cmd == "check-frozen":
             base = Path(args.base).read_text(encoding="utf-8")
-            if HISTORICAL_HEADING not in base:
-                # The base still has the hand-written layout: this change is the one that
-                # introduces the generated region, so there is nothing yet to freeze.
-                emit("base changelog has no generated region yet; nothing to freeze")
+            if not any(HEADING_RE.match(line) for line in generated_region(base).split("\n")):
+                # The base has no release section yet, so there is no history to freeze:
+                # this change is the one that introduces it.
+                emit("base changelog has no release sections yet; nothing to freeze")
                 return 0
             if generated_region(base) != generated_region(text):
                 raise Red(
-                    "the generated part of CHANGELOG.md changed; it is written by the release "
-                    "pull request only"
+                    "CHANGELOG.md below the insertion marker changed; it is written by the "
+                    "release pull request only"
                 )
-            emit("generated changelog region unchanged")
+            emit("changelog below the insertion marker unchanged")
             return 0
         if args.cmd == "ensure-entries":
             if not VERSION_RE.match(args.version):
