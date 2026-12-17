@@ -27,9 +27,12 @@ CLOSING_RE = re.compile(
     r"((?:[\w.-]+/[\w.-]+)?#\d+|GH-\d+|https://github\.com/\S+?/issues/\d+)",
     re.I,
 )
-# Fenced blocks (an unclosed fence runs to the end) and single-line inline code spans.
-CODE_RE = re.compile(r"^```.*?(?:^```[^\n]*$|\Z)|(?<!`)(`+)(?!`)[^\n]+?(?<!`)\1(?!`)", re.M | re.S)
-MENTION_RE = re.compile(r"(?<![\w`/@.])@([A-Za-z0-9][\w-]*(?:/[\w-]+)?)")
+# Inline code spans on one line. A backslash before a backtick escapes it, so an escaped
+# backtick opens or closes nothing; when in doubt the text is neutralised, never skipped.
+INLINE_CODE_RE = re.compile(r"(?<![`\\])(`+)(?!`)[^\n]+?(?<![`\\])\1(?!`)")
+FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+FENCE_CLOSE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*$")
+MENTION_RE = re.compile(r"(?<![\w/@.])@([A-Za-z0-9][\w-]*(?:/[\w-]+)?)")
 REASONS = {
     3: "major: breaking changes since v{previous}",
     2: "minor: new features since v{previous}",
@@ -76,15 +79,35 @@ def _inert(text: str) -> str:
     return MENTION_RE.sub(r"`@\1`", text)
 
 
-def neutralise(text: str) -> str:
-    """``text`` with closing-keyword references and @mentions in code spans; code is left as is."""
+def _inert_line(text: str) -> str:
     out: list[str] = []
     pos = 0
-    for m in CODE_RE.finditer(text):
+    for m in INLINE_CODE_RE.finditer(text):
         out.append(_inert(text[pos : m.start()]))
         out.append(m.group(0))
         pos = m.end()
     out.append(_inert(text[pos:]))
+    return "".join(out)
+
+
+def neutralise(text: str) -> str:
+    """``text`` with closing-keyword references and @mentions in code spans; code is left as is."""
+    out: list[str] = []
+    fence = ""  # the opening run of the fence being read, or empty outside a fence
+    for line in text.splitlines(keepends=True):
+        bare = line.rstrip("\r\n")
+        if fence:
+            m = FENCE_CLOSE_RE.match(bare)
+            if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence):
+                fence = ""
+            out.append(line)
+            continue
+        m = FENCE_OPEN_RE.match(bare)
+        if m and not (m.group(1)[0] == "`" and "`" in m.group(2)):
+            fence = m.group(1)
+            out.append(line)
+            continue
+        out.append(_inert_line(line))
     return "".join(out)
 
 

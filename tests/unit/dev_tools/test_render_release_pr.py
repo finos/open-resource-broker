@@ -215,3 +215,47 @@ def test_text_around_code_is_still_neutralised():
     raw = "- fixes #1 `fixes #2` @a\n\n```\nfixes #3\n```\n\nand closes #4 @b\n"
     want = "- fixes `#1` `fixes #2` `@a`\n\n```\nfixes #3\n```\n\nand closes `#4` `@b`\n"
     assert rr.neutralise(raw) == want
+
+
+@pytest.mark.parametrize(
+    ("raw", "safe"),
+    [
+        ("\\`fixes #1\\`", "\\`fixes `#1`\\`"),
+        ("\\`fixes #1`", "\\`fixes `#1``"),
+        ("\\`@bob\\` and `fixes #2`", "\\``@bob`\\` and `fixes #2`"),
+    ],
+)
+def test_escaped_backticks_do_not_make_a_code_span(raw, safe):
+    assert rr.neutralise(raw) == safe
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "````\n```\nfixes #1\n```\n````\n",
+        "~~~\nfixes #1\n~~~\n",
+        "   ```py\nfixes #1\n   ```\n",
+        "```\nfixes #1\n```x\nstill fixes #2\n",  # a closer takes no info string
+        "````\nfixes #1\n```\nstill fixes #2\n",  # a shorter run does not close
+        "~~~\nfixes #1\n```\nstill fixes #2\n",  # a different character does not close
+    ],
+)
+def test_fences_hold_until_a_real_closer(text):
+    assert rr.neutralise(text) == text
+
+
+def test_text_after_the_real_closer_is_neutralised():
+    raw = "````\n```\nfixes #1\n```\n````\nfixes #2\n"
+    assert rr.neutralise(raw) == "````\n```\nfixes #1\n```\n````\nfixes `#2`\n"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "```a`b fixes #1",  # a backtick in the info string: not a fence
+        "    ```\n    fixes #1",  # four spaces of indent: not a fence
+        "x ```\nfixes #1",  # not at line start
+    ],
+)
+def test_not_a_fence(line):
+    assert "`#1`" in rr.neutralise(line)
