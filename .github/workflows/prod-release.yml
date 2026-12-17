@@ -622,7 +622,10 @@ jobs:
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       with:
         ref: ${{ needs.config.outputs.sha || github.sha }}
-        sparse-checkout: dev-tools/release
+        # verify_release.py docs reads docs/mkdocs.yml for the site URL.
+        sparse-checkout: |
+          dev-tools/release
+          docs
         persist-credentials: false
 
     - name: Dispatch the Pages deployment

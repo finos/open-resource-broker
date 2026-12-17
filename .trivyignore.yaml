@@ -355,6 +355,16 @@ vulnerabilities:
       dsa; checked 2026-11-06).
     expired_at: 2027-02-06
 
+  - id: CVE-2026-119586
+    purls:
+      - pkg:deb/debian/libsqlite3-0
+    statement: >-
+      sqlite: Command injection in the sqlite3 shell .recover command. The affected code is the
+      command-line shell, which the image does not run; the shared library is only loaded by
+      Python. Debian security tracker lists no fixed version for trixie (source package sqlite3,
+      trixie 3.46.1-7+deb13u2: vulnerable, no-dsa; checked 2026-12-17).
+    expired_at: 2027-03-17
+
   - id: CVE-2026-114691
     purls:
       - pkg:deb/debian/libgcc-s1

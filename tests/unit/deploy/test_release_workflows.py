@@ -698,3 +698,25 @@ def test_pypi_setup_does_not_publish_through_a_release_event():
     assert "Optionally add protection rules" not in text
     assert "Creating a GitHub release" not in text
     assert "release pull request" in text
+
+
+def test_jobs_running_verify_release_check_out_the_files_it_reads():
+    source = (ROOT / "dev-tools/release/verify_release.py").read_text()
+    read_from_checkout = re.findall(r'Path\("([\w./-]+)"\)\.read_text', source)
+    assert "docs/mkdocs.yml" in read_from_checkout
+    checked = 0
+    for name, wf in all_workflows().items():
+        for job_id, job in wf["jobs"].items():
+            steps = job.get("steps", [])
+            if not any("verify_release.py" in step_text(s) for s in steps):
+                continue
+            for step in steps:
+                sparse = step.get("with", {}).get("sparse-checkout")
+                if "checkout" not in _uses(step) or not sparse:
+                    continue
+                entries = [e.strip().rstrip("/") for e in str(sparse).split("\n") if e.strip()]
+                for rel in read_from_checkout:
+                    covered = any(rel == e or rel.startswith(e + "/") for e in entries)
+                    assert covered, f"{name}:{job_id} sparse-checkout misses {rel}"
+                checked += 1
+    assert checked
