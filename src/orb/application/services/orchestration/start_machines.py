@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from orb.application.dto.queries import GetMachineQuery, ListMachinesQuery
 from orb.application.machine.commands import UpdateMachineStatusCommand
 from orb.application.ports.command_bus_port import CommandBusPort
@@ -77,7 +79,9 @@ class StartMachinesOrchestrator(OrchestratorBase[StartMachinesInput, StartMachin
             strategy_override = input.provider_type
         else:
             try:
-                selection = self._provider_registry_service.select_active_provider()
+                selection = await asyncio.to_thread(
+                    self._provider_registry_service.select_active_provider
+                )
                 strategy_override = selection.provider_name
             except Exception as exc:
                 self._logger.error(

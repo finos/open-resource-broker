@@ -247,12 +247,34 @@ providers:
 (`FIRST_AVAILABLE`, `ROUND_ROBIN`, `WEIGHTED_ROUND_ROBIN`,
 `LEAST_CONNECTIONS`, `FASTEST_RESPONSE`, `HIGHEST_SUCCESS_RATE`,
 `CAPABILITY_BASED`, `HEALTH_BASED`, `RANDOM`, `PERFORMANCE_BASED`). The
-load-balancing step actually implemented today
-(`_apply_load_balancing_strategy`) selects by priority first (lower
-`priority` wins) and only consults `weight` as a tie-breaker among instances
-sharing the highest priority when the policy is `WEIGHTED_ROUND_ROBIN`;
-`HEALTH_BASED` currently also resolves to the lowest-priority instance; any
-other configured policy falls back to the same priority-ordered selection.
+load-balancing step implemented today (`_apply_load_balancing_strategy`)
+behaves as follows:
+
+- **`FIRST_AVAILABLE`** returns the first instance in the candidate list.
+- **`WEIGHTED_ROUND_ROBIN`** selects by `priority` first (lower `priority`
+  wins) and uses `weight` as a tie-breaker among instances sharing the highest
+  priority.
+- **`HEALTH_BASED`** evaluates each candidate through `ProviderHealthProber`
+  (`src/orb/application/services/provider_health_prober.py`) — the same
+  bounded probe behind `orb providers health` and `/providers/health` —
+  excludes any candidate whose probe status is not `healthy` (`unhealthy` or
+  `unknown`), and selects the remaining healthy instance with the lowest
+  `priority` number (excluding unhealthy instances from
+  `ProviderSelectionResult.alternatives`). If every candidate probes as
+  `unhealthy` or `unknown`, selection logs a warning and fails open to the
+  lowest-`priority` candidate so single-provider or transiently degraded setups
+  remain operable, while machine `stop` and `return` paths skip the health
+  filter altogether (routing to the machine's own provider or the priority
+  pick). Probe outcomes are cached per provider instance for `30 s`
+  (`HEALTH_PROBE_TTL_SECONDS`) and shared with `orb providers health`,
+  uncached candidates are probed concurrently within one `5 s`
+  (`HEALTH_PROBE_TIMEOUT_SECONDS`) deadline in dedicated daemon threads
+  without blocking the asyncio event loop, and at most one probe thread runs
+  per provider when an upstream API hangs — so selection does not hit provider
+  APIs on every request.
+- **All other policy names** currently fall back to priority-ordered selection
+  (lowest `priority` wins).
+
 `get_active_providers()` treats `WEIGHTED_ROUND_ROBIN`, `ROUND_ROBIN`,
 `LEAST_CONNECTIONS`, `PERFORMANCE_BASED`, `FASTEST_RESPONSE`,
 `HIGHEST_SUCCESS_RATE`, `CAPABILITY_BASED`, and `HEALTH_BASED` as

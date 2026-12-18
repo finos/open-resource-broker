@@ -34,8 +34,15 @@ class ProviderSelectionAdapter(ProviderSelectionPort):
         *,
         provider_name: str | None = None,
         provider_type: str | None = None,
+        check_health: bool = True,
     ) -> ProviderSelectionResult:
         """Select active provider instance from configuration."""
+        if not check_health:
+            return self._service.select_active_provider(
+                provider_name=provider_name,
+                provider_type=provider_type,
+                check_health=False,
+            )
         return self._service.select_active_provider(
             provider_name=provider_name, provider_type=provider_type
         )

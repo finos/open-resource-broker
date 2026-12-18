@@ -41,6 +41,8 @@ For operator commands that are not tied to a template, the `--provider-type` fla
 
 Provider instances, their `priority` and `weight`, and the `selection_policy` are configured under `providers` in the configuration file. The schema is `ProviderConfig` in `src/orb/config/schemas/provider_strategy_schema.py`; [Multi-Provider Design](architecture/multi-provider-design.md#configuration-schema) documents each field and which policies have behaviour today. [Multi-Provider Configuration](configuration/multi-provider.md) has configuration examples.
 
+When `selection_policy` is `HEALTH_BASED`, selection excludes instances that the provider health probe reports as `unhealthy` or `unknown` before ranking the remaining healthy candidates by `priority` (lowest number wins). If no candidate instance probes healthy, selection logs a warning and fails open to the lowest-`priority` candidate, while machine `stop` and `return` operations skip health gating altogether so degraded APIs never block releasing resources. Selection shares the `30 s` TTL-cached, `5 s` time-bounded health probe behind `orb providers health` without blocking the asyncio event loop, so requests within the cache window do not re-probe provider APIs.
+
 ## Provider commands
 
 The `orb providers` command group inspects and manages provider instances. The [CLI reference](cli/cli-reference.md#providers) documents every option.

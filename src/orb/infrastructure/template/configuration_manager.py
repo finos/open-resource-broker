@@ -162,14 +162,16 @@ class TemplateConfigurationManager:
         ``TemplateConfigurationError``; a single template that cannot be
         converted is logged and skipped.
         """
-        # Get template file paths from scheduler strategy
-        template_paths = self.scheduler_strategy.get_template_paths()
+        # Get template file paths and load raw rows off the event loop so
+        # scheduler-strategy active-provider lookups (which probe health on a
+        # cold cache under HEALTH_BASED) and file reads never block asyncio.
+        template_paths = await asyncio.to_thread(self.scheduler_strategy.get_template_paths)
         if not template_paths:
             self.logger.warning("No template paths available from scheduler strategy")
             return []
 
-        all_template_dicts, file_types = load_rows(
-            self.scheduler_strategy, template_paths, provider_override
+        all_template_dicts, file_types = await asyncio.to_thread(
+            load_rows, self.scheduler_strategy, template_paths, provider_override
         )
 
         # Drop templates whose declared provider_type is not in the active set.
@@ -390,11 +392,11 @@ class TemplateConfigurationManager:
             if not all_specs:
                 return template_dicts
 
-            if not self._is_image_resolution_enabled():
+            # Resolve active provider once in an executor so HEALTH_BASED probes
+            # never stall the event loop, then check whether image resolution is needed.
+            default_provider = await asyncio.to_thread(self._resolve_active_provider_once)
+            if not self._is_image_resolution_enabled(provider_name=default_provider, resolved=True):
                 return template_dicts
-
-            # Resolve active provider once — avoids N redundant registry calls
-            default_provider = self._resolve_active_provider_once()
 
             templates_by_provider = self._group_templates_by_provider(
                 template_dicts, default_provider=default_provider
@@ -419,7 +421,9 @@ class TemplateConfigurationManager:
             self.logger.error("Batch image resolution failed: %s", e)
             return template_dicts
 
-    def _is_image_resolution_enabled(self) -> bool:
+    def _is_image_resolution_enabled(
+        self, *, provider_name: Optional[str] = None, resolved: bool = False
+    ) -> bool:
         """Return True when the active provider requires SSM / image-ID resolution.
 
         Delegates to the active provider strategy's
@@ -434,7 +438,8 @@ class TemplateConfigurationManager:
         try:
             if not self.provider_registry_service:
                 return True
-            provider_name = self._resolve_active_provider_once()
+            if not resolved:
+                provider_name = self._resolve_active_provider_once()
             if not provider_name:
                 return True
             strategy = self.provider_registry_service.get_or_create_strategy(provider_name)

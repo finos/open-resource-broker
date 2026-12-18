@@ -28,7 +28,11 @@ class ProviderValidationService:
 
     async def select_and_validate_provider(self, template: Template) -> ProviderSelectionResult:
         """Select provider and validate template compatibility."""
-        selection_result = self._provider_selection_port.select_provider_for_template(template)
+        import asyncio
+
+        selection_result = await asyncio.to_thread(
+            self._provider_selection_port.select_provider_for_template, template
+        )
         self.logger.info(
             "Selected provider: %s (%s)",
             selection_result.provider_name,

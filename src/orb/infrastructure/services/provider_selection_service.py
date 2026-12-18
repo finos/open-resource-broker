@@ -13,8 +13,12 @@ public selection methods to it, keeping ProviderRegistry focused on registration
 and strategy-lifecycle concerns only.
 """
 
-from typing import Any, List, Optional
+from typing import Any, List, Mapping, Optional
 
+from orb.application.services.provider_health_prober import (
+    ProviderHealthProber,
+    ProviderHealthSnapshot,
+)
 from orb.domain.base.ports.provider_config_port import ProviderConfigPort
 from orb.domain.base.ports.provider_registry_port import ProviderRegistryPort
 from orb.domain.base.results import ProviderSelectionResult
@@ -24,20 +28,26 @@ from orb.infrastructure.logging.logger import get_logger
 class ProviderSelectionService:
     """Infrastructure service implementing provider-selection and load-balancing policy.
 
-    Constructed with a ProviderRegistryPort (for cached-strategy lookups) and a
-    ProviderConfigPort (for reading active-provider lists and selection policy).
-    Neither port dependency creates a cycle because both are domain-layer abstractions
-    that sit below infrastructure.
+    Constructed with a ProviderRegistryPort (for cached-strategy lookups), a
+    ProviderConfigPort (for reading active-provider lists and selection policy),
+    and an optional shared ProviderHealthProber (for bounded, TTL-cached health
+    checks under ``HEALTH_BASED`` selection).
     """
 
     def __init__(
         self,
         registry: ProviderRegistryPort,
         config_port: ProviderConfigPort,
+        health_prober: Optional[ProviderHealthProber] = None,
     ) -> None:
+        """Initialize selection service with registry, config port, and optional health prober."""
         self._registry = registry
         self._config_port = config_port
         self._logger = get_logger(__name__)
+        self._health_prober = health_prober or ProviderHealthProber(
+            registry=registry,
+            logger=self._logger,
+        )
 
     # ------------------------------------------------------------------
     # Public selection entry points (mirror ProviderRegistryPort contract)
@@ -60,25 +70,74 @@ class ProviderSelectionService:
                 "Selecting provider for template: %s", getattr(template, "template_id", "unknown")
             )
 
-        # Strategy 1: CLI override (highest precedence)
         effective_provider = provider_name or self._get_cli_override()
         if effective_provider:
             return self._select_by_cli_override(template, effective_provider, logger)
 
-        # Strategy 2: Explicit provider instance selection
         if hasattr(template, "provider_name") and template.provider_name:
             return self._select_by_explicit_provider(template, logger)
 
-        # Strategy 3: Provider type with load balancing
         if hasattr(template, "provider_type") and template.provider_type:
             return self._select_by_provider_type(template, logger)
 
-        # Strategy 4: Auto-selection based on API capabilities
         if hasattr(template, "provider_api") and template.provider_api:
             return self._select_by_api_capability(template, logger)
 
-        # Strategy 5: Fallback to default
         return self._select_default_provider(template, logger)
+
+    async def select_provider_for_template_async(
+        self, template: Any, provider_name: Optional[str] = None, logger: Optional[Any] = None
+    ) -> ProviderSelectionResult:
+        """Async non-blocking variant of ``select_provider_for_template``."""
+        if logger:
+            logger.info(
+                "Selecting provider for template: %s", getattr(template, "template_id", "unknown")
+            )
+
+        effective_provider = provider_name or self._get_cli_override()
+        if effective_provider:
+            return self._select_by_cli_override(template, effective_provider, logger)
+
+        if hasattr(template, "provider_name") and template.provider_name:
+            return self._select_by_explicit_provider(template, logger)
+
+        provider_config = self._get_provider_config()
+        policy = getattr(provider_config, "selection_policy", None) if provider_config else None
+
+        if hasattr(template, "provider_type") and template.provider_type:
+            instances = self._get_enabled_instances_by_type(template.provider_type)
+            if not instances:
+                raise ValueError(
+                    f"No enabled instances found for provider type '{template.provider_type}'"
+                )
+            snapshots = (
+                await self._health_prober.probe_many_async([inst.name for inst in instances])
+                if policy == "HEALTH_BASED"
+                else None
+            )
+            return self._finish_provider_type_selection(
+                template.provider_type, instances, logger, policy=policy, snapshots=snapshots
+            )
+
+        if hasattr(template, "provider_api") and template.provider_api:
+            compatible = self._find_compatible_providers(template.provider_api)
+            if not compatible:
+                raise ValueError(f"No providers support API '{template.provider_api}'")
+            snapshots = (
+                await self._health_prober.probe_many_async([inst.name for inst in compatible])
+                if policy == "HEALTH_BASED"
+                else None
+            )
+            return self._finish_api_capability_selection(
+                template.provider_api, compatible, logger, policy=policy, snapshots=snapshots
+            )
+
+        snapshots = None
+        if provider_config and policy == "HEALTH_BASED":
+            enabled = [p for p in provider_config.providers if p.enabled]
+            if enabled:
+                snapshots = await self._health_prober.probe_many_async([p.name for p in enabled])
+        return self._select_default_provider(template, logger, snapshots=snapshots)
 
     def select_active_provider(
         self,
@@ -86,6 +145,7 @@ class ProviderSelectionService:
         *,
         provider_name: Optional[str] = None,
         provider_type: Optional[str] = None,
+        check_health: bool = True,
     ) -> ProviderSelectionResult:
         """Select active provider instance from configuration.
 
@@ -94,24 +154,70 @@ class ProviderSelectionService:
         2. provider_type argument — filter active instances by type,
            then apply load-balancing over the filtered set.
         3. Default behaviour — load-balance across all active instances.
+
+        ``check_health=False`` skips health probing under ``HEALTH_BASED`` (used
+        on stop/return paths so degraded provider APIs do not block release).
         """
+        return self._resolve_active_provider(
+            logger,
+            provider_name=provider_name,
+            provider_type=provider_type,
+            check_health=check_health,
+            snapshots=None,
+        )
+
+    async def select_active_provider_async(
+        self,
+        logger: Optional[Any] = None,
+        *,
+        provider_name: Optional[str] = None,
+        provider_type: Optional[str] = None,
+        check_health: bool = True,
+    ) -> ProviderSelectionResult:
+        """Async non-blocking variant of ``select_active_provider``."""
+        snapshots: Optional[Mapping[str, ProviderHealthSnapshot]] = None
+        if not provider_name and check_health:
+            provider_config = self._get_provider_config()
+            if provider_config and provider_config.selection_policy == "HEALTH_BASED":
+                active = provider_config.get_active_providers()
+                candidates = (
+                    [p for p in active if p.type == provider_type] if provider_type else active
+                )
+                if candidates:
+                    snapshots = await self._health_prober.probe_many_async(
+                        [p.name for p in candidates]
+                    )
+        return self._resolve_active_provider(
+            logger,
+            provider_name=provider_name,
+            provider_type=provider_type,
+            check_health=check_health,
+            snapshots=snapshots,
+        )
+
+    def _resolve_active_provider(
+        self,
+        logger: Optional[Any],
+        *,
+        provider_name: Optional[str],
+        provider_type: Optional[str],
+        check_health: bool,
+        snapshots: Optional[Mapping[str, ProviderHealthSnapshot]],
+    ) -> ProviderSelectionResult:
         if logger:
             logger.debug("Selecting active provider using selection policy")
 
-        name_override = provider_name
-        type_override = provider_type
-
-        if name_override:
-            provider_instance = self._get_provider_instance_config(name_override)
+        if provider_name:
+            provider_instance = self._get_provider_instance_config(provider_name)
             if not provider_instance:
-                raise ValueError(f"Provider instance '{name_override}' not found in configuration")
+                raise ValueError(f"Provider instance '{provider_name}' not found in configuration")
             if not provider_instance.enabled:
-                raise ValueError(f"Provider instance '{name_override}' is disabled")
+                raise ValueError(f"Provider instance '{provider_name}' is disabled")
             if logger:
-                logger.info("Selected provider by name override: %s", name_override)
+                logger.info("Selected provider by name override: %s", provider_name)
             return ProviderSelectionResult(
                 provider_type=provider_instance.type,
-                provider_name=name_override,
+                provider_name=provider_name,
                 selection_reason="CLI name override (--provider-name)",
                 confidence=1.0,
             )
@@ -124,48 +230,58 @@ class ProviderSelectionService:
         if not active_providers:
             raise ValueError("No active providers found in configuration")
 
-        if type_override:
-            filtered = [p for p in active_providers if p.type == type_override]
+        policy = provider_config.selection_policy
+
+        if provider_type:
+            filtered = [p for p in active_providers if p.type == provider_type]
             if not filtered:
-                raise ValueError(f"No active providers of type '{type_override}'")
-            if len(filtered) == 1:
+                raise ValueError(f"No active providers of type '{provider_type}'")
+            if len(filtered) == 1 and (policy != "HEALTH_BASED" or not check_health):
                 selected = filtered[0]
-                reason = f"CLI type override (--provider-type {type_override}) single_active_match"
+                eligible = filtered
+                reason = f"CLI type override (--provider-type {provider_type}) single_active_match"
             else:
-                selected = self._apply_load_balancing_strategy(
-                    filtered, provider_config.selection_policy
+                selected, eligible = self._rank_candidates(
+                    filtered,
+                    policy,
+                    check_health=check_health,
+                    snapshots=snapshots,
                 )
                 reason = (
-                    f"CLI type override (--provider-type {type_override}) "
-                    f"load_balanced_{provider_config.selection_policy.lower()}"
+                    f"CLI type override (--provider-type {provider_type}) "
+                    f"load_balanced_{policy.lower()}"
                 )
             if logger:
                 logger.info(
-                    "Selected provider by type override '%s': %s", type_override, selected.name
+                    "Selected provider by type override '%s': %s", provider_type, selected.name
                 )
             return ProviderSelectionResult(
                 provider_type=selected.type,
                 provider_name=selected.name,
                 selection_reason=reason,
                 confidence=1.0,
-                alternatives=[p.name for p in filtered if p.name != selected.name],
+                alternatives=[p.name for p in eligible if p.name != selected.name],
             )
 
-        if len(active_providers) == 1:
+        if len(active_providers) == 1 and (policy != "HEALTH_BASED" or not check_health):
             selected = active_providers[0]
+            eligible = active_providers
             reason = "single_active_provider"
         else:
-            selected = self._apply_load_balancing_strategy(
-                active_providers, provider_config.selection_policy
+            selected, eligible = self._rank_candidates(
+                active_providers,
+                policy,
+                check_health=check_health,
+                snapshots=snapshots,
             )
-            reason = f"load_balanced_{provider_config.selection_policy.lower()}"
+            reason = f"load_balanced_{policy.lower()}"
 
         result = ProviderSelectionResult(
             provider_type=selected.type,
             provider_name=selected.name,
             selection_reason=reason,
             confidence=1.0,
-            alternatives=[p.name for p in active_providers if p.name != selected.name],
+            alternatives=[p.name for p in eligible if p.name != selected.name],
         )
 
         if logger:
@@ -223,22 +339,34 @@ class ProviderSelectionService:
         instances = self._get_enabled_instances_by_type(provider_type)
         if not instances:
             raise ValueError(f"No enabled instances found for provider type '{provider_type}'")
+        return self._finish_provider_type_selection(provider_type, instances, logger)
 
-        selected_instance = self._apply_load_balancing_strategy(instances)
-
+    def _finish_provider_type_selection(
+        self,
+        provider_type: str,
+        instances: list[Any],
+        logger: Optional[Any],
+        *,
+        policy: Optional[str] = None,
+        snapshots: Optional[Mapping[str, ProviderHealthSnapshot]] = None,
+    ) -> ProviderSelectionResult:
+        selected_instance, eligible_instances = self._rank_candidates(
+            instances, policy, snapshots=snapshots
+        )
         if logger:
             logger.info(
                 "Selected load-balanced provider: %s (type: %s)",
                 selected_instance.name,
                 provider_type,
             )
-
         return ProviderSelectionResult(
             provider_type=provider_type,
             provider_name=selected_instance.name,
             selection_reason=f"Load balanced across {len(instances)} {provider_type} instances",
             confidence=0.9,
-            alternatives=[inst.name for inst in instances if inst.name != selected_instance.name],
+            alternatives=[
+                inst.name for inst in eligible_instances if inst.name != selected_instance.name
+            ],
         )
 
     def _select_by_api_capability(
@@ -249,8 +377,28 @@ class ProviderSelectionService:
         compatible_instances = self._find_compatible_providers(provider_api)
         if not compatible_instances:
             raise ValueError(f"No providers support API '{provider_api}'")
+        provider_config = self._get_provider_config()
+        policy = getattr(provider_config, "selection_policy", None) if provider_config else None
+        return self._finish_api_capability_selection(
+            provider_api, compatible_instances, logger, policy=policy
+        )
 
-        selected_instance = self._select_best_compatible_instance(compatible_instances)
+    def _finish_api_capability_selection(
+        self,
+        provider_api: str,
+        compatible_instances: list[Any],
+        logger: Optional[Any],
+        *,
+        policy: Optional[str] = None,
+        snapshots: Optional[Mapping[str, ProviderHealthSnapshot]] = None,
+    ) -> ProviderSelectionResult:
+        if policy == "HEALTH_BASED":
+            selected_instance, eligible_instances = self._rank_candidates(
+                compatible_instances, "HEALTH_BASED", snapshots=snapshots
+            )
+        else:
+            selected_instance = self._select_best_compatible_instance(compatible_instances)
+            eligible_instances = compatible_instances
 
         if logger:
             logger.info(
@@ -258,19 +406,22 @@ class ProviderSelectionService:
                 selected_instance.name,
                 provider_api,
             )
-
         return ProviderSelectionResult(
             provider_type=selected_instance.type,
             provider_name=selected_instance.name,
             selection_reason=f"Supports required API '{provider_api}'",
             confidence=0.8,
             alternatives=[
-                inst.name for inst in compatible_instances if inst.name != selected_instance.name
+                inst.name for inst in eligible_instances if inst.name != selected_instance.name
             ],
         )
 
     def _select_default_provider(
-        self, template: Any, logger: Optional[Any]
+        self,
+        template: Any,
+        logger: Optional[Any],
+        *,
+        snapshots: Optional[Mapping[str, ProviderHealthSnapshot]] = None,
     ) -> ProviderSelectionResult:
         """Select default provider from configuration."""
         provider_config = self._get_provider_config()
@@ -288,8 +439,49 @@ class ProviderSelectionService:
         default_provider_instance: Optional[str] = getattr(
             provider_config, "default_provider_instance", None
         )
+        policy = getattr(provider_config, "selection_policy", None)
 
-        if not default_provider_instance:
+        if policy == "HEALTH_BASED":
+            enabled_instances = [p for p in provider_config.providers if p.enabled]
+            if not enabled_instances:
+                raise ValueError("No enabled providers found in configuration")
+
+            typed_candidates = (
+                [p for p in enabled_instances if p.type == default_provider_type]
+                if default_provider_type
+                else []
+            )
+            candidates = typed_candidates or enabled_instances
+            configured_default = (
+                next((p for p in enabled_instances if p.name == default_provider_instance), None)
+                if default_provider_instance
+                else None
+            )
+
+            probe_names = [p.name for p in candidates]
+            if configured_default is not None and configured_default.name not in probe_names:
+                probe_names.append(configured_default.name)
+            resolved_snapshots = (
+                snapshots
+                if snapshots is not None
+                else self._health_prober.probe_many_sync(probe_names)
+            )
+
+            default_snap = (
+                resolved_snapshots.get(configured_default.name)
+                if configured_default is not None
+                else None
+            )
+            if configured_default is not None and default_snap and default_snap.status == "healthy":
+                selected_default = configured_default
+            else:
+                healthy_candidates = self._filter_healthy_instances(
+                    candidates, snapshots=resolved_snapshots
+                )
+                selected_default = min(healthy_candidates, key=lambda x: x.priority)
+            default_provider_type = selected_default.type
+            default_provider_instance = selected_default.name
+        elif not default_provider_instance:
             enabled_instances = [p for p in provider_config.providers if p.enabled]
             if not enabled_instances:
                 raise ValueError("No enabled providers found in configuration")
@@ -312,22 +504,37 @@ class ProviderSelectionService:
     # Load-balancing helpers
     # ------------------------------------------------------------------
 
-    def _apply_load_balancing_strategy(
-        self, instances: list[Any], selection_policy: Optional[str] = None
-    ) -> Any:
-        """Apply load balancing strategy to select instance."""
+    def _rank_candidates(
+        self,
+        instances: list[Any],
+        selection_policy: Optional[str] = None,
+        *,
+        check_health: bool = True,
+        snapshots: Optional[Mapping[str, ProviderHealthSnapshot]] = None,
+    ) -> tuple[Any, list[Any]]:
+        """Select a provider instance and return ``(selected, eligible_candidates)``."""
+        if not instances:
+            raise ValueError("No provider instances available for selection")
+
         provider_config = self._get_provider_config()
         if not selection_policy and provider_config:
             selection_policy = provider_config.selection_policy
 
         if selection_policy == "WEIGHTED_ROUND_ROBIN":
-            return self._weighted_round_robin_selection(instances)
-        elif selection_policy == "HEALTH_BASED":
-            return self._health_based_selection(instances)
-        elif selection_policy == "FIRST_AVAILABLE":
-            return instances[0]
-        else:
-            return min(instances, key=lambda x: x.priority)
+            return self._weighted_round_robin_selection(instances), instances
+        if selection_policy == "HEALTH_BASED" and check_health:
+            healthy_instances = self._filter_healthy_instances(instances, snapshots=snapshots)
+            return min(healthy_instances, key=lambda x: x.priority), healthy_instances
+        if selection_policy == "FIRST_AVAILABLE":
+            return instances[0], instances
+        return min(instances, key=lambda x: x.priority), instances
+
+    def _apply_load_balancing_strategy(
+        self, instances: list[Any], selection_policy: Optional[str] = None
+    ) -> Any:
+        """Apply load balancing strategy to select instance."""
+        selected, _ = self._rank_candidates(instances, selection_policy)
+        return selected
 
     def _weighted_round_robin_selection(self, instances: list[Any]) -> Any:
         """Select instance using priority-first, then weighted selection."""
@@ -357,9 +564,54 @@ class ProviderSelectionService:
         )
         return selected
 
+    def _filter_healthy_instances(
+        self,
+        instances: list[Any],
+        *,
+        snapshots: Optional[Mapping[str, ProviderHealthSnapshot]] = None,
+    ) -> list[Any]:
+        """Return healthy candidate instances, or fail open to the priority pick with a warning."""
+        if not instances:
+            raise ValueError("No provider instances available for selection")
+
+        resolved_snapshots = (
+            snapshots
+            if snapshots is not None
+            else self._health_prober.probe_many_sync([inst.name for inst in instances])
+        )
+        healthy: list[Any] = []
+        statuses: dict[str, str] = {}
+
+        for instance in instances:
+            snapshot = resolved_snapshots.get(instance.name)
+            status = snapshot.status if snapshot is not None else "unknown"
+            statuses[instance.name] = status
+            if status == "healthy":
+                healthy.append(instance)
+            else:
+                self._logger.warning(
+                    "Excluding provider instance '%s' from HEALTH_BASED selection (status=%s)",
+                    instance.name,
+                    status,
+                )
+
+        if not healthy:
+            fallback = min(instances, key=lambda x: x.priority)
+            summary = ", ".join(f"{inst.name} ({statuses[inst.name]})" for inst in instances)
+            self._logger.warning(
+                "No healthy provider instances available under HEALTH_BASED selection policy "
+                "(checked: %s); falling back to priority pick '%s'",
+                summary,
+                fallback.name,
+            )
+            return [fallback]
+
+        return healthy
+
     def _health_based_selection(self, instances: list[Any]) -> Any:
-        """Select instance based on health status."""
-        return min(instances, key=lambda x: x.priority)
+        """Exclude unhealthy instances and select the lowest-priority healthy candidate."""
+        healthy_instances = self._filter_healthy_instances(instances)
+        return min(healthy_instances, key=lambda x: x.priority)
 
     # ------------------------------------------------------------------
     # API-compatibility helpers

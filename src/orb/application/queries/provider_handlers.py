@@ -57,8 +57,14 @@ class GetProviderHealthHandler(BaseQueryHandler[GetProviderHealthQuery, dict[str
             provider_name = query.provider_name
             if not provider_name:
                 try:
-                    selection_result = self._provider_registry_service.select_active_provider(
-                        provider_type=query.provider_type,
+                    import asyncio
+                    from functools import partial
+
+                    selection_result = await asyncio.to_thread(
+                        partial(
+                            self._provider_registry_service.select_active_provider,
+                            provider_type=query.provider_type,
+                        )
                     )
                     provider_name = selection_result.provider_name
                     self.logger.debug("Using active provider: %s", provider_name)

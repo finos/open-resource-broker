@@ -75,9 +75,15 @@ class MachineGroupingService:
                         "persistence/migration bug, not a runtime condition."
                     )
 
+                provider_name = machine.provider_name
+                if not provider_name and self._provider_selection_port is not None:
+                    provider_name = self._provider_selection_port.select_active_provider(
+                        provider_type=machine.provider_type or None,
+                        check_health=False,
+                    ).provider_name
                 provider_key = (
                     machine.provider_type,
-                    machine.provider_name,
+                    provider_name,
                     machine.provider_api,
                 )
                 provider_groups[provider_key].append(machine_id)
@@ -144,8 +150,14 @@ class MachineGroupingService:
                         )
                         skipped_ids.append(machine_id)
                         continue
+                    provider_name = machine.provider_name
+                    if not provider_name and self._provider_selection_port is not None:
+                        provider_name = self._provider_selection_port.select_active_provider(
+                            provider_type=machine.provider_type or None,
+                            check_health=False,
+                        ).provider_name
                     group_key = (
-                        machine.provider_name,
+                        provider_name,
                         provider_api,
                         resource_id,
                     )

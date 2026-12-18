@@ -20,6 +20,7 @@ def register_provider_services(container: DIContainer) -> None:
 def _register_application_services(container: DIContainer) -> None:
     """Register application services with their dependencies."""
     from orb.application.services.machine_sync_service import MachineSyncService
+    from orb.application.services.provider_health_prober import ProviderHealthProber
     from orb.application.services.provider_registry_service import ProviderRegistryService
     from orb.domain.base.ports.logging_port import LoggingPort
     from orb.domain.base.ports.provider_registry_port import ProviderRegistryPort
@@ -29,6 +30,8 @@ def _register_application_services(container: DIContainer) -> None:
     from orb.infrastructure.di.buses import CommandBus
     from orb.providers.registry import get_provider_registry
 
+    prober_holder: list[ProviderHealthProber] = []
+
     def _create_provider_registry(c):
         from orb.infrastructure.services.provider_selection_service import ProviderSelectionService
 
@@ -36,21 +39,35 @@ def _register_application_services(container: DIContainer) -> None:
         config_port = c.get(ProviderConfigPort)
         registry._config_port = config_port
         registry.container = c
-        # Wire the selection service so the registry delegates to it rather than
-        # constructing a bare instance lazily (ensures the same config_port is used).
+        prober = ProviderHealthProber(registry=registry, logger=c.get(LoggingPort))
+        prober_holder.append(prober)
+        # Wire the selection service with the shared health prober so selection
+        # and ``orb providers health`` reuse one TTL cache and thread bound.
         registry._selection_service = ProviderSelectionService(
-            registry=registry, config_port=config_port
+            registry=registry,
+            config_port=config_port,
+            health_prober=prober,
         )
         return registry
 
     container.register_singleton(ProviderRegistryPort, _create_provider_registry)
+
+    def create_provider_health_prober(c):
+        """Return the shared bounded, TTL-cached provider health prober."""
+        c.get(ProviderRegistryPort)
+        return prober_holder[0]
+
+    container.register_singleton(ProviderHealthProber, create_provider_health_prober)
 
     def create_provider_registry_service(c):
         """Build the provider registry service."""
         registry = c.get(ProviderRegistryPort)
         validation_service = c.get(TemplateValidationDomainService)
         logger = c.get(LoggingPort)
-        return ProviderRegistryService(registry, validation_service, logger)
+        health_prober = c.get(ProviderHealthProber)
+        return ProviderRegistryService(
+            registry, validation_service, logger, health_prober=health_prober
+        )
 
     container.register_singleton(ProviderRegistryService, create_provider_registry_service)
 

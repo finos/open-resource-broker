@@ -224,7 +224,9 @@ class DeprovisioningOrchestrator:
             if template is None:
                 from orb.application.dto.queries import GetTemplateQuery
 
-                template_query = GetTemplateQuery(template_id=template_id)
+                template_query = GetTemplateQuery(
+                    template_id=template_id, provider_name=provider_name
+                )
                 template = await self._query_bus.execute(template_query)
 
             if not template:

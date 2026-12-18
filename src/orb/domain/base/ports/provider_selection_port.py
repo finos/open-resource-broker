@@ -36,11 +36,13 @@ class ProviderSelectionPort(ABC):
         *,
         provider_name: Optional[str] = None,
         provider_type: Optional[str] = None,
+        check_health: bool = True,
     ) -> ProviderSelectionResult:
         """Select active provider instance from configuration.
 
         provider_name: when provided, selects the exact named instance.
         provider_type: when provided, filters to instances of that type.
+        check_health: when False, skips health filtering under HEALTH_BASED.
 
         Returns:
             ProviderSelectionResult with active provider details

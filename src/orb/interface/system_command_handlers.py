@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from functools import partial
 from typing import TYPE_CHECKING, Any, Callable, cast
 
 from orb.application.dto.interface_response import InterfaceResponse
@@ -247,9 +248,12 @@ class SystemHandlers:
                     f"--provider-name. Providers: {', '.join(active)}"
                 )
 
-        selection = port.select_active_provider(
-            provider_name=explicit_provider,
-            provider_type=getattr(args, "provider_type", None),
+        selection = await asyncio.to_thread(
+            partial(
+                port.select_active_provider,
+                provider_name=explicit_provider,
+                provider_type=getattr(args, "provider_type", None),
+            )
         )
         provider_name = selection.provider_name
         capabilities = port.get_strategy_capabilities(provider_name)
