@@ -104,6 +104,31 @@ storage and configure mounts in your own bootstrap. See
 Bare metal examples are fixed shapes. Do not add `shape_config`, `ocpus`, or
 `memory_gbs`; ORB rejects Flex overrides on bare metal.
 
+### Reporting CPU and memory
+
+The OCI capacity resolver uses the same shape and sizing fields as the launch
+mapper. It returns no capacity for an unknown shape, ambiguous machine types
+or a Flex template with incomplete sizing. Malformed sizes raise `ValueError`.
+The calculation describes the requested configuration. Regional availability
+and standard Flex allocation limits require a separate placement check.
+
+For sized Flex templates and fixed shapes in the catalog, HostFactory reports logical CPUs in `ncpus`,
+physical cores in `ncores` and whole MiB in `nram`. For example, Oracle lists
+both `BM.Standard.A4.48` and `BM.Standard.A4.Ax.48` at 48 OCPUs and 768 GB.
+At two cores per OCPU that gives 96 cores and 786432 MiB. Oracle's Flex table
+also specifies two cores per OCPU for Ampere A2 and A4. [Oracle Compute shapes](https://docs.oracle.com/en-us/iaas/Content/Compute/References/computeshapes.htm)
+
+HostFactory reports whole CPUs and cores, rounded down. Counts below one are
+omitted. For example, 2 OCPUs and 16 GB on E5 Flex give `ncpus=4`, `ncores=2`
+and `nram=16384`.
+
+To report fewer CPUs, set a native template attribute such as
+`"ncpus": ["Numeric", "2"]`. HostFactory preserves explicit fields and custom
+attributes such as license requirements across saves. When you resize the shape,
+ORB recalculates the fields it supplied. Saved templates record those fields
+under `provider_data.oci_generated_attributes`. To pin a generated value at
+its current count, remove its entry from that record and keep it in `attributes`.
+
 ## Images and deployment settings
 
 Keep compartment, subnet, NSGs, SSH public keys, and bootstrap settings in
