@@ -1,6 +1,24 @@
 """OCI-specific HostFactory aliases."""
 
+from collections.abc import Mapping
+from typing import Any
+
 from orb.providers.oci.services.compute_capacity import resolve_compute_capacity
+
+
+def capacity_attributes(template: Mapping[str, Any]) -> dict[str, list[str]]:
+    """Return the whole hardware units a sized worker can advertise."""
+    capacity = resolve_compute_capacity(template)
+    if capacity is None:
+        return {}
+    result = {
+        "type": ["String", capacity.architecture.upper()],
+        "nram": ["Numeric", str(capacity.memory_mib)],
+    }
+    for key, count in (("ncpus", capacity.logical_cpus), ("ncores", capacity.physical_cores)):
+        if int(count) > 0:
+            result[key] = ["Numeric", str(int(count))]
+    return result
 
 
 class OCIFieldMapping:
@@ -27,18 +45,8 @@ class OCIFieldMapping:
             "cpuVendor": "cpu_vendor",
             "generation": "generation",
         }
-        # Preserve weights so the formatter can choose vmType or vmTypes.
-        # On input, vmType carries a single shape name.
-        mappings["machine_types"] = "machine_types"
-        mappings["vmType"] = "instance_type"
-        generic = {
-            "subnetId",
-            "subnetIds",
-            "securityGroupIds",
-            "userDataScript",
-            "machine_types",
-            "vmType",
-        }
+        mappings["attributes"] = "attributes"
+        generic = {"subnetId", "subnetIds", "securityGroupIds", "userDataScript", "attributes"}
         return {
             key: value if key in generic else f"provider_config.{value}"
             for key, value in mappings.items()
@@ -56,14 +64,6 @@ class OCIFieldMapping:
         """No native names to derive from the canonical ones."""
         return mapped
 
-    def derive_attributes(self, machine_type: str | None) -> dict[str, list[str]] | None:
-        """Report fixed-shape capacity when the scheduler supplies only a name."""
-        capacity = resolve_compute_capacity({"shape": machine_type})
-        if capacity is None:
-            return None
-        return {
-            "type": ["String", capacity.architecture.upper()],
-            "ncpus": ["Numeric", str(int(capacity.logical_cpus))],
-            "ncores": ["Numeric", str(int(capacity.physical_cores))],
-            "nram": ["Numeric", str(capacity.memory_mib)],
-        }
+    def derive_attributes(self, machine_type: str | None) -> dict[str, list[str]]:
+        """Return an empty attributes object when a name alone cannot establish sizing."""
+        return capacity_attributes({"shape": machine_type})

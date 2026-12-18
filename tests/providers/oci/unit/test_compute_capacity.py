@@ -244,16 +244,19 @@ def test_memory_reporting_rounds_down_to_a_whole_mib():
     ],
 )
 def test_hostfactory_lists_fixed_shape_capacity(monkeypatch, shape, expected):
-    from orb.application.dto.template import TemplateDTO
     from orb.infrastructure.scheduler.hostfactory.field_mapping_registry import FieldMappingRegistry
     from orb.infrastructure.scheduler.hostfactory.hostfactory_strategy import (
         HostFactorySchedulerStrategy,
     )
+    from orb.infrastructure.template.factories import TemplateDTOFactory
+    from orb.providers.oci.domain.template import OCITemplate
 
     monkeypatch.setitem(FieldMappingRegistry._store, "oci", OCIFieldMapping())
     strategy = HostFactorySchedulerStrategy()
     monkeypatch.setattr(strategy, "_get_active_provider_type", lambda: "oci")
-    template = TemplateDTO(template_id="fixed", provider_type="oci", machine_types={shape: 1})
+    template = TemplateDTOFactory().from_domain(
+        OCITemplate(template_id="fixed", machine_types={shape: 1})
+    )
     row = strategy.format_templates_response([template])["templates"][0]
     architecture, threads, cores, ram = expected
     assert row["attributes"] == {
@@ -262,10 +265,11 @@ def test_hostfactory_lists_fixed_shape_capacity(monkeypatch, shape, expected):
         "ncores": ["Numeric", cores],
         "nram": ["Numeric", ram],
     }
+    assert OCIFieldMapping().derive_attributes(shape) == row["attributes"]
 
 
 def test_shape_name_alone_cannot_supply_flex_attributes():
-    assert OCIFieldMapping().derive_attributes("VM.Standard.E5.Flex") is None
+    assert OCIFieldMapping().derive_attributes("VM.Standard.E5.Flex") == {}
 
 
 def test_hostfactory_preserves_weighted_shape_map(monkeypatch):
