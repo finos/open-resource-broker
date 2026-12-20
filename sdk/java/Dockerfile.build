@@ -1,5 +1,5 @@
 # eclipse-temurin:17-jdk
-FROM eclipse-temurin:17-jdk@sha256:7a0b2bc7e1372bb05ee361fb79e8a9e822df47343b8716253b3bbaa75060653e
+FROM eclipse-temurin:17-jdk@sha256:1d0ac6d98a063ae0e3971141faa815077dbf7a76aff7759fd1123d7256307ca9
 
 # Install Python (for ORB subprocess in contract tests)
 RUN apt-get update && apt-get install -y --no-install-recommends \
