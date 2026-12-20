@@ -368,7 +368,7 @@ jobs:
         trivyignores: .trivyignore.yaml
 
     - name: Upload Trivy scan results
-      uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
+      uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3  # v4.39.6
       if: always()
       with:
         sarif_file: 'trivy-results-py${{ matrix.python-version }}.sarif'
@@ -934,7 +934,7 @@ jobs:
     # The committed Gradle wrapper launchers are the ones CI tested; verify them
     # against Gradle's published checksums before any ./gradlew call.
     - name: Validate Gradle wrapper checksums
-      uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c  # v6.4.1
+      uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb  # v6.5.0
       with:
         min-wrapper-count: '2'
 
