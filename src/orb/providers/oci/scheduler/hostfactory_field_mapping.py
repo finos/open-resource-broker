@@ -1,5 +1,25 @@
 """OCI-specific HostFactory aliases."""
 
+from collections.abc import Mapping
+from typing import Any
+
+from orb.providers.oci.services.compute_capacity import resolve_compute_capacity
+
+
+def capacity_attributes(template: Mapping[str, Any]) -> dict[str, list[str]]:
+    """Return the whole hardware units a sized worker can advertise."""
+    capacity = resolve_compute_capacity(template)
+    if capacity is None:
+        return {}
+    result = {
+        "type": ["String", capacity.architecture.upper()],
+        "nram": ["Numeric", str(capacity.memory_mib)],
+    }
+    for key, count in (("ncpus", capacity.logical_cpus), ("ncores", capacity.physical_cores)):
+        if int(count) > 0:
+            result[key] = ["Numeric", str(int(count))]
+    return result
+
 
 class OCIFieldMapping:
     def get_mappings(self) -> dict[str, str]:
@@ -25,7 +45,8 @@ class OCIFieldMapping:
             "cpuVendor": "cpu_vendor",
             "generation": "generation",
         }
-        generic = {"subnetId", "subnetIds", "securityGroupIds", "userDataScript"}
+        mappings["attributes"] = "attributes"
+        generic = {"subnetId", "subnetIds", "securityGroupIds", "userDataScript", "attributes"}
         return {
             key: value if key in generic else f"provider_config.{value}"
             for key, value in mappings.items()
@@ -43,6 +64,6 @@ class OCIFieldMapping:
         """No native names to derive from the canonical ones."""
         return mapped
 
-    def derive_attributes(self, machine_type: str | None) -> dict[str, list[str]] | None:
-        # Flex shapes do not determine CPU/memory without shape_config.
-        return None
+    def derive_attributes(self, machine_type: str | None) -> dict[str, list[str]]:
+        """Return an empty attributes object when a name alone cannot establish sizing."""
+        return capacity_attributes({"shape": machine_type})

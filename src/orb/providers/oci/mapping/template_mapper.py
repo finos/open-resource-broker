@@ -10,6 +10,7 @@ from orb.providers.oci.configuration.boot_volume import (
     validate_boot_volume_vpus_per_gb,
 )
 from orb.providers.oci.configuration.instance_options import OCIInstanceOptions
+from orb.providers.oci.mapping.shape_sizing import OCITemplateFields
 from orb.providers.oci.services import OCIPricingService
 
 
@@ -68,54 +69,24 @@ class OCITemplateMapper:
 
     @classmethod
     def normalize_template_fields(cls, template: dict[str, Any]) -> dict[str, Any]:
-        configuration = template.get("configuration")
-        if not isinstance(configuration, dict):
-            configuration = {}
-        provider_config = template.get("provider_config")
-        if not isinstance(provider_config, dict):
-            provider_config = {}
-        configuration = {**provider_config, **configuration}
-        metadata = template.get("metadata")
-        if not isinstance(metadata, dict):
-            metadata = {}
-        pricing = template.get("pricing") or provider_config.get("pricing")
+        fields = OCITemplateFields(template)
+        _get = fields.get
+        pricing = template.get("pricing") or fields.provider_config.get("pricing")
         if not isinstance(pricing, dict):
             pricing = {}
-
-        def _get(*keys: str) -> Any:
-            for key in keys:
-                if template.get(key) is not None:
-                    return template.get(key)
-            for key in keys:
-                if configuration.get(key) is not None:
-                    return configuration.get(key)
-            for key in keys:
-                if metadata.get(key) is not None:
-                    return metadata.get(key)
-            return None
 
         subnet_ids = _get("subnet_ids", "subnetIds") or []
         security_group_ids = _get("security_group_ids", "securityGroupIds", "nsg_ids") or []
         public_ip_assignment = _get("public_ip_assignment")
         if public_ip_assignment is not None and not isinstance(public_ip_assignment, bool):
             raise ValueError("public_ip_assignment must be true or false")
-        machine_types = _get("machine_types") or {}
-        inferred_shape = None
-        if isinstance(machine_types, dict) and machine_types:
-            inferred_shape = next(iter(machine_types.keys()))
-        shape = _get("shape", "machine_type", "instance_type", "instanceType") or inferred_shape
+        sizing = fields.sizing()
+        shape = sizing.shape
         form_factor = _get("form_factor", "formFactor")
         shape_form_factor = cls._shape_form_factor(shape)
-        shape_config = _get("shape_config", "shapeConfig") or {}
-        if not isinstance(shape_config, dict):
-            shape_config = {}
-
-        raw_ocpus = _get("ocpus", "ocpu", "shape_ocpus")
-        if raw_ocpus is None:
-            raw_ocpus = shape_config.get("ocpus", shape_config.get("OCPUs"))
-        raw_memory = _get("memory_gbs", "memoryInGBs", "memory_gb", "memory")
-        if raw_memory is None:
-            raw_memory = shape_config.get("memoryInGBs", shape_config.get("memory_gbs"))
+        shape_config = sizing.shape_config if isinstance(sizing.shape_config, dict) else {}
+        raw_ocpus = sizing.ocpus
+        raw_memory = sizing.memory_gbs
         ocpus = cls._to_float(raw_ocpus)
         memory_gbs = cls._to_float(raw_memory)
         boot_volume_gbs = cls._to_float(
@@ -176,7 +147,7 @@ class OCITemplateMapper:
             "public_ip_assignment": public_ip_assignment,
             "user_data": _get("machine_bootstrap", "user_data", "userData"),
             "ssh_authorized_keys": _get("ssh_authorized_keys", "sshAuthorizedKeys")
-            or metadata.get("ssh_authorized_keys"),
+            or fields.metadata.get("ssh_authorized_keys"),
             "tags": _get("tags") or {},
             "form_factor": form_factor or shape_form_factor,
             "shape_form_factor": shape_form_factor,
