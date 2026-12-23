@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Any
 
 
@@ -24,13 +25,17 @@ class OCITemplateFields:
         self.template = template
         provider = template.get("provider_config")
         config = template.get("configuration")
-        metadata = template.get("metadata")
         self.provider_config = provider if isinstance(provider, dict) else {}
         self.configuration = {
             **self.provider_config,
             **(config if isinstance(config, dict) else {}),
         }
-        self.metadata = metadata if isinstance(metadata, dict) else {}
+
+    @property
+    def metadata(self) -> Mapping[str, Any]:
+        """Read legacy template metadata as the lowest-priority source."""
+        metadata = self.template.get("metadata")
+        return MappingProxyType(metadata if isinstance(metadata, dict) else {})
 
     def get(self, *aliases: str) -> Any:
         """Return the first non-null alias from the highest-priority source."""
