@@ -373,3 +373,130 @@ def test_reused_service_reads_fresh_state_for_each_validation(payload, responses
     assert raised.value.error_code == "OCI_PREFLIGHT_REJECTED"
     assert len(runner.calls) > first_reads
     assert sum(tuple(args[:3]) == IMAGE_GET for args in runner.calls) == 2
+
+
+FD_LIST = ("iam", "fault-domain", "list")
+RESERVATION_GET = ("compute", "capacity-reservation", "get")
+
+
+@pytest.fixture
+def reservation(responses):
+    details = {
+        "id": "reservation",
+        "availability-domain": AD,
+        "lifecycle-state": "ACTIVE",
+        "instance-reservation-configs": [
+            {
+                "instance-shape": SHAPE,
+                "fault-domain": None,
+                "instance-shape-config": {"ocpus": 4, "memory-in-gbs": 32},
+            }
+        ],
+    }
+    responses[RESERVATION_GET] = {"data": details}
+    responses[FD_LIST] = {"data": [{"name": "FD-1"}]}
+    return details
+
+
+def test_placement_checks_only_requested_resources(payload, responses, reservation):
+    payload.update(fault_domain="FD-1", capacity_reservation_id="reservation")
+    runner = ReadOnlyOCI(responses)
+    assert OCILaunchPreflight(runner).validate(payload) == AD
+    assert runner.command(RESERVATION_GET)[-1] == "reservation"
+    assert AD in runner.command(FD_LIST)
+    payload["capacity_reservation_id"] = ""
+    runner = ReadOnlyOCI(responses)
+    assert OCILaunchPreflight(runner).validate(payload) == AD
+    assert RESERVATION_GET not in [tuple(args[:3]) for args in runner.calls]
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "code"),
+    [
+        ("lifecycle-state", "DELETED", "OCI_PREFLIGHT_REJECTED"),
+        ("availability-domain", OTHER_AD, "OCI_PREFLIGHT_REJECTED"),
+        ("instance-reservation-configs", [], "OCI_PREFLIGHT_REJECTED"),
+        ("instance-reservation-configs", None, "OCI_PREFLIGHT_UNAVAILABLE"),
+        ("instance-reservation-configs", [{"instance-shape": SHAPE}], "OCI_PREFLIGHT_UNAVAILABLE"),
+        ("id", "other", "OCI_PREFLIGHT_UNAVAILABLE"),
+    ],
+)
+def test_reservation_compatibility_evidence(payload, responses, reservation, field, value, code):
+    payload["capacity_reservation_id"] = "reservation"
+    reservation[field] = value
+    assert_preflight_error(payload, responses, code)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"instance-shape": "different"},
+        {"fault-domain": "FD-2"},
+        {"instance-shape-config": {"ocpus": 4, "memory-in-gbs": 64}},
+    ],
+)
+def test_reservation_requires_matching_configuration(payload, responses, reservation, change):
+    payload.update(capacity_reservation_id="reservation", fault_domain="FD-1")
+    reservation["instance-reservation-configs"][0].update(change)
+    assert_preflight_error(payload, responses, "OCI_PREFLIGHT_REJECTED")
+
+
+def test_unreadable_reservation_is_unavailable(payload, responses):
+    responses[RESERVATION_GET] = RuntimeError("404 NotAuthorizedOrNotFound")
+    payload.update(capacity_reservation_id="reservation")
+    assert_preflight_error(payload, responses, "OCI_PREFLIGHT_UNAVAILABLE")
+
+
+@pytest.mark.parametrize(
+    ("domains", "code"),
+    [
+        ([], "OCI_PREFLIGHT_UNAVAILABLE"),
+        ([{}], "OCI_PREFLIGHT_UNAVAILABLE"),
+        ([{"name": "FD-2"}], "OCI_PREFLIGHT_REJECTED"),
+    ],
+)
+def test_preflight_checks_fault_domain(payload, responses, domains, code):
+    responses[FD_LIST] = {"data": domains}
+    payload["fault_domain"] = "FD-1"
+    assert_preflight_error(payload, responses, code)
+
+
+def test_specific_reservation_fault_domain_must_be_requested(payload, responses, reservation):
+    payload["capacity_reservation_id"] = "reservation"
+    config = reservation["instance-reservation-configs"][0]
+    config["fault-domain"] = "FD-1"
+    assert_preflight_error(payload, responses, "OCI_PREFLIGHT_REJECTED")
+    payload["fault_domain"] = "FD-1"
+    assert OCILaunchPreflight(ReadOnlyOCI(responses)).validate(payload) == AD
+
+
+@pytest.mark.parametrize(
+    "invalid_config",
+    [
+        None,
+        {"instance-shape": SHAPE, "fault-domain": 1},
+        {"instance-shape": SHAPE, "instance-shape-config": {"ocpus": True, "memory-in-gbs": 32}},
+    ],
+)
+def test_unreadable_reservation_entry_allows_another_verified_match(
+    payload, responses, reservation, invalid_config
+):
+    payload["capacity_reservation_id"] = "reservation"
+    configs = reservation["instance-reservation-configs"]
+    configs.insert(0, invalid_config)
+    assert OCILaunchPreflight(ReadOnlyOCI(responses)).validate(payload) == AD
+    configs.pop()
+    assert_preflight_error(payload, responses, "OCI_PREFLIGHT_UNAVAILABLE")
+
+
+def test_fixed_shape_reservation_requires_no_flex_config(payload, responses, reservation):
+    shape = responses[SHAPE_LIST]["data"][0]
+    shape.update(
+        {"shape": "BM.Standard3.64", "is-flexible": False, "ocpus": 64, "memory-in-gbs": 512}
+    )
+    payload.update(shape="BM.Standard3.64", capacity_reservation_id="reservation")
+    payload.pop("shape_config")
+    entry = responses[COMPATIBILITY_GET]["data"]
+    entry.update({"shape": payload["shape"], "memory-constraints": None})
+    reservation["instance-reservation-configs"] = [{"instance-shape": payload["shape"]}]
+    assert OCILaunchPreflight(ReadOnlyOCI(responses)).validate(payload) == AD

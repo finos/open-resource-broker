@@ -198,7 +198,7 @@ class OCIComputeHandler:
             [
                 subnet_id,
                 image_id,
-                launch_payload.get("compute_cluster_id"),
+                *OCITemplateMapper.placement_resource_ids(launch_payload),
                 *(vnic.get("nsg_ids") or []),
             ]
         )
@@ -373,7 +373,7 @@ class OCIComputeHandler:
                     [
                         normalized_template.get("subnet_id"),
                         normalized_template.get("image_id"),
-                        normalized_template.get("compute_cluster_id"),
+                        *OCITemplateMapper.placement_resource_ids(normalized_template),
                         *(normalized_template.get("nsg_ids") or []),
                     ]
                 )

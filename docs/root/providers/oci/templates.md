@@ -130,6 +130,28 @@ Pricing remains an estimate. Shapes without configured reference rates report
 unknown compute cost; supply `pricing` overrides for your applicable rates.
 Catalog coverage and offline tests do not establish a live launch on every shape.
 
+## Defined tags
+
+Set `defined_tags` on a direct-instance template or in OCI template defaults.
+Use an existing OCI tag namespace, key and a value allowed by the tag definition.
+The launching principal needs permission to apply the tag.
+
+```json
+{
+  "defined_tags": {
+    "Finance": {
+      "CostCenter": "Research"
+    }
+  }
+}
+```
+
+ORB preserves namespace and key case. A nonempty template map replaces the
+entire inherited defined-tag map. An omitted, null or empty map inherits the
+default. The separate `tags` field supplies freeform tags, including ORB's own
+request and launch identifiers used to reconcile workers. To validate a launch,
+read the worker's defined tags before returning it and verify its cleanup.
+
 ## Validate a selected template
 
 After filling deployment defaults and the selected template's image/settings:

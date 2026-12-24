@@ -133,7 +133,7 @@ class OCILaunchPreflight:
     @classmethod
     def _check_sizing(
         cls, payload: dict[str, Any], shape: dict[str, Any], image: dict[str, Any]
-    ) -> None:
+    ) -> tuple[Decimal, Decimal] | None:
         flexible = shape.get("is-flexible")
         if not isinstance(flexible, bool):
             raise OCIPreflightError("OCI shape flexibility is unreadable", unavailable=True)
@@ -186,6 +186,93 @@ class OCILaunchPreflight:
         cls._check_bounds(ocpus, image.get("ocpu-constraints"), "min", "max", "image OCPUs")
         cls._check_bounds(
             memory, image.get("memory-constraints"), "min-in-gbs", "max-in-gbs", "image memory"
+        )
+
+        return (ocpus, memory) if flexible else None
+
+    def _check_placement(
+        self, payload: dict[str, Any], ad: str, sizing: tuple[Decimal, Decimal] | None
+    ) -> None:
+        fault_domain = payload.get("fault_domain")
+        if fault_domain is not None:
+            domains = self._read(
+                [
+                    "iam",
+                    "fault-domain",
+                    "list",
+                    "--availability-domain",
+                    ad,
+                    "--compartment-id",
+                    payload["compartment_id"],
+                    "--all",
+                ],
+                "fault domains",
+                list,
+            )
+            if not domains or any(
+                not isinstance(item, dict)
+                or not isinstance(item.get("name"), str)
+                or not item["name"]
+                for item in domains
+            ):
+                raise OCIPreflightError("OCI fault-domain listing is unreadable", unavailable=True)
+            if not any(item["name"] == fault_domain for item in domains):
+                raise OCIPreflightError("OCI fault domain is unavailable in the selected AD")
+
+        reservation_id = payload.get("capacity_reservation_id")
+        if not reservation_id:
+            return
+        reservation = self._read(
+            ["compute", "capacity-reservation", "get", "--capacity-reservation-id", reservation_id],
+            "capacity reservation",
+            dict,
+        )
+        if reservation.get("id") != reservation_id or not all(
+            isinstance(reservation.get(key), str) and reservation[key]
+            for key in ("availability-domain", "lifecycle-state")
+        ):
+            raise OCIPreflightError(
+                "OCI capacity reservation metadata is incomplete", unavailable=True
+            )
+        if reservation["availability-domain"] != ad or reservation["lifecycle-state"] != "ACTIVE":
+            raise OCIPreflightError("OCI capacity reservation must be active in the selected AD")
+
+        configs = reservation.get("instance-reservation-configs")
+        if not isinstance(configs, list):
+            raise OCIPreflightError(
+                "OCI reservation configurations are unreadable", unavailable=True
+            )
+        incomplete = False
+        for config in configs:
+            if not isinstance(config, dict) or not isinstance(config.get("instance-shape"), str):
+                incomplete = True
+                continue
+            if config["instance-shape"] != payload["shape"]:
+                continue
+            reserved_fd = config.get("fault-domain")
+            if reserved_fd is not None and not isinstance(reserved_fd, str):
+                incomplete = True
+                continue
+            if reserved_fd is not None and reserved_fd != fault_domain:
+                continue
+            if sizing is None:
+                return
+            shape_config = config.get("instance-shape-config")
+            if not isinstance(shape_config, dict):
+                incomplete = True
+                continue
+            try:
+                ocpus = self._number(shape_config.get("ocpus"), "reserved OCPUs")
+                memory = self._number(shape_config.get("memory-in-gbs"), "reserved memory")
+            except OCIPreflightError:
+                incomplete = True
+                continue
+            if sizing == (ocpus, memory):
+                return
+        if incomplete:
+            raise OCIPreflightError("OCI reservation configuration is incomplete", unavailable=True)
+        raise OCIPreflightError(
+            "OCI capacity reservation has no matching placement and shape configuration"
         )
 
     def validate(self, payload: dict[str, Any]) -> str:
@@ -257,5 +344,6 @@ class OCILaunchPreflight:
             raise OCIPreflightError(
                 "OCI image sizing compatibility is unverified", unavailable=True
             )
-        self._check_sizing(payload, shape, compatibility)
+        sizing = self._check_sizing(payload, shape, compatibility)
+        self._check_placement(payload, ad, sizing)
         return ad

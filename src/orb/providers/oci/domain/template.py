@@ -5,8 +5,10 @@ from typing import Any
 from pydantic import StrictBool, model_validator
 
 from orb.domain.template.template_aggregate import Template
-from orb.providers.oci.configuration.boot_volume import normalize_boot_volume_performance_alias
-from orb.providers.oci.configuration.template_extension import OCITemplateExtensionConfig
+from orb.providers.oci.configuration.template_extension import (
+    OCITemplateExtensionConfig,
+    normalize_template_options,
+)
 
 
 class OCITemplate(Template, OCITemplateExtensionConfig):
@@ -21,7 +23,7 @@ class OCITemplate(Template, OCITemplateExtensionConfig):
     def normalize_shape(cls, data: Any) -> Any:
         """Expose single-shape input through ORB's canonical machine_types field."""
         if isinstance(data, dict):
-            data = normalize_boot_volume_performance_alias(data)
+            data = normalize_template_options(data)
             nested = data.pop("provider_config", None)
             if isinstance(nested, dict):
                 for key in OCITemplateExtensionConfig.model_fields:

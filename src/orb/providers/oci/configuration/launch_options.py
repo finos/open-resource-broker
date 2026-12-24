@@ -17,3 +17,21 @@ def authored_launch_option(row: dict[str, Any], *names: str) -> Any:
             if source.get(name) is not None:
                 return source[name]
     return None
+
+
+def placement_options(row: dict[str, Any]) -> dict[str, str]:
+    """Select authored placement fields, preserving the reservation opt-out."""
+    selected = {}
+    for key, alias in (
+        ("fault_domain", "faultDomain"),
+        ("capacity_reservation_id", "capacityReservationId"),
+    ):
+        value = authored_launch_option(row, key, alias)
+        if value is None:
+            continue
+        if not isinstance(value, str) or (
+            not value.strip() and not (key == "capacity_reservation_id" and value == "")
+        ):
+            raise ValueError(f"Invalid OCI {key}: expected a placement identifier")
+        selected[key] = value
+    return selected
