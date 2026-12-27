@@ -12,6 +12,7 @@ from orb.providers.aws.scheduler.hostfactory_field_mapping import AWSFieldMappin
 from orb.providers.azure.scheduler.hostfactory_field_mapping import AzureFieldMapping
 from orb.providers.gcp.scheduler.hostfactory_field_mapping import GCPFieldMapping
 from orb.providers.k8s.scheduler.hostfactory_field_mapping import K8sFieldMapping
+from orb.providers.kubeswift.scheduler.hostfactory_field_mapping import KubeSwiftFieldMapping
 from orb.providers.oci.scheduler.hostfactory_field_mapping import OCIFieldMapping
 
 PROVIDERS_DIR = Path(__file__).resolve().parents[4] / "src/orb/providers"
@@ -21,6 +22,7 @@ ADAPTERS = {
     "azure": AzureFieldMapping,
     "gcp": GCPFieldMapping,
     "k8s": K8sFieldMapping,
+    "kubeswift": KubeSwiftFieldMapping,
     "oci": OCIFieldMapping,
 }
 
@@ -40,6 +42,12 @@ EXPECTED: dict[str, dict[str, str | None]] = {
         **{concept: None for concept in _CANONICAL_ALL},
         "image": "machine_image",
         "boot_script": "machine_bootstrap",
+    },
+    # A SwiftSandbox has no cloud-init: its boot command is the image's command.
+    "kubeswift": {
+        **{concept: None for concept in _CANONICAL_ALL},
+        "image": "machine_image",
+        "boot_script": "command",
     },
     # OCI's shape, SSH keys and boot volume size stay provider-specific: they are
     # shape-dependent OCI settings, held under ``provider_config``.

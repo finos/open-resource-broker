@@ -13,6 +13,7 @@ from orb.providers.aws.scheduler.hostfactory_field_mapping import AWSFieldMappin
 from orb.providers.azure.scheduler.hostfactory_field_mapping import AzureFieldMapping
 from orb.providers.gcp.scheduler.hostfactory_field_mapping import GCPFieldMapping
 from orb.providers.k8s.scheduler.hostfactory_field_mapping import K8sFieldMapping
+from orb.providers.kubeswift.scheduler.hostfactory_field_mapping import KubeSwiftFieldMapping
 from orb.providers.oci.scheduler.hostfactory_field_mapping import OCIFieldMapping
 
 ADAPTERS = {
@@ -20,7 +21,7 @@ ADAPTERS = {
     "azure": AzureFieldMapping,
     "gcp": GCPFieldMapping,
     "k8s": K8sFieldMapping,
-    "kubeswift": K8sFieldMapping,
+    "kubeswift": KubeSwiftFieldMapping,
     "oci": OCIFieldMapping,
 }
 
@@ -82,7 +83,7 @@ CANONICAL_OUTPUT = {
     "azure": {**_GENERIC_CANONICAL_OUT, **_NETWORK_OUT},
     "gcp": {**_GENERIC_CANONICAL_OUT, "subnetId": "s-1,s-2"},
     "k8s": {**_GENERIC_CANONICAL_OUT, "userDataScript": "#!x"},
-    "kubeswift": {**_GENERIC_CANONICAL_OUT, "userDataScript": "#!x"},
+    "kubeswift": dict(_GENERIC_CANONICAL_OUT),
     "oci": {**_GENERIC_CANONICAL_OUT, **_NETWORK_OUT},
 }
 
